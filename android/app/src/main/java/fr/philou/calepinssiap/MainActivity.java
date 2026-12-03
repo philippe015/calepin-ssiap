@@ -17,6 +17,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import android.view.WindowInsets;
+import android.webkit.WebResourceError;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ConsoleMessage;
+import android.os.Handler;
+import android.os.Looper;
+import android.app.AlertDialog;
+import android.util.Log;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
@@ -30,6 +39,9 @@ public class MainActivity extends Activity {
     private static final int PICK = 10, EXPORT = 11, SPEECH = 12;
     private static final int MAX_EXPORT = 24 * 1024 * 1024;
     private WebView web, printWeb;
+    private final Handler startupHandler = new Handler(Looper.getMainLooper());
+    private boolean ready, startupErrorShown;
+    private static final String TAG = "CalepinStartup";
     private ValueCallback<Uri[]> picker;
     private String pendingExport;
     private String speechNote;
@@ -37,7 +49,9 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        web = new WebView(this);
+        try {web = new WebView(this);} catch (RuntimeException e) {
+            showStartupError("Le composant Android WebView est indisponible. Mettez-le à jour avec Google Play.");return;
+        }
         web.setBackgroundColor(Color.WHITE);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         if (android.os.Build.VERSION.SDK_INT >= 30) web.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -60,6 +74,12 @@ public class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         web.addJavascriptInterface(new Bridge(), "CalepinAndroid");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError error) {
+                if(req.isForMainFrame()) showStartupError("Chargement local impossible ("+error.getErrorCode()+").");
+            }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail){
+                if(web==v){web=null;v.destroy();showStartupError("Le moteur WebView s’est arrêté.");}return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
@@ -74,6 +94,10 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage message){
+                if(!ready && message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) Log.w(TAG,"Erreur JavaScript au démarrage, ligne "+message.lineNumber());
+                return true;
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if(picker!=null)picker.onReceiveValue(null);
                 picker=callback;
@@ -85,10 +109,36 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.loadUrl(ORIGIN+"index.html");
+        // Load the complete page directly from the APK. No HTTP request, and keep the
+        // existing HTTPS origin so the WebView's localStorage remains accessible.
+        try {
+            String html=readAsset("index.html");
+            String css=readAsset("calepin.css");
+            String js=readAsset("native.js");
+            if(!html.contains("<link rel=\"stylesheet\" href=\"calepin.css\">") || !html.contains("<script src=\"native.js\"></script>"))throw new IllegalStateException("Ressources incomplètes");
+            html=html.replace("<link rel=\"stylesheet\" href=\"calepin.css\">","<style>"+css+"</style>")
+                     .replace("<script src=\"native.js\"></script>","<script>"+js+"</script>");
+            web.loadDataWithBaseURL(ORIGIN+"index.html",html,"text/html","UTF-8",ORIGIN+"index.html");
+            startupHandler.postDelayed(()->{if(!ready&&!isFinishing())showStartupError("L’interface n’a pas confirmé son démarrage. Vérifiez Android System WebView.");},15000);
+        } catch(Exception e){showStartupError("Les fichiers de l’application ne sont pas lisibles.");}
+    }
+    private String readAsset(String name)throws java.io.IOException{
+        try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+            return new String(out.toByteArray(),StandardCharsets.UTF_8);
+        }
+    }
+    private void showStartupError(String message){
+        if(startupErrorShown||isFinishing()||isDestroyed())return;
+        startupErrorShown=true;
+        Log.e(TAG,"CALEPIN_STARTUP_ERROR");
+        new AlertDialog.Builder(this).setTitle("Calepin SSIAP – diagnostic")
+            .setMessage(message+"\n\nVersion 0.2.1. Vos données ne seront pas effacées.")
+            .setPositiveButton("Réessayer",(d,w)->recreate()).setNegativeButton("Fermer",(d,w)->finish()).show();
     }
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
     private class Bridge {
+        @JavascriptInterface public void ready(){runOnUiThread(()->{ready=true;startupHandler.removeCallbacksAndMessages(null);Log.i(TAG,"CALEPIN_READY");});}
         @JavascriptInterface public void exportJson(String name,String data){
             runOnUiThread(()->{
                 if(pendingExport!=null){toast("Un export est déjà ouvert");return;}
@@ -161,12 +211,13 @@ public class MainActivity extends Activity {
             String note=speechNote;speechNote=null;
             if(result==RESULT_OK&&data!=null&&note!=null){
                 ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-                if(words!=null&&!words.isEmpty())web.evaluateJavascript("window.receiveNativeSpeech("+JSONObject.quote(note)+","+JSONObject.quote(words.get(0))+")",null);
+                if(web!=null&&words!=null&&!words.isEmpty())web.evaluateJavascript("window.receiveNativeSpeech("+JSONObject.quote(note)+","+JSONObject.quote(words.get(0))+")",null);
             }
         }
     }
     @Override protected void onPause(){if(web!=null)web.evaluateJavascript("flush()",null);super.onPause();}
     @Override protected void onDestroy(){
+        startupHandler.removeCallbacksAndMessages(null);
         if(picker!=null){picker.onReceiveValue(null);picker=null;}
         if(web!=null){web.removeJavascriptInterface("CalepinAndroid");web.destroy();}
         io.shutdown();

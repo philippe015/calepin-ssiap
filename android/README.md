@@ -1,11 +1,15 @@
-# Calepin SSIAP Android v0.2.0
+# Calepin SSIAP Android v0.2.1
 
 Préversion APK Android 8+ (API 26), en français. L'interface v9.1 est embarquée dans un WebView et le CSS est compilé lors de la construction. Aucun accès Internet direct n'est déclaré dans le manifeste. La dictée Android est facultative et peut recourir à un service distant du système malgré la préférence hors ligne.
+
+## Correctif 0.2.1
+
+Chargement direct des ressources HTML/CSS/JS embarquées, conservation de l'origine de stockage, diagnostic natif si le moteur ne démarre pas, test de lancement sur émulateur Android 35 avant publication. Aucun effacement automatique des données. Si l'installation est refusée pour cause de signature, sauvegarder d'abord les notes JSON de l'ancienne version. Ne pas désinstaller si la récupération est impossible.
 
 ## Installation
 Consulter les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases) ou les artefacts du workflow Android APK. Télécharger le fichier APK (décompresser le ZIP si téléchargé depuis Actions). Autoriser l'installation d'applications provenant de cette source si Android le demande. APK signé debug uniquement : exporter une sauvegarde JSON avant toute désinstallation. Les futures compilations sur GitHub peuvent utiliser une signature différente.
 
-## Nouveautés v0.2.0
+## Nouveautés v0.2.1
 
 - Note rapide, horodatage local inséré dans le texte, compteur de mots.
 - Favoris, archives réversibles, mots-clés, suivi (à suivre/en cours/terminé), compteurs du carnet.

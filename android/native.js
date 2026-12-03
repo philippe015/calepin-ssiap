@@ -23,4 +23,5 @@
     };
     el('mic-btn').disabled=false;
     el('mic-btn').title='Dictée Android';
+    if(typeof currentNoteId==='string' && document.getElementById('note-category').options.length>0){CalepinAndroid.ready();}
 })();

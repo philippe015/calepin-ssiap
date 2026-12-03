@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.2.0
+# Calepin SSIAP – Android v0.2.1
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
