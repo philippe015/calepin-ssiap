@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.2.2
+# Calepin SSIAP – Android v0.2.3
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,11 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.2.2 : démarrage natif
+## Android v0.2.3 : Dark Cyberpunk Edition
+
+by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
+
+## Démarrage natif
 
 Le carnet natif est maintenant l'écran principal. Voir le [manuel Android](android/README.md) pour les fonctions, limites et migration par JSON. L'ancien écran WebView reste optionnel.
 

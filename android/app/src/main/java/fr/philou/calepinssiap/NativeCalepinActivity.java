@@ -50,7 +50,10 @@ public class NativeCalepinActivity extends Activity {
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
     private boolean dark=false;
-    private int bg,fg,muted,accent;
+    private String themeMode="auto";
+    private int bg,fg,muted,accent,surface,outline,signature;
+    private static final String[] THEME_LABELS={"Automatique","Clair","Sombre"};
+    private static final String[] THEME_KEYS={"auto","light","dark"};
     private final TextWatcher watcher=new TextWatcher(){
         public void beforeTextChanged(CharSequence s,int a,int c,int f){}
         public void onTextChanged(CharSequence s,int a,int b,int c){if(editing&&!building){dirty=true;scheduleSave();}}
@@ -60,10 +63,13 @@ public class NativeCalepinActivity extends Activity {
     private final Runnable autoSave=()->{if(editing&&dirty)saveCurrent(false);};
 
     @Override public void onCreate(Bundle state){
+        android.content.SharedPreferences prefs=getPreferences(0);
+        themeMode=prefs.getString("themeMode",prefs.contains("dark")?(prefs.getBoolean("dark",false)?"dark":"light"):"auto");
+        dark="dark".equals(themeMode)||("auto".equals(themeMode)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        setTheme(dark?R.style.CalepinDark:R.style.CalepinLight);
         super.onCreate(state);
         store=new AtomicFile(new File(getFilesDir(),"calepin-native.json"));
         profile=getPreferences(0).getString("profile","Moi");
-        dark=getPreferences(0).getBoolean("dark",false);
         try{load();}catch(Exception e){blocked=true;Log.e("CalepinNative","Storage unreadable",e);}
         showHome();
         Log.i("CalepinNative","NATIVE_HOME_SHOWN");
@@ -71,14 +77,57 @@ public class NativeCalepinActivity extends Activity {
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private String date(long time){return new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date(time));}
-    private void colors(){bg=Color.parseColor(dark?"#111827":"#F4F6FA");fg=Color.parseColor(dark?"#F1F5F9":"#172554");muted=Color.parseColor(dark?"#CBD5E1":"#475569");accent=Color.parseColor(dark?"#A5B4FC":"#3730A3");}
+    private void colors(){
+        bg=Color.parseColor(dark?"#0B101C":"#F1F5F9");
+        fg=Color.parseColor(dark?"#E5EDF8":"#172554");
+        muted=Color.parseColor(dark?"#AABCD2":"#475569");
+        accent=Color.parseColor(dark?"#67E8F9":"#075985");
+        surface=Color.parseColor(dark?"#142032":"#FFFFFF");
+        outline=Color.parseColor(dark?"#42566E":"#B6C7D9");
+        signature=Color.parseColor(dark?"#D8B4FE":"#6B21A8");
+    }
+    private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+    }
+    private void sectionStyle(View v){
+        v.setBackground(panel(surface,outline,12));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(4),0,dp(4));v.setLayoutParams(p);
+    }
+    private void themePicker(){
+        new AlertDialog.Builder(this).setTitle("Thème de l’application")
+            .setSingleChoiceItems(THEME_LABELS,index(THEME_KEYS,themeMode),(d,i)->{
+                getPreferences(0).edit().putString("themeMode",THEME_KEYS[i]).apply();
+                d.dismiss();recreate();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
+    private void about(){
+        new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
+            .setMessage("Dark Cyberpunk Edition · v0.2.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setPositiveButton("Fermer",null).show();
+    }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
     private LinearLayout horizontal(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.HORIZONTAL);return x;}
     private TextView label(String value,int size){TextView x=new TextView(this);x.setText(value);x.setTextSize(size);x.setTextColor(fg);x.setPadding(0,dp(5),0,dp(5));return x;}
-    private Button button(String value,Runnable action){Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextColor(accent);b.setOnClickListener(v->action.run());return b;}
-    private void equal(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
+    private Button button(String value,Runnable action){
+        Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextColor(accent);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x3367E8F9:0x22075985),panel(surface,outline,12),null));
+        b.setPadding(dp(8),dp(8),dp(8),dp(8));b.setOnClickListener(v->action.run());
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));b.setLayoutParams(p);
+        return b;
+    }
+    private void equal(LinearLayout row,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(v,p);}
     private void shell(){
         colors();root=vertical();root.setBackgroundColor(bg);
+        getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+        if(android.os.Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null){
+            int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark?0:mask,mask);
+        }else{
+            getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
         if(android.os.Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});
@@ -87,19 +136,21 @@ public class NativeCalepinActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         body=vertical();body.setPadding(dp(14),dp(10),dp(14),dp(20));sc.addView(body);
+        TextView footer=label("by Philou Cyberpunk",12);footer.setTextColor(signature);footer.setGravity(android.view.Gravity.CENTER);footer.setPadding(dp(8),dp(5),dp(8),dp(5));root.addView(footer);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private EditText field(String hint,String value,boolean multi){
         EditText e=new EditText(this);e.setTextColor(fg);e.setHintTextColor(muted);e.setHint(hint);e.setContentDescription(hint);
-        e.setText(value);e.setTextSize(16);e.setPadding(dp(8),dp(8),dp(8),dp(8));
+        e.setText(value);e.setTextSize(16);sectionStyle(e);e.setPadding(dp(12),dp(10),dp(12),dp(10));e.setMinHeight(dp(48));
         if(multi){e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);e.setGravity(android.view.Gravity.TOP);e.setMinLines(7);}
         else{e.setSingleLine(true);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);}
         return e;
     }
     private Spinner spinner(String[] values,int selected,String name){
         Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,values){
-            @Override public View getView(int p,View v,android.view.ViewGroup parent){TextView t=(TextView)super.getView(p,v,parent);t.setTextColor(fg);t.setPadding(dp(8),dp(8),dp(8),dp(8));return t;}
-        };s.setAdapter(a);s.setSelection(Math.max(0,selected));s.setContentDescription(name);return s;
+            @Override public View getView(int p,View v,android.view.ViewGroup parent){TextView t=(TextView)super.getView(p,v,parent);t.setTextColor(fg);t.setPadding(dp(12),dp(8),dp(12),dp(8));return t;}
+            @Override public View getDropDownView(int p,View v,android.view.ViewGroup parent){TextView t=(TextView)super.getDropDownView(p,v,parent);t.setTextColor(fg);t.setBackgroundColor(surface);return t;}
+        };s.setAdapter(a);sectionStyle(s);s.setPadding(dp(4),dp(4),dp(4),dp(4));s.setMinimumHeight(dp(48));s.setPopupBackgroundDrawable(panel(surface,outline,8));s.setSelection(Math.max(0,selected));s.setContentDescription(name);return s;
     }
     private void selection(Spinner s,Runnable fn){s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int i,long id){fn.run();}public void onNothingSelected(AdapterView<?> p){}});}
     private static int index(String[] a,String s){for(int i=0;i<a.length;i++)if(a[i].equals(s))return i;return 0;}
@@ -135,13 +186,16 @@ public class NativeCalepinActivity extends Activity {
     }
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
-        body.addView(label("Calepin SSIAP",27));body.addView(label("Carnet de poche · "+profile+" · v0.2.2",14));
+        TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
+        TextView edition=label("DARK CYBERPUNK EDITION · v0.2.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        body.addView(label("Carnet de poche · "+profile,14));
+        body.addView(button("Thème : "+themeLabel(),this::themePicker));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
         catFilter=spinner(cs,categoryIndex,"Filtrer par catégorie");body.addView(catFilter);
-        status=label("",14);body.addView(status);list=vertical();body.addView(list);
+        status=label("",14);status.setTextColor(muted);sectionStyle(status);status.setPadding(dp(12),dp(10),dp(12),dp(10));body.addView(status);list=vertical();body.addView(list);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();renderList();}public void afterTextChanged(Editable e){}});
         selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
         selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
@@ -179,7 +233,7 @@ public class NativeCalepinActivity extends Activity {
         site=field("Site / secteur",n.optString("site"),false);body.addView(site);
         tags=field("Mots-clés",n.optString("tags"),false);body.addView(tags);
         body.addView(label("Suivi",14));followup=spinner(STATUS,index(STATUS_KEYS,n.optString("followup")),"Suivi");body.addView(followup);
-        pinned=new CheckBox(this);pinned.setText("Favori");pinned.setTextColor(fg);pinned.setChecked(n.optBoolean("pinned"));body.addView(pinned);
+        pinned=new CheckBox(this);pinned.setText("Favori");pinned.setTextColor(fg);pinned.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));pinned.setChecked(n.optBoolean("pinned"));body.addView(pinned);
         photoCount=label("",14);body.addView(photoCount);updatePhotos();
         LinearLayout extras=horizontal();equal(extras,button("Photo",()->pick(PICK_PHOTO,"image/*")));equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
@@ -208,7 +262,7 @@ public class NativeCalepinActivity extends Activity {
         String[] lines=content.getText().toString().split("\n",-1);
         for(int i=0;i<lines.length;i++){
             Matcher m=TASK.matcher(lines[i]);if(!m.matches())continue;
-            final int line=i;CheckBox cb=new CheckBox(this);cb.setText(m.group(2).isEmpty()?"Tâche":m.group(2));cb.setTextColor(fg);cb.setChecked(!m.group(1).equals(" "));tasks.addView(cb);
+            final int line=i;CheckBox cb=new CheckBox(this);cb.setText(m.group(2).isEmpty()?"Tâche":m.group(2));cb.setTextColor(fg);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));cb.setChecked(!m.group(1).equals(" "));tasks.addView(cb);
             cb.setOnCheckedChangeListener((v,checked)->{String[] now=content.getText().toString().split("\n",-1);if(line>=now.length||!TASK.matcher(now[line]).matches())return;now[line]=now[line].replaceFirst("\\[[ xX]\\]",checked?"[x]":"[ ]");int pos=content.getSelectionStart();content.setText(String.join("\n",now));content.setSelection(Math.max(0,Math.min(pos,content.length())));});
         }
     }
@@ -220,11 +274,12 @@ public class NativeCalepinActivity extends Activity {
     private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
     private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
     private void menu(){
-        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Mode clair / sombre","Ancien écran WebView (récupération)"};
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
             switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
-            case 3:dark=!dark;getPreferences(0).edit().putBoolean("dark",dark).apply();showHome();break;
-            case 4:new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;}
+            case 3:themePicker();break;
+            case 4:new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
+            case 5:about();break;}
         }).show();
     }
     private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
