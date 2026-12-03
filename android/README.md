@@ -2,6 +2,8 @@
 
 **by Philou Cyberpunk**
 
+Correctif de démarrage : initialisation des barres système uniquement après installation et attachement de la vue Android, afin d’éviter le NullPointerException de PhoneWindow.getInsetsController sur Android 35.
+
 Choisir le bouton Thème sur l’accueil : Automatique (suit le système), Clair ou Sombre. La préférence est conservée. Nouveau fond bleu nuit, accents cyan/violet, champs, menus natifs et icône harmonisés. Menu > À propos pour afficher la signature. Le format et l’emplacement des notes natives sont inchangés.
 
 Le test Android vérifie aussi la sélection des thèmes et sa persistance après redémarrage. La signature visuelle n'est pas une clé de signature APK.

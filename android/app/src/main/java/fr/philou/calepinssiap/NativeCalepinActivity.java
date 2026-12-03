@@ -119,20 +119,39 @@ public class NativeCalepinActivity extends Activity {
         return b;
     }
     private void equal(LinearLayout row,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(v,p);}
+    private void applySystemBars(View attachedRoot){
+        if(attachedRoot!=root||!attachedRoot.isAttachedToWindow())return;
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            android.view.WindowInsetsController controller=attachedRoot.getWindowInsetsController();
+            if(controller!=null){
+                int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(dark?0:mask,mask);
+            }
+        }else{
+            int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            View decor=getWindow().getDecorView();
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility()&~mask)|(dark?0:mask));
+        }
+        attachedRoot.requestApplyInsets();
+    }
     private void shell(){
         colors();root=vertical();root.setBackgroundColor(bg);
-        getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
-        if(android.os.Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null){
-            int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            getWindow().getInsetsController().setSystemBarsAppearance(dark?0:mask,mask);
-        }else{
-            getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        }
+        // Install the window decor before touching window insets. On Android 35,
+        // PhoneWindow.getInsetsController() can throw while decor is still null.
+        getWindow().getDecorView();
         if(android.os.Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});
         }
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View v){v.post(()->applySystemBars(v));}
+            @Override public void onViewDetachedFromWindow(View v){}
+        });
         setContentView(root);
+        final View installedRoot=root;
+        installedRoot.post(()->applySystemBars(installedRoot));
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         body=vertical();body.setPadding(dp(14),dp(10),dp(14),dp(20));sc.addView(body);
@@ -189,8 +208,8 @@ public class NativeCalepinActivity extends Activity {
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
         TextView edition=label("DARK CYBERPUNK EDITION · v0.2.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
-        body.addView(button("Thème : "+themeLabel(),this::themePicker));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
+        body.addView(button("Thème : "+themeLabel(),this::themePicker));
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
