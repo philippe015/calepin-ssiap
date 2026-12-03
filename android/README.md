@@ -1,9 +1,16 @@
-# Calepin SSIAP Android v0.1.0
+# Calepin SSIAP Android v0.2.0
 
-Préversion APK Android 8+ (API 26), en français. L'interface v9 est embarquée dans un WebView et le CSS est compilé lors de la construction. Aucun accès Internet direct n'est déclaré dans le manifeste. La dictée Android est facultative et peut recourir à un service distant du système malgré la préférence hors ligne.
+Préversion APK Android 8+ (API 26), en français. L'interface v9.1 est embarquée dans un WebView et le CSS est compilé lors de la construction. Aucun accès Internet direct n'est déclaré dans le manifeste. La dictée Android est facultative et peut recourir à un service distant du système malgré la préférence hors ligne.
 
 ## Installation
 Consulter les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases) ou les artefacts du workflow Android APK. Télécharger le fichier APK (décompresser le ZIP si téléchargé depuis Actions). Autoriser l'installation d'applications provenant de cette source si Android le demande. APK signé debug uniquement : exporter une sauvegarde JSON avant toute désinstallation. Les futures compilations sur GitHub peuvent utiliser une signature différente.
+
+## Nouveautés v0.2.0
+
+- Note rapide, horodatage local inséré dans le texte, compteur de mots.
+- Favoris, archives réversibles, mots-clés, suivi (à suivre/en cours/terminé), compteurs du carnet.
+- Tâches interactives à partir des lignes `- [ ] libellé` (modifiables dans le texte).
+- Duplication d'une note, interface tactile et papier ligné. Les anciennes sauvegardes restent compatibles.
 
 ## Fonctions
 Notes, catégories et modèles SSIAP, recherche, photos sélectionnées via le sélecteur Android, sauvegarde automatique locale, export/import JSON via le sélecteur système, impression PDF Android et dictée via le service vocal système si disponible. Le navigateur et l'APK ont des espaces de stockage séparés : exporter le JSON depuis le navigateur, puis l'importer dans l'APK.

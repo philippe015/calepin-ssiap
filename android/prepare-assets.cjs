@@ -8,6 +8,6 @@ const cdn=/<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>\s*<script>\s
 if(!cdn.test(html))throw new Error('Dépendance Tailwind introuvable : vérifier le modèle HTML');
 html=html.replace(cdn,'<link rel="stylesheet" href="calepin.css">');
 html=html.replace('</body>','<script src="native.js"></script></body>');
-html=html.replace('v9.0 SSIAP · Préversion','Android v0.1.0 · Préversion');
+html=html.replace('v9.1 SSIAP · Carnet de poche','Android v0.2.0 · Carnet de poche');
 fs.writeFileSync(path.join(dest,'index.html'),html);
 fs.copyFileSync(path.join(__dirname,'native.js'),path.join(dest,'native.js'));

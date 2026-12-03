@@ -53,6 +53,33 @@ test('Calepin : migration, modèles, autosave, recherche, export et import',asyn
     await page.locator('#importInput').setInputFiles({name:'valid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({title:'Import sûr',content:payload,images:['javascript:alert(1)']}))});
     await page.waitForFunction(()=>document.getElementById('note-title').value==='Import sûr');
     assert.equal(await page.locator('#image-grid img').count(),0);
+    // New notebook functions and backward-compatible metadata.
+    await page.evaluate(()=>createNewNote());
+    await page.locator('#note-title').fill('Contrôle SSI');
+    await page.locator('#note-tags').fill('équipement');
+    await page.locator('#note-followup').selectOption('todo');
+    await page.locator('#note-content').fill('- [ ] Vérifier le point A');
+    await page.evaluate(()=>togglePin());
+    await page.locator('#checklist-items input').check();
+    assert.match(await page.locator('#note-content').inputValue(),/\[x\] Vérifier/);
+    await page.evaluate(()=>{const t=el('note-content');t.setSelectionRange(t.value.length,t.value.length);insertTimestamp();saveCurrentNote(false);});
+    assert.match(await page.locator('#note-content').inputValue(),/\[\d/);
+    assert.equal(await page.locator('#count-followup').innerText(),'1');
+    assert.equal(await page.locator('#count-pinned').innerText(),'1');
+    await page.reload();
+    assert.equal(await page.locator('#note-tags').inputValue(),'équipement');
+    assert.equal(await page.locator('#pin-note').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#checklist-items input').isChecked(),true);
+    await page.evaluate(()=>setNotebookView('pinned'));
+    assert.match(await page.locator('#notes-list').innerText(),/Contrôle SSI/);
+    await page.evaluate(()=>toggleArchive());
+    assert.equal(await page.locator('#notebook-view').inputValue(),'archived');
+    assert.match(await page.locator('#notes-list').innerText(),/Contrôle SSI/);
+    await page.evaluate(()=>setNotebookView('active'));
+    assert.doesNotMatch(await page.locator('#notes-list').innerText(),/Contrôle SSI/);
+    await page.evaluate(()=>toggleArchive());
+    await page.evaluate(()=>duplicateNote());
+    assert.equal(await page.locator('#note-title').inputValue(),'Contrôle SSI (copie)');
     assert.deepEqual(errors,[]);
   } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
