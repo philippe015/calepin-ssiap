@@ -557,6 +557,7 @@
         init();
         if(!notes.length&&window.innerWidth<768)el('note-content').placeholder='Écrivez votre première note…';
         el('status-msg').setAttribute('role','status');
+        window.calepinInitialized=true;
     </script>
 </body>
 </html>

@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
                 if(req.isForMainFrame()) showStartupError("Chargement local impossible ("+error.getErrorCode()+").");
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail){
-                if(web==v){web=null;v.destroy();showStartupError("Le moteur WebView s’est arrêté.");}return true;
+                if(web==v){web=null;if(v.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)v.getParent()).removeView(v);v.destroy();showStartupError("Le moteur WebView s’est arrêté.");}return true;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
             .setPositiveButton("Réessayer",(d,w)->recreate()).setNegativeButton("Fermer",(d,w)->finish()).show();
     }
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    private class Bridge {
+    public final class Bridge {
         @JavascriptInterface public void ready(){runOnUiThread(()->{ready=true;startupHandler.removeCallbacksAndMessages(null);Log.i(TAG,"CALEPIN_READY");});}
         @JavascriptInterface public void exportJson(String name,String data){
             runOnUiThread(()->{
