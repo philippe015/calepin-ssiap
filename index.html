@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mon Calepin - Platinum</title>
+    <title>Calepin SSIAP – v9</title>
+    <meta name="theme-color" content="#4338ca">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = { darkMode: 'class' }
@@ -79,6 +80,7 @@
             </div>
         </div>
 
+        <div class="px-4 pb-2"><label for="filter-category" class="text-xs font-medium">Filtrer les notes</label><select id="filter-category" onchange="renderNotesList()" class="w-full p-2 rounded border bg-white dark:bg-slate-800 dark:border-slate-600"></select></div>
         <div id="notes-list" class="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar"></div>
 
         <div class="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
@@ -94,7 +96,7 @@
                 </button>
                 <input type="file" id="importInput" accept=".json" class="hidden" onchange="handleUniversalImport(this)">
             </div>
-            <div class="text-[10px] text-center text-slate-400 mt-2">v8.0 Platinum Corrected</div>
+            <div class="text-[10px] text-center text-slate-400 mt-2">v9.0 SSIAP · Préversion</div>
         </div>
     </aside>
 
@@ -106,7 +108,7 @@
             <button onclick="toggleSidebar()" class="p-2 -ml-2 text-slate-600 dark:text-slate-300">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
             </button>
-            <span class="font-semibold text-slate-700 dark:text-slate-200">Mon Calepin</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">Calepin SSIAP</span>
             <button onclick="toggleDarkMode()" class="p-2 text-slate-600 dark:text-slate-300">
                  <svg class="dark:hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                  <svg class="hidden dark:block" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
@@ -128,9 +130,9 @@
                 <button id="mic-btn" onclick="toggleDictation()" class="p-2 md:px-3 md:py-2 text-slate-600 dark:text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 rounded-lg transition-colors border border-transparent" title="Dictée vocale">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
                 </button>
-                <button onclick="analyzeCurrentNote()" class="btn-ai bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-900/50 border border-violet-200 dark:border-violet-800 px-3 py-2 rounded-lg flex items-center gap-2 transition-colors font-medium text-sm" title="IA">
+                <button onclick="analyzeCurrentNote()" class="btn-ai bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-900/50 border border-violet-200 dark:border-violet-800 px-3 py-2 rounded-lg flex items-center gap-2 transition-colors font-medium text-sm" title="Analyse de texte locale (heuristique)">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10H12V2z"></path><path d="M12 2a10 10 0 0 1 10 10"></path><path d="M2 12h10"></path></svg>
-                    <span class="hidden lg:inline">IA</span>
+                    <span class="hidden lg:inline">Analyse</span>
                 </button>
                 <div class="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
                 <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleImageUpload(this)">
@@ -151,6 +153,13 @@
         <!-- ZONE D'ÉDITION -->
         <div class="flex-1 overflow-y-auto p-4 md:p-8 max-w-4xl mx-auto w-full transition-colors duration-300">
             <input type="text" id="note-title" placeholder="Titre de la note..." class="w-full text-3xl md:text-4xl font-bold text-slate-800 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 border-none outline-none bg-transparent mb-6 transition-colors">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <label class="text-sm">Catégorie<select id="note-category" class="block w-full p-2 rounded border bg-white dark:bg-slate-800 dark:border-slate-600"></select></label>
+                <label class="text-sm">Site / secteur<input id="note-site" maxlength="160" class="block w-full p-2 rounded border bg-white dark:bg-slate-800 dark:border-slate-600" placeholder="Ex. bâtiment A"></label>
+                <label class="text-sm">Modèle de saisie<select id="template-select" class="block w-full p-2 rounded border bg-white dark:bg-slate-800 dark:border-slate-600"></select></label>
+                <div class="flex flex-wrap gap-2 items-end"><button type="button" onclick="insertTemplate()" class="p-2 rounded bg-indigo-600 text-white">Insérer</button><button type="button" onclick="printCurrentNote()" class="p-2 rounded border dark:border-slate-600">Imprimer / PDF</button><button type="button" onclick="exportHTML()" class="p-2 rounded border dark:border-slate-600">HTML</button></div>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Brouillons personnels non chiffrés sur cet appareil. Ne remplace pas la main courante officielle ni les consignes du site.</p>
             <textarea id="note-content" placeholder="Commencez à écrire ici..." class="w-full h-[40vh] md:h-[50vh] resize-none text-lg text-slate-600 dark:text-slate-300 placeholder-slate-300 dark:placeholder-slate-600 border-none outline-none bg-transparent leading-relaxed transition-colors"></textarea>
             <div id="image-grid-container" class="hidden mt-8 border-t border-slate-200 dark:border-slate-700 pt-6">
                 <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -178,13 +187,13 @@
     <!-- MODALE ANALYSE IA -->
     <div id="ai-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl max-w-2xl w-full p-6 flex flex-col max-h-[90vh] overflow-hidden text-slate-800 dark:text-slate-200">
-            <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-100 dark:border-slate-700"><h2 class="text-xl font-bold flex items-center gap-2">✨ Analyse Intelligente</h2><button onclick="closeAiModal()" class="text-slate-400 hover:text-slate-600">✕</button></div>
+            <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-100 dark:border-slate-700"><h2 class="text-xl font-bold flex items-center gap-2">Analyse de texte</h2><button onclick="closeAiModal()" class="text-slate-400 hover:text-slate-600">✕</button></div>
             <div class="overflow-y-auto space-y-6 pr-2">
                 <div><h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Résumé</h3><div id="ai-summary" class="p-4 bg-violet-50 dark:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-300 leading-relaxed border border-violet-100 dark:border-slate-600 text-sm">...</div></div>
                 <div><h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Mots Clés</h3><div id="ai-keywords" class="flex flex-wrap gap-2"></div></div>
                 <div class="grid grid-cols-2 gap-4"><div class="p-4 bg-slate-50 dark:bg-slate-700 rounded-lg border border-slate-100 dark:border-slate-600"><h4 class="text-xs text-slate-400 mb-1">Sentiment</h4><div id="ai-sentiment" class="text-lg font-medium"></div></div><div class="p-4 bg-slate-50 dark:bg-slate-700 rounded-lg border border-slate-100 dark:border-slate-600"><h4 class="text-xs text-slate-400 mb-1">Temps de lecture</h4><div id="ai-readtime" class="text-lg font-medium"></div></div></div>
             </div>
-            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 text-xs text-center text-slate-400">100% Local</div>
+            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 text-xs text-center text-slate-400">Analyse heuristique locale, sans modèle IA</div>
         </div>
     </div>
 
@@ -201,6 +210,41 @@
         // --- 1. ETAT ---
         let notes = []; let currentNoteId = null; let currentImages = []; let currentColor = 'transparent'; let searchTerm = ""; let username = "Moi";
         const storageKey = 'mes-notes-locales'; const userKey = 'mon-calepin-username';
+        const categories = ['Général','Prise de service','Ronde','Anomalie','Intervention','Consigne','Relève','Formation'];
+        const templates = {
+            'Prise de service': 'Date / heure :\nAgent :\nSite / poste :\nInformations reçues :\nÉtat des équipements / observations :\nActions à suivre :\n',
+            'Ronde': 'Date / heure de début :\nDate / heure de fin :\nSecteur :\nPoints observés :\nAnomalies constatées :\nMesures prises / transmission :\n',
+            'Anomalie': 'Date / heure :\nLieu précis :\nConstat factuel :\nPersonne ou service informé :\nMesures prises selon consignes :\nSuite à donner :\n',
+            'Intervention': 'Date / heure :\nLieu :\nMotif et constat :\nActions réalisées selon consignes :\nServices informés :\nFin / suivi :\n',
+            'Consigne': 'Date :\nSource de la consigne :\nObjet :\nTexte / périmètre :\nDurée / échéance :\nTransmission :\n',
+            'Relève': 'Date / heure :\nAgent sortant / entrant :\nÉvénements à signaler :\nAnomalies en cours :\nConsignes / suivi :\n'
+        };
+        let dirty = false, saveTimer = null, storageBlocked = false;
+        const el = id => document.getElementById(id);
+        const makeId = () => window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+        const safeImage = x => typeof x === 'string' && /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(x);
+        const textField = (x, max) => typeof x === 'string' ? x.slice(0,max) : '';
+        function normalizeNote(n) {
+            if (!n || typeof n !== 'object' || Array.isArray(n) || (typeof n.title !== 'string' && typeof n.content !== 'string')) return null;
+            const stamp = Number.isFinite(n.updatedAt) && n.updatedAt >= 0 && n.updatedAt <= 8640000000000000 ? n.updatedAt : Date.now();
+            return {id: typeof n.id === 'string' && n.id.length <= 160 && n.id ? n.id : makeId(), title:textField(n.title,1000)||'Note sans titre', content:textField(n.content,1000000), images:Array.isArray(n.images)?n.images.filter(safeImage):[], color:['transparent','red','green','blue','yellow'].includes(n.color)?n.color:'transparent', author:textField(n.author,160)||'Inconnu', updatedAt:stamp, createdAt:Number.isFinite(n.createdAt)&&n.createdAt>=0&&n.createdAt<=8640000000000000?n.createdAt:stamp, category:categories.includes(n.category)?n.category:'Général', site:textField(n.site,160)};
+        }
+        function noteSnapshot() {
+            const old = notes.find(n=>n.id===currentNoteId);
+            return {id:currentNoteId,title:el('note-title').value.trim()||'Note sans titre',content:el('note-content').value,images:[...currentImages],color:currentColor,author:old?old.author:username,updatedAt:Date.now(),createdAt:old?old.createdAt:Date.now(),category:el('note-category').value,site:el('note-site').value.trim()};
+        }
+        function hasContent(){return !!(el('note-title').value.trim()||el('note-content').value.trim()||currentImages.length||el('note-site').value.trim());}
+        function changed(){dirty=true;showStatus('Brouillon modifié');clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveCurrentNote(false),600);}
+        function flush(){clearTimeout(saveTimer);return !dirty||saveCurrentNote(false);}
+        function insertTemplate(){
+            const key=el('template-select').value;
+            if(!templates[key])return;
+            if(el('note-content').value.trim()&&!confirm('Ajouter ce modèle à la fin de la note ?'))return;
+            el('note-content').value += (el('note-content').value?'\n\n':'')+templates[key];
+            el('note-category').value=key;
+            if(!el('note-title').value.trim())el('note-title').value=key+' – '+new Date().toLocaleDateString('fr-FR');
+            changed();el('note-content').focus();
+        }
         const stopWords = new Set(["le","la","les","de","des","du","un","une","et","à","en","il","elle","est","a","que","qui","pour","sur","dans","ce","cette","mon","ton","son","avec","mais","ou","donc","pas"]);
         
         // --- 2. GESTION UTILISATEUR (MODALE) ---
@@ -233,121 +277,181 @@
         // --- 3. CORE (CRUD) ---
         function init() {
             loadUsername();
-            try { const saved = localStorage.getItem(storageKey); if(saved) notes = JSON.parse(saved); } catch(e) {}
-            if (notes.length===0) createNewNote(false); else loadNote(notes[0].id);
+            categories.forEach(c=>{el('note-category').add(new Option(c,c));el('filter-category').add(new Option(c,c));});
+            el('filter-category').add(new Option('Toutes les catégories',''),0);el('filter-category').value='';
+            el('template-select').add(new Option('Choisir un modèle',''));
+            Object.keys(templates).forEach(c=>el('template-select').add(new Option(c,c)));
+            ['note-title','note-content','note-category','note-site'].forEach(id=>el(id).addEventListener('input',changed));
+            try {
+                const saved=localStorage.getItem(storageKey);
+                if(saved){const raw=JSON.parse(saved);if(!Array.isArray(raw))throw Error('Format');notes=raw.map(normalizeNote);if(notes.some(n=>!n))throw Error('Note invalide');const ids=new Set();notes=notes.filter(n=>!ids.has(n.id)&&ids.add(n.id));}
+            } catch(e){notes=[];storageBlocked=true;showToast('Stockage inaccessible ou invalide : écriture bloquée pour préserver les données.','error');}
+            notes.sort((a,b)=>b.updatedAt-a.updatedAt);
+            if(notes.length)loadNote(notes[0].id);else createNewNote();
+            window.addEventListener('pagehide',flush);
+            document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();});
+            window.addEventListener('beforeunload',e=>{if(!flush()){e.preventDefault();e.returnValue='';}});
         }
-        function saveToStorage() { try { localStorage.setItem(storageKey, JSON.stringify(notes)); } catch(e) { showToast("Erreur sauvegarde locale", "error"); } }
-        function createNewNote(shouldRender = true) {
-            currentNoteId = Date.now().toString(); currentImages = []; currentColor = 'transparent';
-            document.getElementById('note-title').value = ""; document.getElementById('note-content').value = "";
-            renderImages(); if(window.innerWidth<768) toggleSidebar(false); showStatus("Nouveau brouillon");
+        function persist(next){
+            if(storageBlocked){showStatus('Stockage bloqué');return false;}
+            try{localStorage.setItem(storageKey,JSON.stringify(next));notes=next;return true;}
+            catch(e){showStatus('Sauvegarde impossible');showToast('Stockage plein ou inaccessible. Exportez votre note JSON.','error');return false;}
         }
-        function saveCurrentNote() {
-            const t = document.getElementById('note-title').value.trim(); const c = document.getElementById('note-content').value;
-            if(!t && !c && !currentImages.length) { showToast("Note vide !","error"); return; }
-            const n = { id: currentNoteId, title: t||"Note sans titre", content: c, images: currentImages, color: currentColor, author: username, updatedAt: Date.now() };
-            const idx = notes.findIndex(x=>x.id===currentNoteId); if(idx>=0) notes[idx]=n; else notes.unshift(n);
-            saveToStorage(); renderNotesList(); showToast("Sauvegardé"); showStatus("Sauvegardé à "+new Date().toLocaleTimeString());
+        function createNewNote(){
+            if(!flush())return;
+            stopDictation();currentNoteId=makeId();currentImages=[];currentColor='transparent';
+            el('note-title').value='';el('note-content').value='';el('note-site').value='';el('note-category').value='Général';el('template-select').value='';
+            dirty=false;renderImages();renderNotesList();if(window.innerWidth<768)toggleSidebar(false);showStatus('Nouveau brouillon');
         }
-        function loadNote(id) {
-            const n = notes.find(x=>x.id===id); if(!n) return;
-            currentNoteId = n.id; document.getElementById('note-title').value=n.title; document.getElementById('note-content').value=n.content||"";
-            currentImages = n.images||[]; currentColor = n.color || 'transparent';
-            renderImages(); renderNotesList(); if(window.innerWidth<768) toggleSidebar(false);
+        function saveCurrentNote(manual=true){
+            clearTimeout(saveTimer);
+            if(!hasContent()&&!notes.some(n=>n.id===currentNoteId)){dirty=false;if(manual)showToast('Note vide','error');return true;}
+            const n=noteSnapshot();const next=[n,...notes.filter(x=>x.id!==n.id)];
+            if(!persist(next)){dirty=true;return false;}
+            dirty=false;renderNotesList();showStatus('Sauvegardé à '+new Date().toLocaleTimeString('fr-FR'));if(manual)showToast('Sauvegardé');return true;
         }
-        function deleteNote(e, id) {
-            e.stopPropagation(); if(!confirm("Supprimer?")) return;
-            notes=notes.filter(x=>x.id!==id); saveToStorage();
-            if(currentNoteId===id) { if(notes.length) loadNote(notes[0].id); else createNewNote(); } else renderNotesList();
-            showToast("Note supprimée");
+        function loadNote(id){
+            if(!flush())return;
+            const n=notes.find(x=>x.id===id);if(!n)return;
+            stopDictation();currentNoteId=n.id;el('note-title').value=n.title;el('note-content').value=n.content;
+            currentImages=[...n.images];currentColor=n.color;el('note-category').value=n.category;el('note-site').value=n.site;el('template-select').value='';
+            dirty=false;renderImages();renderNotesList();if(window.innerWidth<768)toggleSidebar(false);showStatus('Note enregistrée');
+        }
+        function deleteNote(e,id){
+            e.stopPropagation();if(!confirm('Supprimer définitivement cette note ?'))return;
+            if(!flush())return;
+            if(!persist(notes.filter(n=>n.id!==id)))return;
+            if(currentNoteId===id){if(notes.length)loadNote(notes[0].id);else createNewNote();}else renderNotesList();
+            showToast('Note supprimée');
         }
 
         // --- 4. UI ---
-        function renderNotesList() {
-            const lst = document.getElementById('notes-list'); lst.innerHTML = "";
-            let dNotes = notes;
-            if(searchTerm) { const s = normalizeText(searchTerm); dNotes = notes.filter(n=>normalizeText(n.title||"").includes(s)||normalizeText(n.content||"").includes(s)); }
-            if(!dNotes.length) { lst.innerHTML=`<div class="text-center py-10 text-slate-400 text-sm italic">Aucune note</div>`; return; }
-            dNotes.sort((a,b)=>b.updatedAt-a.updatedAt).forEach(n => {
-                const act = n.id===currentNoteId; const tit = searchTerm ? highlightTitle(n.title, searchTerm) : (n.title||"Sans titre");
-                const colorClass = getColorClass(n.color || 'transparent');
-                const div = document.createElement('div');
-                div.className = `p-3 rounded-lg cursor-pointer border mb-2 group transition-all duration-200 ${colorClass} ${act ? 'ring-2 ring-indigo-500 shadow-md' : 'border-transparent hover:shadow-sm'}`;
-                div.onclick=()=>loadNote(n.id);
-                const auth = (n.author && n.author !== username) ? `<span class="ml-auto text-[9px] bg-slate-200 dark:bg-slate-600 px-1 rounded text-slate-500 dark:text-slate-300">par ${n.author}</span>` : '';
-                div.innerHTML=`<div class="flex justify-between mb-1 items-center"><h3 class="font-semibold text-sm truncate text-slate-800 dark:text-slate-200 flex-1 flex items-center gap-1">${tit}</h3>${auth}<button onclick="deleteNote(event,'${n.id}')" class="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 px-1 ml-1">✕</button></div><p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">${n.content?n.content.substring(0,50)+"...":(n.images.length?"[Photos]":"Vide")}</p>`;
-                lst.appendChild(div);
-            });
+        function renderNotesList(){
+            const lst=el('notes-list');lst.replaceChildren();
+            const q=normalizeText(searchTerm),cat=el('filter-category').value;
+            const filtered=notes.filter(n=>(!cat||n.category===cat)&&(!q||normalizeText([n.title,n.content,n.site,n.category].join(' ')).includes(q))).sort((a,b)=>b.updatedAt-a.updatedAt);
+            if(!filtered.length){const p=document.createElement('p');p.className='text-center py-10 text-slate-400 text-sm';p.textContent='Aucune note';lst.append(p);return;}
+            for(const n of filtered){
+                const div=document.createElement('div');div.className='p-3 rounded-lg border mb-2 '+getColorClass(n.color)+(n.id===currentNoteId?' ring-2 ring-indigo-500':'');
+                const open=document.createElement('button');open.type='button';open.className='block w-full text-left break-words';open.onclick=()=>loadNote(n.id);
+                const title=document.createElement('strong');title.className='block text-sm';title.textContent=n.title;
+                const meta=document.createElement('span');meta.className='block text-xs text-slate-500 dark:text-slate-400';meta.textContent=n.category+(n.site?' · '+n.site:'')+' · '+new Date(n.updatedAt).toLocaleString('fr-FR');
+                const preview=document.createElement('span');preview.className='block text-xs line-clamp-2';preview.textContent=n.content.slice(0,100)||(n.images.length?'[Photos]':'');
+                open.append(title,meta,preview);
+                const del=document.createElement('button');del.type='button';del.className='text-xs text-red-600 dark:text-red-300 mt-2';del.textContent='Supprimer';del.onclick=e=>deleteNote(e,n.id);
+                div.append(open,del);lst.append(div);
+            }
         }
-        function renderImages() {
-            const g = document.getElementById('image-grid'); const c = document.getElementById('image-grid-container');
-            if(!currentImages.length) { c.classList.add('hidden'); return; }
-            c.classList.remove('hidden'); document.getElementById('img-count').innerText=currentImages.length; g.innerHTML="";
+        function renderImages(){
+            const g=el('image-grid'),c=el('image-grid-container');g.replaceChildren();c.classList.toggle('hidden',!currentImages.length);el('img-count').textContent=currentImages.length;
             currentImages.forEach((src,i)=>{
-                const d=document.createElement('div'); d.className="relative group rounded-xl overflow-hidden shadow-sm aspect-square bg-slate-100 dark:bg-slate-700";
-                d.innerHTML=`<img src="${src}" class="w-full h-full object-cover"><button onclick="currentImages.splice(${i},1);renderImages()" class="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">Supprimer</button>`;
-                g.appendChild(d);
+                const d=document.createElement('div');d.className='rounded-xl overflow-hidden shadow-sm bg-slate-100 dark:bg-slate-700';
+                const img=document.createElement('img');img.src=src;img.alt='Photo jointe '+(i+1);img.className='w-full aspect-square object-cover';
+                const btn=document.createElement('button');btn.type='button';btn.className='w-full p-2 text-red-600 dark:text-red-300 text-sm';btn.textContent='Retirer la photo';btn.onclick=()=>{currentImages.splice(i,1);renderImages();changed();};
+                d.append(img,btn);g.append(d);
             });
         }
 
         // --- 5. EXPORT & BACKUP ---
-        function backupAllNotes() {
-            if (!notes.length) { showToast("Rien à sauvegarder", "error"); return; }
-            downloadJSON({ type: 'calepin_full_backup', user: username, timestamp: Date.now(), count: notes.length, data: notes }, `backup_${username}_${new Date().toISOString().slice(0,10)}.json`);
-            showToast(`Backup créé !`);
+        function backupAllNotes(){
+            if(!flush())return;
+            if(!notes.length){showToast('Rien à sauvegarder','error');return;}
+            downloadJSON({type:'calepin_full_backup',version:9,user:username,timestamp:Date.now(),count:notes.length,data:notes},'calepin-backup-'+new Date().toISOString().slice(0,10)+'.json');showToast('Sauvegarde exportée (non chiffrée)');
         }
-        function shareNoteFile() {
-            const t = document.getElementById('note-title').value.trim();
-            const n = { id: Date.now().toString(), title: t||"Note Partagée", content: document.getElementById('note-content').value, images: currentImages, author: username, updatedAt: Date.now() };
-            downloadJSON(n, `${(t||"note").replace(/[^a-z0-9]/gi,'_')}.json`);
+        function shareNoteFile(){
+            if(!hasContent()){showToast('Note vide','error');return;}
+            downloadJSON(noteSnapshot(),'calepin-note-'+Date.now()+'.json');
         }
-        function downloadJSON(d, f) { const b = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = f; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); }
-        function handleUniversalImport(input) {
-            const f = input.files[0]; if (!f) return;
-            const r = new FileReader();
-            r.onload = (e) => {
-                try {
-                    const j = JSON.parse(e.target.result); let c = 0;
-                    if (j.type === 'calepin_full_backup' && Array.isArray(j.data)) {
-                        if(!confirm(`Restaurer ${j.data.length} notes ?`)) return;
-                        j.data.forEach(n => { if (!notes.some(ex => ex.id === n.id)) { notes.unshift(n); c++; } });
-                    } else if (j.title || j.content) {
-                        j.id = Date.now().toString() + Math.floor(Math.random()*1000);
-                        j.title = "[Import] " + (j.title || "Note"); j.author = j.author || "Inconnu";
-                        notes.unshift(j); c++; loadNote(j.id);
-                    }
-                    if(c > 0) { saveToStorage(); renderNotesList(); showToast(`${c} notes importées`); } else showToast("Aucune nouvelle note", "error");
-                } catch (err) { console.error(err); showToast("Fichier invalide", "error"); }
-                input.value = "";
-            };
-            r.readAsText(f);
+        function downloadJSON(d,f){
+            const u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=f;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+        }
+        async function handleUniversalImport(input){
+            const f=input.files[0];input.value='';if(!f)return;
+            if(f.size>20*1024*1024){showToast('Fichier trop volumineux (20 Mo maximum)','error');return;}
+            try{
+                const j=JSON.parse(await f.text());
+                const backup=j&&j.type==='calepin_full_backup';
+                if(backup&&!Array.isArray(j.data))throw Error('Format');
+                const raw=backup?j.data:[j];const validated=raw.map(normalizeNote);
+                if(validated.some(n=>!n))throw Error('Note invalide');
+                if(!confirm('Importer '+validated.length+' note(s) sans écraser les notes existantes ?'))return;
+                if(!flush())return;
+                const seen=new Set(notes.map(n=>n.id));const incoming=[];
+                for(const n of validated){if(!backup)n.id=makeId();if(!seen.has(n.id)){seen.add(n.id);incoming.push(n);}}
+                if(!incoming.length){showToast('Aucune nouvelle note');return;}
+                if(!persist([...incoming,...notes]))return;
+                loadNote(incoming[0].id);showToast(incoming.length+' note(s) importée(s)');
+            }catch(e){showToast('Fichier JSON invalide','error');}
         }
 
         // --- 6. UTILS ---
-        function handleImageUpload(inp) { if(!inp.files[0]) return; showStatus("Compression..."); const r=new FileReader(); r.readAsDataURL(inp.files[0]); r.onload=e=>{ const i=new Image(); i.src=e.target.result; i.onload=()=>{ const c=document.createElement('canvas'); const s=800/Math.max(i.width,800); c.width=i.width*s; c.height=i.height*s; c.getContext('2d').drawImage(i,0,0,c.width,c.height); currentImages.push(c.toDataURL('image/jpeg',0.7)); renderImages(); showStatus("Image ajoutée"); inp.value=""; }}; }
-        function runLocalAI(t) { if(!t||t.length<10) return null; const w = t.toLowerCase().match(/\b[\wàâçéèêëîïôûùüÿñæœ]+\b/g)||[]; const m = w.filter(x=>!stopWords.has(x)&&x.length>2); const f={}; m.forEach(x=>f[x]=(f[x]||0)+1); const k = Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,5).map(p=>p[0]); const s = (t.match(/[^\.!\?]+[\.!\?]+/g)||[t]).slice(0,2).join(" "); let sc=0; m.forEach(x=>{ if(["bon","bien","super"].includes(x)) sc++; if(["mal","nul","triste"].includes(x)) sc--; }); return { summary: s||t.substring(0,100)+"...", keywords: k, sentiment: sc>0?"Positif 😊":(sc<0?"Négatif 😟":"Neutre 😐"), readTime: Math.ceil(w.length/200)+" min" }; }
-        function analyzeCurrentNote() { const txt = (document.getElementById('note-title').value+". "+document.getElementById('note-content').value).trim(); if(txt.length<20) { showToast("Trop court","error"); return; } const r = runLocalAI(txt); document.getElementById('ai-summary').innerText = r.summary; document.getElementById('ai-keywords').innerHTML = r.keywords.map(k=>`<span class="px-2 py-1 bg-indigo-100 dark:bg-indigo-900 dark:text-indigo-200 text-indigo-700 text-xs rounded-full capitalize">${k}</span>`).join(""); document.getElementById('ai-sentiment').innerText = r.sentiment; document.getElementById('ai-readtime').innerText = r.readTime; document.getElementById('ai-modal').classList.remove('hidden'); document.getElementById('ai-modal').classList.add('flex'); }
+        async function handleImageUpload(inp){
+            const f=inp.files[0],id=currentNoteId;inp.value='';if(!f)return;
+            if(!/^image\/(jpeg|png|webp|gif)$/i.test(f.type)||f.size>15*1024*1024){showToast('Image incompatible ou supérieure à 15 Mo','error');return;}
+            if(currentImages.length>=12){showToast('12 photos maximum par note','error');return;}
+            const url=URL.createObjectURL(f);showStatus('Compression…');
+            try{
+                const img=new Image();img.src=url;await img.decode();
+                if(id!==currentNoteId){showToast('Note changée : photo non ajoutée','error');return;}
+                if(currentImages.length>=12)throw Error('Limite photos');
+                const scale=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+                const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);currentImages.push(c.toDataURL('image/jpeg',0.72));renderImages();changed();
+            }catch(e){showToast('Impossible de lire la photo','error');showStatus('Photo non ajoutée');}finally{URL.revokeObjectURL(url);}
+        }
+
+        function runLocalAI(t) { if(!t||t.length<10) return null; const w = t.toLowerCase().match(/\b[\wàâçéèêëîïôûùüÿñæœ]+\b/g)||[]; const m = w.filter(x=>!stopWords.has(x)&&x.length>2); const f=Object.create(null); m.forEach(x=>f[x]=(f[x]||0)+1); const k = Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,5).map(p=>p[0]); const s = (t.match(/[^\.!\?]+[\.!\?]+/g)||[t]).slice(0,2).join(" "); let sc=0; m.forEach(x=>{ if(["bon","bien","super"].includes(x)) sc++; if(["mal","nul","triste"].includes(x)) sc--; }); return { summary: s||t.substring(0,100)+"...", keywords: k, sentiment: sc>0?"Positif 😊":(sc<0?"Négatif 😟":"Neutre 😐"), readTime: Math.ceil(w.length/200)+" min" }; }
+        function analyzeCurrentNote() { const txt = (document.getElementById('note-title').value+". "+document.getElementById('note-content').value).trim(); if(txt.length<20) { showToast("Trop court","error"); return; } const r = runLocalAI(txt); document.getElementById('ai-summary').innerText = r.summary; el('ai-keywords').replaceChildren(...r.keywords.map(k=>{const span=document.createElement('span');span.className='px-2 py-1 rounded bg-indigo-100 dark:bg-indigo-900 text-xs';span.textContent=k;return span;})); document.getElementById('ai-sentiment').innerText = r.sentiment; document.getElementById('ai-readtime').innerText = r.readTime; document.getElementById('ai-modal').classList.remove('hidden'); document.getElementById('ai-modal').classList.add('flex'); }
         function closeAiModal() { document.getElementById('ai-modal').classList.add('hidden'); document.getElementById('ai-modal').classList.remove('flex'); }
-        function toggleDarkMode() { document.documentElement.classList.toggle('dark'); localStorage.setItem('calepin-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light'); }
-        if (localStorage.getItem('calepin-theme') === 'dark') document.documentElement.classList.add('dark');
+        function toggleDarkMode() { document.documentElement.classList.toggle('dark'); try{localStorage.setItem('calepin-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');}catch(e){} }
+        try{if(localStorage.getItem('calepin-theme')==='dark')document.documentElement.classList.add('dark');}catch(e){}
         function handleSearch(v) { searchTerm = v.trim(); renderNotesList(); }
-        function setNoteColor(c) { currentColor = c; saveCurrentNote(); }
+        function setNoteColor(c) { currentColor=c; changed(); }
         function getColorClass(c) { switch(c) { case 'red': return 'border-l-4 border-l-red-400 bg-red-50 dark:bg-red-900/20'; case 'green': return 'border-l-4 border-l-emerald-400 bg-emerald-50 dark:bg-emerald-900/20'; case 'blue': return 'border-l-4 border-l-sky-400 bg-sky-50 dark:bg-sky-900/20'; case 'yellow': return 'border-l-4 border-l-amber-400 bg-amber-50 dark:bg-amber-900/20'; default: return 'border-l-4 border-l-transparent bg-white dark:bg-slate-800'; } }
         document.addEventListener('keydown', (e) => { if ((e.ctrlKey||e.metaKey)) { if (e.key === 's') { e.preventDefault(); saveCurrentNote(); } if (e.key === 'n') { e.preventDefault(); createNewNote(); } } });
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; let recognition = null; let isRecording = false; if (SpeechRecognition) { recognition = new SpeechRecognition(); recognition.continuous = true; recognition.lang = 'fr-FR'; recognition.onresult = (e) => { const tr = Array.from(e.results).map(r=>r[0].transcript).join(''); const ta = document.getElementById('note-content'); ta.value += (ta.value.length?" ":"")+tr; ta.scrollTop = ta.scrollHeight; }; recognition.onerror = () => { stopDictation(); showToast("Erreur micro", "error"); }; }
-        function toggleDictation() { if (!recognition) { alert("Incompatible"); return; } isRecording ? stopDictation() : startDictation(); }
-        function startDictation() { isRecording = true; recognition.start(); document.getElementById('mic-btn').classList.add('recording'); showStatus("Micro actif..."); }
-        function stopDictation() { isRecording = false; recognition.stop(); document.getElementById('mic-btn').classList.remove('recording'); showStatus("Prêt"); }
+        const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+        let recognition=null,isRecording=false,recordingNote=null;
+        if(!SpeechRecognition){el('mic-btn').disabled=true;el('mic-btn').title='Dictée indisponible sur ce navigateur';}
+        function resetMic(){isRecording=false;recordingNote=null;el('mic-btn').classList.remove('recording');}
+        function toggleDictation(){isRecording?stopDictation():startDictation();}
+        function startDictation(){
+            if(!SpeechRecognition)return;
+            if(!confirm('La dictée dépend du navigateur et peut envoyer l’audio à son fournisseur. Ne dictez aucune donnée confidentielle. Continuer ?'))return;
+            const rec=new SpeechRecognition();recognition=rec;recordingNote=currentNoteId;
+            rec.continuous=true;rec.interimResults=false;rec.lang='fr-FR';
+            rec.onresult=e=>{
+                if(recognition!==rec||recordingNote!==currentNoteId)return;
+                const parts=[];for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)parts.push(e.results[i][0].transcript.trim());
+                if(parts.length){const ta=el('note-content');ta.value+=(ta.value?' ':'')+parts.join(' ');changed();}
+            };
+            rec.onerror=()=>{if(recognition===rec){resetMic();showToast('Erreur de dictée','error');}};
+            rec.onend=()=>{if(recognition===rec){resetMic();showStatus(dirty?'Brouillon modifié':'Micro arrêté');}};
+            try{rec.start();isRecording=true;el('mic-btn').classList.add('recording');showStatus('Micro actif…');}catch(e){resetMic();showToast('Micro indisponible','error');}
+        }
+        function stopDictation(){const rec=recognition;recognition=null;resetMic();if(rec)try{rec.abort();}catch(e){}}
+
         function normalizeText(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
-        function highlightTitle(t, term) { return (!term || !t) ? (t||"Sans titre") : t.replace(new RegExp(`(${term})`,'gi'), '<mark>$1</mark>'); }
+
         function toggleSidebar(f) { const s=document.getElementById('sidebar'); const o=document.getElementById('overlay'); if(f!==undefined?f:s.classList.contains('-translate-x-full')) { s.classList.remove('-translate-x-full'); o.classList.remove('hidden'); } else { s.classList.add('-translate-x-full'); o.classList.add('hidden'); } }
         function showToast(m,t='s') { const el=document.getElementById('toast'); el.innerText=m; el.className=`fixed top-4 right-4 z-50 px-4 py-2 rounded shadow text-white text-sm transition ${t==='error'?'bg-red-500':'bg-emerald-600'}`; setTimeout(()=>el.classList.add('opacity-0','-translate-y-2'),3000); el.classList.remove('opacity-0','-translate-y-2'); }
         function showStatus(m) { document.getElementById('status-msg').innerText=m; }
-        function exportHTML() { const t=document.getElementById('note-title').value||"Note"; const c=document.getElementById('note-content').value; let h=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${t}</title><style>body{font-family:sans-serif;max-width:800px;margin:20px auto;padding:20px}img{max-width:100%;border-radius:8px;margin-top:10px}</style></head><body><h1>${t}</h1><div>${c}</div>`; if(currentImages.length) h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:20px">`+currentImages.map(i=>`<img src="${i}">`).join('')+`</div>`; h+=`</body></html>`; document.getElementById('export-area').value=h; document.getElementById('export-modal').classList.remove('hidden'); document.getElementById('export-modal').classList.add('flex'); }
+        function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+        function reportHTML(){
+            const n=noteSnapshot(),e=escapeHTML;
+            return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+e(n.title)+'</title><style>body{font:15px system-ui;max-width:800px;margin:2rem auto;padding:1rem;color:#111}p{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%;max-height:450px;display:block;margin:1rem 0;break-inside:avoid}small{color:#555}</style></head><body><h1>'+e(n.title)+'</h1><p>'+e(n.category+' · '+(n.site||'Site non précisé')+'\nAuteur : '+n.author+'\nCréation : '+new Date(n.createdAt).toLocaleString('fr-FR')+'\nExport : '+new Date().toLocaleString('fr-FR'))+'</p><hr><p>'+e(n.content)+'</p>'+n.images.filter(safeImage).map(src=>'<img alt="Photo jointe" src="'+e(src)+'">').join('')+'<hr><small>Calepin SSIAP – note personnelle, non assimilable à une main courante officielle.</small></body></html>';
+        }
+        function exportHTML(){el('export-area').value=reportHTML();el('export-modal').classList.remove('hidden');el('export-modal').classList.add('flex');}
+        function printCurrentNote(){
+            if(!hasContent()){showToast('Note vide','error');return;}
+            const w=window.open('','_blank');if(!w){showToast('Autorisez les fenêtres pour imprimer','error');return;}
+            w.opener=null;w.document.open();w.document.write(reportHTML());w.document.close();
+            const imgs=Array.from(w.document.images);Promise.allSettled(imgs.map(img=>img.decode())).then(()=>{w.focus();w.print();});
+        }
+
         function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); document.getElementById('export-modal').classList.remove('flex'); }
         function copyToClipboard() { document.getElementById('export-area').select(); document.execCommand('copy'); showToast("Copié!"); }
 
         init();
+        el('status-msg').setAttribute('role','status');
     </script>
 </body>
 </html>
