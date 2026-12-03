@@ -1,0 +1,20 @@
+# Calepin SSIAP Android v0.2.2
+
+## Correctif : carnet Android natif
+L’écran principal n’utilise plus WebView. Il conserve le même identifiant d’application et propose notes, catégories, site, mots-clés, suivi, favoris, archives, tâches, horodatage, photos importées et exports JSON/PDF. L'ancien écran web est conservé dans le menu pour récupération éventuelle, mais son démarrage n'est pas garanti.
+
+**Important :** les données WebView et natives sont séparées. Importer une sauvegarde JSON v8/v9/v0.2 dans le carnet natif. L'ancien stockage WebView n'est pas effacé automatiquement. Les APK debug peuvent avoir des signatures différentes : ne désinstaller aucune version contenant des notes non sauvegardées. Les notes natives sont stockées en privé via AtomicFile, sans chiffrement applicatif. Les exports sont non chiffrés.
+
+Le test sur Android 35 crée une note, arrête l'application et vérifie sa présence après redémarrage, Wi-Fi et données mobiles désactivés. Ce n'est pas une validation de toutes les fonctions sur téléphone.
+
+## Installation
+Télécharger l'APK de test dans les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Android 8 ou ultérieur. La dictée Android dépend du service installé et peut utiliser Internet ; ne pas dicter d'informations sensibles. La caméra directe, les notes audio et la signature permanente restent à développer.
+
+## Compilation
+JDK 17, Gradle 8.9, Node 22, SDK Android 35 :
+```sh
+node android/prepare-assets.cjs
+npx --yes tailwindcss@3.4.17 -c android/tailwind.config.cjs -i android/tailwind.css -o android/app/src/main/assets/calepin.css --minify
+gradle -p android :app:assembleDebug
+```
+Le carnet est une aide personnelle et ne remplace pas la main courante officielle.
