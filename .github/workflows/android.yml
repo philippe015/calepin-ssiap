@@ -74,10 +74,13 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             python3 android/tests/smoke_native.py
-      - name: Diagnostics Android
-        if: failure()
-        run: |
-          if adb get-state >/dev/null 2>&1; then adb logcat -d -s AndroidRuntime:E CalepinNative:V; fi
+      - name: Enregistrer les diagnostics du test Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagnostics-Android-${{ github.run_id }}
+          path: android-test-diagnostics/
+          if-no-files-found: warn
 
   release:
     needs: [build, android-smoke]

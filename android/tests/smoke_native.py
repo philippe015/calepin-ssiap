@@ -1,20 +1,37 @@
-import re, subprocess, time, json, base64, zlib, struct, xml.etree.ElementTree as ET
+import re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
     return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT)
+DIAG=pathlib.Path("android-test-diagnostics")
+DIAG.mkdir(exist_ok=True)
+def norm(s):
+    return " ".join(unicodedata.normalize("NFKC",s or "").casefold().split())
 def nodes():
     adb("shell","rm","-f","/sdcard/calepin-window.xml")
-    adb("shell","uiautomator","dump","/sdcard/calepin-window.xml")
-    return ET.fromstring(adb("exec-out","cat","/sdcard/calepin-window.xml")).iter("node")
-def find(value,timeout=45,scroll=False):
+    result=adb("shell","uiautomator","dump","/sdcard/calepin-window.xml")
+    xml=adb("exec-out","cat","/sdcard/calepin-window.xml")
+    (DIAG/"last-window.xml").write_text(xml,encoding="utf-8")
+    return ET.fromstring(xml).iter("node")
+def find(value,timeout=60,scroll=False):
     end=time.monotonic()+timeout
+    wanted=norm(value)
+    seen=[]
     while time.monotonic()<end:
         try:
+            seen=[]
             for n in nodes():
-                if value in (n.get("text"),n.get("content-desc")) or (n.get("text") or "").startswith(value+"\n"):
-                    return n
-        except (subprocess.CalledProcessError,ET.ParseError):
-            pass
+                if n.get("package")!=PKG:
+                    continue
+                text=n.get("text") or ""
+                desc=n.get("content-desc") or ""
+                if text or desc:
+                    seen.append((text,desc))
+                if wanted in (norm(text),norm(desc),norm(text.split("\n")[0])):
+                    bounds=list(map(int,re.findall(r"\d+",n.get("bounds") or "")))
+                    if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:
+                        return n
+        except (subprocess.CalledProcessError,ET.ParseError) as e:
+            print("Lecture interface : ",str(e)[:240],flush=True)
         crash=adb("logcat","-d","-s","AndroidRuntime:E")
         if "FATAL EXCEPTION" in crash and "Process: "+PKG in crash:
             raise RuntimeError("Crash Android détecté : "+crash)
@@ -23,15 +40,42 @@ def find(value,timeout=45,scroll=False):
             width,height=map(int,re.findall(r"\d+",size)[-2:])
             adb("shell","input","swipe",str(width//2),str(height*3//4),str(width//2),str(height//3),"350")
         time.sleep(1)
-    raise RuntimeError("Interface absente : "+value)
+    raise RuntimeError("Interface absente : "+value+" ; éléments visibles : "+repr(seen))
 def tap(value,scroll=False):
     n=find(value,scroll=scroll)
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+    print("Action : "+value,flush=True)
 def launch():
+    adb("shell","input","keyevent","224")
+    adb("shell","wm","dismiss-keyguard")
     adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+def hide_keyboard():
+    state=adb("shell","dumpsys","input_method")
+    if re.search(r"\b(?:mInputShown|isInputViewShown|mIsInputViewShown)=true\b",state):
+        adb("shell","input","keyevent","4")
+def diagnostics():
+    for name,args in [
+        ("logcat.txt",("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V")),
+        ("windows.txt",("shell","dumpsys","window")),
+        ("activities.txt",("shell","dumpsys","activity","activities"))]:
+        try:
+            (DIAG/name).write_text(adb(*args),encoding="utf-8")
+        except Exception as exc:
+            print("Diagnostic indisponible :",name,exc)
+    try:
+        (DIAG/"screen.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"]))
+    except Exception as exc:
+        print("Capture indisponible :",exc)
+    try:
+        list(nodes())
+    except Exception:
+        pass
 try:
     adb("logcat","-c")
+    adb("shell","wm","size","720x1280")
+    adb("shell","wm","density","240")
+    adb("shell","settings","put","system","screen_off_timeout","2147483647")
     launch()
     find("Calepin SSIAP")
     find("by Philou Cyberpunk")
@@ -41,12 +85,14 @@ try:
     tap("+ Nouvelle note")
     tap("Titre de la note")
     adb("shell","input","text","TestCalepin")
-    adb("shell","input","keyevent","4")
+    hide_keyboard()
     find("Appareil photo")
     find("Importer photo")
     tap("Photos du cours · 0")
     find("Photos du cours")
+    find("Aucune photo pour cette note. Utilisez Appareil photo ou Importer photo.")
     tap("Fermer")
+    find("Note personnelle")
     tap("Manuscrit · 0 trait(s)")
     n=find("Surface manuscrite")
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
@@ -98,11 +144,12 @@ try:
     tap("+ Zoom")
     tap("Légende de la photo")
     adb("shell","input","text","SupportSSI")
-    adb("shell","input","keyevent","4")
+    hide_keyboard()
     tap("Enregistrer légende")
     saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
     assert next(n for n in saved if n["title"]=="TestCalepin")["photoMeta"][0]["caption"]=="SupportSSI"
     print("PASS : thèmes, manuscrit, persistance, galerie et légende de photo.")
 except Exception:
+    diagnostics()
     print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
     raise

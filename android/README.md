@@ -34,3 +34,7 @@ Dans une note, ouvrir Manuscrit. Écrire au doigt ou au stylet ; le mode Stylet 
 ## Photos de formation
 
 Depuis une note : Appareil photo (ouvre l'application caméra Android et récupère le fichier, pas une vignette), Importer photo, Photos du cours. Zoom par pincement ou boutons jusqu'à 6×, déplacement dans l'image, légendes recherchables (300 caractères), suppression confirmée. Rotation EXIF corrigée à l'ajout, JPEG jusqu'à 3200 px sur le grand côté, compressé à 1,5 Mo maximum ; 12 photos par note, quota global existant de 24 Mio pour le carnet. Le JPEG n'est pas l'original 4K ; les images peuvent être redimensionnées davantage. Les légendes figurent dans les PDF et JSON. Les anciennes notes restent lisibles. Demandez l'autorisation avant de photographier les supports. Le test automatisé vérifie l'accès à la galerie vide, la consultation et la légende d'une image de test, ainsi que les fonctions historiques ; la capture caméra, le zoom et la qualité sur téléphone doivent être testés physiquement. OCR, scanner et annotations photo non intégrés.
+
+## Correctif du test Android
+
+Les anciens tests cherchaient les libellés exacts, alors que les boutons des dialogues Android peuvent apparaître en majuscules. Le test normalise les libellés, vérifie le contenu de la galerie vide, déverrouille l’émulateur et conserve les diagnostics (capture, hiérarchie des vues et activité Android) si une étape échoue. L’accueil et le lecteur photo évitent aussi l’ouverture automatique du clavier. Tous les contrôles précédents restent obligatoires.

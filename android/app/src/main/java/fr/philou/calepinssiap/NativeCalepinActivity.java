@@ -225,6 +225,8 @@ public class NativeCalepinActivity extends Activity {
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();renderList();}public void afterTextChanged(Editable e){}});
         selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
         selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
+        body.setFocusableInTouchMode(true);body.requestFocus();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
     private String norm(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
     private void renderList(){
@@ -449,8 +451,9 @@ public class NativeCalepinActivity extends Activity {
                 JSONObject before=copy(current);current.optJSONArray("images").remove(i);meta.remove(i);put(current,"photoMeta",meta);dirty=true;
                 if(saveCurrent(false)){updatePhotos();dialog.dismiss();}else{current=before;dirty=true;}
             }).show()));
+            layout.setFocusableInTouchMode(true);layout.requestFocus();
             dialog.setContentView(layout);dialog.setOnDismissListener(d->{zoom.release();b.recycle();});dialog.show();
-            if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+            if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
         }catch(Exception e){if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();toast("Photo illisible");}
     }
     private void dictate(){new AlertDialog.Builder(this).setMessage("Le service vocal Android peut utiliser Internet. Ne dictez pas de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Continuer",(d,w)->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,DICTATE);}catch(Exception e){toast("Dictée indisponible");}}).show();}
