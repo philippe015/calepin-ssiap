@@ -1,0 +1,32 @@
+# Calepin SSIAP Android v0.2.4 – Cyberpunk Ink Edition
+
+**by Philou Cyberpunk**
+
+Correctif de démarrage : initialisation des barres système uniquement après installation et attachement de la vue Android, afin d’éviter le NullPointerException de PhoneWindow.getInsetsController sur Android 35.
+
+Choisir le bouton Thème sur l’accueil : Automatique (suit le système), Clair ou Sombre. La préférence est conservée. Nouveau fond bleu nuit, accents cyan/violet, champs, menus natifs et icône harmonisés. Menu > À propos pour afficher la signature. Le format et l’emplacement des notes natives sont inchangés.
+
+Le test Android vérifie aussi la sélection des thèmes et sa persistance après redémarrage. La signature visuelle n'est pas une clé de signature APK.
+
+## Correctif : carnet Android natif
+L’écran principal n’utilise plus WebView. Il conserve le même identifiant d’application et propose notes, catégories, site, mots-clés, suivi, favoris, archives, tâches, horodatage, photos importées et exports JSON/PDF. L'ancien écran web est conservé dans le menu pour récupération éventuelle, mais son démarrage n'est pas garanti.
+
+**Important :** les données WebView et natives sont séparées. Importer une sauvegarde JSON v8/v9/v0.2 dans le carnet natif. L'ancien stockage WebView n'est pas effacé automatiquement. Les APK debug peuvent avoir des signatures différentes : ne désinstaller aucune version contenant des notes non sauvegardées. Les notes natives sont stockées en privé via AtomicFile, sans chiffrement applicatif. Les exports sont non chiffrés.
+
+Le test sur Android 35 crée une note, arrête l'application et vérifie sa présence après redémarrage, Wi-Fi et données mobiles désactivés. Ce n'est pas une validation de toutes les fonctions sur téléphone.
+
+## Installation
+Télécharger l'APK de test dans les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Android 8 ou ultérieur. La dictée Android dépend du service installé et peut utiliser Internet ; ne pas dicter d'informations sensibles. La caméra directe, les notes audio et la signature permanente restent à développer.
+
+## Compilation
+JDK 17, Gradle 8.9, Node 22, SDK Android 35 :
+```sh
+node android/prepare-assets.cjs
+npx --yes tailwindcss@3.4.17 -c android/tailwind.config.cjs -i android/tailwind.css -o android/app/src/main/assets/calepin.css --minify
+gradle -p android :app:assembleDebug
+```
+Le carnet est une aide personnelle et ne remplace pas la main courante officielle.
+
+## Manuscrit v0.2.4
+
+Dans une note, ouvrir Manuscrit. Écrire au doigt ou au stylet ; le mode Stylet uniquement ignore le doigt. Les traits sont enregistrés dans la note après chaque geste terminé (sauvegarde différée 700 ms), avec annulation du dernier trait et effacement confirmé. Une page portrait par note, 300 traits et 60 000 points maximum ; le PDF inclut une page manuscrite et les sauvegardes JSON incluent les coordonnées vectorielles. Les sauvegardes précédentes restent compatibles ; réimporter un JSON récent dans une ancienne version peut perdre le manuscrit. Le test automatisé simule le doigt, pas le matériel S Pen. Pas encore de pression variable, reconnaissance d’écriture ni surligneur. Les données restent non chiffrées.
