@@ -1,0 +1,175 @@
+package fr.philou.calepinssiap;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.print.PrintManager;
+import android.speech.RecognizerIntent;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import android.view.WindowInsets;
+import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+
+public class MainActivity extends Activity {
+    private static final String ORIGIN = "https://calepin.local/";
+    private static final int PICK = 10, EXPORT = 11, SPEECH = 12;
+    private static final int MAX_EXPORT = 24 * 1024 * 1024;
+    private WebView web, printWeb;
+    private ValueCallback<Uri[]> picker;
+    private String pendingExport;
+    private String speechNote;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.WHITE);
+        if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (android.os.Build.VERSION.SDK_INT >= 30) web.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        setContentView(web);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        web.addJavascriptInterface(new Bridge(), "CalepinAndroid");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                String url = req.getUrl().toString();
+                if(url.startsWith("data:image/"))return null;
+                String file, mime;
+                if ((ORIGIN+"index.html").equals(url)) {file="index.html";mime="text/html";}
+                else if ((ORIGIN+"calepin.css").equals(url)) {file="calepin.css";mime="text/css";}
+                else if ((ORIGIN+"native.js").equals(url)) {file="native.js";mime="application/javascript";}
+                else return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",null,new ByteArrayInputStream(new byte[0]));
+                try {return new WebResourceResponse(mime,"UTF-8",getAssets().open(file));}
+                catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not found",null,new ByteArrayInputStream(new byte[0]));}
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if(picker!=null)picker.onReceiveValue(null);
+                picker=callback;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                String[] types=params.getAcceptTypes();
+                String type=types.length>0&&types[0]!=null?types[0]:"";
+                i.setType(type.startsWith("image/")?"image/*":"*/*");
+                try {startActivityForResult(i,PICK);} catch(Exception e){picker.onReceiveValue(null);picker=null;toast("Sélecteur de fichiers indisponible");}
+                return true;
+            }
+        });
+        web.loadUrl(ORIGIN+"index.html");
+    }
+    private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+    private class Bridge {
+        @JavascriptInterface public void exportJson(String name,String data){
+            runOnUiThread(()->{
+                if(pendingExport!=null){toast("Un export est déjà ouvert");return;}
+                if(data==null||data.length()>MAX_EXPORT){toast("Export trop volumineux");return;}
+                pendingExport=data;
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE,name!=null&&name.matches("[A-Za-z0-9._-]{1,120}")?name:"calepin.json");
+                try {startActivityForResult(i,EXPORT);}catch(Exception e){pendingExport=null;toast("Export indisponible");}
+            });
+        }
+        @JavascriptInterface public void printNote(String html){
+            runOnUiThread(()->{
+                if(html==null||html.length()>MAX_EXPORT){toast("Rapport trop volumineux");return;}
+                if(printWeb!=null){toast("Une impression est déjà ouverte");return;}
+                WebView report=new WebView(MainActivity.this);
+                printWeb=report;
+                report.getSettings().setJavaScriptEnabled(false);
+                report.getSettings().setAllowFileAccess(false);
+                report.getSettings().setAllowContentAccess(false);
+                report.setWebViewClient(new WebViewClient(){
+                    private boolean started=false;
+                    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+                    @Override public void onPageFinished(WebView v,String url){
+                        if(started)return;started=true;
+                        try{
+                            PrintManager manager=(PrintManager)getSystemService(PRINT_SERVICE);
+                            android.print.PrintDocumentAdapter delegate=v.createPrintDocumentAdapter("Calepin SSIAP");
+                            android.print.PrintDocumentAdapter adapter=new android.print.PrintDocumentAdapter(){
+                                @Override public void onStart(){delegate.onStart();}
+                                @Override public void onLayout(android.print.PrintAttributes oldA,android.print.PrintAttributes newA,android.os.CancellationSignal c,LayoutResultCallback cb,Bundle extras){delegate.onLayout(oldA,newA,c,cb,extras);}
+                                @Override public void onWrite(android.print.PageRange[] p,android.os.ParcelFileDescriptor fd,android.os.CancellationSignal c,WriteResultCallback cb){delegate.onWrite(p,fd,c,cb);}
+                                @Override public void onFinish(){delegate.onFinish();if(printWeb==report){printWeb=null;report.destroy();}}
+                            };
+                            manager.print("Calepin SSIAP",adapter,null);
+                        }catch(Exception e){printWeb=null;report.destroy();toast("Impression indisponible");}
+                    }
+                });
+                report.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+            });
+        }
+        @JavascriptInterface public void dictate(String noteId){
+            runOnUiThread(()->{
+                if(speechNote!=null)return;
+                Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");
+                i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                speechNote=noteId;
+                try{startActivityForResult(i,SPEECH);}catch(Exception e){speechNote=null;toast("Reconnaissance vocale indisponible");}
+            });
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==PICK){
+            if(picker!=null){picker.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);picker=null;}
+        }else if(request==EXPORT){
+            String payload=pendingExport;pendingExport=null;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&payload!=null){
+                Uri uri=data.getData();
+                io.execute(()->{
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new IllegalStateException();
+                        out.write(payload.getBytes(StandardCharsets.UTF_8));out.flush();
+                        runOnUiThread(()->toast("Fichier JSON enregistré"));
+                    }catch(Exception e){runOnUiThread(()->toast("Échec de l’enregistrement"));}
+                });
+            } else if(result==RESULT_OK)toast("Export interrompu : recommencez");
+        }else if(request==SPEECH){
+            String note=speechNote;speechNote=null;
+            if(result==RESULT_OK&&data!=null&&note!=null){
+                ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if(words!=null&&!words.isEmpty())web.evaluateJavascript("window.receiveNativeSpeech("+JSONObject.quote(note)+","+JSONObject.quote(words.get(0))+")",null);
+            }
+        }
+    }
+    @Override protected void onPause(){if(web!=null)web.evaluateJavascript("flush()",null);super.onPause();}
+    @Override protected void onDestroy(){
+        if(picker!=null){picker.onReceiveValue(null);picker=null;}
+        if(web!=null){web.removeJavascriptInterface("CalepinAndroid");web.destroy();}
+        io.shutdown();
+        super.onDestroy();
+    }
+}

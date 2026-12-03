@@ -1,0 +1,13 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const dest=path.join(__dirname,'app/src/main/assets');
+fs.mkdirSync(dest,{recursive:true});
+let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const cdn=/<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>\s*<script>\s*tailwind\.config\s*=\s*\{ darkMode: 'class' \}\s*<\/script>/;
+if(!cdn.test(html))throw new Error('Dépendance Tailwind introuvable : vérifier le modèle HTML');
+html=html.replace(cdn,'<link rel="stylesheet" href="calepin.css">');
+html=html.replace('</body>','<script src="native.js"></script></body>');
+html=html.replace('v9.0 SSIAP · Préversion','Android v0.1.0 · Préversion');
+fs.writeFileSync(path.join(dest,'index.html'),html);
+fs.copyFileSync(path.join(__dirname,'native.js'),path.join(dest,'native.js'));
