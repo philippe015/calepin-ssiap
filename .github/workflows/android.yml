@@ -71,10 +71,12 @@ jobs:
           script: |
             adb install dist/Calepin-SSIAP-0.2.1-debug.apk
             adb logcat -c
+            adb shell svc wifi disable
+            adb shell svc data disable
             adb shell am start -W -n fr.philou.calepinssiap/.MainActivity
-            for i in $(seq 1 30); do if adb logcat -d -s CalepinStartup:I | grep -q CALEPIN_READY; then break; fi; sleep 2; done
+            for i in $(seq 1 40); do if adb logcat -d -s CalepinStartup:I | grep -q CALEPIN_READY; then break; fi; sleep 2; done
             adb logcat -d -s CalepinStartup:I
-            adb logcat -d -s CalepinStartup:I | grep -q CALEPIN_READY
+            if ! adb logcat -d -s CalepinStartup:I | grep -q CALEPIN_READY; then adb logcat -d -s CalepinStartup:V chromium:W AndroidRuntime:E; adb shell dumpsys webviewupdate; exit 1; fi
   release:
     needs: [build, android-smoke]
     if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.2.1') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'android-v0.2.1')

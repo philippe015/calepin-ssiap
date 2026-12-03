@@ -24,8 +24,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.app.AlertDialog;
 import android.util.Log;
-import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
+import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
@@ -67,6 +66,14 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setBlockNetworkLoads(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .setDomain("calepin.local")
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -74,6 +81,16 @@ public class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         web.addJavascriptInterface(new Bridge(), "CalepinAndroid");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon) {
+                Log.i(TAG,"CALEPIN_PAGE_STARTED "+url);
+            }
+            @Override public void onPageFinished(WebView v,String url) {
+                Log.i(TAG,"CALEPIN_PAGE_FINISHED "+url);
+                probeStartup();
+            }
+            @Override public void onReceivedHttpError(WebView v,WebResourceRequest req,WebResourceResponse error) {
+                if(req.isForMainFrame())showStartupError("HTTP local : "+error.getStatusCode());
+            }
             @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError error) {
                 if(req.isForMainFrame()) showStartupError("Chargement local impossible ("+error.getErrorCode()+").");
             }
@@ -84,18 +101,17 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
                 if(url.startsWith("data:image/"))return null;
-                String file, mime;
-                if ((ORIGIN+"index.html").equals(url)) {file="index.html";mime="text/html";}
-                else if ((ORIGIN+"calepin.css").equals(url)) {file="calepin.css";mime="text/css";}
-                else if ((ORIGIN+"native.js").equals(url)) {file="native.js";mime="application/javascript";}
-                else return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",null,new ByteArrayInputStream(new byte[0]));
-                try {return new WebResourceResponse(mime,"UTF-8",getAssets().open(file));}
-                catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not found",null,new ByteArrayInputStream(new byte[0]));}
+                if ("GET".equals(req.getMethod()) && ((ORIGIN+"index.html").equals(url) || (ORIGIN+"calepin.css").equals(url) || (ORIGIN+"native.js").equals(url))) {
+                    WebResourceResponse response=loader.shouldInterceptRequest(req.getUrl());
+                    if(response!=null)return response;
+                }
+                // Never fall back to remote networking, even with INTERNET permission.
+                return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",null,new ByteArrayInputStream(new byte[0]));
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage message){
-                if(!ready && message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) Log.w(TAG,"Erreur JavaScript au démarrage, ligne "+message.lineNumber());
+                if(!ready && message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) Log.w(TAG,"CALEPIN_JS_ERROR ligne "+message.lineNumber()+": "+message.message());
                 return true;
             }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -109,36 +125,32 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        // Load the complete page directly from the APK. No HTTP request, and keep the
-        // existing HTTPS origin so the WebView's localStorage remains accessible.
-        try {
-            String html=readAsset("index.html");
-            String css=readAsset("calepin.css");
-            String js=readAsset("native.js");
-            if(!html.contains("<link rel=\"stylesheet\" href=\"calepin.css\">") || !html.contains("<script src=\"native.js\"></script>"))throw new IllegalStateException("Ressources incomplètes");
-            html=html.replace("<link rel=\"stylesheet\" href=\"calepin.css\">","<style>"+css+"</style>")
-                     .replace("<script src=\"native.js\"></script>","<script>"+js+"</script>");
-            web.loadDataWithBaseURL(ORIGIN+"index.html",html,"text/html","UTF-8",ORIGIN+"index.html");
-            startupHandler.postDelayed(()->{if(!ready&&!isFinishing())showStartupError("L’interface n’a pas confirmé son démarrage. Vérifiez Android System WebView.");},15000);
-        } catch(Exception e){showStartupError("Les fichiers de l’application ne sont pas lisibles.");}
+        web.loadUrl(ORIGIN+"index.html");
+        startupHandler.postDelayed(()->{if(!ready&&!isFinishing())probeStartup();},5000);
+        startupHandler.postDelayed(()->{if(!ready&&!isFinishing())showStartupError("L’interface n’a pas confirmé son démarrage. Vérifiez Android System WebView.");},45000);
     }
-    private String readAsset(String name)throws java.io.IOException{
-        try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
-            return new String(out.toByteArray(),StandardCharsets.UTF_8);
-        }
+    private void probeStartup(){
+        if(ready||web==null||isFinishing())return;
+        web.evaluateJavascript("(function(){return JSON.stringify({state:document.readyState,init:window.calepinInitialized===true,bridge:typeof window.CalepinAndroid,receive:typeof window.receiveNativeSpeech});})()",result->{
+            Log.i(TAG,"CALEPIN_PROBE "+result);
+            if(result!=null&&result.contains("\\\"init\\\":true")&&result.contains("\\\"receive\\\":\\\"function\\\""))markReady();
+        });
+    }
+    private void markReady(){
+        if(ready)return;
+        ready=true;startupHandler.removeCallbacksAndMessages(null);Log.i(TAG,"CALEPIN_READY");
     }
     private void showStartupError(String message){
         if(startupErrorShown||isFinishing()||isDestroyed())return;
         startupErrorShown=true;
-        Log.e(TAG,"CALEPIN_STARTUP_ERROR");
+        Log.e(TAG,"CALEPIN_STARTUP_ERROR: "+message);
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP – diagnostic")
             .setMessage(message+"\n\nVersion 0.2.1. Vos données ne seront pas effacées.")
             .setPositiveButton("Réessayer",(d,w)->recreate()).setNegativeButton("Fermer",(d,w)->finish()).show();
     }
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
     public final class Bridge {
-        @JavascriptInterface public void ready(){runOnUiThread(()->{ready=true;startupHandler.removeCallbacksAndMessages(null);Log.i(TAG,"CALEPIN_READY");});}
+        @JavascriptInterface public void ready(){runOnUiThread(()->markReady());}
         @JavascriptInterface public void exportJson(String name,String data){
             runOnUiThread(()->{
                 if(pendingExport!=null){toast("Un export est déjà ouvert");return;}
