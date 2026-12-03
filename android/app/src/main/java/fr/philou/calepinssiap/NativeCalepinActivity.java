@@ -114,7 +114,7 @@ public class NativeCalepinActivity extends Activity {
     private void load()throws Exception{
         if(!store.getBaseFile().exists()&&!new File(store.getBaseFile().getPath()+".bak").exists())return;
         JSONArray a=new JSONArray(new String(read(store.openRead()),StandardCharsets.UTF_8));
-        for(int i=0;i<a.length();i++){JSONObject n=a.getJSONObject(i);if(!n.has("id"))throw new JSONException("id");notes.add(n);}
+        for(int i=0;i<a.length();i++){JSONObject n=a.getJSONObject(i);if(!n.has("id")||n.optJSONArray("images")==null)throw new JSONException("Note invalide");notes.add(n);}
     }
     private boolean persist(){
         if(blocked){toast("Stockage en lecture seule");return false;}
@@ -255,7 +255,8 @@ public class NativeCalepinActivity extends Activity {
     private void dictate(){new AlertDialog.Builder(this).setMessage("Le service vocal Android peut utiliser Internet. Ne dictez pas de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Continuer",(d,w)->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,DICTATE);}catch(Exception e){toast("Dictée indisponible");}}).show();}
     private void pdf(){if(!saveCurrent(false))return;pendingPdf=copy(current);createFile(SAVE_PDF,"application/pdf","calepin-note.pdf");}
     private void writePdf(Uri uri,JSONObject n)throws Exception{
-        try(PdfDocument doc=new PdfDocument();OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+        PdfDocument doc=new PdfDocument();
+        try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
             if(out==null)throw new IOException("Fichier");
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.BLACK);p.setTextSize(12);
             String all=n.optString("title")+"\n"+n.optString("category")+" · "+n.optString("site")+"\nAuteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
@@ -264,7 +265,7 @@ public class NativeCalepinActivity extends Activity {
             for(int i=0;i<lines.size();){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas c=page.getCanvas();int y=45;while(i<lines.size()&&y<800){c.drawText(lines.get(i++),40,y,p);y+=17;}doc.finishPage(page);}
             JSONArray imgs=n.optJSONArray("images");if(imgs!=null)for(int i=0;i<imgs.length();i++){String s=imgs.optString(i);try{byte[] bytes=Base64.decode(s.substring(s.indexOf(',')+1),Base64.DEFAULT);Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(b==null)continue;PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());float scale=Math.min(515f/b.getWidth(),750f/b.getHeight());page.getCanvas().drawBitmap(b,null,new android.graphics.RectF(40,40,40+b.getWidth()*scale,40+b.getHeight()*scale),null);doc.finishPage(page);b.recycle();}catch(Exception ignored){}}
             doc.writeTo(out);
-        }
+        }finally{doc.close();}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;try{
         if(request==PICK_JSON&&data.getData()!=null)importJson(data.getData());
