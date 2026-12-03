@@ -359,7 +359,7 @@ public class NativeCalepinActivity extends Activity {
             put(n,"pinned",raw.optBoolean("pinned"));put(n,"archived",raw.optBoolean("archived"));
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
-            if(src!=null){JSONArray allMeta=PhotoTools.metadata(raw,src.length());for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);meta.put(allMeta.optJSONObject(j));}}}
+            if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
             put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();

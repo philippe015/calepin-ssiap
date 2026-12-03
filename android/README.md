@@ -4,7 +4,7 @@
 
 Correctif de démarrage : initialisation des barres système uniquement après installation et attachement de la vue Android, afin d’éviter le NullPointerException de PhoneWindow.getInsetsController sur Android 35.
 
-Choisir le bouton Thème sur l’accueil : Automatique (suit le système), Clair ou Sombre. La préférence est conservée. Nouveau fond bleu nuit, accents cyan/violet, champs, menus natifs et icône harmonisés. Menu > À propos pour afficher la signature. Le format et l’emplacement des notes natives sont inchangés.
+Choisir le bouton Thème sur l’accueil : Automatique (suit le système), Clair ou Sombre. La préférence est conservée. Nouveau fond bleu nuit, accents cyan/violet, champs, menus natifs et icône harmonisés. Menu > À propos pour afficher la signature. L’emplacement des notes natives est inchangé ; les nouvelles métadonnées photo sont facultatives et rétrocompatibles.
 
 Le test Android vérifie aussi la sélection des thèmes et sa persistance après redémarrage. La signature visuelle n'est pas une clé de signature APK.
 
@@ -16,7 +16,7 @@ L’écran principal n’utilise plus WebView. Il conserve le même identifiant 
 Le test sur Android 35 crée une note, arrête l'application et vérifie sa présence après redémarrage, Wi-Fi et données mobiles désactivés. Ce n'est pas une validation de toutes les fonctions sur téléphone.
 
 ## Installation
-Télécharger l'APK de test dans les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Android 8 ou ultérieur. La dictée Android dépend du service installé et peut utiliser Internet ; ne pas dicter d'informations sensibles. La caméra directe, les notes audio et la signature permanente restent à développer.
+Télécharger l'APK de test dans les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Android 8 ou ultérieur. La dictée Android dépend du service installé et peut utiliser Internet ; ne pas dicter d'informations sensibles. La capture ouvre la caméra du téléphone ; un viseur intégré dans le carnet, les notes audio et la signature permanente restent à développer.
 
 ## Compilation
 JDK 17, Gradle 8.9, Node 22, SDK Android 35 :
@@ -27,10 +27,10 @@ gradle -p android :app:assembleDebug
 ```
 Le carnet est une aide personnelle et ne remplace pas la main courante officielle.
 
-## Manuscrit v0.2.5
+## Manuscrit (depuis v0.2.4)
 
 Dans une note, ouvrir Manuscrit. Écrire au doigt ou au stylet ; le mode Stylet uniquement ignore le doigt. Les traits sont enregistrés dans la note après chaque geste terminé (sauvegarde différée 700 ms), avec annulation du dernier trait et effacement confirmé. Une page portrait par note, 300 traits et 60 000 points maximum ; le PDF inclut une page manuscrite et les sauvegardes JSON incluent les coordonnées vectorielles. Les sauvegardes précédentes restent compatibles ; réimporter un JSON récent dans une ancienne version peut perdre le manuscrit. Le test automatisé simule le doigt, pas le matériel S Pen. Pas encore de pression variable, reconnaissance d’écriture ni surligneur. Les données restent non chiffrées.
 
 ## Photos de formation
 
-Depuis une note : Appareil photo (ouvre l'application caméra Android et récupère le fichier, pas une vignette), Importer photo, Photos du cours. Zoom par pincement ou boutons jusqu'à 6×, déplacement dans l'image, légendes recherchables (300 caractères), suppression confirmée. Rotation EXIF corrigée à l'ajout, JPEG jusqu'à 3200 px sur le grand côté, compressé à 1,5 Mo maximum ; 12 photos par note, quota global existant de 24 Mio pour le carnet. Le JPEG n'est pas l'original 4K ; les images peuvent être redimensionnées davantage. Les légendes figurent dans les PDF et JSON. Les anciennes notes restent lisibles. Demandez l'autorisation avant de photographier les supports. Le test automatisé vérifie l'accès à la galerie vide et les fonctions historiques ; la capture caméra, le zoom et la qualité sur téléphone doivent être testés physiquement. OCR, scanner et annotations photo non intégrés.
+Depuis une note : Appareil photo (ouvre l'application caméra Android et récupère le fichier, pas une vignette), Importer photo, Photos du cours. Zoom par pincement ou boutons jusqu'à 6×, déplacement dans l'image, légendes recherchables (300 caractères), suppression confirmée. Rotation EXIF corrigée à l'ajout, JPEG jusqu'à 3200 px sur le grand côté, compressé à 1,5 Mo maximum ; 12 photos par note, quota global existant de 24 Mio pour le carnet. Le JPEG n'est pas l'original 4K ; les images peuvent être redimensionnées davantage. Les légendes figurent dans les PDF et JSON. Les anciennes notes restent lisibles. Demandez l'autorisation avant de photographier les supports. Le test automatisé vérifie l'accès à la galerie vide, la consultation et la légende d'une image de test, ainsi que les fonctions historiques ; la capture caméra, le zoom et la qualité sur téléphone doivent être testés physiquement. OCR, scanner et annotations photo non intégrés.

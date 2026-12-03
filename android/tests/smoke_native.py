@@ -1,4 +1,4 @@
-import re, subprocess, time, json, xml.etree.ElementTree as ET
+import re, subprocess, time, json, base64, zlib, struct, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
     return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT)
@@ -79,7 +79,30 @@ try:
     tap("Thème : Clair")
     tap("Automatique")
     find("Thème : Automatique")
-    print("PASS : thèmes, manuscrit, sauvegarde vectorielle et réouverture hors connexion.")
+    # Synthetic PNG fixture tests actual gallery rendering and searchable caption persistence.
+    # It does not simulate a hardware camera capture.
+    adb("shell","am","force-stop",PKG)
+    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",400,300,8,2,0,0,0))+chunk(b"IDAT",zlib.compress((b"\0"+b"\x20\x90\xc0"*400)*300))+chunk(b"IEND",b"")
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    note["images"]=["data:image/png;base64,"+base64.b64encode(png).decode()]
+    note["photoMeta"]=[{"caption":"","addedAt":0}]
+    subprocess.run(["adb","shell","run-as",PKG,"tee","files/calepin-native.json"],input=json.dumps(saved),text=True,stdout=subprocess.DEVNULL,check=True)
+    launch()
+    tap("TestCalepin",scroll=True)
+    tap("Photos du cours · 1",scroll=True)
+    tap("Photo 1")
+    find("Photo zoomable")
+    tap("+ Zoom")
+    tap("Légende de la photo")
+    adb("shell","input","text","SupportSSI")
+    adb("shell","input","keyevent","4")
+    tap("Enregistrer légende")
+    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    assert next(n for n in saved if n["title"]=="TestCalepin")["photoMeta"][0]["caption"]=="SupportSSI"
+    print("PASS : thèmes, manuscrit, persistance, galerie et légende de photo.")
 except Exception:
     print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
     raise
