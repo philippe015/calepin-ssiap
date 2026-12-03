@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.1.0'
+    if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.1.0') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'android-v0.1.0')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -59,9 +59,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if gh release view android-v0.1.0 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v0.1.0 dist/* --target "$GITHUB_SHA" --prerelease --title "Calepin SSIAP Android v0.1.0" --notes "APK de test signé debug, Android 8+. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
+            gh release create android-v0.1.0 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.1.0" --notes "APK de test signé debug, Android 8+. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
           fi

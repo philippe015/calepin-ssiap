@@ -1,3 +1,7 @@
+# Calepin SSIAP – Android v0.1.0
+
+**Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
+
 # Calepin SSIAP – v9.0 (préversion)
 
 Carnet numérique personnel pour les agents de sécurité incendie, maintenu par Philou.
