@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.2.4
+# Calepin SSIAP – Android v0.2.5
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.2.4 : Cyberpunk Ink Edition
+## Android v0.2.5 : Cyberpunk Formation Edition
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -65,3 +65,7 @@ La branche `amelioration-v9-ssiap` est une préversion de validation ; le site p
 ## Manuscrit
 
 Écriture au doigt ou au stylet sur papier ligné, sauvegarde vectorielle, annulation du dernier trait et PDF. Voir le manuel Android.
+
+## Formation Edition
+
+Caméra Android, import de photos, galerie zoomable, légendes recherchables et export PDF illustré. Voir les limites dans le manuel Android.

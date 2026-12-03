@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.4 – Cyberpunk Ink Edition
+# Calepin SSIAP Android v0.2.5 – Cyberpunk Formation Edition
 
 **by Philou Cyberpunk**
 
@@ -27,6 +27,10 @@ gradle -p android :app:assembleDebug
 ```
 Le carnet est une aide personnelle et ne remplace pas la main courante officielle.
 
-## Manuscrit v0.2.4
+## Manuscrit v0.2.5
 
 Dans une note, ouvrir Manuscrit. Écrire au doigt ou au stylet ; le mode Stylet uniquement ignore le doigt. Les traits sont enregistrés dans la note après chaque geste terminé (sauvegarde différée 700 ms), avec annulation du dernier trait et effacement confirmé. Une page portrait par note, 300 traits et 60 000 points maximum ; le PDF inclut une page manuscrite et les sauvegardes JSON incluent les coordonnées vectorielles. Les sauvegardes précédentes restent compatibles ; réimporter un JSON récent dans une ancienne version peut perdre le manuscrit. Le test automatisé simule le doigt, pas le matériel S Pen. Pas encore de pression variable, reconnaissance d’écriture ni surligneur. Les données restent non chiffrées.
+
+## Photos de formation
+
+Depuis une note : Appareil photo (ouvre l'application caméra Android et récupère le fichier, pas une vignette), Importer photo, Photos du cours. Zoom par pincement ou boutons jusqu'à 6×, déplacement dans l'image, légendes recherchables (300 caractères), suppression confirmée. Rotation EXIF corrigée à l'ajout, JPEG jusqu'à 3200 px sur le grand côté, compressé à 1,5 Mo maximum ; 12 photos par note, quota global existant de 24 Mio pour le carnet. Le JPEG n'est pas l'original 4K ; les images peuvent être redimensionnées davantage. Les légendes figurent dans les PDF et JSON. Les anciennes notes restent lisibles. Demandez l'autorisation avant de photographier les supports. Le test automatisé vérifie l'accès à la galerie vide et les fonctions historiques ; la capture caméra, le zoom et la qualité sur téléphone doivent être testés physiquement. OCR, scanner et annotations photo non intégrés.
