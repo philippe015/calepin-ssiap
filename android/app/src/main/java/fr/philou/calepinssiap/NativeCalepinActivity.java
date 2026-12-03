@@ -105,7 +105,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Dark Cyberpunk Edition · v0.2.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setMessage("Cyberpunk Ink Edition · v0.2.4\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -201,12 +201,12 @@ public class NativeCalepinActivity extends Activity {
     }
     private JSONObject blank(){
         JSONObject n=new JSONObject();long now=System.currentTimeMillis();
-        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
+        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"ink",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
     }
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("DARK CYBERPUNK EDITION · v0.2.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK INK EDITION · v0.2.4",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         body.addView(button("Thème : "+themeLabel(),this::themePicker));
@@ -245,6 +245,7 @@ public class NativeCalepinActivity extends Activity {
         body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
         LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
         title=field("Titre de la note",n.optString("title"),false);body.addView(title);
+        body.addView(button(inkButtonText(n),this::openInk));
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -264,11 +265,45 @@ public class NativeCalepinActivity extends Activity {
         selection(followup,()->{if(!building&&!STATUS_KEYS[followup.getSelectedItemPosition()].equals(current.optString("followup"))){dirty=true;scheduleSave();}});
         building=false;body.setFocusableInTouchMode(true);body.requestFocus();
     }
+    private String inkButtonText(JSONObject n){return "Manuscrit · "+InkPage.clean(n.optJSONArray("ink")).length()+" trait(s)";}
+    private void openInk(){
+        if(!editing||blocked)return;
+        hideKeyboard();
+        final String noteId=current.optString("id");
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView heading=label("Page manuscrite",22);heading.setTextColor(accent);layout.addView(heading);
+        TextView detail=label("Doigt ou S Pen · papier ligné · enregistrement automatique",13);detail.setTextColor(muted);layout.addView(detail);
+        InkPage page=new InkPage(this,InkPage.clean(current.optJSONArray("ink")),dark);
+        layout.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        TextView count=label("",13);layout.addView(count);
+        Runnable refresh=()->count.setText(page.count()+" trait(s) · "+(page.isStylusOnly()?"Stylet uniquement":"Doigt et stylet"));
+        page.setChangedListener(()->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            put(current,"ink",page.snapshot());dirty=true;scheduleSave();refresh.run();
+        });
+        LinearLayout controls=horizontal();
+        equal(controls,button("Annuler trait",page::undo));
+        equal(controls,button("Effacer tout",()->new AlertDialog.Builder(this).setTitle("Effacer la page ?").setMessage("Tous les traits manuscrits de cette note seront supprimés.").setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,w)->page.clear()).show()));
+        layout.addView(controls);
+        CheckBox stylus=new CheckBox(this);stylus.setText("Stylet uniquement");stylus.setTextColor(fg);stylus.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));layout.addView(stylus);
+        stylus.setOnCheckedChangeListener((v,checked)->{page.setStylusOnly(checked);refresh.run();});
+        layout.addView(button("Terminer le manuscrit",()->{if(!dirty||saveCurrent(false))dialog.dismiss();}));
+        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
+        refresh.run();dialog.setContentView(layout);
+        dialog.setOnDismissListener(d->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            if(dirty&&!saveCurrent(false))return;
+            showEditor(copy(current));
+        });
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
     private void scheduleSave(){handler.removeCallbacks(autoSave);handler.postDelayed(autoSave,700);}
     private boolean saveCurrent(boolean manual){
         if(!editing)return true;handler.removeCallbacks(autoSave);
         JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
-        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
         put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
         if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
         current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
@@ -314,7 +349,7 @@ public class NativeCalepinActivity extends Activity {
             for(String k:new String[]{"createdAt","updatedAt"})if(raw.opt(k) instanceof Number)put(n,k,raw.optLong(k));
             put(n,"pinned",raw.optBoolean("pinned"));put(n,"archived",raw.optBoolean("archived"));
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
-            JSONArray imgs=new JSONArray(),src=raw.optJSONArray("images");if(src!=null)for(int j=0;j<src.length();j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$"))imgs.put(p);}put(n,"images",imgs);incoming.add(n);
+            JSONArray imgs=new JSONArray(),src=raw.optJSONArray("images");if(src!=null)for(int j=0;j<src.length();j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$"))imgs.put(p);}put(n,"images",imgs);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }
@@ -338,6 +373,13 @@ public class NativeCalepinActivity extends Activity {
             int pageNo=1;
             for(int i=0;i<lines.size();){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas c=page.getCanvas();int y=45;while(i<lines.size()&&y<800){c.drawText(lines.get(i++),40,y,p);y+=17;}doc.finishPage(page);}
             JSONArray imgs=n.optJSONArray("images");if(imgs!=null)for(int i=0;i<imgs.length();i++){String s=imgs.optString(i);try{byte[] bytes=Base64.decode(s.substring(s.indexOf(',')+1),Base64.DEFAULT);Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(b==null)continue;PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());float scale=Math.min(515f/b.getWidth(),750f/b.getHeight());page.getCanvas().drawBitmap(b,null,new android.graphics.RectF(40,40,40+b.getWidth()*scale,40+b.getHeight()*scale),null);doc.finishPage(page);b.recycle();}catch(Exception ignored){}}
+            JSONArray ink=InkPage.clean(n.optJSONArray("ink"));
+            if(ink.length()>0){
+                PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());
+                Canvas canvas=page.getCanvas();canvas.drawText("Page manuscrite",40,35,p);
+                InkPage.drawPage(canvas,new android.graphics.RectF(40,50,555,778),ink,false);
+                doc.finishPage(page);
+            }
             doc.writeTo(out);
         }finally{doc.close();}
     }

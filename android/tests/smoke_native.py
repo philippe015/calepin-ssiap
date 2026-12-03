@@ -1,4 +1,4 @@
-import re, subprocess, time, xml.etree.ElementTree as ET
+import re, subprocess, time, json, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
     return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT)
@@ -42,14 +42,27 @@ try:
     tap("Titre de la note")
     adb("shell","input","text","TestCalepin")
     adb("shell","input","keyevent","4")
+    tap("Manuscrit · 0 trait(s)")
+    n=find("Surface manuscrite")
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
+    cx,cy=(x1+x2)//2,(y1+y2)//2
+    adb("shell","input","swipe",str(cx-15),str(cy-12),str(cx+15),str(cy+12),"450")
+    find("1 trait(s) · Doigt et stylet")
+    tap("Terminer le manuscrit")
+    find("Manuscrit · 1 trait(s)")
     tap("Enregistrer")
     find("TestCalepin",scroll=True)
+    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    assert len(next(n for n in saved if n["title"]=="TestCalepin")["ink"])==1
     adb("shell","am","force-stop",PKG)
     launch()
     find("Thème : Sombre")
     find("TestCalepin",scroll=True)
     tap("TestCalepin",scroll=True)
     find("TestCalepin",scroll=True)
+    tap("Manuscrit · 1 trait(s)")
+    find("1 trait(s) · Doigt et stylet")
+    tap("Terminer le manuscrit")
     adb("shell","input","keyevent","4")
     tap("Thème : Sombre")
     tap("Clair")
@@ -61,7 +74,7 @@ try:
     tap("Thème : Clair")
     tap("Automatique")
     find("Thème : Automatique")
-    print("PASS : thèmes, signature, création, sauvegarde et réouverture hors connexion.")
+    print("PASS : thèmes, manuscrit, sauvegarde vectorielle et réouverture hors connexion.")
 except Exception:
     print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
     raise

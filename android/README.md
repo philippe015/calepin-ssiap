@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.3 – Dark Cyberpunk Edition
+# Calepin SSIAP Android v0.2.4 – Cyberpunk Ink Edition
 
 **by Philou Cyberpunk**
 
@@ -26,3 +26,7 @@ npx --yes tailwindcss@3.4.17 -c android/tailwind.config.cjs -i android/tailwind.
 gradle -p android :app:assembleDebug
 ```
 Le carnet est une aide personnelle et ne remplace pas la main courante officielle.
+
+## Manuscrit v0.2.4
+
+Dans une note, ouvrir Manuscrit. Écrire au doigt ou au stylet ; le mode Stylet uniquement ignore le doigt. Les traits sont enregistrés dans la note après chaque geste terminé (sauvegarde différée 700 ms), avec annulation du dernier trait et effacement confirmé. Une page portrait par note, 300 traits et 60 000 points maximum ; le PDF inclut une page manuscrite et les sauvegardes JSON incluent les coordonnées vectorielles. Les sauvegardes précédentes restent compatibles ; réimporter un JSON récent dans une ancienne version peut perdre le manuscrit. Le test automatisé simule le doigt, pas le matériel S Pen. Pas encore de pression variable, reconnaissance d’écriture ni surligneur. Les données restent non chiffrées.
