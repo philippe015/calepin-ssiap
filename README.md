@@ -1,0 +1,79 @@
+# Calepin SSIAP – Android v0.2.7
+
+**Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
+
+# Calepin SSIAP – v9.0 (préversion)
+
+Carnet numérique personnel pour les agents de sécurité incendie, maintenu par Philou.
+Application web en français, adaptée aux smartphones et ordinateurs.
+
+**Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
+
+## Android v0.2.7 : Cyberpunk Agenda Plus
+
+by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
+
+## Démarrage natif
+
+Le carnet natif est maintenant l'écran principal. Voir le [manuel Android](android/README.md) pour les fonctions, limites et migration par JSON. L'ancien écran WebView reste optionnel.
+
+## Nouveautés carnet de poche
+
+Favoris, archives réversibles, filtres, mots-clés, suivi des tâches, date/heure en un geste, duplication et nouvelle note rapide sur mobile.
+
+## Utilisation
+
+- Ouvrir `index.html` dans un navigateur moderne, ou consulter le site une fois déployé via GitHub Pages : https://philippe015.github.io/calepin-ssiap/
+- Modifier le profil, créer une note et sélectionner une catégorie et un site.
+- Insérer un modèle de prise de service, ronde, anomalie, intervention, consigne ou relève.
+- La saisie est sauvegardée automatiquement après 600 ms d'inactivité ; le bouton Sauver reste disponible.
+- Chercher un mot ou un site, et filtrer par catégorie.
+- Ajouter des photos JPEG, PNG, WebP ou GIF (15 Mo maximum par fichier, 12 photos par note ; compression JPEG 1280 px maximum).
+- Utiliser Imprimer / PDF et choisir Enregistrer au format PDF dans le navigateur.
+- Exporter une note en JSON ou récupérer son HTML ; sauvegarder l'ensemble des notes depuis la barre latérale.
+- Restaurer une sauvegarde JSON : les identifiants déjà présents ne sont pas écrasés. Les sauvegardes v8 utilisent le même stockage et sont prises en charge.
+
+## Confidentialité et limites
+
+- Notes conservées dans le stockage local du navigateur, sans compte distant ni synchronisation. Elles ne sont pas chiffrées.
+- Le stockage peut être effacé par le navigateur ; faire des sauvegardes régulières dans un espace autorisé et protégé.
+- Le quota de stockage dépend du navigateur. Les photos occupent rapidement de la place. Une sauvegarde échouée ne doit pas être considérée comme enregistrée.
+- La dictée Web Speech dépend du navigateur et peut envoyer l'audio au service de reconnaissance. Ne pas dicter de données confidentielles.
+- L'analyse de texte est heuristique, pas une IA générative.
+- L'interface charge Tailwind CSS depuis un CDN externe. Le mode hors connexion intégral et la suppression de cette dépendance restent à réaliser. Ne pas utiliser pour des données sensibles ou professionnelles sans validation de l'employeur.
+- Les modèles sont des aides à la rédaction, pas des procédures d'urgence.
+
+## Contrôle qualité
+
+Les tests navigateur sont déclenchés par GitHub Actions. En local, avec Node.js et npm :
+
+```sh
+npm install --no-save playwright@1.51.1
+npx playwright install chromium
+node --test tests/smoke.cjs
+```
+
+## Suite du développement
+
+- Ressources entièrement locales et installation PWA.
+- Stockage IndexedDB, sauvegarde chiffrée optionnelle et récupération contrôlée.
+- Vérification sur Android et iOS, accessibilité et tests des fonctions d'impression.
+- Éventuel module de révision SSIAP distinct, fondé sur les textes officiels vérifiés.
+
+La branche `amelioration-v9-ssiap` est une préversion de validation ; le site public reste sur la branche principale jusqu'à fusion.
+
+## Manuscrit
+
+Écriture au doigt ou au stylet sur papier ligné, sauvegarde vectorielle, annulation du dernier trait et PDF. Voir le manuel Android.
+
+## Formation Edition
+
+Caméra Android, import de photos, galerie zoomable, légendes recherchables et export PDF illustré. Voir les limites dans le manuel Android.
+
+## Agenda Edition
+
+Calendrier mensuel local, événements liés aux notes, dates et heures de formation, examens et rendez-vous. Pas de synchronisation ni notifications à ce stade.
+
+## Jours fériés
+
+Les onze jours fériés nationaux français, fixes et mobiles, sont calculés hors connexion et affichés dans l’agenda. Hors particularités régionales.

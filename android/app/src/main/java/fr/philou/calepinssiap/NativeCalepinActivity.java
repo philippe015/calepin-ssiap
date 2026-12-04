@@ -1,0 +1,625 @@
+package fr.philou.calepinssiap;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
+import android.os.Bundle;
+import android.speech.RecognizerIntent;
+import android.util.AtomicFile;
+import android.util.Base64;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import android.text.Editable;
+import android.text.TextWatcher;
+import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.regex.*;
+
+public class NativeCalepinActivity extends Activity {
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15;
+    private static final int LIMIT=24*1024*1024;
+    private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
+    private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
+    private static final String[] STATUS_KEYS={"none","todo","doing","done"};
+    private static final String[] VIEWS={"Carnet actif","À suivre","Favoris","Archives"};
+    private static final Pattern TASK=Pattern.compile("^\\s*- \\[([ xX])\\]\\s*(.*)$");
+    private final ArrayList<JSONObject> notes=new ArrayList<>();
+    private AtomicFile store;
+    private boolean blocked=false,editing=false,dirty=false,building=false;
+    private JSONObject current;
+    private LinearLayout root,body,list,tasks;
+    private EditText title,content,site,tags,search;
+    private Spinner category,followup,viewFilter,catFilter;
+    private CheckBox pinned;
+    private TextView status,photoCount;
+    private String pendingExport;
+    private JSONObject pendingPdf;
+    private String cameraFile,cameraNoteId,pickerNoteId;
+    private Button photoGallery,agendaButton;
+    private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
+    private String profile="Moi", query="";
+    private int viewIndex=0,categoryIndex=0;
+    private boolean dark=false;
+    private String themeMode="auto";
+    private int bg,fg,muted,accent,surface,outline,signature;
+    private static final String[] THEME_LABELS={"Automatique","Clair","Sombre"};
+    private static final String[] THEME_KEYS={"auto","light","dark"};
+    private final TextWatcher watcher=new TextWatcher(){
+        public void beforeTextChanged(CharSequence s,int a,int c,int f){}
+        public void onTextChanged(CharSequence s,int a,int b,int c){if(editing&&!building){dirty=true;scheduleSave();}}
+        public void afterTextChanged(Editable e){}
+    };
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable autoSave=()->{if(editing&&dirty)saveCurrent(false);};
+
+    @Override public void onCreate(Bundle state){
+        android.content.SharedPreferences prefs=getPreferences(0);
+        themeMode=prefs.getString("themeMode",prefs.contains("dark")?(prefs.getBoolean("dark",false)?"dark":"light"):"auto");
+        dark="dark".equals(themeMode)||("auto".equals(themeMode)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        setTheme(dark?R.style.CalepinDark:R.style.CalepinLight);
+        super.onCreate(state);
+        store=new AtomicFile(new File(getFilesDir(),"calepin-native.json"));
+        profile=getPreferences(0).getString("profile","Moi");
+        try{load();}catch(Exception e){blocked=true;Log.e("CalepinNative","Storage unreadable",e);}
+        showHome();
+        if(state!=null&&!blocked){
+            cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
+            String id=state.getString("editorNoteId");
+            if(id!=null)for(JSONObject n:notes)if(id.equals(n.optString("id"))){showEditor(copy(n));break;}
+        }
+        Log.i("CalepinNative","NATIVE_HOME_SHOWN");
+        if(blocked)new AlertDialog.Builder(this).setTitle("Stockage inaccessible").setMessage("Le fichier des notes n’a pas été modifié. Le carnet est en lecture seule afin de préserver les données.").setPositiveButton("OK",null).show();
+    }
+    private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private String date(long time){return new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date(time));}
+    private void colors(){
+        bg=Color.parseColor(dark?"#0B101C":"#F1F5F9");
+        fg=Color.parseColor(dark?"#E5EDF8":"#172554");
+        muted=Color.parseColor(dark?"#AABCD2":"#475569");
+        accent=Color.parseColor(dark?"#67E8F9":"#075985");
+        surface=Color.parseColor(dark?"#142032":"#FFFFFF");
+        outline=Color.parseColor(dark?"#42566E":"#B6C7D9");
+        signature=Color.parseColor(dark?"#D8B4FE":"#6B21A8");
+    }
+    private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+    }
+    private void sectionStyle(View v){
+        v.setBackground(panel(surface,outline,12));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(4),0,dp(4));v.setLayoutParams(p);
+    }
+    private void themePicker(){
+        new AlertDialog.Builder(this).setTitle("Thème de l’application")
+            .setSingleChoiceItems(THEME_LABELS,index(THEME_KEYS,themeMode),(d,i)->{
+                getPreferences(0).edit().putString("themeMode",THEME_KEYS[i]).apply();
+                d.dismiss();recreate();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
+    private void about(){
+        new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
+            .setMessage("Cyberpunk Agenda Plus · v0.2.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setPositiveButton("Fermer",null).show();
+    }
+    private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
+    private LinearLayout horizontal(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.HORIZONTAL);return x;}
+    private TextView label(String value,int size){TextView x=new TextView(this);x.setText(value);x.setTextSize(size);x.setTextColor(fg);x.setPadding(0,dp(5),0,dp(5));return x;}
+    private Button button(String value,Runnable action){
+        Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextColor(accent);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x3367E8F9:0x22075985),panel(surface,outline,12),null));
+        b.setPadding(dp(8),dp(8),dp(8),dp(8));b.setOnClickListener(v->action.run());
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));b.setLayoutParams(p);
+        return b;
+    }
+    private void equal(LinearLayout row,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(v,p);}
+    private void applySystemBars(View attachedRoot){
+        if(attachedRoot!=root||!attachedRoot.isAttachedToWindow())return;
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            android.view.WindowInsetsController controller=attachedRoot.getWindowInsetsController();
+            if(controller!=null){
+                int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(dark?0:mask,mask);
+            }
+        }else{
+            int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            View decor=getWindow().getDecorView();
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility()&~mask)|(dark?0:mask));
+        }
+        attachedRoot.requestApplyInsets();
+    }
+    private void shell(){
+        colors();root=vertical();root.setBackgroundColor(bg);
+        // Install the window decor before touching window insets. On Android 35,
+        // PhoneWindow.getInsetsController() can throw while decor is still null.
+        getWindow().getDecorView();
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});
+        }
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View v){v.post(()->applySystemBars(v));}
+            @Override public void onViewDetachedFromWindow(View v){}
+        });
+        setContentView(root);
+        final View installedRoot=root;
+        installedRoot.post(()->applySystemBars(installedRoot));
+        ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
+        root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        body=vertical();body.setPadding(dp(14),dp(10),dp(14),dp(20));sc.addView(body);
+        TextView footer=label("by Philou Cyberpunk",12);footer.setTextColor(signature);footer.setGravity(android.view.Gravity.CENTER);footer.setPadding(dp(8),dp(5),dp(8),dp(5));root.addView(footer);
+    }
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    private EditText field(String hint,String value,boolean multi){
+        EditText e=new EditText(this);e.setTextColor(fg);e.setHintTextColor(muted);e.setHint(hint);e.setContentDescription(hint);
+        e.setText(value);e.setTextSize(16);sectionStyle(e);e.setPadding(dp(12),dp(10),dp(12),dp(10));e.setMinHeight(dp(48));
+        if(multi){e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);e.setGravity(android.view.Gravity.TOP);e.setMinLines(7);}
+        else{e.setSingleLine(true);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);}
+        return e;
+    }
+    private Spinner spinner(String[] values,int selected,String name){
+        Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,values){
+            @Override public View getView(int p,View v,android.view.ViewGroup parent){TextView t=(TextView)super.getView(p,v,parent);t.setTextColor(fg);t.setPadding(dp(12),dp(8),dp(12),dp(8));return t;}
+            @Override public View getDropDownView(int p,View v,android.view.ViewGroup parent){TextView t=(TextView)super.getDropDownView(p,v,parent);t.setTextColor(fg);t.setBackgroundColor(surface);return t;}
+        };s.setAdapter(a);sectionStyle(s);s.setPadding(dp(4),dp(4),dp(4),dp(4));s.setMinimumHeight(dp(48));s.setPopupBackgroundDrawable(panel(surface,outline,8));s.setSelection(Math.max(0,selected));s.setContentDescription(name);return s;
+    }
+    private void selection(Spinner s,Runnable fn){s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int i,long id){fn.run();}public void onNothingSelected(AdapterView<?> p){}});}
+    private static int index(String[] a,String s){for(int i=0;i<a.length;i++)if(a[i].equals(s))return i;return 0;}
+    private void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalArgumentException(e);}}
+    private JSONObject copy(JSONObject o){try{return new JSONObject(o.toString());}catch(Exception e){throw new IllegalArgumentException(e);}}
+    private JSONArray array(){return new JSONArray(notes);}
+    private byte[] read(InputStream in)throws IOException{
+        if(in==null)throw new IOException("No stream");try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n,total=0;while((n=src.read(buf))!=-1){total+=n;if(total>LIMIT)throw new IOException("Trop volumineux");out.write(buf,0,n);}return out.toByteArray();
+        }
+    }
+    private void load()throws Exception{
+        if(!store.getBaseFile().exists()&&!new File(store.getBaseFile().getPath()+".bak").exists())return;
+        JSONArray a=new JSONArray(new String(read(store.openRead()),StandardCharsets.UTF_8));
+        for(int i=0;i<a.length();i++){JSONObject n=a.getJSONObject(i);if(!n.has("id")||n.optJSONArray("images")==null)throw new JSONException("Note invalide");notes.add(n);}
+    }
+    private boolean persist(){
+        if(blocked){toast("Stockage en lecture seule");return false;}
+        FileOutputStream out=null;
+        try{byte[] bytes=array().toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>LIMIT)throw new IOException("Trop volumineux");
+            out=store.startWrite();out.write(bytes);store.finishWrite(out);return true;
+        }catch(Exception e){if(out!=null)store.failWrite(out);toast("Enregistrement impossible");return false;}
+    }
+    private boolean replaceNote(JSONObject n){
+        int i=-1;for(int j=0;j<notes.size();j++)if(notes.get(j).optString("id").equals(n.optString("id"))){i=j;break;}
+        JSONObject old=i>=0?notes.set(i,n):null;if(i<0)notes.add(n);
+        if(persist())return true;
+        if(i>=0)notes.set(i,old);else notes.remove(notes.size()-1);return false;
+    }
+    private JSONObject blank(){
+        JSONObject n=new JSONObject();long now=System.currentTimeMillis();
+        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
+    }
+    private void showHome(){
+        editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
+        TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
+        TextView edition=label("CYBERPUNK AGENDA PLUS · v0.2.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        body.addView(label("Carnet de poche · "+profile,14));
+        LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
+        LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
+        search=field("Rechercher une note",query,false);body.addView(search);
+        viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
+        String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
+        catFilter=spinner(cs,categoryIndex,"Filtrer par catégorie");body.addView(catFilter);
+        status=label("",14);status.setTextColor(muted);sectionStyle(status);status.setPadding(dp(12),dp(10),dp(12),dp(10));body.addView(status);list=vertical();body.addView(list);
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();renderList();}public void afterTextChanged(Editable e){}});
+        selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
+        selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
+        body.setFocusableInTouchMode(true);body.requestFocus();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private String norm(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
+    private void renderList(){
+        list.removeAllViews();int active=0,follow=0,favs=0,shown=0;
+        ArrayList<JSONObject> sorted=new ArrayList<>(notes);
+        sorted.sort((a,b)->{int p=Boolean.compare(b.optBoolean("pinned"),a.optBoolean("pinned"));return p!=0?p:Long.compare(b.optLong("updatedAt"),a.optLong("updatedAt"));});
+        for(JSONObject n:sorted){
+            boolean archived=n.optBoolean("archived"),flag=n.optBoolean("pinned");String st=n.optString("followup");
+            boolean next=st.equals("todo")||st.equals("doing");
+            if(!archived){active++;if(next)follow++;if(flag)favs++;}
+            if(archived!=(viewIndex==3)||viewIndex==1&&!next||viewIndex==2&&!flag)continue;
+            if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
+            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
+            String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
+            String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n));
+            String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
+            Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
+            item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
+        }
+        status.setText(active+" note(s) · "+follow+" à suivre · "+favs+" favori(s)");
+        if(shown==0)list.addView(label("Aucune note",16));
+    }
+    private void showEditor(JSONObject n){
+        current=n;editing=true;dirty=false;building=true;shell();
+        body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
+        LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
+        title=field("Titre de la note",n.optString("title"),false);body.addView(title);
+        body.addView(button(inkButtonText(n),this::openInk));
+        LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
+        photoGallery=button("",this::showPhotos);body.addView(photoGallery);
+        content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
+        LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
+        tasks=vertical();body.addView(tasks);renderTasks();
+        agendaButton=button(agendaText(n),this::editAgenda);body.addView(agendaButton);
+        body.addView(label("Catégorie",14));category=spinner(CATEGORIES,index(CATEGORIES,n.optString("category")),"Catégorie");body.addView(category);
+        site=field("Site / secteur",n.optString("site"),false);body.addView(site);
+        tags=field("Mots-clés",n.optString("tags"),false);body.addView(tags);
+        body.addView(label("Suivi",14));followup=spinner(STATUS,index(STATUS_KEYS,n.optString("followup")),"Suivi");body.addView(followup);
+        pinned=new CheckBox(this);pinned.setText("Favori");pinned.setTextColor(fg);pinned.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));pinned.setChecked(n.optBoolean("pinned"));body.addView(pinned);
+        photoCount=label("",14);body.addView(photoCount);updatePhotos();
+        LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
+        LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
+        body.addView(button("Supprimer définitivement",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
+        for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
+        content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
+        pinned.setOnCheckedChangeListener((v,c)->{dirty=true;scheduleSave();});
+        selection(category,()->{if(!building&&!CATEGORIES[category.getSelectedItemPosition()].equals(current.optString("category"))){dirty=true;scheduleSave();}});
+        selection(followup,()->{if(!building&&!STATUS_KEYS[followup.getSelectedItemPosition()].equals(current.optString("followup"))){dirty=true;scheduleSave();}});
+        building=false;body.setFocusableInTouchMode(true);body.requestFocus();
+    }
+    private java.time.LocalDate agendaDate(JSONObject n){
+        try{java.time.LocalDate d=java.time.LocalDate.parse(n.optString("agendaDate"));return d.getYear()>=1900&&d.getYear()<=2100?d:null;}catch(Exception e){return null;}
+    }
+    private String agendaTime(JSONObject n){
+        String t=n.optString("agendaTime");return t.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")?t:"";
+    }
+    private String agendaType(JSONObject n){
+        String t=n.optString("agendaType");for(String v:AGENDA_TYPES)if(v.equals(t))return v;return "Autre";
+    }
+    private void copyAgenda(JSONObject from,JSONObject to){
+        java.time.LocalDate date=agendaDate(from);
+        if(date!=null){put(to,"agendaDate",date.toString());put(to,"agendaTime",agendaTime(from));put(to,"agendaType",agendaType(from));}
+    }
+    private String displayDay(java.time.LocalDate d){return d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",Locale.FRANCE));}
+    private String agendaText(JSONObject n){
+        java.time.LocalDate d=agendaDate(n);return d==null?"Planifier dans l’agenda":"Agenda : "+d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))+(agendaTime(n).isEmpty()?"":" · "+agendaTime(n))+" · "+agendaType(n);
+    }
+    private void editAgenda(){
+        if(!editing||blocked)return;
+        hideKeyboard();
+        final String noteId=current.optString("id");
+        final java.time.LocalDate[] day={agendaDate(current)==null?java.time.LocalDate.now():agendaDate(current)};
+        final String[] hour={agendaTime(current)};
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        Button dayButton=button("Date : "+displayDay(day[0]),()->{});
+        dayButton.setOnClickListener(v->{
+            android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(dpicker,y,m,d)->{day[0]=java.time.LocalDate.of(y,m+1,d);dayButton.setText("Date : "+displayDay(day[0]));},day[0].getYear(),day[0].getMonthValue()-1,day[0].getDayOfMonth());
+            Calendar min=Calendar.getInstance();min.clear();min.set(1900,0,1);Calendar max=Calendar.getInstance();max.clear();max.set(2100,11,31);
+            picker.getDatePicker().setMinDate(min.getTimeInMillis());picker.getDatePicker().setMaxDate(max.getTimeInMillis());picker.show();
+        });form.addView(dayButton);
+        Button timeButton=button(hour[0].isEmpty()?"Heure : journée entière":"Heure : "+hour[0],()->{});
+        timeButton.setOnClickListener(v->{
+            java.time.LocalTime h=hour[0].isEmpty()?java.time.LocalTime.of(9,0):java.time.LocalTime.parse(hour[0]);
+            new android.app.TimePickerDialog(this,(view,hourOfDay,minute)->{hour[0]=String.format(Locale.ROOT,"%02d:%02d",hourOfDay,minute);timeButton.setText("Heure : "+hour[0]);},h.getHour(),h.getMinute(),true).show();
+        });form.addView(timeButton);
+        form.addView(button("Journée entière",()->{hour[0]="";timeButton.setText("Heure : journée entière");}));
+        Spinner kind=spinner(AGENDA_TYPES,agendaDate(current)==null?0:index(AGENDA_TYPES,agendaType(current)),"Type d’événement");form.addView(kind);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Planifier la note").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Planifier",(dialog,which)->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            put(current,"agendaDate",day[0].toString());put(current,"agendaTime",hour[0]);put(current,"agendaType",AGENDA_TYPES[kind.getSelectedItemPosition()]);
+            dirty=true;agendaButton.setText(agendaText(current));saveCurrent(false);
+        });
+        if(agendaDate(current)!=null)builder.setNeutralButton("Retirer la date",(dialog,which)->{if(editing&&noteId.equals(current.optString("id"))){current.remove("agendaDate");current.remove("agendaTime");current.remove("agendaType");dirty=true;agendaButton.setText(agendaText(current));saveCurrent(false);}});
+        builder.show();
+    }
+    private void openAgenda(){
+        final java.time.LocalDate[] day={java.time.LocalDate.now()};
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("Calendrier / Agenda",23);heading.setTextColor(accent);layout.addView(heading);
+        LinearLayout top=horizontal();equal(top,button("Aujourd’hui",()->{day[0]=java.time.LocalDate.now();renderAgenda((LinearLayout)layout.findViewWithTag("agenda-content"),day,dialog);}));equal(top,button("Fermer agenda",dialog::dismiss));layout.addView(top);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout area=vertical();area.setTag("agenda-content");scroll.addView(area);
+        renderAgenda(area,day,dialog);
+        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
+        dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void renderAgenda(LinearLayout area,java.time.LocalDate[] day,android.app.Dialog dialog){
+        area.removeAllViews();
+        java.time.LocalDate first=day[0].withDayOfMonth(1);
+        LinearLayout month=horizontal();
+        Button prev=button("‹",()->{if(day[0].getYear()>1900||day[0].getMonthValue()>1){day[0]=day[0].minusMonths(1);renderAgenda(area,day,dialog);}});prev.setContentDescription("Mois précédent");
+        Button next=button("›",()->{if(day[0].getYear()<2100||day[0].getMonthValue()<12){day[0]=day[0].plusMonths(1);renderAgenda(area,day,dialog);}});next.setContentDescription("Mois suivant");
+        month.addView(prev,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView m=label(first.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy",Locale.FRANCE)),19);m.setGravity(android.view.Gravity.CENTER);month.addView(m,new LinearLayout.LayoutParams(0,dp(48),1));
+        month.addView(next,new LinearLayout.LayoutParams(dp(48),dp(48)));area.addView(month);
+        LinearLayout week=horizontal();for(String name:new String[]{"Lun","Mar","Mer","Jeu","Ven","Sam","Dim"}){TextView h=label(name,11);h.setGravity(android.view.Gravity.CENTER);week.addView(h,new LinearLayout.LayoutParams(0,dp(28),1));}area.addView(week);
+        Map<java.time.LocalDate,List<String>> holidays=FrenchHolidays.forYear(first.getYear());
+        int holidayColor=Color.parseColor(dark?"#FDA4AF":"#9F1239");
+        Map<java.time.LocalDate,Integer> counts=new HashMap<>();
+        for(JSONObject n:notes){java.time.LocalDate d=agendaDate(n);if(d!=null&&!n.optBoolean("archived"))counts.put(d,counts.getOrDefault(d,0)+1);}
+        int offset=first.getDayOfWeek().getValue()-1;
+        int rows=(offset+first.lengthOfMonth()+6)/7;
+        for(int row=0;row<rows;row++){
+            LinearLayout line=horizontal();
+            for(int col=0;col<7;col++){
+                int number=row*7+col-offset+1;
+                if(number<1||number>first.lengthOfMonth()){line.addView(new View(this),new LinearLayout.LayoutParams(0,dp(48),1));continue;}
+                java.time.LocalDate date=first.withDayOfMonth(number);int count=counts.getOrDefault(date,0);
+                List<String> names=holidays.get(date);boolean holiday=names!=null;
+                Button cell=button(Integer.toString(number)+(holiday?" *":"")+(count>0?"\n•"+count:""),()->{day[0]=date;renderAgenda(area,day,dialog);});
+                cell.setContentDescription("Date "+date.toString()+(holiday?" · Jour férié : "+String.join(" / ",names):"")+(count>0?" · "+count+" événement(s)":""));cell.setTextSize(12);cell.setMinWidth(0);cell.setMinimumWidth(0);cell.setPadding(0,0,0,0);
+                if(date.equals(day[0])){cell.setBackground(panel(dark?Color.parseColor("#1D4156"):Color.parseColor("#CFFAFE"),accent,8));cell.setTypeface(null,android.graphics.Typeface.BOLD);}
+                if(holiday){cell.setTextColor(holidayColor);cell.setTypeface(null,android.graphics.Typeface.BOLD);if(!date.equals(day[0]))cell.setBackground(panel(dark?Color.parseColor("#321D2A"):Color.parseColor("#FFF1F2"),holidayColor,8));}
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));line.addView(cell,lp);
+            }area.addView(line);
+        }
+        TextView legend=label("* Jour férié national · • Événement personnel",12);legend.setTextColor(holidayColor);area.addView(legend);
+        TextView selected=label(displayDay(day[0]),19);selected.setTextColor(accent);area.addView(selected);
+        List<String> selectedHolidays=holidays.get(day[0]);if(selectedHolidays!=null)for(String name:selectedHolidays){TextView holiday=label("Jour férié : "+name,16);holiday.setTextColor(holidayColor);holiday.setTypeface(null,android.graphics.Typeface.BOLD);area.addView(holiday);}
+        area.addView(button("+ Nouvel événement",()->{
+            if(blocked){toast("Stockage indisponible");return;}
+            JSONObject n=blank();put(n,"agendaDate",day[0].toString());put(n,"agendaType","Formation");put(n,"agendaTime","");put(n,"category","Formation");dialog.dismiss();showEditor(n);dirty=true;
+        }));
+        ArrayList<JSONObject> events=new ArrayList<>(),created=new ArrayList<>();
+        for(JSONObject n:notes){
+            if(n.optBoolean("archived"))continue;
+            if(day[0].equals(agendaDate(n)))events.add(n);
+            else if(day[0].equals(java.time.Instant.ofEpochMilli(n.optLong("createdAt")).atZone(java.time.ZoneId.systemDefault()).toLocalDate()))created.add(n);
+        }
+        events.sort(Comparator.comparing(this::agendaTime).thenComparing(n->n.optString("title")));
+        area.addView(label(events.size()+" événement(s)",16));
+        if(events.isEmpty())area.addView(label("Aucun événement prévu",14));
+        for(JSONObject n:events){String time=agendaTime(n);Button item=button((time.isEmpty()?"Journée entière":time)+" · "+agendaType(n)+"\n"+n.optString("title","Note sans titre"),()->{dialog.dismiss();showEditor(copy(n));});item.setContentDescription("Événement "+n.optString("title","Note sans titre"));area.addView(item);}
+        area.addView(label("Notes créées ce jour · "+created.size(),16));
+        for(JSONObject n:created){Button item=button(n.optString("title","Note sans titre"),()->{dialog.dismiss();showEditor(copy(n));});area.addView(item);}
+    }
+    private String inkButtonText(JSONObject n){return "Manuscrit · "+InkPage.clean(n.optJSONArray("ink")).length()+" trait(s)";}
+    private void openInk(){
+        if(!editing||blocked)return;
+        hideKeyboard();
+        final String noteId=current.optString("id");
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView heading=label("Page manuscrite",22);heading.setTextColor(accent);layout.addView(heading);
+        TextView detail=label("Doigt ou S Pen · papier ligné · enregistrement automatique",13);detail.setTextColor(muted);layout.addView(detail);
+        InkPage page=new InkPage(this,InkPage.clean(current.optJSONArray("ink")),dark);
+        layout.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        TextView count=label("",13);layout.addView(count);
+        Runnable refresh=()->count.setText(page.count()+" trait(s) · "+(page.isStylusOnly()?"Stylet uniquement":"Doigt et stylet"));
+        page.setChangedListener(()->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            put(current,"ink",page.snapshot());dirty=true;scheduleSave();refresh.run();
+        });
+        LinearLayout controls=horizontal();
+        equal(controls,button("Annuler trait",page::undo));
+        equal(controls,button("Effacer tout",()->new AlertDialog.Builder(this).setTitle("Effacer la page ?").setMessage("Tous les traits manuscrits de cette note seront supprimés.").setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,w)->page.clear()).show()));
+        layout.addView(controls);
+        CheckBox stylus=new CheckBox(this);stylus.setText("Stylet uniquement");stylus.setTextColor(fg);stylus.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));layout.addView(stylus);
+        stylus.setOnCheckedChangeListener((v,checked)->{page.setStylusOnly(checked);refresh.run();});
+        layout.addView(button("Terminer le manuscrit",()->{if(!dirty||saveCurrent(false))dialog.dismiss();}));
+        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
+        refresh.run();dialog.setContentView(layout);
+        dialog.setOnDismissListener(d->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            if(dirty&&!saveCurrent(false))return;
+            showEditor(copy(current));
+        });
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void scheduleSave(){handler.removeCallbacks(autoSave);handler.postDelayed(autoSave,700);}
+    private boolean saveCurrent(boolean manual){
+        if(!editing)return true;handler.removeCallbacks(autoSave);
+        JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
+        if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
+        current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
+    }
+    private void hideKeyboard(){View v=getCurrentFocus();if(v!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}
+    private void leaveEditor(){if(!dirty||saveCurrent(false)){hideKeyboard();showHome();}}
+    private void insert(String s){int pos=Math.max(0,content.getSelectionStart());String prefix=pos>0&&content.getText().charAt(pos-1)!='\n'?"\n":"";content.getText().insert(pos,prefix+s);content.setSelection(Math.min(pos+prefix.length()+s.length(),content.length()));content.requestFocus();}
+    private void renderTasks(){
+        if(tasks==null)return;tasks.removeAllViews();
+        String[] lines=content.getText().toString().split("\n",-1);
+        for(int i=0;i<lines.length;i++){
+            Matcher m=TASK.matcher(lines[i]);if(!m.matches())continue;
+            final int line=i;CheckBox cb=new CheckBox(this);cb.setText(m.group(2).isEmpty()?"Tâche":m.group(2));cb.setTextColor(fg);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));cb.setChecked(!m.group(1).equals(" "));tasks.addView(cb);
+            cb.setOnCheckedChangeListener((v,checked)->{String[] now=content.getText().toString().split("\n",-1);if(line>=now.length||!TASK.matcher(now[line]).matches())return;now[line]=now[line].replaceFirst("\\[[ xX]\\]",checked?"[x]":"[ ]");int pos=content.getSelectionStart();content.setText(String.join("\n",now));content.setSelection(Math.max(0,Math.min(pos,content.length())));});
+        }
+    }
+    private void template(){
+        new AlertDialog.Builder(this).setTitle("Modèle SSIAP").setItems(CATEGORIES,(d,i)->{
+            String[] t={"Observation :\n","Agent :\nPoste :\nInformations reçues :\nActions à suivre :\n","Début :\nFin :\nSecteur :\n- [ ] Points à contrôler\nAnomalies :\nTransmission :\n","Lieu :\nConstat factuel :\nPersonne informée :\nSuite :\n","Lieu :\nMotif :\nActions selon consignes :\nServices informés :\nSuivi :\n","Source :\nObjet :\nConsigne :\nÉchéance :\n","Agent sortant / entrant :\nÉvénements :\nConsignes :\n","Sujet :\nNotes :\n"};
+            category.setSelection(i);if(title.getText().toString().trim().isEmpty())title.setText(CATEGORIES[i]);insert("["+date(System.currentTimeMillis())+"]\n"+t[i]);}).show();
+    }
+    private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
+    private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
+    private void menu(){
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk"};
+        new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
+            switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
+            case 3:themePicker();break;
+            case 4:new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
+            case 5:about();break;}
+        }).show();
+    }
+    private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
+    private void createFile(int request,String mime,String name){try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,request);}catch(Exception e){toast("Export indisponible");}}
+    private void backup(){JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",9);put(b,"data",array());put(b,"count",notes.size());pendingExport=b.toString();createFile(SAVE_JSON,"application/json","calepin-sauvegarde.json");}
+    private void importJson(Uri uri)throws Exception{
+        JSONObject root=new JSONObject(new String(read(getContentResolver().openInputStream(uri)),StandardCharsets.UTF_8));
+        JSONArray a="calepin_full_backup".equals(root.optString("type"))?root.getJSONArray("data"):new JSONArray().put(root);
+        ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));
+        for(int i=0;i<a.length();i++){
+            JSONObject raw=a.getJSONObject(i);if(!(raw.opt("title") instanceof String)&&!(raw.opt("content") instanceof String))throw new JSONException("Note invalide");
+            JSONObject n=blank();for(String k:new String[]{"title","content","site","tags","author","category","followup"})if(raw.opt(k) instanceof String)put(n,k,raw.optString(k));
+            for(String k:new String[]{"createdAt","updatedAt"})if(raw.opt(k) instanceof Number)put(n,k,raw.optLong(k));
+            put(n,"pinned",raw.optBoolean("pinned"));put(n,"archived",raw.optBoolean("archived"));
+            String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
+            JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
+            if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);incoming.add(n);
+        }
+        new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
+    }
+    private void updatePhotos(){
+        int n=current.optJSONArray("images").length();
+        photoCount.setText(n+" photo(s) jointe(s) · 12 maximum");
+        photoCount.setOnClickListener(v->showPhotos());
+        photoGallery.setText("Photos du cours · "+n);
+    }
+    private boolean preparePhoto(){
+        if(!editing||blocked)return false;
+        if(current.optJSONArray("images").length()>=12){toast("12 photos maximum");return false;}
+        // Save the note (even an empty draft) before leaving for a camera or document app.
+        if(!saveCurrent(false))return false;
+        if(notes.stream().noneMatch(n->n.optString("id").equals(current.optString("id")))){
+            if(!replaceNote(copy(current)))return false;
+        }
+        hideKeyboard();return true;
+    }
+    private void pickPhoto(){if(preparePhoto()){pickerNoteId=current.optString("id");pick(PICK_PHOTO,"image/*");}}
+    private void camera(){
+        if(!preparePhoto())return;
+        if(cameraFile!=null){toast("Une capture est déjà en cours");return;}
+        File dir=new File(getCacheDir(),"camera");
+        try{
+            if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cache");
+            File f=File.createTempFile("calepin-",".jpg",dir);
+            cameraFile=f.getName();cameraNoteId=current.optString("id");
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",f);
+            Intent intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri);
+            intent.setClipData(android.content.ClipData.newRawUri("Photo du cours",uri));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(intent,CAMERA);
+        }catch(Exception e){clearCamera();toast("Appareil photo indisponible");}
+    }
+    private File pendingCameraFile(){
+        if(cameraFile==null||!cameraFile.matches("calepin-[A-Za-z0-9_-]+\\.jpg"))return null;
+        return new File(new File(getCacheDir(),"camera"),cameraFile);
+    }
+    private void clearCamera(){
+        File f=pendingCameraFile();
+        if(f!=null){try{revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",f),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){} f.delete();}
+        cameraFile=null;cameraNoteId=null;
+    }
+    private void addPhoto(Uri uri)throws Exception{
+        if(!editing)return;
+        JSONArray old=current.optJSONArray("images");if(old.length()>=12){toast("12 photos maximum");return;}
+        String image=PhotoTools.encode(this,uri);
+        JSONObject before=copy(current);
+        JSONArray meta=PhotoTools.metadata(current,old.length());
+        JSONObject info=new JSONObject();put(info,"caption","");put(info,"addedAt",System.currentTimeMillis());meta.put(info);
+        old.put(image);put(current,"photoMeta",meta);
+        dirty=true;if(saveCurrent(false)){updatePhotos();toast("Photo ajoutée");}else{current=before;dirty=true;updatePhotos();toast("Photo non enregistrée : stockage plein ou indisponible");}
+    }
+    private void showPhotos(){
+        JSONArray a=current.optJSONArray("images");
+        if(a.length()==0){new AlertDialog.Builder(this).setTitle("Photos du cours").setMessage("Aucune photo pour cette note. Utilisez Appareil photo ou Importer photo.").setPositiveButton("Fermer",null).show();return;}
+        JSONArray meta=PhotoTools.metadata(current,a.length());
+        String[] labels=new String[a.length()];
+        for(int i=0;i<labels.length;i++){String c=meta.optJSONObject(i).optString("caption");labels[i]="Photo "+(i+1)+(c.isEmpty()?"":" · "+c);}
+        new AlertDialog.Builder(this).setTitle("Photos du cours").setItems(labels,(d,i)->viewPhoto(i)).setNegativeButton("Fermer",null).show();
+    }
+    private void viewPhoto(int i){
+        Bitmap bitmap=null;
+        try{
+            JSONArray a=current.optJSONArray("images");String image=a.getString(i);
+            bitmap=PhotoTools.decode(image,3200);if(bitmap==null)throw new IOException("Image");
+            JSONArray meta=PhotoTools.metadata(current,a.length());JSONObject info=meta.optJSONObject(i);
+            final Bitmap b=bitmap;
+            android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+            LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(10),dp(10),dp(10));
+            layout.addView(label("Photo "+(i+1),22));
+            PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,b);layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
+            LinearLayout controls=horizontal();equal(controls,button("− Zoom",()->zoom.changeZoom(.7f)));equal(controls,button("Réinitialiser",zoom::reset));equal(controls,button("+ Zoom",()->zoom.changeZoom(1.4f)));layout.addView(controls);
+            EditText caption=field("Légende de la photo",info.optString("caption"),false);
+            caption.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(300)});layout.addView(caption);
+            if(info.optLong("addedAt")>0)layout.addView(label("Ajoutée : "+date(info.optLong("addedAt")),12));
+            LinearLayout actions=horizontal();
+            equal(actions,button("Enregistrer légende",()->{
+                JSONObject before=copy(current);put(info,"caption",caption.getText().toString().trim());put(current,"photoMeta",meta);dirty=true;
+                if(saveCurrent(false)){updatePhotos();dialog.dismiss();}else{current=before;dirty=true;}
+            }));
+            equal(actions,button("Fermer",dialog::dismiss));layout.addView(actions);
+            layout.addView(button("Supprimer la photo",()->new AlertDialog.Builder(this).setTitle("Supprimer cette photo ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{
+                JSONObject before=copy(current);current.optJSONArray("images").remove(i);meta.remove(i);put(current,"photoMeta",meta);dirty=true;
+                if(saveCurrent(false)){updatePhotos();dialog.dismiss();}else{current=before;dirty=true;}
+            }).show()));
+            layout.setFocusableInTouchMode(true);layout.requestFocus();
+            dialog.setContentView(layout);dialog.setOnDismissListener(d->{zoom.release();b.recycle();});dialog.show();
+            if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+        }catch(Exception e){if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();toast("Photo illisible");}
+    }
+    private void dictate(){new AlertDialog.Builder(this).setMessage("Le service vocal Android peut utiliser Internet. Ne dictez pas de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Continuer",(d,w)->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,DICTATE);}catch(Exception e){toast("Dictée indisponible");}}).show();}
+    private void pdf(){if(!saveCurrent(false))return;pendingPdf=copy(current);createFile(SAVE_PDF,"application/pdf","calepin-note.pdf");}
+    private void writePdf(Uri uri,JSONObject n)throws Exception{
+        PdfDocument doc=new PdfDocument();
+        try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+            if(out==null)throw new IOException("Fichier");
+            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.BLACK);p.setTextSize(12);
+            String all=n.optString("title")+"\n"+(agendaDate(n)!=null?agendaText(n)+"\n":"")+n.optString("category")+" · "+n.optString("site")+"\nAuteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
+            ArrayList<String> lines=new ArrayList<>();for(String line:all.split("\n",-1)){if(line.isEmpty()){lines.add("");continue;}while(!line.isEmpty()){int count=p.breakText(line,true,510,null);count=Math.max(1,count);lines.add(line.substring(0,count));line=line.substring(count);}}
+            int pageNo=1;
+            for(int i=0;i<lines.size();){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas c=page.getCanvas();int y=45;while(i<lines.size()&&y<800){c.drawText(lines.get(i++),40,y,p);y+=17;}doc.finishPage(page);}
+            JSONArray imgs=n.optJSONArray("images");
+            if(imgs!=null){
+                JSONArray meta=PhotoTools.metadata(n,imgs.length());
+                for(int i=0;i<imgs.length();i++){
+                    Bitmap b=null;try{
+                        b=PhotoTools.decode(imgs.getString(i),3200);if(b==null)continue;
+                        PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());
+                        Canvas canvas=page.getCanvas();canvas.drawText("Photo "+(i+1),40,35,p);
+                        String caption=meta.optJSONObject(i).optString("caption");int y=54;
+                        while(!caption.isEmpty()){int count=Math.max(1,p.breakText(caption,true,510,null));canvas.drawText(caption.substring(0,count),40,y,p);caption=caption.substring(count);y+=16;}
+                        float scale=Math.min(515f/b.getWidth(),(790f-y)/b.getHeight());canvas.drawBitmap(b,null,new android.graphics.RectF(40,y,40+b.getWidth()*scale,y+b.getHeight()*scale),null);
+                        doc.finishPage(page);
+                    }finally{if(b!=null)b.recycle();}
+                }
+            }
+            JSONArray ink=InkPage.clean(n.optJSONArray("ink"));
+            if(ink.length()>0){
+                PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());
+                Canvas canvas=page.getCanvas();canvas.drawText("Page manuscrite",40,35,p);
+                InkPage.drawPage(canvas,new android.graphics.RectF(40,50,555,778),ink,false);
+                doc.finishPage(page);
+            }
+            doc.writeTo(out);
+        }finally{doc.close();}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+        if(request==CAMERA){
+            try{
+                File f=pendingCameraFile();
+                if(result==RESULT_OK&&editing&&current.optString("id").equals(cameraNoteId)&&f!=null&&f.length()>0)addPhoto(Uri.fromFile(f));
+                else if(result==RESULT_OK)toast("Capture non récupérée");
+            }catch(Exception e){toast("Photo impossible à enregistrer");}finally{clearCamera();}
+            return;
+        }
+        if(request==PICK_PHOTO){String id=pickerNoteId;pickerNoteId=null;if(result==RESULT_OK&&data!=null&&editing&&current.optString("id").equals(id)&&data.getData()!=null)try{addPhoto(data.getData());}catch(Exception e){toast("Photo illisible ou trop volumineuse");}return;}
+        if(result!=RESULT_OK||data==null)return;try{
+        if(request==PICK_JSON&&data.getData()!=null)importJson(data.getData());
+        else if(request==SAVE_JSON&&data.getData()!=null&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));}pendingExport=null;toast("Sauvegarde enregistrée");}
+        else if(request==DICTATE&&editing){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())insert(words.get(0));}
+        else if(request==SAVE_PDF&&data.getData()!=null&&pendingPdf!=null){writePdf(data.getData(),pendingPdf);pendingPdf=null;toast("PDF enregistré");}
+    }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
+    @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
+    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);super.onSaveInstanceState(state);}
+    @Override protected void onPause(){if(editing&&dirty)saveCurrent(false);super.onPause();}
+    @Override protected void onDestroy(){handler.removeCallbacks(autoSave);super.onDestroy();}
+}
