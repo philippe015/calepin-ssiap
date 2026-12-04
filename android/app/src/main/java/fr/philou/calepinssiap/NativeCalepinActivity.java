@@ -48,7 +48,8 @@ public class NativeCalepinActivity extends Activity {
     private String pendingExport;
     private JSONObject pendingPdf;
     private String cameraFile,cameraNoteId,pickerNoteId;
-    private Button photoGallery;
+    private Button photoGallery,agendaButton;
+    private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
     private boolean dark=false;
@@ -112,7 +113,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Formation Edition · v0.2.5\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setMessage("Cyberpunk Agenda Edition · v0.2.6\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -213,10 +214,10 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK FORMATION EDITION · v0.2.5",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK AGENDA EDITION · v0.2.6",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
-        body.addView(button("Thème : "+themeLabel(),this::themePicker));
+        LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
@@ -241,7 +242,7 @@ public class NativeCalepinActivity extends Activity {
             if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
             if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
-            String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()));
+            String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n));
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
             Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
             item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
@@ -260,6 +261,7 @@ public class NativeCalepinActivity extends Activity {
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
+        agendaButton=button(agendaText(n),this::editAgenda);body.addView(agendaButton);
         body.addView(label("Catégorie",14));category=spinner(CATEGORIES,index(CATEGORIES,n.optString("category")),"Catégorie");body.addView(category);
         site=field("Site / secteur",n.optString("site"),false);body.addView(site);
         tags=field("Mots-clés",n.optString("tags"),false);body.addView(tags);
@@ -275,6 +277,108 @@ public class NativeCalepinActivity extends Activity {
         selection(category,()->{if(!building&&!CATEGORIES[category.getSelectedItemPosition()].equals(current.optString("category"))){dirty=true;scheduleSave();}});
         selection(followup,()->{if(!building&&!STATUS_KEYS[followup.getSelectedItemPosition()].equals(current.optString("followup"))){dirty=true;scheduleSave();}});
         building=false;body.setFocusableInTouchMode(true);body.requestFocus();
+    }
+    private java.time.LocalDate agendaDate(JSONObject n){
+        try{java.time.LocalDate d=java.time.LocalDate.parse(n.optString("agendaDate"));return d.getYear()>=1900&&d.getYear()<=2100?d:null;}catch(Exception e){return null;}
+    }
+    private String agendaTime(JSONObject n){
+        String t=n.optString("agendaTime");return t.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")?t:"";
+    }
+    private String agendaType(JSONObject n){
+        String t=n.optString("agendaType");for(String v:AGENDA_TYPES)if(v.equals(t))return v;return "Autre";
+    }
+    private void copyAgenda(JSONObject from,JSONObject to){
+        java.time.LocalDate date=agendaDate(from);
+        if(date!=null){put(to,"agendaDate",date.toString());put(to,"agendaTime",agendaTime(from));put(to,"agendaType",agendaType(from));}
+    }
+    private String displayDay(java.time.LocalDate d){return d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",Locale.FRANCE));}
+    private String agendaText(JSONObject n){
+        java.time.LocalDate d=agendaDate(n);return d==null?"Planifier dans l’agenda":"Agenda : "+d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))+(agendaTime(n).isEmpty()?"":" · "+agendaTime(n))+" · "+agendaType(n);
+    }
+    private void editAgenda(){
+        if(!editing||blocked)return;
+        hideKeyboard();
+        final String noteId=current.optString("id");
+        final java.time.LocalDate[] day={agendaDate(current)==null?java.time.LocalDate.now():agendaDate(current)};
+        final String[] hour={agendaTime(current)};
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        Button dayButton=button("Date : "+displayDay(day[0]),()->{});
+        dayButton.setOnClickListener(v->{
+            android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(dpicker,y,m,d)->{day[0]=java.time.LocalDate.of(y,m+1,d);dayButton.setText("Date : "+displayDay(day[0]));},day[0].getYear(),day[0].getMonthValue()-1,day[0].getDayOfMonth());
+            Calendar min=Calendar.getInstance();min.clear();min.set(1900,0,1);Calendar max=Calendar.getInstance();max.clear();max.set(2100,11,31);
+            picker.getDatePicker().setMinDate(min.getTimeInMillis());picker.getDatePicker().setMaxDate(max.getTimeInMillis());picker.show();
+        });form.addView(dayButton);
+        Button timeButton=button(hour[0].isEmpty()?"Heure : journée entière":"Heure : "+hour[0],()->{});
+        timeButton.setOnClickListener(v->{
+            java.time.LocalTime h=hour[0].isEmpty()?java.time.LocalTime.of(9,0):java.time.LocalTime.parse(hour[0]);
+            new android.app.TimePickerDialog(this,(view,hourOfDay,minute)->{hour[0]=String.format(Locale.ROOT,"%02d:%02d",hourOfDay,minute);timeButton.setText("Heure : "+hour[0]);},h.getHour(),h.getMinute(),true).show();
+        });form.addView(timeButton);
+        form.addView(button("Journée entière",()->{hour[0]="";timeButton.setText("Heure : journée entière");}));
+        Spinner kind=spinner(AGENDA_TYPES,agendaDate(current)==null?0:index(AGENDA_TYPES,agendaType(current)),"Type d’événement");form.addView(kind);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Planifier la note").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Planifier",(dialog,which)->{
+            if(!editing||!noteId.equals(current.optString("id")))return;
+            put(current,"agendaDate",day[0].toString());put(current,"agendaTime",hour[0]);put(current,"agendaType",AGENDA_TYPES[kind.getSelectedItemPosition()]);
+            dirty=true;agendaButton.setText(agendaText(current));saveCurrent(false);
+        });
+        if(agendaDate(current)!=null)builder.setNeutralButton("Retirer la date",(dialog,which)->{if(editing&&noteId.equals(current.optString("id"))){current.remove("agendaDate");current.remove("agendaTime");current.remove("agendaType");dirty=true;agendaButton.setText(agendaText(current));saveCurrent(false);}});
+        builder.show();
+    }
+    private void openAgenda(){
+        final java.time.LocalDate[] day={java.time.LocalDate.now()};
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("Calendrier / Agenda",23);heading.setTextColor(accent);layout.addView(heading);
+        LinearLayout top=horizontal();equal(top,button("Aujourd’hui",()->{day[0]=java.time.LocalDate.now();renderAgenda((LinearLayout)layout.findViewWithTag("agenda-content"),day,dialog);}));equal(top,button("Fermer agenda",dialog::dismiss));layout.addView(top);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout area=vertical();area.setTag("agenda-content");scroll.addView(area);
+        renderAgenda(area,day,dialog);
+        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
+        dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void renderAgenda(LinearLayout area,java.time.LocalDate[] day,android.app.Dialog dialog){
+        area.removeAllViews();
+        java.time.LocalDate first=day[0].withDayOfMonth(1);
+        LinearLayout month=horizontal();
+        Button prev=button("‹",()->{if(day[0].getYear()>1900||day[0].getMonthValue()>1){day[0]=day[0].minusMonths(1);renderAgenda(area,day,dialog);}});prev.setContentDescription("Mois précédent");
+        Button next=button("›",()->{if(day[0].getYear()<2100||day[0].getMonthValue()<12){day[0]=day[0].plusMonths(1);renderAgenda(area,day,dialog);}});next.setContentDescription("Mois suivant");
+        month.addView(prev,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView m=label(first.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy",Locale.FRANCE)),19);m.setGravity(android.view.Gravity.CENTER);month.addView(m,new LinearLayout.LayoutParams(0,dp(48),1));
+        month.addView(next,new LinearLayout.LayoutParams(dp(48),dp(48)));area.addView(month);
+        LinearLayout week=horizontal();for(String name:new String[]{"Lun","Mar","Mer","Jeu","Ven","Sam","Dim"}){TextView h=label(name,11);h.setGravity(android.view.Gravity.CENTER);week.addView(h,new LinearLayout.LayoutParams(0,dp(28),1));}area.addView(week);
+        Map<java.time.LocalDate,Integer> counts=new HashMap<>();
+        for(JSONObject n:notes){java.time.LocalDate d=agendaDate(n);if(d!=null&&!n.optBoolean("archived"))counts.put(d,counts.getOrDefault(d,0)+1);}
+        int offset=first.getDayOfWeek().getValue()-1;
+        int rows=(offset+first.lengthOfMonth()+6)/7;
+        for(int row=0;row<rows;row++){
+            LinearLayout line=horizontal();
+            for(int col=0;col<7;col++){
+                int number=row*7+col-offset+1;
+                if(number<1||number>first.lengthOfMonth()){line.addView(new View(this),new LinearLayout.LayoutParams(0,dp(48),1));continue;}
+                java.time.LocalDate date=first.withDayOfMonth(number);int count=counts.getOrDefault(date,0);
+                Button cell=button(Integer.toString(number)+(count>0?"\n•"+count:""),()->{day[0]=date;renderAgenda(area,day,dialog);});
+                cell.setContentDescription("Date "+date.toString()+(count>0?" · "+count+" événement(s)":""));cell.setTextSize(12);cell.setMinWidth(0);cell.setMinimumWidth(0);cell.setPadding(0,0,0,0);
+                if(date.equals(day[0])){cell.setBackground(panel(dark?Color.parseColor("#1D4156"):Color.parseColor("#CFFAFE"),accent,8));cell.setTypeface(null,android.graphics.Typeface.BOLD);}
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));line.addView(cell,lp);
+            }area.addView(line);
+        }
+        TextView selected=label(displayDay(day[0]),19);selected.setTextColor(accent);area.addView(selected);
+        area.addView(button("+ Nouvel événement",()->{
+            if(blocked){toast("Stockage indisponible");return;}
+            JSONObject n=blank();put(n,"agendaDate",day[0].toString());put(n,"agendaType","Formation");put(n,"agendaTime","");put(n,"category","Formation");dialog.dismiss();showEditor(n);dirty=true;
+        }));
+        ArrayList<JSONObject> events=new ArrayList<>(),created=new ArrayList<>();
+        for(JSONObject n:notes){
+            if(n.optBoolean("archived"))continue;
+            if(day[0].equals(agendaDate(n)))events.add(n);
+            else if(day[0].equals(java.time.Instant.ofEpochMilli(n.optLong("createdAt")).atZone(java.time.ZoneId.systemDefault()).toLocalDate()))created.add(n);
+        }
+        events.sort(Comparator.comparing(this::agendaTime).thenComparing(n->n.optString("title")));
+        area.addView(label(events.size()+" événement(s)",16));
+        if(events.isEmpty())area.addView(label("Aucun événement prévu",14));
+        for(JSONObject n:events){String time=agendaTime(n);Button item=button((time.isEmpty()?"Journée entière":time)+" · "+agendaType(n)+"\n"+n.optString("title","Note sans titre"),()->{dialog.dismiss();showEditor(copy(n));});item.setContentDescription("Événement "+n.optString("title","Note sans titre"));area.addView(item);}
+        area.addView(label("Notes créées ce jour · "+created.size(),16));
+        for(JSONObject n:created){Button item=button(n.optString("title","Note sans titre"),()->{dialog.dismiss();showEditor(copy(n));});area.addView(item);}
     }
     private String inkButtonText(JSONObject n){return "Manuscrit · "+InkPage.clean(n.optJSONArray("ink")).length()+" trait(s)";}
     private void openInk(){
@@ -314,7 +418,7 @@ public class NativeCalepinActivity extends Activity {
     private boolean saveCurrent(boolean manual){
         if(!editing)return true;handler.removeCallbacks(autoSave);
         JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
-        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
         put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
         if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
         current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
@@ -362,7 +466,7 @@ public class NativeCalepinActivity extends Activity {
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
-            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));incoming.add(n);
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }
@@ -463,7 +567,7 @@ public class NativeCalepinActivity extends Activity {
         try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
             if(out==null)throw new IOException("Fichier");
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.BLACK);p.setTextSize(12);
-            String all=n.optString("title")+"\n"+n.optString("category")+" · "+n.optString("site")+"\nAuteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
+            String all=n.optString("title")+"\n"+(agendaDate(n)!=null?agendaText(n)+"\n":"")+n.optString("category")+" · "+n.optString("site")+"\nAuteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
             ArrayList<String> lines=new ArrayList<>();for(String line:all.split("\n",-1)){if(line.isEmpty()){lines.add("");continue;}while(!line.isEmpty()){int count=p.breakText(line,true,510,null);count=Math.max(1,count);lines.add(line.substring(0,count));line=line.substring(count);}}
             int pageNo=1;
             for(int i=0;i<lines.size();){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas c=page.getCanvas();int y=45;while(i<lines.size()&&y<800){c.drawText(lines.get(i++),40,y,p);y+=17;}doc.finishPage(page);}
