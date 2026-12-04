@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.4.2
+# Calepin SSIAP – Android v0.4.3
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.4.2 : Cyberpunk Training Academy
+## Android v0.4.3 : Cyberpunk Training Academy
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -130,10 +130,14 @@ Transcription locale française des extraits M4A avec Vosk et modèle français 
 
 Module de révision SSIAP 1 et SSIAP 2 : importer une banque JSON personnelle, choisir un chapitre, séries de questions uniques ou multiples, chronomètre optionnel, correction sourcée, examen blanc et reprise des erreurs. La banque de formation personnelle n’est pas publiée dans le dépôt.
 
-## Banque QCM intégrée v0.4.2
+## Banque QCM intégrée v0.4.3
 
 411 questions corrigées (229 SSIAP 1 et 182 SSIAP 2) disponibles directement dans l’APK, hors connexion, sans import. Les banques personnelles restent disponibles. Corrigés des supports fournis, non validés réglementairement. Les fichiers Excel originaux ne sont pas inclus.
 
-## Exam Pro v0.4.2
+## Exam Pro v0.4.3
 
 411 QCM conservés. Examen intensif 4 × 40 sans répétition, sauvegarde et reprise de série, historique et courbe, statistiques par chapitre, révision ciblée et lecture vocale française locale si installée.
+
+## Smart Learning v0.4.3
+
+Révisions espacées des 411 QCM, favoris, suivi individuel, objectif quotidien configurable et priorité aux erreurs dues. Les corrigés d’origine et Exam Pro sont conservés. Suivi local par banque et niveau.

@@ -43,7 +43,7 @@ final class QcmAcademy {
         handler.postDelayed(this,200);
     }};
     private static final class Question {
-        String id,chapter,text,source;
+        String id,chapter,text,source,fingerprint;
         int level;
         ArrayList<String> options=new ArrayList<>();
         Set<Integer> correct=new LinkedHashSet<>();
@@ -139,19 +139,21 @@ final class QcmAcademy {
         root.addView(text(title,24,accent));
         ScrollView scroll=new ScrollView(host);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         panel=vertical();scroll.addView(panel);
-        TextView footer=text("Cyberpunk Exam Pro · by Philou Cyberpunk",12,muted);footer.setGravity(Gravity.CENTER);root.addView(footer);
+        TextView footer=text("Cyberpunk Smart Learning · by Philou Cyberpunk",12,muted);footer.setGravity(Gravity.CENTER);root.addView(footer);
         dialog.setContentView(root);if(!dialog.isShowing())dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
         private boolean active(){return !session.isEmpty()&&index<session.size();}
     private String draftKey(){return "draft-"+(usingPersonal?"personal":"bundled")+"-"+level;}
     private String historyKey(){return "history-"+(usingPersonal?"personal":"bundled")+"-"+level;}
+    private String learningKey(){return "learning-v1-"+(usingPersonal?"personal":"bundled")+"-"+level;}
     private Set<Integer> selections(){Set<Integer> result=new LinkedHashSet<>();for(int i=0;i<boxes.size();i++)if(boxes.get(i).isChecked())result.add(i);return result;}
     private String signature(Question q){
+        if(q.fingerprint!=null)return q.fingerprint;
         try{
             java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
             String raw=q.id+"|"+q.level+"|"+q.chapter+"|"+q.text+"|"+new JSONArray(q.options)+"|"+new JSONArray(new TreeSet<>(q.correct));
-            return android.util.Base64.encodeToString(md.digest(raw.getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
+            return q.fingerprint=android.util.Base64.encodeToString(md.digest(raw.getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
         }catch(Exception e){throw new IllegalStateException(e);}
     }
     private void saveDraft(){
@@ -221,6 +223,82 @@ final class QcmAcademy {
         for(Question q:bank)if(q.level==level&&(chapter==null||chapter.equals(q.chapter))&&(!mistakes||missed.contains(q.id)))p.add(q);
         return p;
     }
+    private JSONObject learningData(){
+        try{return new JSONObject(prefs.getString(learningKey(),"{}"));}catch(Exception e){return new JSONObject();}
+    }
+    private JSONObject learningEntry(JSONObject data,Question question){
+        JSONObject entry=data.optJSONObject(question.id);
+        return entry!=null&&signature(question).equals(entry.optString("fingerprint"))?entry:null;
+    }
+    private Set<String> favoriteIds(){
+        JSONObject data=learningData();Set<String> result=new HashSet<>();
+        for(Question q:bank)if(q.level==level){JSONObject a=learningEntry(data,q);if(a!=null&&a.optBoolean("favorite"))result.add(q.id);}
+        return result;
+    }
+    private boolean setFavorite(Question q,boolean enabled){
+        JSONObject data=learningData();
+        try{
+            JSONObject entry=learningEntry(data,q);if(entry==null){entry=new JSONObject();entry.put("fingerprint",signature(q));}
+            entry.put("favorite",enabled);data.put(q.id,entry);
+            if(!prefs.edit().putString(learningKey(),data.toString()).commit()){toast("Favori non enregistré");return false;}return true;
+        }catch(Exception e){toast("Favori non enregistré");return false;}
+    }
+    private int statusOf(JSONObject entry){
+        if(entry==null)return LearningSchedule.NEW;
+        return LearningSchedule.status(entry.optInt("attempts"),entry.optInt("streak"),entry.optBoolean("lastCorrect"));
+    }
+    private ArrayList<Question> dailyPool(){
+        JSONObject data=learningData();long now=System.currentTimeMillis();
+        ArrayList<Question> due=new ArrayList<>(),fresh=new ArrayList<>();
+        for(Question q:bank)if(q.level==level){
+            JSONObject a=learningEntry(data,q);if(statusOf(a)==LearningSchedule.NEW)fresh.add(q);
+            else if(a.optLong("due")<=now)due.add(q);
+        }
+        // Overdue failures first, then earliest scheduled reviews, then unseen items.
+        Collections.shuffle(due);Collections.shuffle(fresh);
+        due.sort(Comparator.comparingInt((Question q)->statusOf(learningEntry(data,q))==LearningSchedule.RETRY?0:1)
+            .thenComparingLong(q->learningEntry(data,q).optLong("due")));
+        due.addAll(fresh);return due;
+    }
+    private int todayCount(){
+        String day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date());
+        return day.equals(prefs.getString(learningKey()+"-day",""))?prefs.getInt(learningKey()+"-today",0):0;
+    }
+    private int dailyGoal(){return Math.max(10,Math.min(80,prefs.getInt(learningKey()+"-goal",40)));}
+    private void smartLearning(){
+        shell("Smart Learning · SSIAP "+level);
+        JSONObject data=learningData();int[] counts=new int[4];int due=0,favorites=0;long now=System.currentTimeMillis();
+        long total=0,correct=0;
+        for(Question q:bank)if(q.level==level){
+            JSONObject a=learningEntry(data,q);int state=statusOf(a);counts[state]++;
+            if(a!=null){if(a.optBoolean("favorite"))favorites++;if(state!=LearningSchedule.NEW&&a.optLong("due")<=now)due++;
+                total+=Math.max(0,a.optInt("attempts"));correct+=Math.max(0,a.optInt("correct"));}
+        }
+        int n=counts[0]+counts[1]+counts[2]+counts[3];
+        panel.addView(text(n+" questions · "+due+" révisions dues",20,accent));
+        panel.addView(text("Maîtrisées : "+counts[LearningSchedule.MASTERED],16,0xFF16A34A));
+        panel.addView(text("À consolider : "+counts[LearningSchedule.CONSOLIDATE],16,accent));
+        panel.addView(text("À retravailler : "+counts[LearningSchedule.RETRY],16,dark?0xFFFCA5A5:0xFFB91C1C));
+        panel.addView(text("Jamais évaluées : "+counts[LearningSchedule.NEW],16,muted));
+        panel.addView(text("Réussite des réponses évaluées : "+(total==0?"—":String.format(Locale.FRANCE,"%.0f %%",100.0*correct/total)),15,fg));
+        panel.addView(text("Objectif quotidien : "+todayCount()+" / "+dailyGoal()+" réponses évaluées",16,accent));
+        ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(dailyGoal());bar.setProgress(Math.min(todayCount(),dailyGoal()));panel.addView(bar);
+        panel.addView(button("Modifier l’objectif quotidien",()->new AlertDialog.Builder(host).setTitle("Questions par jour").setItems(new String[]{"10","20","40","80"},(d,i)->{prefs.edit().putInt(learningKey()+"-goal",new int[]{10,20,40,80}[i]).apply();smartLearning();}).setNegativeButton("Annuler",null).show()));
+        panel.addView(button("Révision du jour",()->{
+            int limit=Math.max(0,dailyGoal()-todayCount());
+            if(limit==0){toast("Objectif du jour atteint. Les autres modes restent disponibles.");return;}
+            ArrayList<Question> list=dailyPool();if(list.isEmpty()){toast("Aucune révision due ni nouvelle question.");return;}
+            exam=false;startOrdered(list,limit,false);
+        }));
+        panel.addView(button("Réviser mes favoris · "+favorites,()->{
+            Set<String> ids=favoriteIds();ArrayList<Question> list=pool(null,false);list.removeIf(q->!ids.contains(q.id));exam=false;start(list,40,false);
+        }));
+        panel.addView(button("Réviser les questions à retravailler",()->{
+            JSONObject latest=learningData();ArrayList<Question> list=pool(null,false);list.removeIf(q->statusOf(learningEntry(latest,q))!=LearningSchedule.RETRY);exam=false;start(list,40,false);
+        }));
+        panel.addView(text("Une erreur : nouvelle révision dans 10 minutes. Réussites successives : 1, 3, 7, 14 puis 30 jours. Maîtrisée après 3 réussites consécutives. Les résultats sont comptabilisés après validation d’une série entière.",13,muted));
+        panel.addView(button("Retour aux révisions",this::setup));
+    }
     private void setup(){
         session.clear();attempts.clear();boxes.clear();background=false;deadline=0;shell("Révisions SSIAP");
         long n1=0,n2=0;for(Question q:bank)if(q.level==1)n1++;else n2++;
@@ -254,14 +332,16 @@ final class QcmAcademy {
             timed=chrono.isChecked();exam=true;start(list,160,true);
         }));
         panel.addView(button("Revoir mes erreurs",()->{timed=chrono.isChecked();exam=false;start(pool(null,true),Integer.MAX_VALUE,false);}));
+        panel.addView(button("Smart Learning",this::smartLearning));
         panel.addView(button("Historique et progression",this::history));
         panel.addView(button("Statistiques par chapitre",this::chapterStats));
         panel.addView(button("Fermer révisions",this::close));
     }
-    private void start(ArrayList<Question> list,int max,boolean intensiveMode){
+    private void start(ArrayList<Question> list,int max,boolean intensiveMode){Collections.shuffle(list);startOrdered(list,max,intensiveMode);}
+    private void startOrdered(ArrayList<Question> list,int max,boolean intensiveMode){
         if(list.isEmpty()){toast("Aucune question disponible");return;}
         Runnable launch=()->{
-            Collections.shuffle(list);session=new ArrayList<>(list.subList(0,Math.min(max,list.size())));
+            session=new ArrayList<>(list.subList(0,Math.min(max,list.size())));
             attempts.clear();index=0;score=0;intensive=intensiveMode;sessionId=UUID.randomUUID().toString();question();
         };
         if(prefs.contains(draftKey()))new AlertDialog.Builder(host).setTitle("Remplacer la série sauvegardée ?")
@@ -280,6 +360,8 @@ final class QcmAcademy {
         for(int i=0;i<q.options.size();i++){
             CheckBox b=check((i+1)+". "+q.options.get(i),selected.contains(i));b.setContentDescription("Réponse "+(i+1));boxes.add(b);panel.addView(b);b.setOnCheckedChangeListener((v,c)->saveDraft());
         }
+        CheckBox favorite=check("Question favorite",favoriteIds().contains(q.id));panel.addView(favorite);
+        favorite.setOnCheckedChangeListener((v,c)->setFavorite(q,c));
         panel.addView(button("Lire la question",()->speak(q.text+". "+String.join(". ",q.options))));
         panel.addView(button("Valider la réponse",()->submit(false)));
         panel.addView(button("Passer la question",()->submit(true)));
@@ -313,6 +395,7 @@ final class QcmAcademy {
         }
         int missing=0,wrong=0;for(int i:q.correct)if(!attempt.selected.contains(i))missing++;for(int i:attempt.selected)if(!q.correct.contains(i))wrong++;
         panel.addView(text("Réponses exactes manquantes : "+missing+" · Réponses fausses cochées : "+wrong,14,muted));
+        panel.addView(text(attempt.ok?"À retenir : vous avez sélectionné toutes les réponses du corrigé.":missing>0&&wrong>0?"À travailler : distinguez les choix exacts des distracteurs, puis mémorisez les réponses manquantes.":missing>0?"À travailler : retrouvez toutes les réponses exactes, pas seulement une partie.":wrong>0?"À travailler : éliminez les choix absents du corrigé.":"À travailler : relisez la question et comparez vos choix au corrigé.",14,fg));
         panel.addView(text("Correction issue de : "+q.source,12,muted));
     }
     private void next(){if(++index<session.size())question();else results();}
@@ -381,7 +464,22 @@ final class QcmAcademy {
             history.put(row);while(history.length()>100)history.remove(0);
             for(Attempt a:attempts){JSONObject chapter=stats.optJSONObject(a.question.chapter);if(chapter==null){chapter=new JSONObject();stats.put(a.question.chapter,chapter);}
                 chapter.put("total",chapter.optInt("total")+1);chapter.put("good",chapter.optInt("good")+(a.ok?1:0));}
-            boolean ok=prefs.edit().putString(historyKey(),history.toString()).putString(historyKey()+"-chapters",stats.toString())
+            JSONObject learning=learningData();long now=System.currentTimeMillis();
+            for(Attempt a:attempts){
+                JSONObject entry=learningEntry(learning,a.question);
+                if(entry==null){entry=new JSONObject();entry.put("fingerprint",signature(a.question));}
+                int streak=LearningSchedule.nextStreak(entry.optInt("streak"),a.ok);
+                entry.put("attempts",entry.optInt("attempts")+1);entry.put("correct",entry.optInt("correct")+(a.ok?1:0));
+                entry.put("streak",streak);entry.put("lastCorrect",a.ok);entry.put("due",LearningSchedule.nextDue(now,streak,a.ok));
+                learning.put(a.question.id,entry);
+            }
+            // Keep only records for the current version of this bank and level.
+            Set<String> currentIds=new HashSet<>();for(Question q:bank)if(q.level==level&&learningEntry(learning,q)!=null)currentIds.add(q.id);
+            Iterator<String> it=learning.keys();while(it.hasNext())if(!currentIds.contains(it.next()))it.remove();
+            String day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date(now));
+            int today=todayCount()+attempts.size();
+            boolean ok=prefs.edit().putString(learningKey(),learning.toString()).putString(learningKey()+"-day",day).putInt(learningKey()+"-today",today)
+                .putString(historyKey(),history.toString()).putString(historyKey()+"-chapters",stats.toString())
                 .putStringSet("missed-"+level,missed).putInt("sessions-"+level,prefs.getInt("sessions-"+level,0)+1).putString("last-"+level,grade).remove(draftKey()).commit();
             if(!ok)toast("Historique non sauvegardé");
         }catch(Exception e){toast("Historique non sauvegardé");}
