@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.9 – Cyberpunk Professional Edition
+# Calepin SSIAP Android v0.3.0 – Cyberpunk Secure Edition
 
 **by Philou Cyberpunk**
 
@@ -54,3 +54,11 @@ Quatre fiches hors connexion accessibles depuis l’accueil : CPP 53, CPP 73, CS
 ## Accueil professionnel v0.2.9
 
 Accès rapide aux notes, agenda, thème, fiches juridiques, formations (filtre des notes de catégorie Formation, sans archives) et six modèles de rapports modifiables. Aucun écran factice. Dix fiches juridiques au total, recherche par numéro ou mot-clé, sources et limites. Nouveaux articles CP 122-5/6/7, CPP 78-2, CSI L613-2 (version 20/08/2026), RGPD 5/6/32. Modèles personnels, pas une main courante officielle. Chiffrement, signature APK permanente, notifications et OCR restent à développer. Tests Android de consultation, filtrage et modèle.
+
+## Sécurité v0.3.0
+
+**Avant une mise à jour ou réinstallation, exporter une sauvegarde depuis la version déjà installée et en vérifier la restauration.** Dans Sécurité du carnet, créer une sauvegarde chiffrée .csp par mot de passe (12 caractères minimum, recommander une phrase longue et unique). AES-256-GCM, PBKDF2-HMAC-SHA256 600 000 itérations, sel aléatoire 16 octets et IV 12 octets. Mot de passe non conservé. La restauration fusionne les notes sans écraser les IDs existants. Puis activer le chiffrement local AES-GCM avec clé Android Keystore, écriture atomique dans le fichier existant. Le chiffrement est volontaire et irréversible depuis cette version ; en cas de clé perdue, seule une sauvegarde portable permet la récupération. Les anciennes copies/exportations en clair et les traces physiques de stockage ne sont pas effacées. Le profil et les préférences ne sont pas chiffrés. Photos temporaires caméra et exports PDF/JSON ordinaires restent en clair. Le verrouillage facultatif au lancement/recréation utilise biométrie forte ou code Android sur Android 11+, et confirmation du code/schéma sur Android 8–10. Pas de verrouillage automatique en arrière-plan, ni de liaison cryptographique entre authentification et clé ; il ne protège pas contre une application modifiée ou un téléphone compromis. Ne pas stocker de données sensibles dans cette préversion debug. Tests JVM des données altérées et du mauvais mot de passe, test Android de migration et réouverture. Test biométrique physique et parcours complet d’export/restauration via sélecteur non automatisés.
+
+## Signature permanente (configuration facultative)
+
+Ne jamais publier la clé ni les mots de passe dans GitHub. Pour construire une release locale signée, définir de manière sécurisée CALEPIN_KEYSTORE (chemin absolu), CALEPIN_STORE_PASSWORD, CALEPIN_KEY_ALIAS et CALEPIN_KEY_PASSWORD puis exécuter gradle -p android :app:assembleRelease après la préparation des assets. Conserver la clé hors dépôt et en sauvegarde sécurisée. La CI continue à produire un APK debug ; la signature permanente n’est pas configurée faute de clé. Passer d’une clé debug différente à une clé release peut imposer une désinstallation, donc exporter et vérifier une sauvegarde avant toute migration.

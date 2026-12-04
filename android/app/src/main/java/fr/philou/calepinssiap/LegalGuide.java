@@ -51,7 +51,7 @@ final class LegalGuide {
         {
             {"RGPD – articles 5, 6 et 32","Finalité définie, base légale, données limitées au nécessaire, exactitude, durée de conservation adaptée, confidentialité et sécurité. Le responsable du traitement fixe les règles et les droits applicables."},
             {"Bonnes pratiques pour le calepin","Ne pas noter d’identités ou de données sensibles inutilement. Éviter les photos de personnes identifiables ou documents confidentiels sans autorisation et cadre licite. Utiliser seulement les outils autorisés par l’employeur ; ne pas transmettre les notes via des canaux non autorisés. Signaler une perte au responsable selon la procédure interne."},
-            {"Limites de cette version","Le carnet et les exports JSON/PDF ne disposent pas d’un chiffrement applicatif ni de verrouillage biométrique. Ne pas y stocker de données professionnelles confidentielles. La présence de cette fiche ne signifie pas que l’application est conforme au RGPD."}
+            {"Limites de cette version","Le chiffrement local et le verrouillage au démarrage sont activables dans Sécurité du carnet ; les exports JSON/PDF ordinaires restent en clair. Le verrouillage n’est pas lié cryptographiquement à la clé locale. Ne pas y stocker de données confidentielles sans autorisation et validation de sécurité. La présence de cette fiche ne signifie pas que l’application est conforme au RGPD."}
         }
     };
     static final String[] SOURCES={
