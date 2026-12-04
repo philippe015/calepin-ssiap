@@ -51,7 +51,7 @@ public class NativeCalepinActivity extends Activity {
     private String pendingExport;
     private JSONObject pendingPdf;
     private String cameraFile,cameraNoteId,pickerNoteId;
-    private Button photoGallery,agendaButton;
+    private Button photoGallery,agendaButton,folderButton;
     private boolean ocrBusy=false;
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
@@ -123,7 +123,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Scanner & Legal · v0.3.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Formation Manager · v0.3.4\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -230,7 +230,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SCANNER & LEGAL · v0.3.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK FORMATION MANAGER · v0.3.4",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -261,9 +261,9 @@ public class NativeCalepinActivity extends Activity {
             if(!archived){active++;if(next)follow++;if(flag)favs++;}
             if(archived!=(viewIndex==3)||viewIndex==1&&!next||viewIndex==2&&!flag)continue;
             if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
-            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
+            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
-            String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n));
+            String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n))+(FolderTools.folder(n).isEmpty()?"":"\n"+FolderTools.path(n));
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
             Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
             item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
@@ -283,6 +283,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
         agendaButton=button(agendaText(n),this::editAgenda);body.addView(agendaButton);
+        folderButton=button(folderLabel(n),this::editFolder);body.addView(folderButton);
         body.addView(label("Catégorie",14));category=spinner(CATEGORIES,index(CATEGORIES,n.optString("category")),"Catégorie");body.addView(category);
         site=field("Site / secteur",n.optString("site"),false);body.addView(site);
         tags=field("Mots-clés",n.optString("tags"),false);body.addView(tags);
@@ -445,7 +446,7 @@ public class NativeCalepinActivity extends Activity {
     private boolean saveCurrent(boolean manual){
         if(!editing)return true;handler.removeCallbacks(autoSave);
         JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
-        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&FolderTools.folder(n).isEmpty()&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
         put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
         if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
         current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
@@ -469,22 +470,95 @@ public class NativeCalepinActivity extends Activity {
     }
     private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
     private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
-    private void formationGuide(){
+    private String folderLabel(JSONObject n){String path=FolderTools.path(n);return path.isEmpty()?"Classer dans un dossier":"Dossier : "+path;}
+    private boolean isFormation(JSONObject n){return !n.optBoolean("archived")&&("Formation".equals(n.optString("category"))||!FolderTools.folder(n).isEmpty());}
+    private String[] availableFolders(){
+        LinkedHashSet<String> names=new LinkedHashSet<>(Arrays.asList(FolderTools.DEFAULTS));
+        for(JSONObject n:notes){String name=FolderTools.folder(n);if(!name.isEmpty())names.add(name);}
+        return names.toArray(new String[0]);
+    }
+    private int folderColor(String folder){
+        for(JSONObject n:notes)if(folder.equals(FolderTools.folder(n)))return FolderTools.color(n);
+        return 0;
+    }
+    private void editFolder(){
+        if(!editing||blocked||locked)return;
+        hideKeyboard();
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        form.addView(label("Choisissez un dossier existant ou saisissez un nom personnalisé.",14));
+        EditText folder=field("Nom du dossier",FolderTools.folder(current),false);
+        EditText chapter=field("Sous-dossier / chapitre",FolderTools.chapter(current),false);
+        folder.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        chapter.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        form.addView(folder);
+        Spinner existing=new Spinner(this);ArrayList<String> choices=new ArrayList<>();choices.add("Choisir un dossier existant");choices.addAll(Arrays.asList(availableFolders()));
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,choices);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);existing.setAdapter(adapter);existing.setContentDescription("Dossiers existants");form.addView(existing);
+        form.addView(chapter);
+        new AlertDialog.Builder(this).setTitle("Classer la note").setView(form).setNegativeButton("Annuler",null)
+            .setNeutralButton("Retirer le classement",(dlg,i)->applyFolder("",""))
+            .setPositiveButton("Classer",(dlg,i)->{String name=FolderTools.clean(folder.getText().toString());if(name.isEmpty()){toast("Nom de dossier requis");return;}applyFolder(name,FolderTools.clean(chapter.getText().toString()));}).create().show();
+        existing.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> v,View item,int pos,long id){if(pos>0)folder.setText(choices.get(pos));}
+            public void onNothingSelected(android.widget.AdapterView<?> v){}
+        });
+    }
+    private void applyFolder(String name,String chapter){
+        if(!editing||blocked||locked)return;
+        JSONObject before=copy(current);
+        if(!name.isEmpty()){
+            for(String known:availableFolders())if(norm(known).equals(norm(name))){name=known;break;}
+        }
+        FolderTools.assign(current,name,chapter,folderColor(name));dirty=true;
+        if(saveCurrent(false)){folderButton.setText(folderLabel(current));toast(name.isEmpty()?"Classement retiré":"Note classée");}
+        else{current=before;dirty=true;folderButton.setText(folderLabel(current));}
+    }
+    private void chooseFolderColor(String folder,Runnable refresh){
+        if(blocked||locked)return;
+        new AlertDialog.Builder(this).setTitle("Couleur du dossier "+folder)
+            .setSingleChoiceItems(FolderTools.COLOR_NAMES,folderColor(folder),(dlg,i)->{
+                ArrayList<JSONObject> old=new ArrayList<>(notes);boolean changed=false;
+                for(int j=0;j<notes.size();j++){JSONObject n=notes.get(j);if(folder.equals(FolderTools.folder(n))){JSONObject copy=copy(n);FolderTools.assign(copy,folder,FolderTools.chapter(copy),i);notes.set(j,copy);changed=true;}}
+                if(changed&&!persist()){notes.clear();notes.addAll(old);toast("Couleur non enregistrée");}
+                else if(!changed)toast("Classez une note avant de personnaliser la couleur");
+                dlg.dismiss();refresh.run();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void formationGuide(){showFolders(null,null);}
+    private void showFolders(String folder,String chapter){
         hideKeyboard();
         final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        TextView h=label("Mes formations",24);h.setTextColor(accent);layout.addView(h);
+        TextView heading=label(folder==null?"Mes formations":chapter==null?folder:folder+" / "+chapter,24);heading.setTextColor(accent);layout.addView(heading);
         LinearLayout nav=horizontal();
-        equal(nav,button("+ Note de cours",()->{if(blocked){toast("Stockage indisponible");return;}JSONObject n=blank();put(n,"category","Formation");dialog.dismiss();showEditor(n);}));
+        equal(nav,button("+ Note de cours",()->{if(blocked){toast("Stockage indisponible");return;}JSONObject n=blank();put(n,"category","Formation");if(folder!=null)FolderTools.assign(n,folder,chapter==null?"":chapter,folderColor(folder));dialog.dismiss();showEditor(n);}));
         equal(nav,button("Fermer formations",dialog::dismiss));layout.addView(nav);
+        if(folder!=null){
+            LinearLayout options=horizontal();
+            equal(options,button("Retour aux dossiers",()->{dialog.dismiss();showFolders(chapter==null?null:folder,null);}));
+            equal(options,button("Couleur du dossier",()->chooseFolderColor(folder,()->{dialog.dismiss();showFolders(folder,chapter);})));layout.addView(options);
+        }
         ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();sc.addView(entries);
         ArrayList<JSONObject> matches=new ArrayList<>();
-        for(JSONObject n:notes)if(!n.optBoolean("archived")&&"Formation".equals(n.optString("category")))matches.add(n);
+        for(JSONObject n:notes)if(isFormation(n)&&(folder==null||folder.equals(FolderTools.folder(n)))&&(chapter==null||chapter.equals(FolderTools.chapter(n))))matches.add(n);
         matches.sort((x,y)->Long.compare(y.optLong("updatedAt"),x.optLong("updatedAt")));
+        if(folder==null){
+            entries.addView(label("Dossiers de formation",18));
+            for(String name:availableFolders()){
+                long count=matches.stream().filter(n->name.equals(FolderTools.folder(n))).count();
+                Button item=button(name+" · "+count+" note(s)",()->{dialog.dismiss();showFolders(name,null);});
+                item.setContentDescription("Dossier "+name);item.setTextColor(FolderTools.androidColor(folderColor(name),dark));entries.addView(item);
+            }
+        }else if(chapter==null){
+            TreeSet<String> chapters=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for(JSONObject n:matches){String sub=FolderTools.chapter(n);if(!sub.isEmpty())chapters.add(sub);}
+            if(!chapters.isEmpty())entries.addView(label("Sous-dossiers / chapitres",18));
+            for(String sub:chapters){Button item=button(sub,()->{dialog.dismiss();showFolders(folder,sub);});item.setContentDescription("Chapitre "+sub);entries.addView(item);}
+        }
         entries.addView(label(matches.size()+" note(s) de formation",16));
         if(matches.isEmpty())entries.addView(label("Aucune note de formation",14));
         for(JSONObject n:matches){
-            Button item=button(n.optString("title","Note sans titre")+"\n"+n.optJSONArray("images").length()+" photo(s) · "+date(n.optLong("updatedAt")),()->{dialog.dismiss();showEditor(copy(n));});entries.addView(item);
+            Button item=button(n.optString("title","Note sans titre")+"\n"+(FolderTools.path(n).isEmpty()?"Non classée":FolderTools.path(n))+" · "+n.optJSONArray("images").length()+" photo(s)",()->{dialog.dismiss();showEditor(copy(n));});entries.addView(item);
         }
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
@@ -658,7 +732,7 @@ public class NativeCalepinActivity extends Activity {
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
-            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);incoming.add(n);
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);FolderTools.copy(raw,n);incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }

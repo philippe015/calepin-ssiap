@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.3.3
+# Calepin SSIAP – Android v0.3.4
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.3.3 : Cyberpunk Scanner & Legal
+## Android v0.3.4 : Cyberpunk Formation Manager
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -101,3 +101,7 @@ Reconnaissance locale des caractères latins avec modèle embarqué, correction 
 ## Scanner & Legal
 
 Enregistrement direct du scan après les réglages, aperçu facultatif et conservation de l’original. Cinq fiches sur le harcèlement au travail et les recours ; quinze fiches juridiques au total.
+
+## Formation Manager
+
+Dossiers prédéfinis et personnalisés, sous-dossiers de chapitre, couleurs, recherche et classement compatible avec les sauvegardes existantes. Les dossiers personnalisés sont créés par le classement d’une note.
