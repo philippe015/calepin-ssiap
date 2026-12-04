@@ -1,3 +1,4 @@
+from ime_visibility import ime_visibility
 import re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
@@ -97,36 +98,31 @@ def launch():
             adb("shell","wm","dismiss-keyguard")
             adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
 def keyboard_state():
-    # dumpsys may return 255 after printing a partial service dump. Never
-    # interpret a failed or incomplete dump as "keyboard hidden".
     last=None
     for attempt in range(3):
         try:
-            state=adb("shell","dumpsys","-t","15","input_method")
-            flags=re.findall(r"\b(?:mInputShown|isInputViewShown|mIsInputViewShown)=(true|false)\b",state)
-            if flags:
-                return "true" in flags
-            last=RuntimeError("Aucun indicateur IME dans le dump")
+            state=adb("shell","dumpsys","-t","15","window")
+            visible=ime_visibility(state)
+            if visible is not None:
+                print("Visibilité IME (WindowManager) :",visible,flush=True)
+                return visible
+            last=RuntimeError("Sources IME absentes ou contradictoires")
+            (DIAG/"ime-window.txt").write_text(state,encoding="utf-8")
         except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as e:
             last=e
-        print("Lecture état clavier non confirmée, tentative",attempt+1,flush=True)
         time.sleep(attempt+1)
-    # Independent window-manager read: only accept an explicit IME visibility.
-    state=adb("shell","dumpsys","window","windows")
-    flags=re.findall(r"\b(?:mImeWindowVisible|mInputMethodWindowVisible)=(true|false)\b",state)
-    if flags and len(set(flags))==1:
-        return flags[0]=="true"
-    raise RuntimeError("Impossible de confirmer l’état du clavier Android") from last
+    raise RuntimeError("Impossible de confirmer la visibilité réelle du clavier") from last
 
 def hide_keyboard():
-    if keyboard_state():
-        adb("shell","input","keyevent","4")
-        # Confirm the keyboard actually closed rather than skipping the check.
-        for _ in range(3):
-            if not keyboard_state():
-                return
-            time.sleep(1)
-        raise RuntimeError("Le clavier Android reste visible après fermeture")
+    if not keyboard_state():
+        return
+    adb("shell","input","keyevent","4")
+    # Wait for the real insets to settle; never send Back again blindly.
+    for _ in range(5):
+        time.sleep(0.6)
+        if not keyboard_state():
+            return
+    raise RuntimeError("Le clavier Android reste réellement visible après fermeture")
 def diagnostics():
     for name,args in [
         ("logcat.txt",("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V")),

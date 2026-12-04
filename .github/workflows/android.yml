@@ -38,6 +38,8 @@ jobs:
           unzip -Z1 android/app/src/main/assets/vosk-model-small-fr-0.22.zip | grep -Fx 'vosk-model-small-fr-0.22/am/final.mdl'
       - name: Valider la banque QCM embarquée
         run: python3 android/tests/validate_qcm_bank.py android/app/src/main/assets/banque-qcm-ssiap.json
+      - name: Tester le diagnostic clavier Android
+        run: python3 android/tests/test_ime_visibility.py
       - name: Tester la répétition espacée
         run: |
           mkdir -p /tmp/calepin-learning

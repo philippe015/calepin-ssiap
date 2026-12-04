@@ -126,3 +126,7 @@ Les 411 QCM embarqués et leurs corrigés d’origine restent intacts. Smart Lea
 ### Correctif de test v0.4.3
 
 Le premier APK a été compilé, mais le test de saisie a échoué lors de la commande adb dumpsys input_method (code 255 avec sortie partielle). La lecture de l’état du clavier dispose maintenant d’un délai dumpsys de 15 secondes, de trois tentatives bornées et d’un secours par indicateur explicite du gestionnaire de fenêtres. La fermeture du clavier est vérifiée ; en l’absence d’état confirmé, le test échoue toujours. Aucun changement du code applicatif ni des 411 QCM, aucun contrôle de qualité supprimé.
+
+### Correctif de visibilité IME (v0.4.3)
+
+Les diagnostics de l’exécution 47407454114 démontrent que l’éditeur était affiché, le titre TestCalepin saisi, et la source IME du WindowManager à `visible=false`. Les anciens indicateurs input_method pouvaient rester vrais malgré la fermeture. Le test lit maintenant uniquement la visibilité explicite des sources IME Android 35, avec tentatives bornées, et refuse les valeurs absentes ou contradictoires. Une seule touche Retour si le clavier est réellement visible, puis confirmation de sa fermeture ; aucun test fonctionnel supprimé. Test unitaire du parseur sur la structure observée et les états vrai/faux/absent/contradictoire.
