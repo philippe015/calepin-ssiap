@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.2.7
+# Calepin SSIAP – Android v0.2.8
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.2.7 : Cyberpunk Agenda Plus
+## Android v0.2.8 : Cyberpunk Legal Edition
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -77,3 +77,7 @@ Calendrier mensuel local, événements liés aux notes, dates et heures de forma
 ## Jours fériés
 
 Les onze jours fériés nationaux français, fixes et mobiles, sont calculés hors connexion et affichés dans l’agenda. Hors particularités régionales.
+
+## Aide-mémoire juridique
+
+Fiches CPP 53/73, CSI R631-10 et CP 223-6 : résumés, conditions, conduite à tenir et références officielles. Accessible hors connexion.

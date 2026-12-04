@@ -113,7 +113,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Agenda Plus · v0.2.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setMessage("Cyberpunk Legal Edition · v0.2.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -214,10 +214,11 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK AGENDA PLUS · v0.2.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK LEGAL EDITION · v0.2.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
+        body.addView(button("Aide-mémoire juridique",this::legalGuide));
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
@@ -448,6 +449,33 @@ public class NativeCalepinActivity extends Activity {
     }
     private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
     private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
+    private void legalGuide(){
+        hideKeyboard();
+        new AlertDialog.Builder(this).setTitle("Aide-mémoire juridique")
+            .setItems(LegalGuide.TITLES,(dialog,index)->legalSheet(index))
+            .setNegativeButton("Fermer",null).show();
+    }
+    private void legalSheet(int index){
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(12),dp(12),dp(8));
+        TextView heading=label(LegalGuide.TITLES[index],22);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(button("Retour aux fiches",()->{dialog.dismiss();legalGuide();}));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content=vertical();scroll.addView(content);
+        for(String[] section:LegalGuide.SECTIONS[index]){
+            TextView h=label(section[0],18);h.setTextColor(accent);h.setTypeface(null,android.graphics.Typeface.BOLD);content.addView(h);
+            TextView text=label(section[1],16);text.setTextIsSelectable(true);text.setLineSpacing(dp(3),1);content.addView(text);
+        }
+        content.addView(label(LegalGuide.NOTICE,13));
+        content.addView(button("Copier la fiche",()->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(LegalGuide.TITLES[index],LegalGuide.asText(index)));toast("Fiche copiée");}
+        }));
+        TextView sources=label(LegalGuide.SOURCES[index],13);sources.setTextIsSelectable(true);content.addView(sources);
+        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
+        dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
     private void menu(){
         String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{

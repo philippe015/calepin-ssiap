@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.7 – Cyberpunk Agenda Plus
+# Calepin SSIAP Android v0.2.8 – Cyberpunk Legal Edition
 
 **by Philou Cyberpunk**
 
@@ -46,3 +46,7 @@ Sur l’accueil, ouvrir Calendrier / Agenda. Navigation mensuelle (lundi à dima
 ## Jours fériés nationaux v0.2.7
 
 Les onze fêtes légales nationales françaises sont calculées hors connexion selon les règles en vigueur en 2026 (Code du travail, art. L3133-1). Calcul grégorien des fêtes mobiles : lundi de Pâques, Ascension et lundi de Pentecôte. Les dates coïncidentes gardent les deux libellés. Les jours sont signalés en rose/rouge et par un astérisque, avec leur nom dans la journée sélectionnée. Les événements personnels restent indépendants. Les règles particulières d’Alsace-Moselle et des territoires ultramarins ne sont pas incluses. Il ne s’agit pas d’un calendrier historique ni d’une garantie de jour chômé. Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F2405 . Tests Java 1900–2100 et test d’affichage Android de Noël.
+
+## Aide-mémoire juridique
+
+Quatre fiches hors connexion accessibles depuis l’accueil : CPP 53, CPP 73, CSI R631-10 et CP 223-6. Résumés juridiques et conduites à tenir, limites des agents privés, secours, références officielles et date de vérification (04/12/2026). Copie manuelle de chaque fiche. Le contenu est pédagogique, pas une autorisation de contrainte ni un substitut à la formation ou aux consignes légales. Les références CPP 53/73 doivent être revues avant la recodification annoncée au 01/01/2029. Test Android de consultation des quatre fiches. Sources dans LegalGuide.java.
