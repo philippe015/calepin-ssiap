@@ -182,6 +182,19 @@ try:
     tap("Événement FormationTest",scroll=True)
     find("FormationTest")
     print("PASS : événement agenda créé, enregistré et rouvert après redémarrage.")
+    tap("Retour")
+    find("Calepin SSIAP")
+    tap("Calendrier / Agenda")
+    find("* Jour férié national · • Événement personnel",scroll=True)
+    tap("Fermer agenda")
+    # The fixed-date check uses the current year, navigating to December.
+    tap("Calendrier / Agenda")
+    year,month=map(int,adb("shell","date","+%Y-%m").strip().split("-"))
+    for _ in range(12-month):
+        tap("Mois suivant")
+    tap("Date "+str(year)+"-12-25 · Jour férié : Noël",scroll=True)
+    find("Jour férié : Noël",scroll=True)
+    print("PASS : jour férié visible et consultable dans l’agenda.")
 except Exception:
     diagnostics()
     print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))

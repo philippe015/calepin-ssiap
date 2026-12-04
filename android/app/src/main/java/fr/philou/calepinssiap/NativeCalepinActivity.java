@@ -113,7 +113,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Agenda Edition · v0.2.6\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setMessage("Cyberpunk Agenda Plus · v0.2.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -214,7 +214,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK AGENDA EDITION · v0.2.6",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK AGENDA PLUS · v0.2.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -346,6 +346,8 @@ public class NativeCalepinActivity extends Activity {
         TextView m=label(first.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy",Locale.FRANCE)),19);m.setGravity(android.view.Gravity.CENTER);month.addView(m,new LinearLayout.LayoutParams(0,dp(48),1));
         month.addView(next,new LinearLayout.LayoutParams(dp(48),dp(48)));area.addView(month);
         LinearLayout week=horizontal();for(String name:new String[]{"Lun","Mar","Mer","Jeu","Ven","Sam","Dim"}){TextView h=label(name,11);h.setGravity(android.view.Gravity.CENTER);week.addView(h,new LinearLayout.LayoutParams(0,dp(28),1));}area.addView(week);
+        Map<java.time.LocalDate,List<String>> holidays=FrenchHolidays.forYear(first.getYear());
+        int holidayColor=Color.parseColor(dark?"#FDA4AF":"#9F1239");
         Map<java.time.LocalDate,Integer> counts=new HashMap<>();
         for(JSONObject n:notes){java.time.LocalDate d=agendaDate(n);if(d!=null&&!n.optBoolean("archived"))counts.put(d,counts.getOrDefault(d,0)+1);}
         int offset=first.getDayOfWeek().getValue()-1;
@@ -356,13 +358,17 @@ public class NativeCalepinActivity extends Activity {
                 int number=row*7+col-offset+1;
                 if(number<1||number>first.lengthOfMonth()){line.addView(new View(this),new LinearLayout.LayoutParams(0,dp(48),1));continue;}
                 java.time.LocalDate date=first.withDayOfMonth(number);int count=counts.getOrDefault(date,0);
-                Button cell=button(Integer.toString(number)+(count>0?"\n•"+count:""),()->{day[0]=date;renderAgenda(area,day,dialog);});
-                cell.setContentDescription("Date "+date.toString()+(count>0?" · "+count+" événement(s)":""));cell.setTextSize(12);cell.setMinWidth(0);cell.setMinimumWidth(0);cell.setPadding(0,0,0,0);
+                List<String> names=holidays.get(date);boolean holiday=names!=null;
+                Button cell=button(Integer.toString(number)+(holiday?" *":"")+(count>0?"\n•"+count:""),()->{day[0]=date;renderAgenda(area,day,dialog);});
+                cell.setContentDescription("Date "+date.toString()+(holiday?" · Jour férié : "+String.join(" / ",names):"")+(count>0?" · "+count+" événement(s)":""));cell.setTextSize(12);cell.setMinWidth(0);cell.setMinimumWidth(0);cell.setPadding(0,0,0,0);
                 if(date.equals(day[0])){cell.setBackground(panel(dark?Color.parseColor("#1D4156"):Color.parseColor("#CFFAFE"),accent,8));cell.setTypeface(null,android.graphics.Typeface.BOLD);}
+                if(holiday){cell.setTextColor(holidayColor);cell.setTypeface(null,android.graphics.Typeface.BOLD);if(!date.equals(day[0]))cell.setBackground(panel(dark?Color.parseColor("#321D2A"):Color.parseColor("#FFF1F2"),holidayColor,8));}
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));line.addView(cell,lp);
             }area.addView(line);
         }
+        TextView legend=label("* Jour férié national · • Événement personnel",12);legend.setTextColor(holidayColor);area.addView(legend);
         TextView selected=label(displayDay(day[0]),19);selected.setTextColor(accent);area.addView(selected);
+        List<String> selectedHolidays=holidays.get(day[0]);if(selectedHolidays!=null)for(String name:selectedHolidays){TextView holiday=label("Jour férié : "+name,16);holiday.setTextColor(holidayColor);holiday.setTypeface(null,android.graphics.Typeface.BOLD);area.addView(holiday);}
         area.addView(button("+ Nouvel événement",()->{
             if(blocked){toast("Stockage indisponible");return;}
             JSONObject n=blank();put(n,"agendaDate",day[0].toString());put(n,"agendaType","Formation");put(n,"agendaTime","");put(n,"category","Formation");dialog.dismiss();showEditor(n);dirty=true;

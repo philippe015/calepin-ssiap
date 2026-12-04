@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.6 – Cyberpunk Agenda Edition
+# Calepin SSIAP Android v0.2.7 – Cyberpunk Agenda Plus
 
 **by Philou Cyberpunk**
 
@@ -42,3 +42,7 @@ Les anciens tests cherchaient les libellés exacts, alors que les boutons des di
 ## Calendrier / Agenda v0.2.6
 
 Sur l’accueil, ouvrir Calendrier / Agenda. Navigation mensuelle (lundi à dimanche), retour à aujourd’hui, nombre d’événements par jour. Sélectionner une date, puis créer un événement : il devient une note de cours modifiable avec photos, manuscrit et texte. Dans l’éditeur, Planifier dans l’agenda permet de modifier la date (1900–2100), choisir une heure ou journée entière et le type (formation, examen, rendez-vous, service, personnel, autre), ou retirer la date sans supprimer la note. Les notes créées le jour sélectionné apparaissent aussi dans une section séparée. Les archives sont exclues du calendrier. Le PDF et le JSON incluent la planification ; l’ancien stockage reste compatible. Agenda local uniquement, pas de notifications, synchronisation externe ou répétitions à ce stade. Le test Android vérifie la création, la persistance et la réouverture d’un événement.
+
+## Jours fériés nationaux v0.2.7
+
+Les onze fêtes légales nationales françaises sont calculées hors connexion selon les règles en vigueur en 2026 (Code du travail, art. L3133-1). Calcul grégorien des fêtes mobiles : lundi de Pâques, Ascension et lundi de Pentecôte. Les dates coïncidentes gardent les deux libellés. Les jours sont signalés en rose/rouge et par un astérisque, avec leur nom dans la journée sélectionnée. Les événements personnels restent indépendants. Les règles particulières d’Alsace-Moselle et des territoires ultramarins ne sont pas incluses. Il ne s’agit pas d’un calendrier historique ni d’une garantie de jour chômé. Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F2405 . Tests Java 1900–2100 et test d’affichage Android de Noël.
