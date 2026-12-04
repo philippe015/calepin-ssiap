@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 final class SecureCodec {
     static final byte[] LOCAL_MAGIC={'C','S','L',1},BACKUP_MAGIC={'C','S','P',1};
     private static final int IV=12,SALT=16,TAG=128,ITERATIONS=600000;
-    private static final int MAX=24*1024*1024+65536;
+    private static final int MAX=StorageBudget.NOTE_LIMIT+65536;
     private static final SecureRandom RANDOM=new SecureRandom();
     private SecureCodec(){}
     static boolean startsWith(byte[] data,byte[] prefix){
@@ -26,7 +26,7 @@ final class SecureCodec {
         for(byte[] b:items){System.arraycopy(b,0,out,p,b.length);p+=b.length;}return out;
     }
     static byte[] sealLocal(byte[] plain,SecretKey key)throws Exception{
-        if(plain.length>MAX)throw new IllegalArgumentException();
+        if(plain.length>MAX-32)throw new IllegalArgumentException();
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key);
         byte[] iv=c.getIV();if(iv.length!=IV)throw new IllegalStateException("IV");
         c.updateAAD(LOCAL_MAGIC);return join(LOCAL_MAGIC,iv,c.doFinal(plain));

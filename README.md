@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.3.7
+# Calepin SSIAP – Android v0.3.8
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.3.7 : Cyberpunk Audio Recorder
+## Android v0.3.8 : Cyberpunk Storage Plus
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -117,3 +117,7 @@ Regrouper les photos et scans d’une note dans un PDF A4 multipage avec sélect
 ## Audio Recorder
 
 Enregistrement AAC/M4A dans les notes avec accord, chronomètre, pause/reprise, lecture, renommage et export. Extraits courts de 4 min maximum, intégrés aux sauvegardes et au chiffrement local si activé. Pas de capture en arrière-plan.
+
+## Storage Plus
+
+Quota porté à 32 Mio, audio AAC 32 kbit/s jusqu’à 15 minutes par extrait selon la capacité disponible, gestion du stockage et estimation de durée. Format de sauvegarde conservé, pas de transcription à ce stade.

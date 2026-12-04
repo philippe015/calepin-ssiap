@@ -457,6 +457,14 @@ try:
     tap("Retour")
     find("Calepin SSIAP")
     print("PASS : enregistrement audio, pause, reprise, persistance M4A et lecture.")
+    tap("Menu")
+    tap("Gestion du stockage",scroll=True)
+    find("Gestion du stockage")
+    assert any("32,0 Mio" in (n.get("text") or "") for n in nodes()), "Quota du carnet incorrect"
+    assert any("1 audio(s)" in (n.get("text") or "") for n in nodes()), "Compteur audio incorrect"
+    tap("Fermer")
+    find("Calepin SSIAP")
+    print("PASS : tableau de stockage et comptage des audios.")
     tap("Sécurité du carnet")
     tap("Activer le chiffrement local")
     find("Chiffrer le carnet ?")

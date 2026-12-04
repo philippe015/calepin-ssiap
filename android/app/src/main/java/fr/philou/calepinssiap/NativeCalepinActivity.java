@@ -30,7 +30,7 @@ import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
     private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21;
-    private static final int LIMIT=24*1024*1024;
+    private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
     private static final String[] STATUS_KEYS={"none","todo","doing","done"};
@@ -64,7 +64,7 @@ public class NativeCalepinActivity extends Activity {
     private TextView audioClock;
     private android.media.MediaRecorder recorder;
     private File audioTemp;
-    private long recordingStarted,recordedMillis;
+    private long recordingStarted,recordedMillis,recordingLimit=AudioTools.MAX_DURATION;
     private boolean recordingPaused=false;
     private String recordingNoteId,permissionNoteId;
     private JSONObject pendingClip;
@@ -73,8 +73,8 @@ public class NativeCalepinActivity extends Activity {
     private final Runnable audioTick=new Runnable(){public void run(){
         if(recorder==null||audioClock==null)return;
         long duration=audioDuration();
-        audioClock.setText((recordingPaused?"Pause · ":"REC · ")+AudioTools.duration(duration));
-        if(duration>=AudioTools.MAX_DURATION){finishRecording();return;}
+        audioClock.setText((recordingPaused?"Pause · ":"REC · ")+AudioTools.duration(duration)+" / "+AudioTools.duration(recordingLimit));
+        if(duration>=recordingLimit){finishRecording();return;}
         handler.postDelayed(this,250);
     }};
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
@@ -149,7 +149,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Audio Recorder · v0.3.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Storage Plus · v0.3.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -256,7 +256,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK AUDIO RECORDER · v0.3.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK STORAGE PLUS · v0.3.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -699,7 +699,7 @@ public class NativeCalepinActivity extends Activity {
         }).show();
     }
     private JSONObject backupObject(){
-        JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",10);put(b,"data",array());put(b,"count",notes.size());return b;
+        JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size());return b;
     }
     private EditText passwordField(String hint){
         EditText e=field(hint,"",false);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -735,12 +735,12 @@ public class NativeCalepinActivity extends Activity {
         }));dlg.show();
     }
     private void menu(){
-        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk"};
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
             switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
             case 3:themePicker();break;
             case 4:if(encrypted||getPreferences(0).getBoolean("appLock",false)){toast("Ancien carnet désactivé en mode sécurisé");break;}new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
-            case 5:about();break;}
+            case 5:about();break;case 6:storageDashboard();break;}
         }).show();
     }
     private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
@@ -1079,12 +1079,47 @@ public class NativeCalepinActivity extends Activity {
             playClip(i-(pendingClip!=null?2:1));
         }).setNegativeButton("Fermer",null).show();
     }
+    private long storageUsed(){
+        File base=store.getBaseFile();
+        long size=Math.max(base.length(),new File(base.getPath()+".bak").length());
+        return size;
+    }
+    private int audioBudget(){
+        return StorageBudget.audioBytes(storageUsed(),getFilesDir().getUsableSpace(),Runtime.getRuntime().maxMemory());
+    }
+    private String mib(long value){return String.format(Locale.FRANCE,"%.1f Mio",Math.max(0,value)/1048576.0);}
+    private void storageDashboard(){
+        if(locked)return;
+        long used=storageUsed(),free=getFilesDir().getUsableSpace();
+        int clips=0,photos=0;long audioBytes=0;
+        for(JSONObject note:notes){
+            JSONArray images=note.optJSONArray("images");if(images!=null)photos+=images.length();
+            JSONArray audio=note.optJSONArray("audio");
+            if(audio!=null)for(int j=0;j<audio.length();j++){JSONObject clip=audio.optJSONObject(j);if(clip!=null){clips++;audioBytes+=StorageBudget.estimatedDecodedBytes(clip.optString("data","").length());}}
+        }
+        int quota=StorageBudget.NOTE_LIMIT;
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(10));
+        form.addView(label("Carnet : "+mib(used)+" / "+mib(quota),18));
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);bar.setProgress((int)Math.min(100,used*100/quota));form.addView(bar);
+        form.addView(label("Espace disponible dans le carnet : "+mib(quota-used),14));
+        form.addView(label(notes.size()+" note(s) · "+photos+" photo(s) · "+clips+" audio(s)",14));
+        form.addView(label("Audio brut : environ "+mib(audioBytes)+" (hors encodage JSON).",14));
+        form.addView(label("Espace libre du téléphone : "+mib(free),14));
+        form.addView(label("Prochain extrait estimé : "+AudioTools.duration(StorageBudget.durationMillis(audioBudget()))+" maximum, selon la place disponible.",14));
+        form.addView(label(encrypted?"Chiffrement du carnet : actif":"Chiffrement du carnet : inactif",14));
+        form.addView(label("Les sauvegardes externes et le cache ne sont pas compris dans la taille du carnet. Les fichiers audio exportés sont en clair.",12));
+        if(blocked)form.addView(label("Stockage inaccessible : chiffres potentiellement incomplets.",13));
+        new AlertDialog.Builder(this).setTitle("Gestion du stockage").setView(form).setPositiveButton("Fermer",null).show();
+    }
     private void confirmRecording(){
         if(pendingClip!=null){recoverAudio();return;}
         if(AudioTools.count(current)>=AudioTools.MAX_CLIPS){toast("6 enregistrements maximum par note");return;}
         if(!saveCurrent(false))return;
+        long allowed=StorageBudget.durationMillis(audioBudget());
+        if(allowed<1000){toast("Espace insuffisant : exportez puis libérez des données du carnet");return;}
         new AlertDialog.Builder(this).setTitle("Autorisation d’enregistrer")
-            .setMessage("Enregistrez uniquement avec l’accord des personnes concernées. Le micro reste actif tant que la barre REC est visible. Limite : 4 minutes par extrait. L’enregistrement s’arrête en quittant l’application. "+(encrypted?"Les extraits sauvegardés seront chiffrés avec le carnet ; le fichier temporaire est en clair dans le cache privé.":"Le carnet n’est pas chiffré. Activez le chiffrement dans Sécurité du carnet pour protéger les extraits sauvegardés."))
+            .setMessage("Enregistrez uniquement avec l’accord des personnes concernées. Le micro reste actif tant que la barre REC est visible. Limite actuelle : "+AudioTools.duration(allowed)+" par extrait (15 minutes maximum). L’enregistrement s’arrête en quittant l’application. "+(encrypted?"Les extraits sauvegardés seront chiffrés avec le carnet ; le fichier temporaire est en clair dans le cache privé.":"Le carnet n’est pas chiffré. Activez le chiffrement dans Sécurité du carnet pour protéger les extraits sauvegardés."))
             .setNegativeButton("Annuler",null).setPositiveButton("J’ai l’autorisation",(d,i)->requestMicrophone()).show();
     }
     private void requestMicrophone(){
@@ -1104,6 +1139,8 @@ public class NativeCalepinActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void startRecording(){
         if(!editing||blocked||locked||recorder!=null||pendingClip!=null||AudioTools.count(current)>=AudioTools.MAX_CLIPS)return;
+        int budget=audioBudget();recordingLimit=StorageBudget.durationMillis(budget);
+        if(recordingLimit<1000){toast("Espace insuffisant pour enregistrer");return;}
         releaseAudioPlayer();
         android.media.MediaRecorder created=null;
         try{
@@ -1112,9 +1149,9 @@ public class NativeCalepinActivity extends Activity {
             created.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
             created.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
             created.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
-            created.setAudioEncodingBitRate(48000);created.setAudioSamplingRate(22050);
+            created.setAudioEncodingBitRate(StorageBudget.AUDIO_BITRATE);created.setAudioSamplingRate(22050);
             created.setAudioChannels(1);created.setOutputFile(audioTemp.getAbsolutePath());
-            created.setMaxDuration((int)AudioTools.MAX_DURATION);created.setMaxFileSize(AudioTools.MAX_BYTES-16384);
+            created.setMaxDuration((int)recordingLimit);created.setMaxFileSize(budget-16384);
             created.setOnInfoListener((mr,what,extra)->{if(mr==recorder&&(what==android.media.MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==android.media.MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED))finishRecording();});
             created.setOnErrorListener((mr,what,extra)->{if(mr==recorder){abortRecording();toast("Enregistrement interrompu par Android");}});
             created.prepare();created.start();recorder=created;recordingNoteId=current.optString("id");recordedMillis=0;recordingPaused=false;recordingStarted=android.os.SystemClock.elapsedRealtime();
@@ -1146,7 +1183,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void finishRecording(){
         if(recorder==null)return;
-        long duration=Math.min(AudioTools.MAX_DURATION,audioDuration());String id=recordingNoteId;
+        long duration=Math.min(recordingLimit,audioDuration());String id=recordingNoteId;
         android.media.MediaRecorder mr=recorder;recorder=null;File file=audioTemp;audioTemp=null;boolean finished=false;
         try{mr.stop();finished=true;}catch(Exception e){Log.w("CalepinNative","Audio stop failed",e);}
         finally{try{mr.release();}catch(Exception ignored){}clearRecordingBar();}
@@ -1177,7 +1214,7 @@ public class NativeCalepinActivity extends Activity {
             .setMessage("L’extrait reste en mémoire tant que l’application fonctionne. Réessayez, exportez-le en M4A ou abandonnez-le. Ne quittez pas l’application avant de l’avoir récupéré.")
             .setPositiveButton("Réessayer",(d,i)->{if(savePendingAudio())toast("Audio sauvegardé");else toast("Espace insuffisant ou stockage inaccessible");})
             .setNeutralButton("Exporter",(d,i)->exportAudio(pendingClip))
-            .setNegativeButton("Fermer",null).setItems(new String[]{"Abandonner l’extrait"},(d,i)->new AlertDialog.Builder(this).setTitle("Abandonner définitivement cet extrait ?").setNegativeButton("Annuler",null).setPositiveButton("Abandonner",(x,y)->{pendingClip=null;recordingNoteId=null;}).show()).show();
+            .setNegativeButton("Abandonner",(d,i)->new AlertDialog.Builder(this).setTitle("Abandonner définitivement cet extrait ?").setNegativeButton("Annuler",null).setPositiveButton("Abandonner",(x,y)->{pendingClip=null;recordingNoteId=null;}).show()).show();
     }
     private void releaseAudioPlayer(){if(audioPlayer!=null){try{audioPlayer.release();}catch(Exception ignored){}audioPlayer=null;}}
     private void playClip(int index){

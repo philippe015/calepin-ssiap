@@ -7,8 +7,8 @@ import java.util.*;
 import org.json.*;
 
 final class AudioTools {
-    static final int MAX_BYTES=2*1024*1024,MAX_CLIPS=6;
-    static final long MAX_DURATION=4*60*1000L;
+    static final int MAX_BYTES=StorageBudget.MAX_AUDIO_BYTES,MAX_CLIPS=6;
+    static final long MAX_DURATION=StorageBudget.MAX_AUDIO_DURATION;
     private AudioTools(){}
     static int count(JSONObject note){JSONArray a=note.optJSONArray("audio");return a==null?0:a.length();}
     static String cleanName(String s){s=s==null?"":s.replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();if(s.length()>100)s=s.substring(0,100);return s.isEmpty()?"Enregistrement audio":s;}
