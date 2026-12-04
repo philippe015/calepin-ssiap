@@ -20,8 +20,8 @@ android {
         applicationId 'fr.philou.calepinssiap'
         minSdk 26
         targetSdk 35
-        versionCode 22
-        versionName '0.4.0'
+        versionCode 23
+        versionName '0.4.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -46,7 +46,7 @@ dependencies {
 }
 tasks.named('preBuild').configure {
     doFirst {
-        if (!file('src/main/assets/index.html').exists() || !file('src/main/assets/calepin.css').exists() || !file('src/main/assets/vosk-model-small-fr-0.22.zip').exists()) {
+        if (!file('src/main/assets/index.html').exists() || !file('src/main/assets/calepin.css').exists() || !file('src/main/assets/vosk-model-small-fr-0.22.zip').exists() || !file('src/main/assets/banque-qcm-ssiap.json').exists()) {
             throw new GradleException('Exécuter node android/prepare-assets.cjs puis générer calepin.css (voir android/README.md).')
         }
     }

@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 final class QcmAcademy {
-    private static final String BANK="ssiap-qcm-bank.json";
+    private static final String BANK="ssiap-qcm-bank.json", BUNDLED="banque-qcm-ssiap.json";
     private static final int MAX=4*1024*1024;
     private final Activity host;
     private final boolean dark;
@@ -23,7 +23,8 @@ final class QcmAcademy {
     private final SharedPreferences prefs;
     private Dialog dialog;
     private LinearLayout panel;
-    private ArrayList<Question> bank=new ArrayList<>(),session=new ArrayList<>();
+    private ArrayList<Question> bank=new ArrayList<>(),session=new ArrayList<>(),bundled=new ArrayList<>(),personal=new ArrayList<>();
+    private boolean usingPersonal=false;
     private ArrayList<Attempt> attempts=new ArrayList<>();
     private final ArrayList<CheckBox> boxes=new ArrayList<>();
     private int level=1,index=0,score=0;
@@ -95,12 +96,25 @@ final class QcmAcademy {
     static void importBank(Context c,InputStream in)throws Exception{
         byte[] data=read(in);parse(data);
         AtomicFile file=new AtomicFile(new File(c.getFilesDir(),BANK));FileOutputStream out=null;
-        try{out=file.startWrite();out.write(data);file.finishWrite(out);}
+        try{out=file.startWrite();out.write(data);file.finishWrite(out);c.getSharedPreferences("qcm-academy",Context.MODE_PRIVATE).edit().putBoolean("personal-bank",true).apply();}
         catch(Exception e){if(out!=null)file.failWrite(out);throw e;}
     }
     private void load(){
+        bundled.clear();personal.clear();
+        try{bundled=parse(read(host.getAssets().open(BUNDLED)));}
+        catch(Exception e){android.util.Log.e("CalepinNative","Banque intégrée illisible",e);toast("Banque intégrée indisponible");}
         AtomicFile file=new AtomicFile(new File(host.getFilesDir(),BANK));
-        try{bank=parse(read(file.openRead()));}catch(FileNotFoundException e){bank.clear();}catch(Exception e){bank.clear();toast("Banque illisible : réimportez le fichier original.");}
+        try{personal=parse(read(file.openRead()));}
+        catch(FileNotFoundException ignored){}
+        catch(Exception e){toast("Banque personnelle illisible : réimportez le fichier original.");}
+        usingPersonal=!personal.isEmpty()&&(bundled.isEmpty()||prefs.getBoolean("personal-bank",false));
+        bank=usingPersonal?personal:bundled;
+    }
+    private void chooseBank(boolean usePersonal){
+        if(usePersonal&&personal.isEmpty()){toast("Aucune banque personnelle importée");return;}
+        if(!usePersonal&&bundled.isEmpty()){toast("Banque intégrée indisponible");return;}
+        usingPersonal=usePersonal;bank=usingPersonal?personal:bundled;
+        prefs.edit().putBoolean("personal-bank",usingPersonal).apply();setup();
     }
     private void toast(String s){Toast.makeText(host,s,Toast.LENGTH_SHORT).show();}
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
@@ -139,7 +153,10 @@ final class QcmAcademy {
         long n1=0,n2=0;for(Question q:bank)if(q.level==1)n1++;else n2++;
         panel.addView(text("SSIAP 1 : "+n1+" questions · SSIAP 2 : "+n2+" questions",16,accent));
         panel.addView(text("Les corrections proviennent de vos fichiers de formation ; elles ne constituent pas une vérification réglementaire actuelle.",13,muted));
-        panel.addView(button(bank.isEmpty()?"Importer la banque QCM":"Importer / remplacer la banque QCM",()->{close();chooseImport.run();}));
+        panel.addView(text(usingPersonal?"Banque personnelle":"Banque intégrée · disponible hors connexion",14,muted));
+        if(!bundled.isEmpty()&&usingPersonal)panel.addView(button("Utiliser la banque intégrée",()->chooseBank(false)));
+        if(!personal.isEmpty()&&!usingPersonal)panel.addView(button("Utiliser ma banque personnelle",()->chooseBank(true)));
+        panel.addView(button(bank.isEmpty()?"Importer la banque QCM":"Importer / remplacer ma banque personnelle",()->{close();chooseImport.run();}));
         if(bank.isEmpty()){panel.addView(text("Téléchargez banque-qcm-ssiap.json, puis sélectionnez-le ici. Le carnet utilise ensuite la banque hors connexion.",15,fg));panel.addView(button("Fermer révisions",this::close));return;}
         LinearLayout row=horizontal();equal(row,button("SSIAP 1"+(level==1?" ✓":""),()->{level=1;setup();}));equal(row,button("SSIAP 2"+(level==2?" ✓":""),()->{level=2;setup();}));panel.addView(row);
         TreeSet<String> chapters=new TreeSet<>();for(Question q:bank)if(q.level==level)chapters.add(q.chapter);

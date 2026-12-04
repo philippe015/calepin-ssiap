@@ -515,8 +515,13 @@ try:
     tap("Retour")
     find("Calepin SSIAP")
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
-    find("Importer la banque QCM")
-    tap("Fermer révisions")
+    find("SSIAP 1 : 229 questions · SSIAP 2 : 182 questions")
+    find("Banque intégrée · disponible hors connexion")
+    tap("Commencer la série",scroll=True)
+    find("SSIAP 1 · Question 1/40")
+    tap("Quitter la série",scroll=True)
+    tap("Abandonner")
+    tap("Fermer révisions",scroll=True)
     fixture={"schema":1,"questions":[
         {"id":"test-one","level":1,"chapter":"Test","question":"Question test 1","options":["Choix A","Choix B","Choix C"],"correct":[0,2],"source":"Fixture CI","sheet":"Test","row":1},
         {"id":"test-two","level":2,"chapter":"Test","question":"Question test 2","options":["Choix A","Choix B"],"correct":[1],"source":"Fixture CI","sheet":"Test","row":2}
@@ -525,6 +530,8 @@ try:
     subprocess.run(["adb","shell","run-as",PKG,"tee","files/ssiap-qcm-bank.json"],input=json.dumps(fixture),text=True,stdout=subprocess.DEVNULL,check=True)
     launch()
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
+    find("SSIAP 1 : 229 questions · SSIAP 2 : 182 questions")
+    tap("Utiliser ma banque personnelle")
     find("SSIAP 1 : 1 questions · SSIAP 2 : 1 questions")
     tap("Chronomètre : 30 secondes par question")
     tap("Commencer la série")
@@ -555,8 +562,10 @@ try:
     find("Note : 20,0/20")
     tap("Nouvelle série")
     find("Questions à revoir : 0")
-    tap("Fermer révisions")
-    print("PASS : module QCM, niveaux distincts, réponses multiples, barème exact et reprise des erreurs.")
+    tap("Utiliser la banque intégrée")
+    find("SSIAP 1 : 229 questions · SSIAP 2 : 182 questions")
+    tap("Fermer révisions",scroll=True)
+    print("PASS : banque embarquée 411 questions, banque personnelle conservée, niveaux distincts, réponses multiples, barème exact et reprise des erreurs.")
 except Exception:
     diagnostics()
     try:
