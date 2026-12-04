@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21;
     private static final int LIMIT=24*1024*1024;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
@@ -59,6 +59,24 @@ public class NativeCalepinActivity extends Activity {
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
     private Button photoGallery,agendaButton,folderButton;
     private boolean ocrBusy=false;
+    private Button audioButton,audioPause;
+    private LinearLayout recordingBar;
+    private TextView audioClock;
+    private android.media.MediaRecorder recorder;
+    private File audioTemp;
+    private long recordingStarted,recordedMillis;
+    private boolean recordingPaused=false;
+    private String recordingNoteId,permissionNoteId;
+    private JSONObject pendingClip;
+    private byte[] pendingAudioExport;
+    private android.media.MediaPlayer audioPlayer;
+    private final Runnable audioTick=new Runnable(){public void run(){
+        if(recorder==null||audioClock==null)return;
+        long duration=audioDuration();
+        audioClock.setText((recordingPaused?"Pause · ":"REC · ")+AudioTools.duration(duration));
+        if(duration>=AudioTools.MAX_DURATION){finishRecording();return;}
+        handler.postDelayed(this,250);
+    }};
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
@@ -82,6 +100,7 @@ public class NativeCalepinActivity extends Activity {
         setTheme(dark?R.style.CalepinDark:R.style.CalepinLight);
         super.onCreate(state);
         store=new AtomicFile(new File(getFilesDir(),"calepin-native.json"));
+        AudioTools.cleanCache(getCacheDir());
         profile=getPreferences(0).getString("profile","Moi");
         startupState=state;
         if(getPreferences(0).getBoolean("appLock",false)){locked=true;showLocked();return;}
@@ -130,7 +149,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk PDF Manager · v0.3.6\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Audio Recorder · v0.3.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -232,12 +251,12 @@ public class NativeCalepinActivity extends Activity {
     }
     private JSONObject blank(){
         JSONObject n=new JSONObject();long now=System.currentTimeMillis();
-        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
+        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"audio",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
     }
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK PDF MANAGER · v0.3.6",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK AUDIO RECORDER · v0.3.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -269,7 +288,7 @@ public class NativeCalepinActivity extends Activity {
             if(!archived){active++;if(next)follow++;if(flag)favs++;}
             if(archived!=(viewIndex==3)||viewIndex==1&&!next||viewIndex==2&&!flag)continue;
             if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
-            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
+            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
             String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n))+(FolderTools.folder(n).isEmpty()?"":"\n"+FolderTools.path(n));
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
@@ -282,13 +301,13 @@ public class NativeCalepinActivity extends Activity {
     private void showEditor(JSONObject n){
         current=n;editing=true;dirty=false;building=true;shell();
         body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
-        LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
+        LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(settleAudio()&&saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
         title=field("Titre de la note",n.optString("title"),false);body.addView(title);
         body.addView(button(inkButtonText(n),this::openInk));
         LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
         photoGallery=button("",this::showPhotos);body.addView(photoGallery);
         addDocumentShortcuts();
-        body.addView(button("PDF multipage",this::multipage));
+        LinearLayout documents=horizontal();equal(documents,button("PDF multipage",this::multipage));audioButton=button(audioLabel(n),this::audioMenu);equal(documents,audioButton);body.addView(documents);
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -301,7 +320,7 @@ public class NativeCalepinActivity extends Activity {
         pinned=new CheckBox(this);pinned.setText("Favori");pinned.setTextColor(fg);pinned.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));pinned.setChecked(n.optBoolean("pinned"));body.addView(pinned);
         photoCount=label("",14);body.addView(photoCount);updatePhotos();
         LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
-        LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
+        LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
         body.addView(button("Supprimer définitivement",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
@@ -456,13 +475,13 @@ public class NativeCalepinActivity extends Activity {
     private boolean saveCurrent(boolean manual){
         if(!editing)return true;handler.removeCallbacks(autoSave);
         JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
-        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&FolderTools.folder(n).isEmpty()&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&AudioTools.count(n)==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&FolderTools.folder(n).isEmpty()&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
         put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
         if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
         current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
     }
     private void hideKeyboard(){View v=getCurrentFocus();if(v!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}
-    private void leaveEditor(){if(!dirty||saveCurrent(false)){hideKeyboard();showHome();}}
+    private void leaveEditor(){if(settleAudio()&&(!dirty||saveCurrent(false))){hideKeyboard();showHome();}}
     private void insert(String s){int pos=Math.max(0,content.getSelectionStart());String prefix=pos>0&&content.getText().charAt(pos-1)!='\n'?"\n":"";content.getText().insert(pos,prefix+s);content.setSelection(Math.min(pos+prefix.length()+s.length(),content.length()));content.requestFocus();}
     private void renderTasks(){
         if(tasks==null)return;tasks.removeAllViews();
@@ -478,8 +497,8 @@ public class NativeCalepinActivity extends Activity {
             String[] t={"Observation :\n","Agent :\nPoste :\nInformations reçues :\nActions à suivre :\n","Début :\nFin :\nSecteur :\n- [ ] Points à contrôler\nAnomalies :\nTransmission :\n","Lieu :\nConstat factuel :\nPersonne informée :\nSuite :\n","Lieu :\nMotif :\nActions selon consignes :\nServices informés :\nSuivi :\n","Source :\nObjet :\nConsigne :\nÉchéance :\n","Agent sortant / entrant :\nÉvénements :\nConsignes :\n","Sujet :\nNotes :\n"};
             category.setSelection(i);if(title.getText().toString().trim().isEmpty())title.setText(CATEGORIES[i]);insert("["+date(System.currentTimeMillis())+"]\n"+t[i]);}).show();
     }
-    private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
-    private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
+    private void duplicate(){if(!settleAudio()||!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
+    private void delete(){if(!settleAudio())return;new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
     private String folderLabel(JSONObject n){String path=FolderTools.path(n);return path.isEmpty()?"Classer dans un dossier":"Dossier : "+path;}
     private boolean isFormation(JSONObject n){return !n.optBoolean("archived")&&("Formation".equals(n.optString("category"))||!FolderTools.folder(n).isEmpty());}
     private String[] availableFolders(){
@@ -742,7 +761,7 @@ public class NativeCalepinActivity extends Activity {
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
-            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);FolderTools.copy(raw,n);incoming.add(n);
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }
@@ -1043,6 +1062,176 @@ public class NativeCalepinActivity extends Activity {
         }catch(Exception e){if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();toast("Photo illisible");}
     }
     private void dictate(){new AlertDialog.Builder(this).setMessage("Le service vocal Android peut utiliser Internet. Ne dictez pas de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Continuer",(d,w)->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,DICTATE);}catch(Exception e){toast("Dictée indisponible");}}).show();}
+    private String audioLabel(JSONObject n){return "Audio · "+AudioTools.count(n);}
+    private void refreshAudio(){if(editing&&audioButton!=null)audioButton.setText(audioLabel(current));}
+    private long audioDuration(){return recordedMillis+(recorder!=null&&!recordingPaused?android.os.SystemClock.elapsedRealtime()-recordingStarted:0);}
+    private void audioMenu(){
+        if(!editing||blocked||locked)return;
+        hideKeyboard();
+        if(recorder!=null){toast("Utilisez la barre REC pour mettre en pause ou terminer.");return;}
+        ArrayList<String> labels=new ArrayList<>();labels.add("+ Enregistrer un audio");
+        if(pendingClip!=null)labels.add("Récupérer l’enregistrement non sauvegardé");
+        JSONArray clips=current.optJSONArray("audio");
+        if(clips!=null)for(int i=0;i<clips.length();i++){JSONObject clip=clips.optJSONObject(i);labels.add(clip.optString("name")+" · "+AudioTools.duration(clip.optLong("durationMs")));}
+        new AlertDialog.Builder(this).setTitle("Enregistrements audio").setItems(labels.toArray(new String[0]),(d,i)->{
+            if(i==0){confirmRecording();return;}
+            if(pendingClip!=null&&i==1){recoverAudio();return;}
+            playClip(i-(pendingClip!=null?2:1));
+        }).setNegativeButton("Fermer",null).show();
+    }
+    private void confirmRecording(){
+        if(pendingClip!=null){recoverAudio();return;}
+        if(AudioTools.count(current)>=AudioTools.MAX_CLIPS){toast("6 enregistrements maximum par note");return;}
+        if(!saveCurrent(false))return;
+        new AlertDialog.Builder(this).setTitle("Autorisation d’enregistrer")
+            .setMessage("Enregistrez uniquement avec l’accord des personnes concernées. Le micro reste actif tant que la barre REC est visible. Limite : 4 minutes par extrait. L’enregistrement s’arrête en quittant l’application. "+(encrypted?"Les extraits sauvegardés seront chiffrés avec le carnet ; le fichier temporaire est en clair dans le cache privé.":"Le carnet n’est pas chiffré. Activez le chiffrement dans Sécurité du carnet pour protéger les extraits sauvegardés."))
+            .setNegativeButton("Annuler",null).setPositiveButton("J’ai l’autorisation",(d,i)->requestMicrophone()).show();
+    }
+    private void requestMicrophone(){
+        if(!editing||blocked||locked||recorder!=null||pendingClip!=null)return;
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            permissionNoteId=current.optString("id");
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},MIC_PERMISSION);
+        }else startRecording();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request!=MIC_PERMISSION)return;
+        String id=permissionNoteId;permissionNoteId=null;
+        if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&editing&&!blocked&&!locked&&current.optString("id").equals(id))startRecording();
+        else toast("Microphone non autorisé");
+    }
+    @SuppressWarnings("deprecation")
+    private void startRecording(){
+        if(!editing||blocked||locked||recorder!=null||pendingClip!=null||AudioTools.count(current)>=AudioTools.MAX_CLIPS)return;
+        releaseAudioPlayer();
+        android.media.MediaRecorder created=null;
+        try{
+            audioTemp=File.createTempFile("calepin-audio-",".m4a",getCacheDir());
+            created=android.os.Build.VERSION.SDK_INT>=31?new android.media.MediaRecorder(this):new android.media.MediaRecorder();
+            created.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            created.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            created.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            created.setAudioEncodingBitRate(48000);created.setAudioSamplingRate(22050);
+            created.setAudioChannels(1);created.setOutputFile(audioTemp.getAbsolutePath());
+            created.setMaxDuration((int)AudioTools.MAX_DURATION);created.setMaxFileSize(AudioTools.MAX_BYTES-16384);
+            created.setOnInfoListener((mr,what,extra)->{if(mr==recorder&&(what==android.media.MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==android.media.MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED))finishRecording();});
+            created.setOnErrorListener((mr,what,extra)->{if(mr==recorder){abortRecording();toast("Enregistrement interrompu par Android");}});
+            created.prepare();created.start();recorder=created;recordingNoteId=current.optString("id");recordedMillis=0;recordingPaused=false;recordingStarted=android.os.SystemClock.elapsedRealtime();
+            recordingBar=vertical();recordingBar.setBackground(panel(surface,outline,8));recordingBar.setPadding(dp(6),dp(3),dp(6),dp(3));
+            audioClock=label("REC · 00:00",14);audioClock.setTextColor(dark?0xFFFCA5A5:0xFFB91C1C);recordingBar.addView(audioClock);
+            LinearLayout actions=horizontal();audioPause=button("Pause audio",this::toggleAudioPause);equal(actions,audioPause);equal(actions,button("Terminer audio",this::finishRecording));recordingBar.addView(actions);
+            root.addView(recordingBar,1);handler.post(audioTick);toast("Enregistrement en cours");
+        }catch(Exception e){
+            if(created!=null)try{created.release();}catch(Exception ignored){}
+            recorder=null;if(audioTemp!=null)audioTemp.delete();audioTemp=null;clearRecordingBar();toast("Microphone ou enregistreur indisponible");
+        }
+    }
+    private void toggleAudioPause(){
+        if(recorder==null)return;
+        try{
+            if(recordingPaused){recorder.resume();recordingStarted=android.os.SystemClock.elapsedRealtime();recordingPaused=false;audioPause.setText("Pause audio");}
+            else{long elapsed=audioDuration();recorder.pause();recordedMillis=elapsed;recordingPaused=true;audioPause.setText("Reprendre audio");}
+        }catch(Exception e){toast("Pause ou reprise impossible");}
+    }
+    private void clearRecordingBar(){
+        handler.removeCallbacks(audioTick);
+        if(recordingBar!=null&&recordingBar.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)recordingBar.getParent()).removeView(recordingBar);
+        recordingBar=null;audioPause=null;audioClock=null;
+    }
+    private void abortRecording(){
+        android.media.MediaRecorder mr=recorder;recorder=null;
+        if(mr!=null)try{mr.release();}catch(Exception ignored){}
+        if(audioTemp!=null)audioTemp.delete();audioTemp=null;recordingNoteId=null;clearRecordingBar();
+    }
+    private void finishRecording(){
+        if(recorder==null)return;
+        long duration=Math.min(AudioTools.MAX_DURATION,audioDuration());String id=recordingNoteId;
+        android.media.MediaRecorder mr=recorder;recorder=null;File file=audioTemp;audioTemp=null;boolean finished=false;
+        try{mr.stop();finished=true;}catch(Exception e){Log.w("CalepinNative","Audio stop failed",e);}
+        finally{try{mr.release();}catch(Exception ignored){}clearRecordingBar();}
+        try{
+            if(!finished||file==null||duration<500||!editing||current==null||!current.optString("id").equals(id))throw new IOException("Audio incomplet");
+            pendingClip=AudioTools.fromFile(file,duration);
+            if(savePendingAudio())toast("Audio enregistré dans la note");else toast("Audio non sauvegardé : ouvrez Audio pour réessayer ou exporter");
+        }catch(Exception e){recordingNoteId=null;toast("Enregistrement trop court, interrompu ou illisible");}
+        finally{if(file!=null)file.delete();}
+    }
+    private boolean savePendingAudio(){
+        if(pendingClip==null)return true;
+        if(!editing||blocked||locked||!current.optString("id").equals(recordingNoteId)||AudioTools.count(current)>=AudioTools.MAX_CLIPS)return false;
+        JSONObject before=copy(current);
+        JSONArray clips=current.optJSONArray("audio");if(clips==null)clips=new JSONArray();
+        clips.put(pendingClip);put(current,"audio",clips);dirty=true;
+        if(saveCurrent(false)){pendingClip=null;recordingNoteId=null;refreshAudio();return true;}
+        current=before;dirty=true;refreshAudio();return false;
+    }
+    private boolean settleAudio(){
+        if(recorder!=null)finishRecording();
+        if(pendingClip!=null&&!savePendingAudio()){recoverAudio();return false;}
+        return true;
+    }
+    private void recoverAudio(){
+        if(pendingClip==null)return;
+        new AlertDialog.Builder(this).setTitle("Audio non sauvegardé")
+            .setMessage("L’extrait reste en mémoire tant que l’application fonctionne. Réessayez, exportez-le en M4A ou abandonnez-le. Ne quittez pas l’application avant de l’avoir récupéré.")
+            .setPositiveButton("Réessayer",(d,i)->{if(savePendingAudio())toast("Audio sauvegardé");else toast("Espace insuffisant ou stockage inaccessible");})
+            .setNeutralButton("Exporter",(d,i)->exportAudio(pendingClip))
+            .setNegativeButton("Fermer",null).setItems(new String[]{"Abandonner l’extrait"},(d,i)->new AlertDialog.Builder(this).setTitle("Abandonner définitivement cet extrait ?").setNegativeButton("Annuler",null).setPositiveButton("Abandonner",(x,y)->{pendingClip=null;recordingNoteId=null;}).show()).show();
+    }
+    private void releaseAudioPlayer(){if(audioPlayer!=null){try{audioPlayer.release();}catch(Exception ignored){}audioPlayer=null;}}
+    private void playClip(int index){
+        if(!editing||blocked||locked)return;
+        JSONArray clips=current.optJSONArray("audio");if(clips==null||index<0||index>=clips.length())return;
+        JSONObject clip=clips.optJSONObject(index);if(clip==null)return;
+        final String id=current.optString("id"),clipId=clip.optString("id");
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        EditText name=field("Nom de l’enregistrement",clip.optString("name"),false);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});form.addView(name);
+        form.addView(label("Durée : "+AudioTools.duration(clip.optLong("durationMs")),14));
+        Button play=button("Lecture audio",()->{});form.addView(play);
+        play.setOnClickListener(v->{
+            try{
+                if(audioPlayer==null){
+                    android.media.MediaPlayer player=new android.media.MediaPlayer();
+                    audioPlayer=player;
+                    player.setDataSource(new AudioTools.MemorySource(AudioTools.bytes(clip)));
+                    player.setOnCompletionListener(mp->{if(mp==audioPlayer){releaseAudioPlayer();play.setText("Lecture audio");}});
+                    player.setOnErrorListener((mp,what,extra)->{releaseAudioPlayer();play.setText("Lecture audio");toast("Audio illisible");return true;});
+                    player.prepare();player.start();play.setText("Pause lecture");
+                }else if(audioPlayer.isPlaying()){audioPlayer.pause();play.setText("Reprendre lecture");}
+                else{audioPlayer.start();play.setText("Pause lecture");}
+            }catch(Exception e){releaseAudioPlayer();play.setText("Lecture audio");toast("Lecture impossible");}
+        });
+        form.addView(button("Exporter M4A",()->exportAudio(clip)));
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Enregistrement audio").setView(form)
+            .setPositiveButton("Enregistrer le nom",(x,y)->changeAudio(id,clipId,name.getText().toString(),false))
+            .setNegativeButton("Fermer",null).setNeutralButton("Supprimer",(x,y)->new AlertDialog.Builder(this).setTitle("Supprimer cet audio ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->changeAudio(id,clipId,"",true)).show()).create();
+        dlg.setOnDismissListener(x->releaseAudioPlayer());dlg.show();
+    }
+    private void changeAudio(String noteId,String clipId,String name,boolean remove){
+        if(!editing||blocked||!current.optString("id").equals(noteId))return;
+        JSONArray clips=current.optJSONArray("audio");if(clips==null)return;
+        JSONObject before=copy(current);
+        for(int i=0;i<clips.length();i++){
+            JSONObject clip=clips.optJSONObject(i);
+            if(clip==null||!clipId.equals(clip.optString("id")))continue;
+            if(remove)clips.remove(i);else put(clip,"name",AudioTools.cleanName(name));
+            dirty=true;
+            if(saveCurrent(false)){refreshAudio();toast(remove?"Audio supprimé":"Nom enregistré");}
+            else{current=before;dirty=true;refreshAudio();}
+            return;
+        }
+    }
+    private void exportAudio(JSONObject clip){
+        if(clip==null)return;
+        new AlertDialog.Builder(this).setTitle("Exporter un audio non chiffré ?")
+            .setMessage("Le fichier M4A sera lisible sans mot de passe. Respectez l’autorisation d’enregistrement et les règles de confidentialité.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Exporter",(d,i)->{
+                try{pendingAudioExport=AudioTools.bytes(clip);createFile(SAVE_AUDIO,"audio/mp4",PdfPages.filename(clip.optString("name"))+".m4a");}
+                catch(Exception e){pendingAudioExport=null;toast("Audio illisible");}
+            }).show();
+    }
     private void multipage(){
         if(!editing||blocked||locked)return;
         if(!saveCurrent(false))return;
@@ -1150,6 +1339,16 @@ public class NativeCalepinActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
+        if(request==SAVE_AUDIO){
+            byte[] bytes=pendingAudioExport;pendingAudioExport=null;
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            if(locked||bytes==null){toast("Export interrompu");return;}
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                if(out==null)throw new IOException("Destination");out.write(bytes);toast("Audio exporté");
+            }catch(Exception e){toast("Échec de l’export audio");}
+            finally{java.util.Arrays.fill(bytes,(byte)0);}
+            return;
+        }
         if(request==SAVE_MULTIPAGE){
             JSONObject note=pendingPagesNote;int[] order=pendingPageOrder;String heading=pendingPagesTitle;boolean captions=pendingPagesCaptions;
             pendingPagesNote=null;pendingPageOrder=null;pendingPagesTitle=null;
@@ -1190,6 +1389,6 @@ public class NativeCalepinActivity extends Activity {
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
-    @Override protected void onPause(){if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){handler.removeCallbacks(autoSave);super.onDestroy();}
+    @Override protected void onPause(){if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
+    @Override protected void onDestroy(){if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
 }
