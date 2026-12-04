@@ -10,17 +10,19 @@ import org.json.*;
 
 final class PhotoTools {
     private static final int INPUT_LIMIT=40*1024*1024, JPEG_LIMIT=1500000;
+    static final int OCR_LIMIT=16000;
+    static String cleanOcr(String value){if(value==null)return "";int end=Math.min(value.length(),OCR_LIMIT);if(end>0&&Character.isHighSurrogate(value.charAt(end-1)))end--;return value.substring(0,end);}
     static JSONArray metadata(JSONObject n,int count){
         JSONArray old=n.optJSONArray("photoMeta"),out=new JSONArray();
         for(int i=0;i<count;i++){
             JSONObject src=old==null?null:old.optJSONObject(i),o=new JSONObject();
             String text=src==null?"":src.optString("caption","");
-            try{o.put("caption",text.substring(0,Math.min(300,text.length())));o.put("addedAt",src==null?0:Math.max(0,src.optLong("addedAt")));}catch(JSONException e){throw new IllegalArgumentException(e);}
+            try{o.put("caption",text.substring(0,Math.min(300,text.length())));o.put("addedAt",src==null?0:Math.max(0,src.optLong("addedAt")));o.put("ocrText",src==null?"":cleanOcr(src.optString("ocrText","")));}catch(JSONException e){throw new IllegalArgumentException(e);}
             out.put(o);
         }
         return out;
     }
-    static String searchText(JSONObject n){JSONArray a=n.optJSONArray("photoMeta");StringBuilder b=new StringBuilder();if(a!=null)for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null)b.append(o.optString("caption")).append(' ');}return b.toString();}
+    static String searchText(JSONObject n){JSONArray a=n.optJSONArray("photoMeta");StringBuilder b=new StringBuilder();if(a!=null)for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null)b.append(o.optString("caption")).append(' ').append(cleanOcr(o.optString("ocrText"))).append(' ');}return b.toString();}
     static Bitmap decode(String data,int max){
         int comma=data.indexOf(',');if(comma<0)return null;
         byte[] bytes=Base64.decode(data.substring(comma+1),Base64.DEFAULT);

@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.3.1 – Cyberpunk Scanner Edition
+# Calepin SSIAP Android v0.3.2 – Cyberpunk OCR Edition
 
 **by Philou Cyberpunk**
 
@@ -66,3 +66,7 @@ Ne jamais publier la clé ni les mots de passe dans GitHub. Pour construire une 
 ## Scanner de documents v0.3.1
 
 Ouvrir une note puis Photos du cours, choisir une image, Scanner le document. Déplacer manuellement les quatre poignées dans l’ordre indiqué ; rotation 90°, remise à zéro. Choisir couleur naturelle, contraste, niveaux de gris ou noir et blanc (seuil global Otsu). Aperçu, puis enregistrer comme nouvelle photo JPEG ; l’original n’est jamais remplacé. Correction projective à quatre points, résolution maximale 2400 px sur le côté long, JPEG limité à 1,5 Mo, 12 photos par note et quota global existant. Le scan fonctionne hors ligne et est inclus dans le PDF et les sauvegardes existantes. Détection automatique des contours, OCR et correction des ombres restent à développer. Test Android sur image synthétique, pas de validation physique de la qualité de capture.
+
+## OCR v0.3.2
+
+Depuis Photos du cours, sélectionner une photo originale ou un scan, puis Lire le texte OCR. Modèle latin embarqué ML Kit Text Recognition 16.0.1, reconnaissance effectuée sur l’appareil sans téléchargement du modèle. Vérifier et corriger le résultat avant de l’enregistrer. Enregistrer le texte conserve le résultat dans les métadonnées de la photo (16 000 caractères maximum), inclus dans les sauvegardes JSON/CSP et dans la recherche ; Ajouter à la note ajoute également une copie à la fin du texte, incluse dans le PDF. Copier le texte utilise le presse-papiers Android. Une seconde lecture permet de remplacer le texte OCR ; elle ne modifie pas automatiquement les copies déjà ajoutées dans les notes. Le moteur n’est pas une garantie d’exactitude, notamment pour le manuscrit, les tableaux complexes et les images floues. La taille APK augmente. ML Kit peut collecter des données de diagnostic selon ses conditions ; la reconnaissance elle-même est locale, pas une garantie d’absence totale de télémétrie. Source : https://developers.google.com/ml-kit/vision/text-recognition/v2/android . Test Android hors Wi-Fi et données mobiles sur document synthétique imprimé. Aucun test de précision sur des photos réelles à ce stade.

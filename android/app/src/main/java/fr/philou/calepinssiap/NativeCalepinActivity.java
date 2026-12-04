@@ -52,6 +52,7 @@ public class NativeCalepinActivity extends Activity {
     private JSONObject pendingPdf;
     private String cameraFile,cameraNoteId,pickerNoteId;
     private Button photoGallery,agendaButton;
+    private boolean ocrBusy=false;
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
@@ -122,7 +123,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Scanner Edition · v0.3.1\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk OCR Edition · v0.3.2\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -229,7 +230,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SCANNER EDITION · v0.3.1",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK OCR EDITION · v0.3.2",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -779,6 +780,68 @@ public class NativeCalepinActivity extends Activity {
         dialog.setContentView(layout);dialog.setOnDismissListener(d->{zoom.release();if(!result.isRecycled())result.recycle();});dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
+    private boolean sameOcrPhoto(String noteId,int index,String image){
+        if(!editing||blocked||locked||current==null||!noteId.equals(current.optString("id")))return false;
+        JSONArray images=current.optJSONArray("images");return images!=null&&index>=0&&index<images.length()&&image.equals(images.optString(index));
+    }
+    private void openOcr(int index){
+        if(!editing||blocked||locked||ocrBusy)return;
+        JSONArray images=current.optJSONArray("images");
+        if(index<0||index>=images.length())return;
+        String image=images.optString(index),id=current.optString("id");
+        String saved=PhotoTools.metadata(current,images.length()).optJSONObject(index).optString("ocrText");
+        if(!saved.isEmpty())reviewOcr(id,index,image,saved);else recognizeOcr(id,index,image);
+    }
+    private void recognizeOcr(String id,int index,String image){
+        if(ocrBusy||!sameOcrPhoto(id,index,image))return;
+        ocrBusy=true;
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setTitle("Reconnaissance OCR");progress.setMessage("Lecture du document sur le téléphone…");progress.setCancelable(false);progress.show();
+        OcrEngine.read(image,(text,error)->{
+            ocrBusy=false;
+            if(isFinishing()||isDestroyed())return;
+            progress.dismiss();
+            if(!sameOcrPhoto(id,index,image))return;
+            if(error!=null){toast("Reconnaissance impossible. Essayez une image plus nette ou recadrée.");return;}
+            reviewOcr(id,index,image,text);
+        });
+    }
+    private void reviewOcr(String id,int index,String image,String extracted){
+        if(!sameOcrPhoto(id,index,image))return;
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("Texte reconnu",23);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label(extracted.trim().isEmpty()?"Aucun texte détecté. Recadrez la photo ou saisissez le texte manuellement.":"Vérifiez le texte avant de l’enregistrer. L’OCR peut se tromper, notamment sur les numéros, les accents et l’écriture manuscrite.",14));
+        EditText result=field("Texte OCR",PhotoTools.cleanOcr(extracted),true);
+        result.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PhotoTools.OCR_LIMIT)});
+        result.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
+        layout.addView(result,new LinearLayout.LayoutParams(-1,0,1));
+        layout.addView(label("16 000 caractères maximum par photo. Le texte enregistré devient recherchable.",12));
+        LinearLayout buttons=horizontal();
+        equal(buttons,button("Enregistrer le texte",()->{if(saveOcr(id,index,image,result.getText().toString(),false))dialog.dismiss();}));
+        equal(buttons,button("Ajouter à la note",()->{if(saveOcr(id,index,image,result.getText().toString(),true))dialog.dismiss();}));layout.addView(buttons);
+        LinearLayout more=horizontal();
+        equal(more,button("Relire la photo",()->new AlertDialog.Builder(this).setTitle("Relancer l’OCR ?").setMessage("Les modifications non enregistrées dans cette fenêtre seront perdues.").setNegativeButton("Annuler",null).setPositiveButton("Relire",(d,w)->{dialog.dismiss();recognizeOcr(id,index,image);}).show()));
+        equal(more,button("Fermer OCR",dialog::dismiss));layout.addView(more);
+        layout.addView(button("Copier le texte",()->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Texte OCR",result.getText().toString()));toast("Texte copié");}
+        }));
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+    }
+    private boolean saveOcr(String id,int index,String image,String text,boolean append){
+        if(!sameOcrPhoto(id,index,image)){toast("Photo ou note indisponible");return false;}
+        text=PhotoTools.cleanOcr(text).trim();
+        if(append&&text.isEmpty()){toast("Aucun texte à ajouter");return false;}
+        JSONObject before=copy(current);String previous=content.getText().toString();
+        JSONArray meta=PhotoTools.metadata(current,current.optJSONArray("images").length());
+        put(meta.optJSONObject(index),"ocrText",text);put(current,"photoMeta",meta);
+        if(append)content.append((previous.isEmpty()?"":"\n\n")+"[OCR photo "+(index+1)+" – à vérifier]\n"+text);
+        dirty=true;
+        if(saveCurrent(false)){updatePhotos();toast(append?"Texte ajouté à la note":"Texte OCR enregistré");return true;}
+        current=before;if(append)content.setText(previous);dirty=true;updatePhotos();toast("Texte non enregistré : stockage indisponible ou plein");return false;
+    }
     private void viewPhoto(int i){
         Bitmap bitmap=null;
         try{
@@ -791,11 +854,15 @@ public class NativeCalepinActivity extends Activity {
             layout.addView(label("Photo "+(i+1),22));
             PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,b);layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout controls=horizontal();equal(controls,button("− Zoom",()->zoom.changeZoom(.7f)));equal(controls,button("Réinitialiser",zoom::reset));equal(controls,button("+ Zoom",()->zoom.changeZoom(1.4f)));layout.addView(controls);
-            layout.addView(button("Scanner le document",()->{
+            LinearLayout documentTools=horizontal();equal(documentTools,button("Scanner le document",()->{
                 if(blocked||!editing){toast("Stockage indisponible");return;}
                 if(current.optJSONArray("images").length()>=12){toast("12 photos maximum : libérez une place avant de scanner");return;}
                 dialog.dismiss();scanDocument(i);
             }));
+            equal(documentTools,button("Lire le texte OCR",()->{
+                if(blocked||!editing||ocrBusy){toast("OCR indisponible");return;}
+                dialog.dismiss();openOcr(i);
+            }));layout.addView(documentTools);
             EditText caption=field("Légende de la photo",info.optString("caption"),false);
             caption.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(300)});layout.addView(caption);
             if(info.optLong("addedAt")>0)layout.addView(label("Ajoutée : "+date(info.optLong("addedAt")),12));
