@@ -1,7 +1,39 @@
 import re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
-    return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT,timeout=45)
+    except subprocess.CalledProcessError as e:
+        print("ADB échec :",args,"code",e.returncode,"sortie :",str(e.output)[:1200],flush=True)
+        raise
+
+def read_store(predicate=None, encrypted=False, timeout=30):
+    """Read the committed AtomicFile, never its temporary .new or .bak file.
+    Wait for the actual expected data, not just a successful adb command."""
+    deadline=time.monotonic()+timeout
+    last="aucune lecture"
+    while time.monotonic()<deadline:
+        try:
+            result=subprocess.run(["adb","exec-out","run-as",PKG,"cat","files/calepin-native.json"],
+                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=10)
+            if result.returncode:
+                last="adb code "+str(result.returncode)+": "+result.stderr.decode("utf-8",errors="replace")[:1000]
+            else:
+                raw=result.stdout
+                value=raw if encrypted else json.loads(raw.decode("utf-8"))
+                if (encrypted and raw.startswith(b"CSL\x01") or not encrypted and isinstance(value,list)) and (predicate is None or predicate(value)):
+                    return value
+                last="Le fichier ne contient pas encore les données attendues"
+        except (subprocess.TimeoutExpired,UnicodeError,json.JSONDecodeError,OSError) as e:
+            last=repr(e)
+        print("Attente de persistance :",last,flush=True)
+        time.sleep(1)
+    try:
+        print("Diagnostic stockage :",adb("shell","run-as",PKG,"ls","-la","files"),flush=True)
+    except Exception as e:
+        print("Diagnostic stockage indisponible :",repr(e),flush=True)
+    raise RuntimeError("Persistance non validée après "+str(timeout)+" s : "+last)
+
 DIAG=pathlib.Path("android-test-diagnostics")
 DIAG.mkdir(exist_ok=True)
 def norm(s):
@@ -47,9 +79,23 @@ def tap(value,scroll=False):
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
     print("Action : "+value,flush=True)
 def launch():
+    adb("wait-for-device")
     adb("shell","input","keyevent","224")
     adb("shell","wm","dismiss-keyguard")
     adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+    # Emulator startup occasionally leaves the launcher or keyguard in front.
+    # Only repeat the launch if our activity is not visible; never reset app data.
+    for attempt in range(3):
+        try:
+            find("Calepin SSIAP",timeout=20)
+            return
+        except RuntimeError as e:
+            if "Crash Android" in str(e) or attempt==2:
+                raise
+            print("Accueil non visible : nouvelle activation",flush=True)
+            adb("shell","input","keyevent","224")
+            adb("shell","wm","dismiss-keyguard")
+            adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
 def hide_keyboard():
     state=adb("shell","dumpsys","input_method")
     if re.search(r"\b(?:mInputShown|isInputViewShown|mIsInputViewShown)=true\b",state):
@@ -113,7 +159,7 @@ try:
     find("Manuscrit · 1 trait(s)")
     tap("Enregistrer")
     find("TestCalepin",scroll=True)
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     assert len(next(n for n in saved if n["title"]=="TestCalepin")["ink"])==1
     adb("shell","am","force-stop",PKG)
     launch()
@@ -141,7 +187,7 @@ try:
     # Synthetic PNG fixture tests actual gallery rendering and searchable caption persistence.
     # It does not simulate a hardware camera capture.
     adb("shell","am","force-stop",PKG)
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     def chunk(kind,data):
         return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",400,300,8,2,0,0,0))+chunk(b"IDAT",zlib.compress((b"\0"+b"\x20\x90\xc0"*400)*300))+chunk(b"IEND",b"")
@@ -165,7 +211,7 @@ try:
     tap("Enregistrer légende")
     find("Note personnelle")
     find("Photos du cours · 1")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     assert next(n for n in saved if n["title"]=="TestCalepin")["photoMeta"][0]["caption"]=="SupportSSI"
     tap("Retour")
     find("Calepin SSIAP")
@@ -185,7 +231,7 @@ try:
     hide_keyboard()
     tap("Enregistrer")
     find("Calepin SSIAP")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     event=next(n for n in saved if n["title"]=="FormationTest")
     assert event["agendaDate"]==adb("shell","date","+%Y-%m-%d").strip()
     assert event["agendaType"]=="Formation" and event["agendaTime"]==""
@@ -275,7 +321,7 @@ try:
     find("Aperçu du document")
     tap("Enregistrer le scan")
     find("Photos du cours · 2")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert len(note["images"])==2 and note["images"][0].startswith("data:image/png;")
     assert note["images"][1].startswith("data:image/jpeg;") and note["photoMeta"][1]["caption"]=="Scan · SupportSSI"
@@ -286,7 +332,7 @@ try:
     tap("Réinitialiser les coins")
     tap("Enregistrer le scan")
     find("Photos du cours · 3")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert len(note["images"])==3 and note["images"][0].startswith("data:image/png;") and note["images"][2].startswith("data:image/jpeg;")
     tap("Retour")
@@ -323,7 +369,7 @@ try:
     assert "FORMATION" in (result.get("text") or "").upper(), "Le moteur OCR n’a pas reconnu le texte imprimé"
     tap("Enregistrer le texte")
     find("Note personnelle")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert "FORMATION" in note["photoMeta"][0]["ocrText"].upper()
     tap("Reconnaissance OCR")
@@ -332,7 +378,7 @@ try:
     find("Texte reconnu")
     tap("Ajouter à la note")
     find("Note personnelle")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store(lambda notes: any(n.get("title")=="TestCalepin" and "FORMATION" in n.get("content","").upper() for n in notes))
     assert "FORMATION" in next(n for n in saved if n["title"]=="TestCalepin")["content"].upper()
     tap("Retour")
     find("Calepin SSIAP")
@@ -360,7 +406,7 @@ try:
         adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"250")
     tap("Enregistrer")
     find("Calepin SSIAP")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert note["folder"]=="SSIAP 1" and note["chapter"]=="Incendie" and len(note["images"])==3
     tap("Mes formations")
@@ -370,7 +416,7 @@ try:
     tap("Chapitre Incendie")
     find("TestCalepin",scroll=True)
     tap("Fermer formations")
-    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    saved=read_store()
     assert next(n for n in saved if n["title"]=="TestCalepin")["folderColor"]==2
     adb("shell","am","force-stop",PKG)
     launch()
@@ -386,7 +432,7 @@ try:
     find("Chiffrer le carnet ?")
     tap("Chiffrer")
     find("Calepin SSIAP")
-    raw=subprocess.check_output(["adb","exec-out","run-as",PKG,"cat","files/calepin-native.json"])
+    raw=read_store(encrypted=True)
     assert raw[:4]==b"CSL\x01" and b"TestCalepin" not in raw and b"FormationTest" not in raw
     adb("shell","am","force-stop",PKG)
     launch()
@@ -398,5 +444,8 @@ try:
     print("PASS : migration chiffrée et réouverture des notes après redémarrage.")
 except Exception:
     diagnostics()
-    print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
+    try:
+        print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
+    except Exception as e:
+        print("Logcat indisponible :",repr(e))
     raise

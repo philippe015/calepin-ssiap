@@ -222,7 +222,7 @@ public class NativeCalepinActivity extends Activity {
         try{byte[] bytes=array().toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>LIMIT)throw new IOException("Trop volumineux");
             if(encrypted)bytes=DeviceVault.encrypt(bytes);
             out=store.startWrite();out.write(bytes);store.finishWrite(out);return true;
-        }catch(Exception e){if(out!=null)store.failWrite(out);toast("Enregistrement impossible");return false;}
+        }catch(Exception e){if(out!=null)store.failWrite(out);Log.e("CalepinNative","Échec de la persistance du carnet",e);toast("Enregistrement impossible");return false;}
     }
     private boolean replaceNote(JSONObject n){
         int i=-1;for(int j=0;j<notes.size();j++)if(notes.get(j).optString("id").equals(n.optString("id"))){i=j;break;}
