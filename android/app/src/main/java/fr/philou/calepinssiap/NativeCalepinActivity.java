@@ -51,6 +51,8 @@ public class NativeCalepinActivity extends Activity {
     private String pendingExport;
     private JSONObject pendingPdf;
     private String cameraFile,cameraNoteId,pickerNoteId;
+    private static final int PHOTO_NORMAL=0, PHOTO_SCAN=1, PHOTO_OCR=2;
+    private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
     private Button photoGallery,agendaButton,folderButton;
     private boolean ocrBusy=false;
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
@@ -87,6 +89,7 @@ public class NativeCalepinActivity extends Activity {
         showHome();
         if(state!=null&&!blocked){
             cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
+            cameraMode=state.getInt("cameraMode",PHOTO_NORMAL);pickerMode=state.getInt("pickerMode",PHOTO_NORMAL);
             String id=state.getString("editorNoteId");
             if(id!=null)for(JSONObject n:notes)if(id.equals(n.optString("id"))){showEditor(copy(n));break;}
         }
@@ -123,7 +126,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Formation Manager · v0.3.4\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Quick Scan · v0.3.5\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -230,9 +233,10 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK FORMATION MANAGER · v0.3.4",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK QUICK SCAN · v0.3.5",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
+        addDocumentShortcuts();
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
         LinearLayout resources=horizontal();
         equal(resources,button("Aide-mémoire juridique",this::legalGuide));
@@ -279,6 +283,7 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button(inkButtonText(n),this::openInk));
         LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
         photoGallery=button("",this::showPhotos);body.addView(photoGallery);
+        addDocumentShortcuts();
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -742,6 +747,61 @@ public class NativeCalepinActivity extends Activity {
         photoCount.setOnClickListener(v->showPhotos());
         photoGallery.setText("Photos du cours · "+n);
     }
+    private void addDocumentShortcuts(){
+        LinearLayout shortcuts=horizontal();
+        equal(shortcuts,button("Scanner document",()->documentSource(PHOTO_SCAN)));
+        equal(shortcuts,button("Reconnaissance OCR",()->documentSource(PHOTO_OCR)));
+        body.addView(shortcuts);
+    }
+    private void documentSource(int mode){
+        if(blocked||locked||ocrBusy){toast("Stockage ou traitement indisponible");return;}
+        hideKeyboard();
+        final boolean inNote=editing;
+        final String id=inNote?current.optString("id"):"";
+        ArrayList<String> options=new ArrayList<>(Arrays.asList("Prendre une photo","Importer un document"));
+        if(inNote&&current.optJSONArray("images").length()>0)options.add("Utiliser une photo de la note");
+        new AlertDialog.Builder(this)
+            .setTitle(mode==PHOTO_SCAN?"Scanner document":"Reconnaissance OCR")
+            .setItems(options.toArray(new String[0]),(dialog,choice)->{
+                if(blocked||locked||editing!=inNote||(inNote&&!id.equals(current.optString("id"))))return;
+                if(choice==2){chooseDocumentPhoto(mode);return;}
+                int need=mode==PHOTO_SCAN?2:1;
+                if(inNote&&current.optJSONArray("images").length()+need>12){
+                    toast(mode==PHOTO_SCAN?"Le scan nécessite deux places (original et copie).":"12 photos maximum");return;
+                }
+                if(!inNote){
+                    JSONObject draft=blank();
+                    put(draft,"category","Formation");
+                    showEditor(draft);
+                }
+                if(choice==0)camera(mode);else pickPhoto(mode);
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void chooseDocumentPhoto(int mode){
+        if(!editing||blocked||locked)return;
+        JSONArray photos=current.optJSONArray("images");
+        if(photos==null||photos.length()==0){toast("Aucune photo disponible");return;}
+        if(mode==PHOTO_SCAN&&photos.length()>=12){toast("Libérez une place pour le scan ; l’original est conservé");return;}
+        JSONArray meta=PhotoTools.metadata(current,photos.length());
+        String[] labels=new String[photos.length()];
+        for(int i=0;i<labels.length;i++){
+            String caption=meta.optJSONObject(i).optString("caption");
+            labels[i]="Photo "+(i+1)+(caption.isEmpty()?"":" · "+caption);
+        }
+        final String id=current.optString("id");
+        new AlertDialog.Builder(this).setTitle(mode==PHOTO_SCAN?"Choisir une photo à scanner":"Choisir une photo pour l’OCR")
+            .setItems(labels,(d,i)->{
+                if(!editing||!id.equals(current.optString("id")))return;
+                openDocumentTool(mode,i);
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void openDocumentTool(int mode,int index){
+        if(!editing||blocked||locked||index<0||index>=current.optJSONArray("images").length())return;
+        if(mode==PHOTO_SCAN){
+            if(current.optJSONArray("images").length()>=12){toast("12 photos maximum");return;}
+            scanDocument(index);
+        }else if(mode==PHOTO_OCR)openOcr(index);
+    }
     private boolean preparePhoto(){
         if(!editing||blocked)return false;
         if(current.optJSONArray("images").length()>=12){toast("12 photos maximum");return false;}
@@ -752,15 +812,22 @@ public class NativeCalepinActivity extends Activity {
         }
         hideKeyboard();return true;
     }
-    private void pickPhoto(){if(preparePhoto()){pickerNoteId=current.optString("id");pick(PICK_PHOTO,"image/*");}}
-    private void camera(){
+    private void pickPhoto(){pickPhoto(PHOTO_NORMAL);}
+    private void pickPhoto(int mode){
+        if(!preparePhoto())return;
+        pickerNoteId=current.optString("id");pickerMode=mode;
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK_PHOTO);}
+        catch(Exception e){pickerNoteId=null;pickerMode=PHOTO_NORMAL;toast("Sélecteur indisponible");}
+    }
+    private void camera(){camera(PHOTO_NORMAL);}
+    private void camera(int mode){
         if(!preparePhoto())return;
         if(cameraFile!=null){toast("Une capture est déjà en cours");return;}
         File dir=new File(getCacheDir(),"camera");
         try{
             if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cache");
             File f=File.createTempFile("calepin-",".jpg",dir);
-            cameraFile=f.getName();cameraNoteId=current.optString("id");
+            cameraFile=f.getName();cameraNoteId=current.optString("id");cameraMode=mode;
             Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",f);
             Intent intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
             intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri);
@@ -776,17 +843,18 @@ public class NativeCalepinActivity extends Activity {
     private void clearCamera(){
         File f=pendingCameraFile();
         if(f!=null){try{revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",f),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){} f.delete();}
-        cameraFile=null;cameraNoteId=null;
+        cameraFile=null;cameraNoteId=null;cameraMode=PHOTO_NORMAL;
     }
-    private void addPhoto(Uri uri)throws Exception{
-        if(!editing)return;
-        JSONArray old=current.optJSONArray("images");if(old.length()>=12){toast("12 photos maximum");return;}
+    private int addPhoto(Uri uri)throws Exception{
+        if(!editing||blocked||locked)return -1;
+        JSONArray old=current.optJSONArray("images");if(old.length()>=12){toast("12 photos maximum");return -1;}
+        int addedIndex=old.length();
         String image=PhotoTools.encode(this,uri);
         JSONObject before=copy(current);
         JSONArray meta=PhotoTools.metadata(current,old.length());
         JSONObject info=new JSONObject();put(info,"caption","");put(info,"addedAt",System.currentTimeMillis());meta.put(info);
         old.put(image);put(current,"photoMeta",meta);
-        dirty=true;if(saveCurrent(false)){updatePhotos();toast("Photo ajoutée");}else{current=before;dirty=true;updatePhotos();toast("Photo non enregistrée : stockage plein ou indisponible");}
+        dirty=true;if(saveCurrent(false)){updatePhotos();toast("Photo ajoutée");return addedIndex;}else{current=before;dirty=true;updatePhotos();toast("Photo non enregistrée : stockage plein ou indisponible");return -1;}
     }
     private void showPhotos(){
         JSONArray a=current.optJSONArray("images");
@@ -1011,14 +1079,23 @@ public class NativeCalepinActivity extends Activity {
         if(request==SAVE_SECURE){byte[] bytes=pendingSecure;pendingSecure=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);toast("Sauvegarde chiffrée enregistrée");}catch(Exception e){toast("Échec de l’écriture");}}return;}
         if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=read(getContentResolver().openInputStream(data.getData()));if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception e){toast("Sauvegarde chiffrée invalide");}return;}
         if(request==CAMERA){
+            int mode=cameraMode,index=-1;
             try{
                 File f=pendingCameraFile();
-                if(result==RESULT_OK&&editing&&current.optString("id").equals(cameraNoteId)&&f!=null&&f.length()>0)addPhoto(Uri.fromFile(f));
+                if(result==RESULT_OK&&editing&&current.optString("id").equals(cameraNoteId)&&f!=null&&f.length()>0)index=addPhoto(Uri.fromFile(f));
                 else if(result==RESULT_OK)toast("Capture non récupérée");
             }catch(Exception e){toast("Photo impossible à enregistrer");}finally{clearCamera();}
+            if(index>=0)openDocumentTool(mode,index);
             return;
         }
-        if(request==PICK_PHOTO){String id=pickerNoteId;pickerNoteId=null;if(result==RESULT_OK&&data!=null&&editing&&current.optString("id").equals(id)&&data.getData()!=null)try{addPhoto(data.getData());}catch(Exception e){toast("Photo illisible ou trop volumineuse");}return;}
+        if(request==PICK_PHOTO){
+            String id=pickerNoteId;int mode=pickerMode;pickerNoteId=null;pickerMode=PHOTO_NORMAL;
+            if(result==RESULT_OK&&data!=null&&editing&&current.optString("id").equals(id)&&data.getData()!=null){
+                try{int index=addPhoto(data.getData());if(index>=0)openDocumentTool(mode,index);}
+                catch(Exception e){toast("Photo illisible ou trop volumineuse");}
+            }
+            return;
+        }
         if(result!=RESULT_OK||data==null)return;try{
         if(request==PICK_JSON&&data.getData()!=null)importJson(data.getData());
         else if(request==SAVE_JSON&&data.getData()!=null&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));}pendingExport=null;toast("Sauvegarde enregistrée");}
@@ -1026,7 +1103,7 @@ public class NativeCalepinActivity extends Activity {
         else if(request==SAVE_PDF&&data.getData()!=null&&pendingPdf!=null){writePdf(data.getData(),pendingPdf);pendingPdf=null;toast("PDF enregistré");}
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
-    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onPause(){if(editing&&dirty)saveCurrent(false);super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacks(autoSave);super.onDestroy();}
 }
