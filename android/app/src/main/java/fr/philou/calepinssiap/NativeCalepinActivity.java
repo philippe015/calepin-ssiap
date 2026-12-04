@@ -58,7 +58,8 @@ public class NativeCalepinActivity extends Activity {
     private static final int PHOTO_NORMAL=0, PHOTO_SCAN=1, PHOTO_OCR=2;
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
     private Button photoGallery,agendaButton,folderButton;
-    private boolean ocrBusy=false;
+    private boolean ocrBusy=false,transcriptionBusy=false;
+    private java.util.concurrent.atomic.AtomicBoolean transcriptionCancel;
     private Button audioButton,audioPause;
     private LinearLayout recordingBar;
     private TextView audioClock;
@@ -149,7 +150,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Storage Plus · v0.3.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Voice Intelligence · v0.3.9\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -256,7 +257,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK STORAGE PLUS · v0.3.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK VOICE INTELLIGENCE · v0.3.9",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -1240,11 +1241,81 @@ public class NativeCalepinActivity extends Activity {
                 else{audioPlayer.start();play.setText("Pause lecture");}
             }catch(Exception e){releaseAudioPlayer();play.setText("Lecture audio");toast("Lecture impossible");}
         });
+        Button transcribe=button("Transcrire en français",()->{});form.addView(transcribe);
         form.addView(button("Exporter M4A",()->exportAudio(clip)));
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Enregistrement audio").setView(form)
             .setPositiveButton("Enregistrer le nom",(x,y)->changeAudio(id,clipId,name.getText().toString(),false))
             .setNegativeButton("Fermer",null).setNeutralButton("Supprimer",(x,y)->new AlertDialog.Builder(this).setTitle("Supprimer cet audio ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->changeAudio(id,clipId,"",true)).show()).create();
+        transcribe.setOnClickListener(v->{dlg.dismiss();openTranscript(id,clipId);});
         dlg.setOnDismissListener(x->releaseAudioPlayer());dlg.show();
+    }
+    private JSONObject findClip(String noteId,String clipId){
+        if(!editing||blocked||locked||current==null||!noteId.equals(current.optString("id")))return null;
+        JSONArray clips=current.optJSONArray("audio");if(clips==null)return null;
+        for(int i=0;i<clips.length();i++){JSONObject clip=clips.optJSONObject(i);if(clip!=null&&clipId.equals(clip.optString("id")))return clip;}
+        return null;
+    }
+    private void openTranscript(String noteId,String clipId){
+        JSONObject clip=findClip(noteId,clipId);if(clip==null||transcriptionBusy||recorder!=null)return;
+        String saved=clip.optString("transcript");
+        if(!saved.isEmpty())reviewTranscript(noteId,clipId,saved);else runTranscript(noteId,clipId);
+    }
+    private void runTranscript(String noteId,String clipId){
+        JSONObject clip=findClip(noteId,clipId);if(clip==null||transcriptionBusy||recorder!=null)return;
+        byte[] raw;try{raw=AudioTools.bytes(clip);}catch(Exception e){toast("Audio illisible");return;}
+        releaseAudioPlayer();transcriptionBusy=true;
+        final java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean(false);
+        transcriptionCancel=cancelled;
+        final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setTitle("Transcription locale");progress.setMessage("Préparation du modèle français…");
+        progress.setCancelable(false);progress.setButton(AlertDialog.BUTTON_NEGATIVE,"Annuler",(d,i)->cancelled.set(true));progress.show();
+        new Thread(()->{
+            String result=null;Throwable error=null;
+            try{result=VoiceTranscriber.transcribe(getApplicationContext(),raw,cancelled,percent->runOnUiThread(()->{
+                if(!isFinishing()&&!isDestroyed()&&progress.isShowing())progress.setMessage("Reconnaissance française hors connexion · "+percent+" %");
+            }));}
+            catch(Exception|LinkageError e){error=e;Log.w("CalepinNative","Transcription locale interrompue",e);}
+            finally{java.util.Arrays.fill(raw,(byte)0);}
+            final String recognized=result;final Throwable failure=error;
+            runOnUiThread(()->{
+                transcriptionBusy=false;transcriptionCancel=null;
+                if(isFinishing()||isDestroyed())return;
+                progress.dismiss();
+                if(cancelled.get())return;
+                if(findClip(noteId,clipId)==null)return;
+                if(failure!=null){toast("Transcription indisponible : vérifiez l’espace libre et la compatibilité du téléphone.");return;}
+                reviewTranscript(noteId,clipId,recognized==null?"":recognized);
+            });
+        },"calepin-vosk").start();
+    }
+    private void reviewTranscript(String noteId,String clipId,String text){
+        if(findClip(noteId,clipId)==null)return;
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("Transcription audio",23);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label(text.trim().isEmpty()?"Aucune parole reconnue. Vous pouvez saisir le texte manuellement ou relancer la reconnaissance.":"Vérifiez le texte : le moteur peut se tromper sur les mots techniques, les chiffres et les voix superposées.",14));
+        EditText result=field("Texte transcrit",AudioTools.cleanTranscript(text),true);
+        result.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(AudioTools.TRANSCRIPT_LIMIT)});
+        result.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);layout.addView(result,new LinearLayout.LayoutParams(-1,0,1));
+        layout.addView(label("24 000 caractères maximum par extrait · recherche dans le carnet.",12));
+        LinearLayout actions=horizontal();equal(actions,button("Enregistrer transcription",()->{if(saveTranscript(noteId,clipId,result.getText().toString(),false))dialog.dismiss();}));
+        equal(actions,button("Ajouter à la note",()->{if(saveTranscript(noteId,clipId,result.getText().toString(),true))dialog.dismiss();}));layout.addView(actions);
+        LinearLayout more=horizontal();equal(more,button("Relancer transcription",()->new AlertDialog.Builder(this).setTitle("Relancer la reconnaissance ?").setMessage("Les modifications non enregistrées seront perdues.").setNegativeButton("Annuler",null).setPositiveButton("Relancer",(x,y)->{dialog.dismiss();runTranscript(noteId,clipId);}).show()));
+        equal(more,button("Fermer transcription",dialog::dismiss));layout.addView(more);
+        layout.addView(button("Copier la transcription",()->{android.content.ClipboardManager manager=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(manager!=null){manager.setPrimaryClip(android.content.ClipData.newPlainText("Transcription",result.getText().toString()));toast("Texte copié");}}));
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+    }
+    private boolean saveTranscript(String noteId,String clipId,String text,boolean append){
+        JSONObject clip=findClip(noteId,clipId);if(clip==null)return false;
+        text=AudioTools.cleanTranscript(text).trim();
+        if(append&&text.isEmpty()){toast("Aucun texte à ajouter");return false;}
+        JSONObject before=copy(current);String previous=content.getText().toString();
+        put(clip,"transcript",text);
+        if(append)content.append((previous.isEmpty()?"":"\n\n")+"[Transcription audio – à vérifier : "+clip.optString("name")+"]\n"+text);
+        dirty=true;
+        if(saveCurrent(false)){refreshAudio();toast(append?"Transcription ajoutée à la note":"Transcription enregistrée");return true;}
+        current=before;if(append)content.setText(previous);dirty=true;toast("Transcription non enregistrée : stockage indisponible");return false;
     }
     private void changeAudio(String noteId,String clipId,String name,boolean remove){
         if(!editing||blocked||!current.optString("id").equals(noteId))return;
@@ -1427,5 +1498,5 @@ public class NativeCalepinActivity extends Activity {
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onPause(){if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
+    @Override protected void onDestroy(){if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
 }

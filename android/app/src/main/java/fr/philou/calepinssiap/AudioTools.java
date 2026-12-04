@@ -9,11 +9,13 @@ import org.json.*;
 final class AudioTools {
     static final int MAX_BYTES=StorageBudget.MAX_AUDIO_BYTES,MAX_CLIPS=6;
     static final long MAX_DURATION=StorageBudget.MAX_AUDIO_DURATION;
+    static final int TRANSCRIPT_LIMIT=24000;
+    static String cleanTranscript(String s){if(s==null)return "";int end=Math.min(s.length(),TRANSCRIPT_LIMIT);if(end>0&&Character.isHighSurrogate(s.charAt(end-1)))end--;return s.substring(0,end);}
     private AudioTools(){}
     static int count(JSONObject note){JSONArray a=note.optJSONArray("audio");return a==null?0:a.length();}
     static String cleanName(String s){s=s==null?"":s.replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();if(s.length()>100)s=s.substring(0,100);return s.isEmpty()?"Enregistrement audio":s;}
     static String duration(long ms){long seconds=Math.max(0,ms)/1000;return String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);}
-    static String searchText(JSONObject note){JSONArray a=note.optJSONArray("audio");StringBuilder b=new StringBuilder();if(a!=null)for(int i=0;i<a.length();i++){JSONObject c=a.optJSONObject(i);if(c!=null)b.append(c.optString("name")).append(' ');}return b.toString();}
+    static String searchText(JSONObject note){JSONArray a=note.optJSONArray("audio");StringBuilder b=new StringBuilder();if(a!=null)for(int i=0;i<a.length();i++){JSONObject c=a.optJSONObject(i);if(c!=null)b.append(c.optString("name")).append(' ').append(cleanTranscript(c.optString("transcript"))).append(' ');}return b.toString();}
     static void cleanCache(File dir){File[] files=dir.listFiles();if(files!=null)for(File f:files)if(f.isFile()&&f.getName().startsWith("calepin-audio-")&&f.getName().endsWith(".m4a"))f.delete();}
     static byte[] bytes(JSONObject clip)throws IOException{
         String data=clip.optString("data","");
@@ -41,7 +43,7 @@ final class AudioTools {
             JSONObject raw=a.getJSONObject(i);byte[] decoded=bytes(raw);Arrays.fill(decoded,(byte)0);
             long duration=raw.optLong("durationMs",-1);if(duration<0||duration>MAX_DURATION+1000)throw new IOException("Durée audio");
             String id=raw.optString("id");if(id.isEmpty()||id.length()>100||!ids.add(id)){id=UUID.randomUUID().toString();ids.add(id);}
-            JSONObject c=new JSONObject();c.put("id",id);c.put("name",cleanName(raw.optString("name")));c.put("durationMs",duration);c.put("createdAt",Math.max(0,raw.optLong("createdAt")));c.put("data",raw.getString("data"));out.put(c);
+            JSONObject c=new JSONObject();c.put("id",id);c.put("name",cleanName(raw.optString("name")));c.put("durationMs",duration);c.put("createdAt",Math.max(0,raw.optLong("createdAt")));c.put("data",raw.getString("data"));c.put("transcript",cleanTranscript(raw.optString("transcript","")));out.put(c);
         }
         return out;
     }
