@@ -47,7 +47,8 @@ jobs:
           test -x "$SDKMANAGER"
           (set +o pipefail; yes | "$SDKMANAGER" --licenses >/dev/null)
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
-          gradle -p android --no-daemon :app:assembleDebug
+          gradle -p android --no-daemon :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
+          gradle -p android --no-daemon :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.3.2-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.3.2-debug.apk
