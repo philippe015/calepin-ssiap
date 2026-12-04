@@ -1,0 +1,141 @@
+name: Android APK
+on:
+  push:
+    branches: [android-v0.3.9]
+  pull_request:
+    paths: ['android/**', 'index.html', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Préparer interface hors connexion
+        run: |
+          node android/prepare-assets.cjs
+          npx --yes tailwindcss@3.4.17 -c android/tailwind.config.cjs -i android/tailwind.css -o android/app/src/main/assets/calepin.css --minify
+          node --check android/native.js
+          test -s android/app/src/main/assets/calepin.css
+          ! grep -q 'cdn.tailwindcss.com' android/app/src/main/assets/index.html
+      - name: Intégrer le modèle Vosk français
+        run: |
+          mkdir -p android/app/src/main/assets
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 'https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip' -o android/app/src/main/assets/vosk-model-small-fr-0.22.zip
+          unzip -tq android/app/src/main/assets/vosk-model-small-fr-0.22.zip
+          unzip -Z1 android/app/src/main/assets/vosk-model-small-fr-0.22.zip | grep -Fx 'vosk-model-small-fr-0.22/am/final.mdl'
+      - name: Tester le calcul des jours fériés
+        run: |
+          mkdir -p /tmp/calepin-holidays
+          javac -encoding UTF-8 -d /tmp/calepin-holidays android/app/src/main/java/fr/philou/calepinssiap/FrenchHolidays.java android/tests/FrenchHolidaysTest.java
+          java -cp /tmp/calepin-holidays fr.philou.calepinssiap.FrenchHolidaysTest
+      - name: Tester le chiffrement
+        run: |
+          mkdir -p /tmp/calepin-secure
+          javac -encoding UTF-8 -d /tmp/calepin-secure android/app/src/main/java/fr/philou/calepinssiap/StorageBudget.java android/app/src/main/java/fr/philou/calepinssiap/SecureCodec.java android/tests/SecureCodecTest.java android/tests/StorageBudgetTest.java
+          java -cp /tmp/calepin-secure fr.philou.calepinssiap.SecureCodecTest
+          java -cp /tmp/calepin-secure fr.philou.calepinssiap.StorageBudgetTest
+      - name: Compiler APK Android
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1); fi
+          test -x "$SDKMANAGER"
+          (set +o pipefail; yes | "$SDKMANAGER" --licenses >/dev/null)
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+          run_gradle() {
+            local attempt=1
+            while true; do
+              if gradle -p android --no-daemon "$@" 2>&1 | tee /tmp/calepin-gradle.log; then return 0; fi
+              if [ "$attempt" -ge 3 ] || ! grep -Eq '429|Too Many Requests' /tmp/calepin-gradle.log; then return 1; fi
+              sleep $((attempt * 30))
+              attempt=$((attempt + 1))
+            done
+          }
+          set -o pipefail
+          run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
+          run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.3.9-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.3.9-debug.apk
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calepin-SSIAP-0.3.9-APK
+          path: dist/
+          if-no-files-found: error
+  android-smoke:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calepin-SSIAP-0.3.9-APK
+          path: dist
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Préparer un extrait de parole synthétique française
+        run: |
+          if ! command -v espeak-ng >/dev/null; then sudo apt-get update && sudo apt-get install -y espeak-ng; fi
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          mkdir -p android-test-diagnostics
+          espeak-ng -v fr -s 135 -w /tmp/calepin-voice.wav 'bonjour la sécurité incendie bonjour la formation sécurité incendie'
+          ffmpeg -y -loglevel error -i /tmp/calepin-voice.wav -ac 1 -ar 22050 -c:a aac -b:a 32k android-test-diagnostics/voice-fixture.m4a
+      - name: Démarrage réel de l’APK sur Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install dist/Calepin-SSIAP-0.3.9-debug.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            python3 android/tests/smoke_native.py
+      - name: Enregistrer les diagnostics du test Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagnostics-Android-${{ github.run_id }}
+          path: android-test-diagnostics/
+          if-no-files-found: warn
+
+  release:
+    needs: [build, android-smoke]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.3.9'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calepin-SSIAP-0.3.9-APK
+          path: dist
+      - name: Publier préversion Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if gh release view android-v0.3.9 >/dev/null 2>&1; then
+            echo "Préversion existante conservée : consulter les artefacts pour ce build."
+          else
+            gh release create android-v0.3.9 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.3.9" --notes "APK de test signé debug, Android 8+. Cyberpunk Voice Intelligence : transcription locale française Vosk, texte modifiable, recherche et insertion dans les notes. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
+          fi

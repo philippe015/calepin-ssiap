@@ -1,0 +1,521 @@
+import re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
+PKG="fr.philou.calepinssiap"
+def adb(*args):
+    try:
+        return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT,timeout=45)
+    except subprocess.CalledProcessError as e:
+        print("ADB échec :",args,"code",e.returncode,"sortie :",str(e.output)[:1200],flush=True)
+        raise
+
+def read_store(predicate=None, encrypted=False, timeout=30):
+    """Read the committed AtomicFile, never its temporary .new or .bak file.
+    Wait for the actual expected data, not just a successful adb command."""
+    deadline=time.monotonic()+timeout
+    last="aucune lecture"
+    while time.monotonic()<deadline:
+        try:
+            result=subprocess.run(["adb","exec-out","run-as",PKG,"cat","files/calepin-native.json"],
+                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=10)
+            if result.returncode:
+                last="adb code "+str(result.returncode)+": "+result.stderr.decode("utf-8",errors="replace")[:1000]
+            else:
+                raw=result.stdout
+                value=raw if encrypted else json.loads(raw.decode("utf-8"))
+                if (encrypted and raw.startswith(b"CSL\x01") or not encrypted and isinstance(value,list)) and (predicate is None or predicate(value)):
+                    return value
+                last="Le fichier ne contient pas encore les données attendues"
+        except (subprocess.TimeoutExpired,UnicodeError,json.JSONDecodeError,OSError) as e:
+            last=repr(e)
+        print("Attente de persistance :",last,flush=True)
+        time.sleep(1)
+    try:
+        print("Diagnostic stockage :",adb("shell","run-as",PKG,"ls","-la","files"),flush=True)
+    except Exception as e:
+        print("Diagnostic stockage indisponible :",repr(e),flush=True)
+    raise RuntimeError("Persistance non validée après "+str(timeout)+" s : "+last)
+
+DIAG=pathlib.Path("android-test-diagnostics")
+DIAG.mkdir(exist_ok=True)
+def norm(s):
+    return " ".join(unicodedata.normalize("NFKC",s or "").casefold().split())
+def nodes():
+    adb("shell","rm","-f","/sdcard/calepin-window.xml")
+    result=adb("shell","uiautomator","dump","/sdcard/calepin-window.xml")
+    xml=adb("exec-out","cat","/sdcard/calepin-window.xml")
+    (DIAG/"last-window.xml").write_text(xml,encoding="utf-8")
+    return ET.fromstring(xml).iter("node")
+def find(value,timeout=60,scroll=False):
+    end=time.monotonic()+timeout
+    wanted=norm(value)
+    seen=[]
+    while time.monotonic()<end:
+        try:
+            seen=[]
+            for n in nodes():
+                if n.get("package")!=PKG:
+                    continue
+                text=n.get("text") or ""
+                desc=n.get("content-desc") or ""
+                if text or desc:
+                    seen.append((text,desc))
+                if wanted in (norm(text),norm(desc),norm(text.split("\n")[0])):
+                    bounds=list(map(int,re.findall(r"\d+",n.get("bounds") or "")))
+                    if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:
+                        return n
+        except (subprocess.CalledProcessError,ET.ParseError) as e:
+            print("Lecture interface : ",str(e)[:240],flush=True)
+        crash=adb("logcat","-d","-s","AndroidRuntime:E")
+        if "FATAL EXCEPTION" in crash and "Process: "+PKG in crash:
+            raise RuntimeError("Crash Android détecté : "+crash)
+        if scroll:
+            size=adb("shell","wm","size").strip().splitlines()[-1]
+            width,height=map(int,re.findall(r"\d+",size)[-2:])
+            adb("shell","input","swipe",str(width//2),str(height*3//4),str(width//2),str(height//3),"350")
+        time.sleep(1)
+    raise RuntimeError("Interface absente : "+value+" ; éléments visibles : "+repr(seen))
+def tap(value,scroll=False):
+    n=find(value,scroll=scroll)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
+    adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+    print("Action : "+value,flush=True)
+def launch():
+    adb("wait-for-device")
+    adb("shell","input","keyevent","224")
+    adb("shell","wm","dismiss-keyguard")
+    adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+    # Emulator startup occasionally leaves the launcher or keyguard in front.
+    # Only repeat the launch if our activity is not visible; never reset app data.
+    for attempt in range(3):
+        try:
+            find("Calepin SSIAP",timeout=20)
+            return
+        except RuntimeError as e:
+            if "Crash Android" in str(e) or attempt==2:
+                raise
+            print("Accueil non visible : nouvelle activation",flush=True)
+            adb("shell","input","keyevent","224")
+            adb("shell","wm","dismiss-keyguard")
+            adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+def hide_keyboard():
+    state=adb("shell","dumpsys","input_method")
+    if re.search(r"\b(?:mInputShown|isInputViewShown|mIsInputViewShown)=true\b",state):
+        adb("shell","input","keyevent","4")
+def diagnostics():
+    for name,args in [
+        ("logcat.txt",("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V")),
+        ("windows.txt",("shell","dumpsys","window")),
+        ("activities.txt",("shell","dumpsys","activity","activities"))]:
+        try:
+            (DIAG/name).write_text(adb(*args),encoding="utf-8")
+        except Exception as exc:
+            print("Diagnostic indisponible :",name,exc)
+    try:
+        (DIAG/"screen.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"]))
+    except Exception as exc:
+        print("Capture indisponible :",exc)
+    try:
+        list(nodes())
+    except Exception:
+        pass
+try:
+    adb("logcat","-c")
+    adb("shell","wm","size","720x1280")
+    adb("shell","wm","density","240")
+    adb("shell","settings","put","system","screen_off_timeout","2147483647")
+    launch()
+    find("Calepin SSIAP")
+    find("by Philou Cyberpunk")
+    tap("Scanner document")
+    find("Prendre une photo")
+    find("Importer un document")
+    tap("Annuler")
+    tap("Reconnaissance OCR")
+    find("Prendre une photo")
+    find("Importer un document")
+    tap("Annuler")
+    find("Calepin SSIAP")
+    print("PASS : raccourcis Scanner et OCR sur l’accueil.")
+    tap("Thème : Automatique")
+    tap("Sombre")
+    find("Thème : Sombre")
+    tap("+ Nouvelle note")
+    tap("Titre de la note")
+    adb("shell","input","text","TestCalepin")
+    hide_keyboard()
+    find("Appareil photo")
+    find("Importer photo")
+    tap("Photos du cours · 0")
+    find("Photos du cours")
+    find("Aucune photo pour cette note. Utilisez Appareil photo ou Importer photo.")
+    tap("Fermer")
+    find("Note personnelle")
+    tap("Manuscrit · 0 trait(s)")
+    n=find("Surface manuscrite")
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
+    cx,cy=(x1+x2)//2,(y1+y2)//2
+    adb("shell","input","swipe",str(cx-15),str(cy-12),str(cx+15),str(cy+12),"450")
+    find("1 trait(s) · Doigt et stylet")
+    tap("Terminer le manuscrit")
+    find("Manuscrit · 1 trait(s)")
+    tap("Enregistrer")
+    find("TestCalepin",scroll=True)
+    saved=read_store()
+    assert len(next(n for n in saved if n["title"]=="TestCalepin")["ink"])==1
+    adb("shell","am","force-stop",PKG)
+    launch()
+    find("Thème : Sombre")
+    find("TestCalepin",scroll=True)
+    tap("TestCalepin",scroll=True)
+    find("TestCalepin",scroll=True)
+    tap("Manuscrit · 1 trait(s)")
+    find("1 trait(s) · Doigt et stylet")
+    tap("Terminer le manuscrit")
+    find("Note personnelle")
+    find("Manuscrit · 1 trait(s)")
+    tap("Retour")
+    find("Calepin SSIAP")
+    tap("Thème : Sombre")
+    tap("Clair")
+    find("Thème : Clair")
+    find("TestCalepin",scroll=True)
+    size=adb("shell","wm","size").strip().splitlines()[-1]
+    width,height=map(int,re.findall(r"\d+",size)[-2:])
+    adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"350")
+    tap("Thème : Clair")
+    tap("Automatique")
+    find("Thème : Automatique")
+    # Synthetic PNG fixture tests actual gallery rendering and searchable caption persistence.
+    # It does not simulate a hardware camera capture.
+    adb("shell","am","force-stop",PKG)
+    saved=read_store()
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",400,300,8,2,0,0,0))+chunk(b"IDAT",zlib.compress((b"\0"+b"\x20\x90\xc0"*400)*300))+chunk(b"IEND",b"")
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    # Printed document for actual offline OCR. Retains the original synthetic-image checks.
+    fixture=DIAG/"ocr-fixture.png"
+    subprocess.run(["java","-Djava.awt.headless=true","android/tests/OcrFixture.java",str(fixture)],check=True)
+    png=fixture.read_bytes()
+    note["images"]=["data:image/png;base64,"+base64.b64encode(png).decode()]
+    note["photoMeta"]=[{"caption":"","addedAt":0}]
+    subprocess.run(["adb","shell","run-as",PKG,"tee","files/calepin-native.json"],input=json.dumps(saved),text=True,stdout=subprocess.DEVNULL,check=True)
+    launch()
+    tap("TestCalepin",scroll=True)
+    tap("Photos du cours · 1",scroll=True)
+    tap("Photo 1")
+    find("Photo zoomable")
+    tap("+ Zoom")
+    tap("Légende de la photo")
+    adb("shell","input","text","SupportSSI")
+    hide_keyboard()
+    tap("Enregistrer légende")
+    find("Note personnelle")
+    find("Photos du cours · 1")
+    saved=read_store()
+    assert next(n for n in saved if n["title"]=="TestCalepin")["photoMeta"][0]["caption"]=="SupportSSI"
+    tap("Retour")
+    find("Calepin SSIAP")
+    tap("Rechercher une note",scroll=True)
+    adb("shell","input","text","SupportSSI")
+    hide_keyboard()
+    find("TestCalepin",scroll=True)
+    print("PASS : thèmes, manuscrit, persistance, galerie et légende de photo.")
+    adb("shell","am","force-stop",PKG)
+    launch()
+    tap("Calendrier / Agenda")
+    find("Fermer agenda")
+    tap("+ Nouvel événement",scroll=True)
+    find("Note personnelle")
+    tap("Titre de la note")
+    adb("shell","input","text","FormationTest")
+    hide_keyboard()
+    tap("Enregistrer")
+    find("Calepin SSIAP")
+    saved=read_store()
+    event=next(n for n in saved if n["title"]=="FormationTest")
+    assert event["agendaDate"]==adb("shell","date","+%Y-%m-%d").strip()
+    assert event["agendaType"]=="Formation" and event["agendaTime"]==""
+    adb("shell","am","force-stop",PKG)
+    launch()
+    tap("Calendrier / Agenda")
+    find("Événement FormationTest",scroll=True)
+    tap("Événement FormationTest",scroll=True)
+    find("FormationTest")
+    print("PASS : événement agenda créé, enregistré et rouvert après redémarrage.")
+    tap("Retour")
+    find("Calepin SSIAP")
+    tap("Calendrier / Agenda")
+    find("* Jour férié national · • Événement personnel",scroll=True)
+    tap("Fermer agenda")
+    # The fixed-date check uses the current year, navigating to December.
+    tap("Calendrier / Agenda")
+    year,month=map(int,adb("shell","date","+%Y-%m").strip().split("-"))
+    for _ in range(12-month):
+        tap("Mois suivant")
+    tap("Date "+str(year)+"-12-25 · Jour férié : Noël",scroll=True)
+    find("Jour férié : Noël",scroll=True)
+    print("PASS : jour férié visible et consultable dans l’agenda.")
+    tap("Fermer agenda")
+    find("Calepin SSIAP")
+    tap("Aide-mémoire juridique")
+    tap("CPP 53 – Flagrant délit")
+    find("Article 53 du Code de procédure pénale",scroll=True)
+    tap("Retour aux fiches")
+    tap("CPP 73 – Interpellation")
+    find("Article 73 du Code de procédure pénale",scroll=True)
+    tap("Retour aux fiches")
+    tap("CSI R631-10 – Déontologie")
+    find("Article R631-10 du Code de la sécurité intérieure",scroll=True)
+    tap("Retour aux fiches")
+    tap("CP 223-6 – Assistance à personne")
+    find("Article 223-6 du Code pénal",scroll=True)
+    find("Procédure : protéger, alerter, secourir",scroll=True)
+    print("PASS : quatre fiches juridiques accessibles hors connexion.")
+    for title,heading in [
+        ("CP 122-5 – Légitime défense","Article 122-5 du Code pénal"),
+        ("CP 122-6 – Présomption","Article 122-6 du Code pénal"),
+        ("CP 122-7 – État de nécessité","Article 122-7 du Code pénal"),
+        ("CPP 78-2 – Contrôle d’identité","Article 78-2 du Code de procédure pénale"),
+        ("CSI L613-2 – Bagages et palpations","Article L613-2 du Code de la sécurité intérieure"),
+        ("RGPD – Protection des données","RGPD – articles 5, 6 et 32")]:
+        tap("Retour aux fiches")
+        tap(title,scroll=True)
+        find(heading,scroll=True)
+    for title,heading in [
+        ("Travail L1152-1 – Harcèlement moral","Article L1152-1 du Code du travail"),
+        ("Travail L1153-1 – Harcèlement sexuel","Article L1153-1 du Code du travail"),
+        ("Travail L1152-2 / L1153-2 – Protection","Articles L1152-2 et L1153-2 du Code du travail"),
+        ("Travail L1154-1 – Preuve et recours","Article L1154-1 du Code du travail"),
+        ("CPP 15-3 / 40 / 8 – Dépôt de plainte","Article 15-3 du Code de procédure pénale")]:
+        tap("Retour aux fiches")
+        tap(title,scroll=True)
+        find(heading,scroll=True)
+    tap("Retour aux fiches")
+    tap("Rechercher un article")
+    adb("shell","input","text","122-5")
+    hide_keyboard()
+    tap("CP 122-5 – Légitime défense")
+    find("Article 122-5 du Code pénal")
+    tap("Retour aux fiches")
+    tap("Fermer les fiches")
+    find("Calepin SSIAP")
+    tap("Mes formations")
+    find("FormationTest",scroll=True)
+    tap("Fermer formations")
+    tap("Rapports et modèles")
+    tap("Ronde de sécurité")
+    find("Ronde de sécurité")
+    n=find("Écrire ici…",scroll=True)
+    assert "Points vérifiés" in (n.get("text") or ""), "Modèle de ronde incomplet"
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : quinze fiches, recherche juridique, formations et modèles de rapports.")
+    tap("TestCalepin",scroll=True)
+    tap("Photos du cours · 1",scroll=True)
+    tap("Photo 1 · SupportSSI")
+    tap("Scanner le document")
+    find("Quatre coins du document")
+    tap("Rotation 90°")
+    tap("Réinitialiser les coins")
+    tap("Aperçu du scan")
+    find("Aperçu du document")
+    tap("Enregistrer le scan")
+    find("Photos du cours · 2")
+    saved=read_store()
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    assert len(note["images"])==2 and note["images"][0].startswith("data:image/png;")
+    assert note["images"][1].startswith("data:image/jpeg;") and note["photoMeta"][1]["caption"]=="Scan · SupportSSI"
+    tap("Scanner document")
+    tap("Utiliser une photo de la note")
+    tap("Photo 1 · SupportSSI")
+    find("Scanner de documents")
+    tap("Réinitialiser les coins")
+    tap("Enregistrer le scan")
+    find("Photos du cours · 3")
+    saved=read_store()
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    assert len(note["images"])==3 and note["images"][0].startswith("data:image/png;") and note["images"][2].startswith("data:image/jpeg;")
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : scanner, rotation, aperçu, enregistrement direct et conservation de l’original.")
+    tap("TestCalepin",scroll=True)
+    tap("PDF multipage",scroll=True)
+    find("3 page(s) sélectionnée(s) sur 3")
+    tap("Descendre photo 1")
+    find("Page 1 · Photo 2 · Scan · SupportSSI")
+    tap("Inclure photo 1")
+    find("2 page(s) sélectionnée(s) sur 3")
+    tap("Aperçu photo 2")
+    find("Aperçu photo 2")
+    tap("Retour aux pages")
+    tap("Tout désélectionner")
+    find("0 page(s) sélectionnée(s) sur 3")
+    tap("Tout sélectionner")
+    find("3 page(s) sélectionnée(s) sur 3")
+    tap("Exporter le PDF")
+    find("Exporter un PDF non chiffré ?")
+    tap("Annuler")
+    tap("Fermer PDF")
+    find("Note personnelle")
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : sélection, ordre, aperçu et confirmation PDF multipage.")
+    tap("TestCalepin",scroll=True)
+    tap("Photos du cours · 3",scroll=True)
+    tap("Photo 1 · SupportSSI")
+    tap("Lire le texte OCR")
+    find("Texte reconnu",timeout=180)
+    result=find("Texte OCR")
+    assert "FORMATION" in (result.get("text") or "").upper(), "Le moteur OCR n’a pas reconnu le texte imprimé"
+    tap("Enregistrer le texte")
+    find("Note personnelle")
+    saved=read_store()
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    assert "FORMATION" in note["photoMeta"][0]["ocrText"].upper()
+    tap("Reconnaissance OCR")
+    tap("Utiliser une photo de la note")
+    tap("Photo 1 · SupportSSI")
+    find("Texte reconnu")
+    tap("Ajouter à la note")
+    find("Note personnelle")
+    saved=read_store(lambda notes: any(n.get("title")=="TestCalepin" and "FORMATION" in n.get("content","").upper() for n in notes))
+    assert "FORMATION" in next(n for n in saved if n["title"]=="TestCalepin")["content"].upper()
+    tap("Retour")
+    find("Calepin SSIAP")
+    tap("Rechercher une note",scroll=True)
+    adb("shell","input","text","PREVENTION")
+    hide_keyboard()
+    find("TestCalepin",scroll=True)
+    adb("shell","am","force-stop",PKG)
+    launch()
+    find("Calepin SSIAP")
+    print("PASS : OCR hors connexion, texte conservé, insertion et recherche.")
+    tap("TestCalepin",scroll=True)
+    tap("Classer dans un dossier",scroll=True)
+    tap("Nom du dossier")
+    adb("shell","input","text","SSIAP%s1")
+    tap("Sous-dossier / chapitre")
+    adb("shell","input","text","Incendie")
+    hide_keyboard()
+    tap("Classer")
+    find("Dossier : SSIAP 1 / Incendie",scroll=True)
+    # Return to top to save / leave the editor.
+    size=adb("shell","wm","size").strip().splitlines()[-1]
+    width,height=map(int,re.findall(r"\d+",size)[-2:])
+    for _ in range(4):
+        adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"250")
+    tap("Enregistrer")
+    find("Calepin SSIAP")
+    saved=read_store()
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    assert note["folder"]=="SSIAP 1" and note["chapter"]=="Incendie" and len(note["images"])==3
+    tap("Mes formations")
+    tap("Dossier SSIAP 1")
+    tap("Couleur du dossier")
+    tap("Vert")
+    tap("Chapitre Incendie")
+    find("TestCalepin",scroll=True)
+    tap("Fermer formations")
+    saved=read_store()
+    assert next(n for n in saved if n["title"]=="TestCalepin")["folderColor"]==2
+    adb("shell","am","force-stop",PKG)
+    launch()
+    tap("Mes formations")
+    tap("Dossier SSIAP 1")
+    tap("Chapitre Incendie")
+    find("TestCalepin",scroll=True)
+    tap("Fermer formations")
+    find("Calepin SSIAP")
+    print("PASS : classement, sous-dossier, couleur, photos conservées et persistance.")
+    adb("shell","pm","grant",PKG,"android.permission.RECORD_AUDIO")
+    tap("TestCalepin",scroll=True)
+    tap("Audio · 0",scroll=True)
+    tap("+ Enregistrer un audio")
+    find("Autorisation d’enregistrer")
+    tap("J’ai l’autorisation")
+    find("Pause audio",timeout=45)
+    time.sleep(2)
+    tap("Pause audio")
+    find("Reprendre audio")
+    tap("Reprendre audio")
+    time.sleep(2)
+    tap("Terminer audio")
+    find("Audio · 1",scroll=True)
+    saved=read_store(lambda notes:any(n.get("title")=="TestCalepin" and len(n.get("audio",[]))==1 for n in notes))
+    clip=next(n for n in saved if n["title"]=="TestCalepin")["audio"][0]
+    raw_audio=base64.b64decode(clip["data"])
+    assert raw_audio[4:8]==b"ftyp" and clip["durationMs"]>=1000
+    tap("Audio · 1")
+    tap(clip["name"]+" · "+str(clip["durationMs"]//60000).zfill(2)+":"+str((clip["durationMs"]//1000)%60).zfill(2))
+    tap("Lecture audio")
+    find("Pause lecture",timeout=10)
+    tap("Fermer")
+    size=adb("shell","wm","size").strip().splitlines()[-1]
+    width,height=map(int,re.findall(r"\d+",size)[-2:])
+    for _ in range(4):
+        adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"250")
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : enregistrement audio, pause, reprise, persistance M4A et lecture.")
+    adb("shell","am","force-stop",PKG)
+    saved=read_store()
+    voice=next(n for n in saved if n["title"]=="TestCalepin")["audio"][0]
+    voice["data"]=base64.b64encode((DIAG/"voice-fixture.m4a").read_bytes()).decode()
+    voice["name"]="VoixTest"
+    voice["durationMs"]=8000
+    subprocess.run(["adb","shell","run-as",PKG,"tee","files/calepin-native.json"],input=json.dumps(saved),text=True,stdout=subprocess.DEVNULL,check=True)
+    launch()
+    tap("TestCalepin",scroll=True)
+    tap("Audio · 1",scroll=True)
+    tap("VoixTest · 00:08")
+    tap("Transcrire en français")
+    find("Transcription audio",timeout=240)
+    result=find("Texte transcrit")
+    recognized=norm(result.get("text") or "")
+    assert any(word in recognized for word in ("bonjour","sécurité","incendie")), "Reconnaissance locale non démontrée : "+recognized
+    tap("Enregistrer transcription")
+    find("Note personnelle")
+    saved=read_store(lambda notes:any(n.get("title")=="TestCalepin" and n.get("audio",[{}])[0].get("transcript") for n in notes))
+    clip=next(n for n in saved if n["title"]=="TestCalepin")["audio"][0]
+    assert clip["transcript"].strip()
+    tap("Audio · 1",scroll=True)
+    tap("VoixTest · 00:08")
+    tap("Transcrire en français")
+    find("Transcription audio")
+    tap("Ajouter à la note")
+    find("Note personnelle")
+    read_store(lambda notes:any(n.get("title")=="TestCalepin" and "[Transcription audio" in n.get("content","") for n in notes))
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : reconnaissance Vosk française hors connexion, stockage et ajout à la note.")
+    tap("Menu")
+    tap("Gestion du stockage",scroll=True)
+    find("Gestion du stockage")
+    assert any("32,0 Mio" in (n.get("text") or "") for n in nodes()), "Quota du carnet incorrect"
+    assert any("1 audio(s)" in (n.get("text") or "") for n in nodes()), "Compteur audio incorrect"
+    tap("Fermer")
+    find("Calepin SSIAP")
+    print("PASS : tableau de stockage et comptage des audios.")
+    tap("Sécurité du carnet")
+    tap("Activer le chiffrement local")
+    find("Chiffrer le carnet ?")
+    tap("Chiffrer")
+    find("Calepin SSIAP")
+    raw=read_store(encrypted=True)
+    assert raw[:4]==b"CSL\x01" and b"TestCalepin" not in raw and b"FormationTest" not in raw
+    adb("shell","am","force-stop",PKG)
+    launch()
+    find("Calepin SSIAP")
+    tap("Mes formations")
+    find("FormationTest",scroll=True)
+    tap("Fermer formations")
+    tap("TestCalepin",scroll=True)
+    find("Audio · 1",scroll=True)
+    print("PASS : migration chiffrée et réouverture des notes avec audio après redémarrage.")
+except Exception:
+    diagnostics()
+    try:
+        print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))
+    except Exception as e:
+        print("Logcat indisponible :",repr(e))
+    raise
