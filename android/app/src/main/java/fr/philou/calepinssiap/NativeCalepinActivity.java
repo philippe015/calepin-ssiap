@@ -123,7 +123,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk OCR Edition · v0.3.2\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Scanner & Legal · v0.3.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -230,7 +230,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK OCR EDITION · v0.3.2",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SCANNER & LEGAL · v0.3.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -750,6 +750,15 @@ public class NativeCalepinActivity extends Activity {
             catch(Exception e){toast("Le document ne peut pas être redressé");}
         }));
         equal(actions,button("Annuler le scan",dialog::dismiss));layout.addView(actions);
+        Button directSave=button("Enregistrer le scan",()->{
+            Bitmap result=null;
+            try{
+                result=crop.render(modes.getSelectedItemPosition());
+                if(saveScan(result,noteId,index))dialog.dismiss();
+            }catch(IllegalArgumentException e){toast("Déplacez les quatre coins pour obtenir un document valide.");}
+            catch(Exception e){toast("Impossible de préparer le scan");}
+            finally{if(result!=null&&!result.isRecycled())result.recycle();}
+        });layout.addView(directSave);
         layout.addView(label("L’original reste intact. Le scan est ajouté comme nouvelle photo.",12));
         dialog.setContentView(layout);dialog.setOnDismissListener(d->crop.release());dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
@@ -763,22 +772,27 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout actions=horizontal();
         equal(actions,button("Reprendre le cadrage",dialog::dismiss));
         equal(actions,button("Enregistrer le scan",()->{
-            if(!editing||blocked||!noteId.equals(current.optString("id"))){toast("Note indisponible");return;}
-            JSONArray images=current.optJSONArray("images");
-            if(images.length()>=12){toast("12 photos maximum");return;}
-            try{
-                String encoded=DocumentScanner.encode(result);
-                JSONObject before=copy(current);JSONArray meta=PhotoTools.metadata(current,images.length());
-                JSONObject info=new JSONObject();String caption=meta.optJSONObject(index).optString("caption");
-                caption=caption.isEmpty()?"Document numérisé":"Scan · "+caption;
-                put(info,"caption",caption.substring(0,Math.min(300,caption.length())));put(info,"addedAt",System.currentTimeMillis());
-                images.put(encoded);meta.put(info);put(current,"photoMeta",meta);dirty=true;
-                if(saveCurrent(false)){updatePhotos();dialog.dismiss();editor.dismiss();toast("Scan enregistré avec la photo originale");}
-                else{current=before;dirty=true;updatePhotos();toast("Scan non enregistré : espace insuffisant ou stockage inaccessible");}
-            }catch(Exception e){toast("Impossible d’enregistrer le scan");}
+            if(saveScan(result,noteId,index)){dialog.dismiss();editor.dismiss();}
         }));layout.addView(actions);
         dialog.setContentView(layout);dialog.setOnDismissListener(d->{zoom.release();if(!result.isRecycled())result.recycle();});dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private boolean saveScan(Bitmap result,String noteId,int index){
+        if(!editing||blocked||locked||current==null||!noteId.equals(current.optString("id"))){toast("Note indisponible");return false;}
+        JSONArray images=current.optJSONArray("images");
+        if(images==null||index<0||index>=images.length()){toast("Photo originale indisponible");return false;}
+        if(images.length()>=12){toast("12 photos maximum");return false;}
+        JSONObject before=copy(current);
+        try{
+            String encoded=DocumentScanner.encode(result);
+            JSONArray meta=PhotoTools.metadata(current,images.length());
+            JSONObject info=new JSONObject();String caption=meta.optJSONObject(index).optString("caption");
+            caption=caption.isEmpty()?"Document numérisé":"Scan · "+caption;
+            put(info,"caption",caption.substring(0,Math.min(300,caption.length())));put(info,"addedAt",System.currentTimeMillis());
+            images.put(encoded);meta.put(info);put(current,"photoMeta",meta);dirty=true;
+            if(saveCurrent(false)){updatePhotos();toast("Scan enregistré avec la photo originale");return true;}
+        }catch(Exception e){toast("Impossible d’enregistrer le scan");}
+        current=before;dirty=true;updatePhotos();toast("Scan non enregistré : original conservé");return false;
     }
     private boolean sameOcrPhoto(String noteId,int index,String image){
         if(!editing||blocked||locked||current==null||!noteId.equals(current.optString("id")))return false;

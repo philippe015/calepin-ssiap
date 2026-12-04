@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.3.2 – Cyberpunk OCR Edition
+# Calepin SSIAP Android v0.3.3 – Cyberpunk Scanner & Legal
 
 **by Philou Cyberpunk**
 
@@ -74,3 +74,7 @@ Depuis Photos du cours, sélectionner une photo originale ou un scan, puis Lire 
 ### Correctif compilation OCR (Kotlin)
 
 L’ajout de ML Kit révélait des classes dupliquées entre kotlin-stdlib 1.8.22 et kotlin-stdlib-jdk7/jdk8 1.6.21. Le BOM Kotlin 1.8.22 et les contraintes de dépendances alignent les variantes JDK sur la même génération, sans retirer ML Kit. La CI affiche la résolution Kotlin et vérifie explicitement les classes dupliquées avant la compilation. Tous les tests Android hors connexion sont conservés.
+
+## Scanner et harcèlement au travail v0.3.3
+
+Le bouton Enregistrer le scan est désormais disponible directement après les réglages (aperçu facultatif). Les deux chemins d’enregistrement utilisent la même méthode et conservent l’original. Quinze fiches juridiques : cinq nouvelles fiches couvrent le harcèlement moral et sexuel, la prévention, la protection contre les représailles, les preuves et recours prud’homaux, et le dépôt de plainte pénale (CPP 15-3, 40 et 8). Sources officielles consultables, résumés pédagogiques vérifiés le 04/12/2026. Tests Android étendus aux deux modes de sauvegarde et aux nouvelles fiches. Le quota de photos reste inchangé. APK de test : ne pas conserver de données sensibles ou de dossiers de harcèlement réels dans le carnet.

@@ -225,6 +225,15 @@ try:
         tap("Retour aux fiches")
         tap(title,scroll=True)
         find(heading,scroll=True)
+    for title,heading in [
+        ("Travail L1152-1 – Harcèlement moral","Article L1152-1 du Code du travail"),
+        ("Travail L1153-1 – Harcèlement sexuel","Article L1153-1 du Code du travail"),
+        ("Travail L1152-2 / L1153-2 – Protection","Articles L1152-2 et L1153-2 du Code du travail"),
+        ("Travail L1154-1 – Preuve et recours","Article L1154-1 du Code du travail"),
+        ("CPP 15-3 / 40 / 8 – Dépôt de plainte","Article 15-3 du Code de procédure pénale")]:
+        tap("Retour aux fiches")
+        tap(title,scroll=True)
+        find(heading,scroll=True)
     tap("Retour aux fiches")
     tap("Rechercher un article")
     adb("shell","input","text","122-5")
@@ -244,7 +253,7 @@ try:
     assert "Points vérifiés" in (n.get("text") or ""), "Modèle de ronde incomplet"
     tap("Retour")
     find("Calepin SSIAP")
-    print("PASS : dix fiches, recherche juridique, formations et modèles de rapports.")
+    print("PASS : quinze fiches, recherche juridique, formations et modèles de rapports.")
     tap("TestCalepin",scroll=True)
     tap("Photos du cours · 1",scroll=True)
     tap("Photo 1 · SupportSSI")
@@ -260,11 +269,20 @@ try:
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert len(note["images"])==2 and note["images"][0].startswith("data:image/png;")
     assert note["images"][1].startswith("data:image/jpeg;") and note["photoMeta"][1]["caption"]=="Scan · SupportSSI"
+    tap("Photos du cours · 2")
+    tap("Photo 1 · SupportSSI")
+    tap("Scanner le document")
+    tap("Réinitialiser les coins")
+    tap("Enregistrer le scan")
+    find("Photos du cours · 3")
+    saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
+    note=next(n for n in saved if n["title"]=="TestCalepin")
+    assert len(note["images"])==3 and note["images"][0].startswith("data:image/png;") and note["images"][2].startswith("data:image/jpeg;")
     tap("Retour")
     find("Calepin SSIAP")
-    print("PASS : scanner, rotation, aperçu, sauvegarde et conservation de l’original.")
+    print("PASS : scanner, rotation, aperçu, enregistrement direct et conservation de l’original.")
     tap("TestCalepin",scroll=True)
-    tap("Photos du cours · 2",scroll=True)
+    tap("Photos du cours · 3",scroll=True)
     tap("Photo 1 · SupportSSI")
     tap("Lire le texte OCR")
     find("Texte reconnu",timeout=180)
@@ -275,7 +293,7 @@ try:
     saved=json.loads(adb("shell","run-as",PKG,"cat","files/calepin-native.json"))
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert "FORMATION" in note["photoMeta"][0]["ocrText"].upper()
-    tap("Photos du cours · 2")
+    tap("Photos du cours · 3")
     tap("Photo 1 · SupportSSI")
     tap("Lire le texte OCR")
     find("Texte reconnu")
