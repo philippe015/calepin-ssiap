@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.3.5
+# Calepin SSIAP – Android v0.3.6
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.3.5 : Cyberpunk Quick Scan
+## Android v0.3.6 : Cyberpunk PDF Manager
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -109,3 +109,7 @@ Dossiers prédéfinis et personnalisés, sous-dossiers de chapitre, couleurs, re
 ## Quick Scan
 
 Raccourcis Scanner document et Reconnaissance OCR sur l’accueil et dans chaque note. Caméra, import d’image et sélection d’une photo de la note ; ouverture automatique de l’outil choisi.
+
+## PDF Manager
+
+Regrouper les photos et scans d’une note dans un PDF A4 multipage avec sélection, réorganisation, aperçu, nom et légendes facultatives. Originaux conservés.

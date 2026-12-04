@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19;
     private static final int LIMIT=24*1024*1024;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
@@ -50,6 +50,10 @@ public class NativeCalepinActivity extends Activity {
     private TextView status,photoCount;
     private String pendingExport;
     private JSONObject pendingPdf;
+    private JSONObject pendingPagesNote;
+    private int[] pendingPageOrder;
+    private String pendingPagesTitle;
+    private boolean pendingPagesCaptions;
     private String cameraFile,cameraNoteId,pickerNoteId;
     private static final int PHOTO_NORMAL=0, PHOTO_SCAN=1, PHOTO_OCR=2;
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
@@ -126,7 +130,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Quick Scan · v0.3.5\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk PDF Manager · v0.3.6\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -233,7 +237,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK QUICK SCAN · v0.3.5",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK PDF MANAGER · v0.3.6",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -284,6 +288,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
         photoGallery=button("",this::showPhotos);body.addView(photoGallery);
         addDocumentShortcuts();
+        body.addView(button("PDF multipage",this::multipage));
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -1038,6 +1043,76 @@ public class NativeCalepinActivity extends Activity {
         }catch(Exception e){if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();toast("Photo illisible");}
     }
     private void dictate(){new AlertDialog.Builder(this).setMessage("Le service vocal Android peut utiliser Internet. Ne dictez pas de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Continuer",(d,w)->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,DICTATE);}catch(Exception e){toast("Dictée indisponible");}}).show();}
+    private void multipage(){
+        if(!editing||blocked||locked)return;
+        if(!saveCurrent(false))return;
+        JSONArray images=current.optJSONArray("images");
+        if(images==null||images.length()==0){toast("Ajoutez d’abord des photos ou scans à la note.");return;}
+        hideKeyboard();
+        JSONObject snapshot=copy(current);
+        JSONArray meta=PhotoTools.metadata(snapshot,images.length());
+        ArrayList<Integer> order=new ArrayList<>();
+        for(int i=0;i<images.length();i++)order.add(i);
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("PDF multipage",23);heading.setTextColor(accent);layout.addView(heading);
+        EditText name=field("Nom du document PDF",snapshot.optString("title","Document"),false);name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});layout.addView(name);
+        CheckBox captions=new CheckBox(this);captions.setText("Afficher les légendes et numéros de page");captions.setTextColor(fg);captions.setChecked(true);layout.addView(captions);
+        TextView count=label("",14);layout.addView(count);
+        LinearLayout select=horizontal();layout.addView(select);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout pages=vertical();scroll.addView(pages);
+        final Runnable[] refresh=new Runnable[1];
+        refresh[0]=()->{
+            pages.removeAllViews();count.setText(order.size()+" page(s) sélectionnée(s) sur "+images.length());
+            ArrayList<Integer> display=new ArrayList<>(order);
+            for(int i=0;i<images.length();i++)if(!order.contains(i))display.add(i);
+            for(int index:display){
+                int pos=order.indexOf(index);
+                String caption=meta.optJSONObject(index).optString("caption");
+                LinearLayout tile=vertical();sectionStyle(tile);tile.setPadding(dp(8),dp(4),dp(8),dp(4));
+                CheckBox check=new CheckBox(this);check.setTextColor(fg);check.setChecked(pos>=0);
+                check.setText((pos>=0?"Page "+(pos+1)+" · ":"Exclue · ")+"Photo "+(index+1)+(caption.isEmpty()?"":" · "+caption));
+                check.setContentDescription("Inclure photo "+(index+1));tile.addView(check);
+                check.setOnCheckedChangeListener((v,checked)->{if(checked&&!order.contains(index))order.add(index);else if(!checked)order.remove(Integer.valueOf(index));refresh[0].run();});
+                LinearLayout actions=horizontal();
+                Button up=button("Monter",()->{int p=order.indexOf(index);if(p>0){Collections.swap(order,p,p-1);refresh[0].run();}});up.setContentDescription("Monter photo "+(index+1));up.setEnabled(pos>0);equal(actions,up);
+                Button down=button("Descendre",()->{int p=order.indexOf(index);if(p>=0&&p<order.size()-1){Collections.swap(order,p,p+1);refresh[0].run();}});down.setContentDescription("Descendre photo "+(index+1));down.setEnabled(pos>=0&&pos<order.size()-1);equal(actions,down);
+                Button preview=button("Aperçu",()->previewPdfPhoto(snapshot,index));preview.setContentDescription("Aperçu photo "+(index+1));equal(actions,preview);tile.addView(actions);pages.addView(tile);
+            }
+        };
+        equal(select,button("Tout sélectionner",()->{order.clear();for(int i=0;i<images.length();i++)order.add(i);refresh[0].run();}));
+        equal(select,button("Tout désélectionner",()->{order.clear();refresh[0].run();}));
+        refresh[0].run();
+        LinearLayout actions=horizontal();
+        equal(actions,button("Fermer PDF",dialog::dismiss));
+        equal(actions,button("Exporter le PDF",()->{
+            if(order.isEmpty()){toast("Sélectionnez au moins une page");return;}
+            String filename=PdfPages.filename(name.getText().toString());
+            new AlertDialog.Builder(this).setTitle("Exporter un PDF non chiffré ?").setMessage("Le fichier sera lisible sans mot de passe. Les photos originales ne seront pas modifiées.").setNegativeButton("Annuler",null).setPositiveButton("Exporter",(x,y)->{
+                pendingPagesNote=snapshot;pendingPageOrder=new int[order.size()];for(int i=0;i<order.size();i++)pendingPageOrder[i]=order.get(i);
+                pendingPagesTitle=filename;pendingPagesCaptions=captions.isChecked();dialog.dismiss();
+                createFile(SAVE_MULTIPAGE,"application/pdf",filename+".pdf");
+            }).show();
+        }));layout.addView(actions);
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+    }
+    private void previewPdfPhoto(JSONObject snapshot,int index){
+        Bitmap bitmap=null;
+        try{
+            bitmap=PhotoTools.decode(snapshot.optJSONArray("images").getString(index),2400);
+            if(bitmap==null)throw new IOException("Image");
+            final Bitmap b=bitmap;
+            android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+            LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(8),dp(10),dp(8));
+            layout.addView(label("Aperçu photo "+(index+1),22));
+            PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,b);layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
+            layout.addView(button("Retour aux pages",dialog::dismiss));
+            dialog.setContentView(layout);dialog.setOnDismissListener(x->{zoom.release();b.recycle();});dialog.show();
+            if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        }catch(Exception e){if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();toast("Photo illisible");}
+    }
     private void pdf(){if(!saveCurrent(false))return;new AlertDialog.Builder(this).setTitle("PDF non chiffré").setMessage("Le document exporté sera lisible sans mot de passe. Ne pas partager de données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Exporter",(x,y)->{pendingPdf=copy(current);createFile(SAVE_PDF,"application/pdf","calepin-note.pdf");}).show();}
     private void writePdf(Uri uri,JSONObject n)throws Exception{
         PdfDocument doc=new PdfDocument();
@@ -1075,6 +1150,17 @@ public class NativeCalepinActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
+        if(request==SAVE_MULTIPAGE){
+            JSONObject note=pendingPagesNote;int[] order=pendingPageOrder;String heading=pendingPagesTitle;boolean captions=pendingPagesCaptions;
+            pendingPagesNote=null;pendingPageOrder=null;pendingPagesTitle=null;
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            if(locked||note==null||order==null){toast("Export interrompu : recommencez depuis la note");return;}
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                if(out==null)throw new IOException("Destination");
+                PdfPages.write(out,note,order,heading,captions);toast("PDF multipage enregistré");
+            }catch(Exception e){toast("PDF non enregistré ou incomplet : réessayez");}
+            return;
+        }
         if(locked)return;
         if(request==SAVE_SECURE){byte[] bytes=pendingSecure;pendingSecure=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);toast("Sauvegarde chiffrée enregistrée");}catch(Exception e){toast("Échec de l’écriture");}}return;}
         if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=read(getContentResolver().openInputStream(data.getData()));if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception e){toast("Sauvegarde chiffrée invalide");}return;}
