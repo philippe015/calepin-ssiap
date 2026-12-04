@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.3.0 – Cyberpunk Secure Edition
+# Calepin SSIAP Android v0.3.1 – Cyberpunk Scanner Edition
 
 **by Philou Cyberpunk**
 
@@ -62,3 +62,7 @@ Accès rapide aux notes, agenda, thème, fiches juridiques, formations (filtre d
 ## Signature permanente (configuration facultative)
 
 Ne jamais publier la clé ni les mots de passe dans GitHub. Pour construire une release locale signée, définir de manière sécurisée CALEPIN_KEYSTORE (chemin absolu), CALEPIN_STORE_PASSWORD, CALEPIN_KEY_ALIAS et CALEPIN_KEY_PASSWORD puis exécuter gradle -p android :app:assembleRelease après la préparation des assets. Conserver la clé hors dépôt et en sauvegarde sécurisée. La CI continue à produire un APK debug ; la signature permanente n’est pas configurée faute de clé. Passer d’une clé debug différente à une clé release peut imposer une désinstallation, donc exporter et vérifier une sauvegarde avant toute migration.
+
+## Scanner de documents v0.3.1
+
+Ouvrir une note puis Photos du cours, choisir une image, Scanner le document. Déplacer manuellement les quatre poignées dans l’ordre indiqué ; rotation 90°, remise à zéro. Choisir couleur naturelle, contraste, niveaux de gris ou noir et blanc (seuil global Otsu). Aperçu, puis enregistrer comme nouvelle photo JPEG ; l’original n’est jamais remplacé. Correction projective à quatre points, résolution maximale 2400 px sur le côté long, JPEG limité à 1,5 Mo, 12 photos par note et quota global existant. Le scan fonctionne hors ligne et est inclus dans le PDF et les sauvegardes existantes. Détection automatique des contours, OCR et correction des ombres restent à développer. Test Android sur image synthétique, pas de validation physique de la qualité de capture.

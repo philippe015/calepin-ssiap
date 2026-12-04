@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.3.0
+# Calepin SSIAP – Android v0.3.1
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.3.0 : Cyberpunk Secure Edition
+## Android v0.3.1 : Cyberpunk Scanner Edition
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -89,3 +89,7 @@ Accueil enrichi : formations, modèles de rapports, dix fiches juridiques et rec
 ## Secure Edition
 
 Chiffrement volontaire du carnet par Android Keystore, sauvegarde portable chiffrée et verrouillage au lancement. Voir android/README.md pour les limites et la migration. APK debug de test ; ne pas utiliser de données sensibles.
+
+## Scanner Edition
+
+Recadrage manuel, perspective à quatre coins, rotation, contraste, gris, noir et blanc et aperçu. Le scan est enregistré comme nouvelle photo, l’original est conservé. Aucun OCR à ce stade.

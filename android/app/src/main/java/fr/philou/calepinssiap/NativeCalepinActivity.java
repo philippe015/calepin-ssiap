@@ -122,7 +122,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Secure Edition · v0.3.0\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Scanner Edition · v0.3.1\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -229,7 +229,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SECURE EDITION · v0.3.0",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SCANNER EDITION · v0.3.1",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -721,6 +721,64 @@ public class NativeCalepinActivity extends Activity {
         for(int i=0;i<labels.length;i++){String c=meta.optJSONObject(i).optString("caption");labels[i]="Photo "+(i+1)+(c.isEmpty()?"":" · "+c);}
         new AlertDialog.Builder(this).setTitle("Photos du cours").setItems(labels,(d,i)->viewPhoto(i)).setNegativeButton("Fermer",null).show();
     }
+    private void scanDocument(int index){
+        if(!editing||blocked)return;
+        Bitmap source;
+        try{source=PhotoTools.decode(current.optJSONArray("images").getString(index),3200);if(source==null)throw new IOException("Image");}
+        catch(Exception e){toast("Document illisible");return;}
+        final String noteId=current.optString("id");
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView heading=label("Scanner de documents",22);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label("Placez les quatre coins sur les bords du document.",14));
+        DocumentScanner.CropView crop=new DocumentScanner.CropView(this,source);
+        layout.addView(crop,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout options=horizontal();
+        equal(options,button("Réinitialiser les coins",crop::reset));
+        equal(options,button("Rotation 90°",crop::rotate));
+        layout.addView(options);
+        layout.addView(label("Mode de lecture",14));
+        Spinner modes=new Spinner(this);
+        String[] names={"Couleur naturelle","Couleur contrastée","Niveaux de gris","Noir et blanc"};
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);modes.setAdapter(adapter);modes.setContentDescription("Filtre du document");layout.addView(modes);
+        LinearLayout actions=horizontal();
+        equal(actions,button("Aperçu du scan",()->{
+            try{Bitmap result=crop.render(modes.getSelectedItemPosition());previewScan(result,noteId,index,dialog);}
+            catch(IllegalArgumentException e){toast("Déplacez les coins : le quadrilatère doit être convexe et assez grand.");}
+            catch(Exception e){toast("Le document ne peut pas être redressé");}
+        }));
+        equal(actions,button("Annuler le scan",dialog::dismiss));layout.addView(actions);
+        layout.addView(label("L’original reste intact. Le scan est ajouté comme nouvelle photo.",12));
+        dialog.setContentView(layout);dialog.setOnDismissListener(d->crop.release());dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void previewScan(Bitmap result,String noteId,int index,android.app.Dialog editor){
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView heading=label("Aperçu du document",22);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label(result.getWidth()+" × "+result.getHeight()+" px · original conservé",13));
+        PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,result);layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout actions=horizontal();
+        equal(actions,button("Reprendre le cadrage",dialog::dismiss));
+        equal(actions,button("Enregistrer le scan",()->{
+            if(!editing||blocked||!noteId.equals(current.optString("id"))){toast("Note indisponible");return;}
+            JSONArray images=current.optJSONArray("images");
+            if(images.length()>=12){toast("12 photos maximum");return;}
+            try{
+                String encoded=DocumentScanner.encode(result);
+                JSONObject before=copy(current);JSONArray meta=PhotoTools.metadata(current,images.length());
+                JSONObject info=new JSONObject();String caption=meta.optJSONObject(index).optString("caption");
+                caption=caption.isEmpty()?"Document numérisé":"Scan · "+caption;
+                put(info,"caption",caption.substring(0,Math.min(300,caption.length())));put(info,"addedAt",System.currentTimeMillis());
+                images.put(encoded);meta.put(info);put(current,"photoMeta",meta);dirty=true;
+                if(saveCurrent(false)){updatePhotos();dialog.dismiss();editor.dismiss();toast("Scan enregistré avec la photo originale");}
+                else{current=before;dirty=true;updatePhotos();toast("Scan non enregistré : espace insuffisant ou stockage inaccessible");}
+            }catch(Exception e){toast("Impossible d’enregistrer le scan");}
+        }));layout.addView(actions);
+        dialog.setContentView(layout);dialog.setOnDismissListener(d->{zoom.release();if(!result.isRecycled())result.recycle();});dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
     private void viewPhoto(int i){
         Bitmap bitmap=null;
         try{
@@ -733,6 +791,11 @@ public class NativeCalepinActivity extends Activity {
             layout.addView(label("Photo "+(i+1),22));
             PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,b);layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout controls=horizontal();equal(controls,button("− Zoom",()->zoom.changeZoom(.7f)));equal(controls,button("Réinitialiser",zoom::reset));equal(controls,button("+ Zoom",()->zoom.changeZoom(1.4f)));layout.addView(controls);
+            layout.addView(button("Scanner le document",()->{
+                if(blocked||!editing){toast("Stockage indisponible");return;}
+                if(current.optJSONArray("images").length()>=12){toast("12 photos maximum : libérez une place avant de scanner");return;}
+                dialog.dismiss();scanDocument(i);
+            }));
             EditText caption=field("Légende de la photo",info.optString("caption"),false);
             caption.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(300)});layout.addView(caption);
             if(info.optLong("addedAt")>0)layout.addView(label("Ajoutée : "+date(info.optLong("addedAt")),12));
