@@ -151,7 +151,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Training Academy · v0.4.1\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Exam Pro · v0.4.2\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -258,7 +258,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK TRAINING ACADEMY · v0.4.1",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK EXAM PRO · v0.4.2",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -1512,6 +1512,7 @@ public class NativeCalepinActivity extends Activity {
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
-    @Override protected void onPause(){if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
+    @Override protected void onResume(){super.onResume();if(academy!=null)academy.resumeFromBackground();}
+    @Override protected void onPause(){if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
     @Override protected void onDestroy(){if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
 }
