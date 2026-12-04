@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22;
     private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
@@ -59,6 +59,7 @@ public class NativeCalepinActivity extends Activity {
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
     private Button photoGallery,agendaButton,folderButton;
     private boolean ocrBusy=false,transcriptionBusy=false;
+    private QcmAcademy academy;
     private java.util.concurrent.atomic.AtomicBoolean transcriptionCancel;
     private Button audioButton,audioPause;
     private LinearLayout recordingBar;
@@ -150,7 +151,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Voice Intelligence · v0.3.9\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Training Academy · v0.4.0\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -257,7 +258,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK VOICE INTELLIGENCE · v0.3.9",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK TRAINING ACADEMY · v0.4.0",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -266,6 +267,7 @@ public class NativeCalepinActivity extends Activity {
         equal(resources,button("Aide-mémoire juridique",this::legalGuide));
         equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
+        body.addView(button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
@@ -734,6 +736,13 @@ public class NativeCalepinActivity extends Activity {
                 finally{java.util.Arrays.fill(password,'\0');if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}
             },"calepin-secure-backup").start();
         }));dlg.show();
+    }
+    private void openAcademy(){
+        if(locked)return;
+        hideKeyboard();
+        if(academy!=null)academy.close();
+        academy=new QcmAcademy(this,dark,()->pick(PICK_QCM,"*/*"));
+        academy.open();
     }
     private void menu(){
         String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage"};
@@ -1447,6 +1456,12 @@ public class NativeCalepinActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
+        if(request==PICK_QCM){
+            if(!locked&&result==RESULT_OK&&data!=null&&data.getData()!=null){
+                try{QcmAcademy.importBank(this,getContentResolver().openInputStream(data.getData()));toast("Banque QCM importée");openAcademy();}
+                catch(Exception e){Log.w("CalepinNative","Import QCM invalide",e);toast("Banque QCM invalide : aucune ancienne banque remplacée");}
+            }return;
+        }
         if(request==SAVE_AUDIO){
             byte[] bytes=pendingAudioExport;pendingAudioExport=null;
             if(result!=RESULT_OK||data==null||data.getData()==null)return;
@@ -1498,5 +1513,5 @@ public class NativeCalepinActivity extends Activity {
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onPause(){if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
+    @Override protected void onDestroy(){if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
 }
