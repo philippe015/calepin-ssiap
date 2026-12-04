@@ -3,7 +3,7 @@ package fr.philou.calepinssiap;
 /** Offline reference; no automatic legal decisions or authority to use force. */
 final class LegalGuide {
     static final String NOTICE="Références vérifiées le 04/12/2026. Fiche pédagogique : ne remplace ni la loi, ni les consignes légales du site, ni une formation APS/SST/SSIAP. Les articles 53 et 73 du CPP sont annoncés abrogés au 01/01/2029 dans le cadre de la recodification : vérifier les références avant cette échéance. Les fonctions SSIAP ne confèrent pas de pouvoirs de police.";
-    static final String[] TITLES={"CPP 53 – Flagrant délit","CPP 73 – Interpellation","CSI R631-10 – Déontologie","CP 223-6 – Assistance à personne"};
+    static final String[] TITLES={"CPP 53 – Flagrant délit","CPP 73 – Interpellation","CSI R631-10 – Déontologie","CP 223-6 – Assistance à personne","CP 122-5 – Légitime défense","CP 122-6 – Présomption","CP 122-7 – État de nécessité","CPP 78-2 – Contrôle d’identité","CSI L613-2 – Bagages et palpations","RGPD – Protection des données"};
     static final String[][][] SECTIONS={
         {
             {"Article 53 du Code de procédure pénale","Définition légale (résumé) : crime ou délit en cours ou venant d’être commis. La flagrance peut aussi résulter, dans un temps très proche des faits, de la clameur publique ou de la découverte d’objets, traces ou indices laissant penser à une participation à l’infraction."},
@@ -25,13 +25,46 @@ final class LegalGuide {
             {"Peines prévues","5 ans d’emprisonnement et 75 000 € d’amende. Peines aggravées à 7 ans et 100 000 € lorsque la victime visée est un mineur de moins de 15 ans, dans les conditions de l’article."},
             {"Procédure : protéger, alerter, secourir","1. Repérer les dangers ; ne pas s’exposer ni exposer les autres. Sécuriser si possible sans risque.\n2. Évaluer rapidement l’état apparent de la victime, appeler de l’aide et alerter le 15, le 18 ou le 112 selon la situation. Prévenir le PC selon les consignes sans retarder l’alerte.\n3. Donner le lieu précis et l’accès, les dangers, le nombre de victimes et leur état apparent. Répondre aux questions, suivre les instructions des secours.\n4. Porter assistance selon sa formation SST/PSC et les indications du régulateur ; surveiller la victime et ne pas la déplacer sauf danger immédiat justifiant une mise en sécurité.\n5. Faciliter l’accès des secours, transmettre les observations et consigner les horaires et actions."},
             {"Numéros d’urgence en France","15 : SAMU\n18 : sapeurs-pompiers\n17 : police/gendarmerie\n112 : urgence européenne\n114 : urgence accessible notamment aux personnes sourdes, malentendantes, sourdaveugles ou aphasiques."}
+        },
+        {
+            {"Article 122-5 du Code pénal","Défense des personnes : face à une atteinte injustifiée contre soi ou autrui, la réponse doit être concomitante, nécessaire et proportionnée à la gravité de l’atteinte."},
+            {"Défense des biens","Pour interrompre un crime ou un délit contre un bien, l’acte doit être strictement nécessaire et proportionné. Un homicide volontaire n’est pas couvert par ce régime."},
+            {"Conduite à tenir","Priorité à l’éloignement, la protection, la désescalade et l’appel aux forces de l’ordre. Une fois le danger terminé, aucune riposte ni représailles. Transmettre les faits et solliciter les secours si besoin. La qualification relève des autorités judiciaires."}
+        },
+        {
+            {"Article 122-6 du Code pénal","Présomption de légitime défense pour repousser une intrusion nocturne dans un lieu habité par effraction, violence ou ruse, ou se défendre face à des vols ou pillages violents."},
+            {"Limites","La présomption peut être renversée ; elle n’est pas une autorisation automatique de violence. Un local professionnel n’est pas nécessairement un lieu habité. Se protéger, alerter et rendre compte sans se substituer aux autorités."}
+        },
+        {
+            {"Article 122-7 du Code pénal","L’état de nécessité concerne un danger actuel ou imminent menaçant une personne ou un bien. L’acte de sauvegarde doit être nécessaire et proportionné à la menace."},
+            {"Conduite à tenir","Évaluer les dangers sans s’exposer, alerter les secours et appliquer les consignes légales. Choisir une mesure sûre et adaptée. Ne pas invoquer cette exception comme un pouvoir général de contrainte."}
+        },
+        {
+            {"Article 78-2 du Code de procédure pénale","Le contrôle d’identité de police judiciaire relève des agents publics légalement habilités, dans les conditions prévues par cet article. Un agent de sécurité privée ne dispose pas de ce pouvoir."},
+            {"Contrôle d’accès","Selon les règles licites du site, demander la présentation d’un badge ou d’un justificatif pour l’accès. Ne pas imposer un contrôle d’identité de police, retenir un document ou contraindre la personne. En cas de refus, appliquer les consignes licites d’accès et solliciter les autorités si nécessaire."}
+        },
+        {
+            {"Article L613-2 du Code de la sécurité intérieure","Version en vigueur depuis le 20/08/2026. Les agents exerçant l’activité de surveillance/gardiennage visée au 1° de L611-1 peuvent inspecter visuellement les bagages. Leur fouille exige l’accord du propriétaire."},
+            {"Palpations de sécurité","Dans les circonstances légales de menace grave constatées par arrêté, ou dans un périmètre de protection L226-1, la palpation suppose l’accord exprès de la personne et doit être réalisée par une personne du même sexe. Vérifier les autres conditions applicables au site et à la mission ; les manifestations relevant de L613-3 ont leur régime propre."},
+            {"Conduite à tenir","Expliquer la demande et recueillir l’accord requis. En cas de refus, ne pas imposer la fouille ou palpation ; appliquer les consignes d’accès licites, prévenir le responsable et solliciter la police si nécessaire. La qualification SSIAP seule ne confère pas ces prérogatives."}
+        },
+        {
+            {"RGPD – articles 5, 6 et 32","Finalité définie, base légale, données limitées au nécessaire, exactitude, durée de conservation adaptée, confidentialité et sécurité. Le responsable du traitement fixe les règles et les droits applicables."},
+            {"Bonnes pratiques pour le calepin","Ne pas noter d’identités ou de données sensibles inutilement. Éviter les photos de personnes identifiables ou documents confidentiels sans autorisation et cadre licite. Utiliser seulement les outils autorisés par l’employeur ; ne pas transmettre les notes via des canaux non autorisés. Signaler une perte au responsable selon la procédure interne."},
+            {"Limites de cette version","Le carnet et les exports JSON/PDF ne disposent pas d’un chiffrement applicatif ni de verrouillage biométrique. Ne pas y stocker de données professionnelles confidentielles. La présence de cette fiche ne signifie pas que l’application est conforme au RGPD."}
         }
     };
     static final String[] SOURCES={
         "Source officielle : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006575016",
         "Sources officielles : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029000766\nhttps://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029656384/",
         "Source officielle : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029656384/",
-        "Sources officielles : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037289588/\nhttps://www.service-public.gouv.fr/particuliers/vosdroits/F33954"
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037289588/\nhttps://www.service-public.gouv.fr/particuliers/vosdroits/F33954",
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006070719/LEGISCTA000006136037/2026-01-01",
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006070719/LEGISCTA000006136037/2026-01-01",
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006070719/LEGISCTA000006136037/2026-01-01",
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037399447/2026-08-27",
+        "Sources officielles : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054725427/",
+        "Sources officielles : https://eur-lex.europa.eu/eli/reg/2016/679/oj/fra\nhttps://www.cnil.fr/fr/cnil-direct/question/quels-sont-les-grands-principes-des-regles-de-protection-des-donnees"
     };
     static String asText(int index){
         StringBuilder b=new StringBuilder(TITLES[index]).append("\n\n");

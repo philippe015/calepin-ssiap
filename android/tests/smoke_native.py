@@ -211,6 +211,36 @@ try:
     find("Article 223-6 du Code pénal",scroll=True)
     find("Procédure : protéger, alerter, secourir",scroll=True)
     print("PASS : quatre fiches juridiques accessibles hors connexion.")
+    for title,heading in [
+        ("CP 122-5 – Légitime défense","Article 122-5 du Code pénal"),
+        ("CP 122-6 – Présomption","Article 122-6 du Code pénal"),
+        ("CP 122-7 – État de nécessité","Article 122-7 du Code pénal"),
+        ("CPP 78-2 – Contrôle d’identité","Article 78-2 du Code de procédure pénale"),
+        ("CSI L613-2 – Bagages et palpations","Article L613-2 du Code de la sécurité intérieure"),
+        ("RGPD – Protection des données","RGPD – articles 5, 6 et 32")]:
+        tap("Retour aux fiches")
+        tap(title,scroll=True)
+        find(heading,scroll=True)
+    tap("Retour aux fiches")
+    tap("Rechercher un article")
+    adb("shell","input","text","122-5")
+    hide_keyboard()
+    tap("CP 122-5 – Légitime défense")
+    find("Article 122-5 du Code pénal")
+    tap("Retour aux fiches")
+    tap("Fermer les fiches")
+    find("Calepin SSIAP")
+    tap("Mes formations")
+    find("FormationTest",scroll=True)
+    tap("Fermer formations")
+    tap("Rapports et modèles")
+    tap("Ronde de sécurité")
+    find("Ronde de sécurité")
+    n=find("Écrire ici…")
+    assert "Points vérifiés" in (n.get("text") or ""), "Modèle de ronde incomplet"
+    tap("Retour")
+    find("Calepin SSIAP")
+    print("PASS : dix fiches, recherche juridique, formations et modèles de rapports.")
 except Exception:
     diagnostics()
     print(adb("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V"))

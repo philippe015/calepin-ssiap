@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v0.2.8 – Cyberpunk Legal Edition
+# Calepin SSIAP Android v0.2.9 – Cyberpunk Professional Edition
 
 **by Philou Cyberpunk**
 
@@ -50,3 +50,7 @@ Les onze fêtes légales nationales françaises sont calculées hors connexion s
 ## Aide-mémoire juridique
 
 Quatre fiches hors connexion accessibles depuis l’accueil : CPP 53, CPP 73, CSI R631-10 et CP 223-6. Résumés juridiques et conduites à tenir, limites des agents privés, secours, références officielles et date de vérification (04/12/2026). Copie manuelle de chaque fiche. Le contenu est pédagogique, pas une autorisation de contrainte ni un substitut à la formation ou aux consignes légales. Les références CPP 53/73 doivent être revues avant la recodification annoncée au 01/01/2029. Test Android de consultation des quatre fiches. Sources dans LegalGuide.java.
+
+## Accueil professionnel v0.2.9
+
+Accès rapide aux notes, agenda, thème, fiches juridiques, formations (filtre des notes de catégorie Formation, sans archives) et six modèles de rapports modifiables. Aucun écran factice. Dix fiches juridiques au total, recherche par numéro ou mot-clé, sources et limites. Nouveaux articles CP 122-5/6/7, CPP 78-2, CSI L613-2 (version 20/08/2026), RGPD 5/6/32. Modèles personnels, pas une main courante officielle. Chiffrement, signature APK permanente, notifications et OCR restent à développer. Tests Android de consultation, filtrage et modèle.

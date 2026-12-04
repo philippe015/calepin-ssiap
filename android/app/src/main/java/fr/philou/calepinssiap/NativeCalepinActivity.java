@@ -113,7 +113,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Legal Edition · v0.2.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
+            .setMessage("Cyberpunk Professional Edition · v0.2.9\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLes sauvegardes JSON ne sont pas chiffrées.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -214,11 +214,15 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK LEGAL EDITION · v0.2.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK PROFESSIONAL EDITION · v0.2.9",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
-        body.addView(button("Aide-mémoire juridique",this::legalGuide));
+        LinearLayout resources=horizontal();
+        equal(resources,button("Aide-mémoire juridique",this::legalGuide));
+        equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
+        body.addView(button("Rapports et modèles",this::reportGuide));
+        TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
@@ -449,11 +453,60 @@ public class NativeCalepinActivity extends Activity {
     }
     private void duplicate(){if(!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);showEditor(n);dirty=true;scheduleSave();}
     private void delete(){new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
+    private void formationGuide(){
+        hideKeyboard();
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView h=label("Mes formations",24);h.setTextColor(accent);layout.addView(h);
+        LinearLayout nav=horizontal();
+        equal(nav,button("+ Note de cours",()->{if(blocked){toast("Stockage indisponible");return;}JSONObject n=blank();put(n,"category","Formation");dialog.dismiss();showEditor(n);}));
+        equal(nav,button("Fermer formations",dialog::dismiss));layout.addView(nav);
+        ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();sc.addView(entries);
+        ArrayList<JSONObject> matches=new ArrayList<>();
+        for(JSONObject n:notes)if(!n.optBoolean("archived")&&"Formation".equals(n.optString("category")))matches.add(n);
+        matches.sort((x,y)->Long.compare(y.optLong("updatedAt"),x.optLong("updatedAt")));
+        entries.addView(label(matches.size()+" note(s) de formation",16));
+        if(matches.isEmpty())entries.addView(label("Aucune note de formation",14));
+        for(JSONObject n:matches){
+            Button item=button(n.optString("title","Note sans titre")+"\n"+n.optJSONArray("images").length()+" photo(s) · "+date(n.optLong("updatedAt")),()->{dialog.dismiss();showEditor(copy(n));});entries.addView(item);
+        }
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void reportGuide(){
+        if(blocked){toast("Stockage indisponible");return;}
+        final String[] names={"Ronde de sécurité","Anomalie technique","Incident / intervention","Assistance à personne","Prise ou relève de service","Compte rendu de formation"};
+        final String[] cats={"Ronde","Anomalie","Intervention","Intervention","Relève","Formation"};
+        final String[] models={
+            "Secteur :\nDébut / fin :\nPoints vérifiés :\nConstats factuels :\nAnomalies et signalements :\nSuites :",
+            "Lieu / équipement :\nHeure du constat :\nAnomalie observée :\nMesures prises selon consignes :\nService prévenu :\nSuivi :",
+            "Lieu et heure :\nFaits constatés personnellement :\nInformations rapportées par des tiers (à distinguer) :\nActions et alertes :\nConsignes reçues :\nTransmission et suites :",
+            "Lieu et heure :\nDanger constaté :\nProtection mise en place :\nSecours alertés et heure :\nAssistance selon formation / instructions :\nTransmission aux secours :",
+            "Date et horaires :\nConsignes reçues :\nÉquipements et points de vigilance :\nÉvénements en cours :\nTransmission :",
+            "Formation / chapitre :\nDate :\nObjectifs :\nPoints essentiels :\nQuestions à revoir :\nSupports et photos :"
+        };
+        new AlertDialog.Builder(this).setTitle("Rapports et modèles").setItems(names,(dialog,i)->{
+            JSONObject n=blank();put(n,"title",names[i]);put(n,"category",cats[i]);put(n,"content",models[i]);showEditor(n);
+        }).setNegativeButton("Fermer",null).show();
+    }
     private void legalGuide(){
         hideKeyboard();
-        new AlertDialog.Builder(this).setTitle("Aide-mémoire juridique")
-            .setItems(LegalGuide.TITLES,(dialog,index)->legalSheet(index))
-            .setNegativeButton("Fermer",null).show();
+        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView h=label("Aide-mémoire juridique",22);h.setTextColor(accent);layout.addView(h);
+        layout.addView(button("Fermer les fiches",dialog::dismiss));
+        EditText filter=field("Rechercher un article","",false);layout.addView(filter);
+        ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();sc.addView(entries);
+        Runnable refresh=()->{
+            entries.removeAllViews();String q=norm(filter.getText().toString().trim());int count=0;
+            for(int i=0;i<LegalGuide.TITLES.length;i++){
+                if(!norm(LegalGuide.asText(i)).contains(q))continue;
+                final int index=i;entries.addView(button(LegalGuide.TITLES[i],()->{dialog.dismiss();legalSheet(index);}));count++;
+            }
+            if(count==0)entries.addView(label("Aucune fiche correspondante",14));
+        };
+        filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        refresh.run();layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
     }
     private void legalSheet(int index){
         final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
