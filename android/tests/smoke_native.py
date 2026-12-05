@@ -551,7 +551,7 @@ try:
     adb("shell","input","text","SDI")
     hide_keyboard()
     tap("Rechercher les fiches")
-    find("Recherche documentaire",scroll=True)
+    assert any("Recherche documentaire ·" in (n.get("text") or "") for n in nodes()), "Recherche documentaire absente"
     find("SDI – Détection incendie",scroll=True)
     tap("Fermer assistant")
     find("Calepin SSIAP")

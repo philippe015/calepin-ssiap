@@ -1052,6 +1052,7 @@ public class NativeCalepinActivity extends Activity {
         final String[] lastExchange={""};
         final String[] currentAnswer={""};
         Runnable search=()->{
+            if(aiBusy){toast("Traitement en cours");return;}
             String value=question.getText().toString().trim();if(value.isEmpty()){toast("Saisissez une question");return;}
             List<SsiapLibrary.Sheet> matches=SsiapTutor.find(value);
             area.removeAllViews();area.addView(label("Recherche documentaire · "+matches.size()+" fiche(s)",18));
