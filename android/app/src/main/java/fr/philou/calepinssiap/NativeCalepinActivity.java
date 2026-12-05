@@ -153,7 +153,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Planning Pro · v0.4.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Storage Pro · v0.4.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}

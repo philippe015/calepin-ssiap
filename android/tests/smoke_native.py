@@ -486,6 +486,18 @@ try:
     voice["data"]=base64.b64encode((DIAG/"voice-fixture.m4a").read_bytes()).decode()
     voice["name"]="VoixTest"
     voice["durationMs"]=8000
+    # Valid one-page PDF fixture, injected into the existing private-store test fixture.
+    pdf=bytearray(b"%PDF-1.4\n")
+    offsets=[0]
+    for index,obj in enumerate([b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>"],1):
+        offsets.append(len(pdf))
+        pdf.extend(str(index).encode()+b" 0 obj\n"+obj+b"\nendobj\n")
+    xref=len(pdf)
+    pdf.extend(b"xref\n0 4\n0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode())
+    pdf.extend(b"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"+str(xref).encode()+b"\n%%EOF\n")
+    next(n for n in saved if n["title"]=="TestCalepin")["pdfAttachments"]=[{"id":"pdf-fixture","name":"DocumentTest.pdf","data":base64.b64encode(pdf).decode()}]
     subprocess.run(["adb","shell","run-as",PKG,"tee","files/calepin-native.json"],input=json.dumps(saved),text=True,stdout=subprocess.DEVNULL,check=True)
     launch()
     tap("TestCalepin",scroll=True)
@@ -516,6 +528,7 @@ try:
     find("Gestion du stockage")
     assert any(any(q in (n.get("text") or "") for q in ["32,0 Mio","48,0 Mio","64,0 Mio"]) and "Carnet :" in (n.get("text") or "") for n in nodes()), "Quota du carnet incorrect"
     assert any("1 audio(s)" in (n.get("text") or "") for n in nodes()), "Compteur audio incorrect"
+    assert any("1 PDF" in (n.get("text") or "") for n in nodes()), "Compteur PDF incorrect"
     find("Photos compactes (nouvelles photos ordinaires)",scroll=True)
     tap("Nettoyer les fichiers temporaires anciens",scroll=True)
     find("Nettoyer le cache temporaire ?")
@@ -571,7 +584,7 @@ try:
     tap("Chiffrer")
     find("Calepin SSIAP")
     raw=read_store(encrypted=True)
-    assert raw[:4]==b"CSL\x01" and b"TestCalepin" not in raw and b"FormationTest" not in raw
+    assert raw[:4]==b"CSL\x01" and b"TestCalepin" not in raw and b"FormationTest" not in raw and b"DocumentTest.pdf" not in raw
     adb("shell","am","force-stop",PKG)
     launch()
     find("Calepin SSIAP")
@@ -580,7 +593,13 @@ try:
     tap("Fermer formations")
     tap("TestCalepin",scroll=True)
     find("Audio · 1",scroll=True)
-    print("PASS : migration chiffrée et réouverture des notes avec audio après redémarrage.")
+    tap("Documents PDF · 1",scroll=True)
+    find("Documents PDF")
+    tap("DocumentTest.pdf · 0,0 Mio")
+    tap("Exporter le PDF")
+    find("Exporter un PDF non chiffré ?")
+    tap("Annuler")
+    print("PASS : migration chiffrée et réouverture des notes avec audio et PDF après redémarrage.")
     tap("Retour")
     find("Calepin SSIAP")
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
