@@ -151,7 +151,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Smart Learning · v0.4.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Main Courante Pro · v0.4.4\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -258,7 +258,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SMART LEARNING · v0.4.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK MAIN COURANTE PRO · v0.4.4",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -268,6 +268,7 @@ public class NativeCalepinActivity extends Activity {
         equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
         body.addView(button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));
+        body.addView(button("Main courante personnelle",this::openJournal));
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
@@ -324,6 +325,7 @@ public class NativeCalepinActivity extends Activity {
         photoCount=label("",14);body.addView(photoCount);updatePhotos();
         LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
+        if(journalType(n)>=0){body.addView(label("Événement : "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
         body.addView(button("Supprimer définitivement",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
@@ -594,6 +596,123 @@ public class NativeCalepinActivity extends Activity {
         }
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
+    private static final String[] JOURNAL_TYPES={"Prise de service","Fin de service","Ronde","Anomalie","Intervention","Consigne","Relève"};
+    private static final String[] JOURNAL_CATEGORIES={"Prise de service","Relève","Ronde","Anomalie","Intervention","Consigne","Relève"};
+    private static final String[] JOURNAL_TEMPLATES={
+        "Horaires prévus :\nConsignes reçues :\nÉquipements vérifiés :\nPoints de vigilance :",
+        "Heure de fin :\nÉvénements restant à traiter :\nTransmission effectuée à :\nConsignes transmises :",
+        "Secteur et parcours :\nDébut / fin de ronde :\nPoints vérifiés :\nConstats factuels :\nSignalements et suites :",
+        "Lieu / équipement :\nHeure du constat :\nAnomalie constatée :\nMesures selon consignes :\nService prévenu :\nSuites :",
+        "Lieu et heure des faits :\nFaits constatés :\nInformations rapportées (à distinguer) :\nActions et alertes :\nConsignes reçues :\nSuites :",
+        "Origine et heure de la consigne :\nConsigne :\nDestinataire :\nÉchéance / suivi :",
+        "Agent sortant / entrant :\nHoraires :\nÉvénements en cours :\nConsignes transmises :\nMatériel transmis :"
+    };
+    private int journalType(JSONObject n){
+        String type=n.optString("journalType","");
+        for(int i=0;i<JOURNAL_TYPES.length;i++)if(JOURNAL_TYPES[i].equals(type))return i;
+        return -1;
+    }
+    private String journalDay(long when){
+        return new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date(when));
+    }
+    private ArrayList<JSONObject> journalEntries(String day,int type,String query){
+        ArrayList<JSONObject> result=new ArrayList<>();
+        String needle=norm(query);
+        for(JSONObject n:notes){
+            int kind=journalType(n);
+            if(kind<0||(type>=0&&kind!=type))continue;
+            if(!day.isEmpty()&&!day.equals(journalDay(n.optLong("journalAt",n.optLong("createdAt")))))continue;
+            if(!norm(n.optString("title")+" "+n.optString("site")+" "+n.optString("content")+" "+n.optString("author")+" "+n.optString("journalType")).contains(needle))continue;
+            result.add(n);
+        }
+        result.sort(Comparator.comparingLong((JSONObject n)->n.optLong("journalAt",n.optLong("createdAt"))).reversed());
+        return result;
+    }
+    private void openJournal(){
+        if(blocked||locked){toast("Carnet indisponible");return;}
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        TextView heading=label("Main courante personnelle",22);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label("Notes modifiables et horodatées · ne remplace pas le registre officiel de l’employeur.",12));
+        LinearLayout actions=horizontal();
+        equal(actions,button("+ Événement",()->new AlertDialog.Builder(this).setTitle("Nouvel événement").setItems(JOURNAL_TYPES,(d,i)->{
+            JSONObject n=blank();long now=System.currentTimeMillis();
+            put(n,"journalType",JOURNAL_TYPES[i]);put(n,"journalAt",now);
+            put(n,"title",JOURNAL_TYPES[i]+" · "+date(now));put(n,"category",JOURNAL_CATEGORIES[i]);
+            put(n,"content",JOURNAL_TEMPLATES[i]);put(n,"tags","main courante");
+            dialog.dismiss();showEditor(n);
+        }).setNegativeButton("Annuler",null).show()));
+        final String[] selectedDay={""};
+        Button day=button("Toutes les dates",()->{});equal(actions,day);layout.addView(actions);
+        String[] filters=new String[JOURNAL_TYPES.length+1];filters[0]="Tous les événements";System.arraycopy(JOURNAL_TYPES,0,filters,1,JOURNAL_TYPES.length);
+        Spinner kind=spinner(filters,0,"Type d’événement");layout.addView(kind);
+        EditText filter=field("Rechercher un événement","",false);layout.addView(filter);
+        TextView summary=label("",14);layout.addView(summary);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout entries=vertical();scroll.addView(entries);
+        Runnable refresh=()->{
+            ArrayList<JSONObject> found=journalEntries(selectedDay[0],kind.getSelectedItemPosition()-1,filter.getText().toString());
+            entries.removeAllViews();int rondes=0,anomalies=0,interventions=0;
+            for(JSONObject n:found){int type=journalType(n);if(type==2)rondes++;if(type==3)anomalies++;if(type==4)interventions++;}
+            summary.setText(found.size()+" événement(s) · "+rondes+" ronde(s) · "+anomalies+" anomalie(s) · "+interventions+" intervention(s)");
+            if(found.isEmpty())entries.addView(label("Aucun événement correspondant.",15));
+            for(JSONObject n:found){
+                String site=n.optString("site").trim();
+                Button item=button(n.optString("title")+"\n"+(site.isEmpty()?"Site non renseigné":site)+" · "+date(n.optLong("journalAt",n.optLong("createdAt")))+(n.optBoolean("archived")?" · Archivé":""),()->{dialog.dismiss();showEditor(copy(n));});
+                entries.addView(item);
+            }
+        };
+        day.setOnClickListener(v->{
+            Calendar c=Calendar.getInstance();
+            new AlertDialog.Builder(this).setTitle("Filtrer par date").setItems(new String[]{"Toutes les dates","Aujourd’hui","Choisir une date"},(d,i)->{
+                if(i<2){selectedDay[0]=i==0?"":journalDay(System.currentTimeMillis());day.setText(i==0?"Toutes les dates":selectedDay[0]);refresh.run();}
+                else new DatePickerDialog(this,(picker,y,m,dd)->{selectedDay[0]=String.format(Locale.ROOT,"%04d-%02d-%02d",y,m+1,dd);day.setText(selectedDay[0]);refresh.run();},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
+            }).setNegativeButton("Annuler",null).show();
+        });
+        filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        selection(kind,refresh);
+        LinearLayout bottom=horizontal();
+        equal(bottom,button("Exporter le journal PDF",()->{
+            ArrayList<JSONObject> found=journalEntries(selectedDay[0],kind.getSelectedItemPosition()-1,filter.getText().toString());
+            if(found.isEmpty()){toast("Aucun événement à exporter");return;}
+            new AlertDialog.Builder(this).setTitle("Exporter un PDF non chiffré ?").setMessage("Export textuel des événements filtrés. Les photos et signatures manuscrites ne sont pas incluses dans ce journal groupé ; exportez la note individuelle pour ses pièces jointes. Ne remplace pas le registre officiel.")
+                .setNegativeButton("Annuler",null).setPositiveButton("Exporter",(d,i)->{
+                    JSONObject report=blank();put(report,"title","Main courante personnelle");put(report,"category","Général");
+                    StringBuilder content=new StringBuilder("Événements : "+found.size()+"\nPériode : "+(selectedDay[0].isEmpty()?"Toutes les dates":selectedDay[0])+"\n\n");
+                    Collections.reverse(found);
+                    for(JSONObject n:found){
+                        content.append(date(n.optLong("journalAt",n.optLong("createdAt")))).append(" · ").append(n.optString("journalType")).append("\n")
+                            .append(n.optString("title")).append("\nSite : ").append(n.optString("site")).append("\nAuteur : ").append(n.optString("author"))
+                            .append("\nDernière modification : ").append(date(n.optLong("updatedAt",n.optLong("createdAt"))))
+                            .append("\n").append(n.optString("content")).append("\nSignature manuscrite : ").append(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"présente dans la note individuelle":"absente").append("\n\n");
+                    }
+                    put(report,"content",content.toString());pendingPdf=report;dialog.dismiss();createFile(SAVE_PDF,"application/pdf","main-courante-personnelle.pdf");
+                }).show();
+        }));
+        equal(bottom,button("Fermer la main courante",dialog::dismiss));layout.addView(bottom);
+        layout.setFocusableInTouchMode(true);layout.requestFocus();refresh.run();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+    }
+    private void journalSignature(){
+        if(!editing||blocked||locked||journalType(current)<0)return;
+        hideKeyboard();
+        final String id=current.optString("id");
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        layout.addView(label("Signature manuscrite",23));
+        layout.addView(label("Signature personnelle graphique, non certifiée. Les notes restent modifiables.",13));
+        InkPage page=new InkPage(this,InkPage.clean(current.optJSONArray("journalSignature")),dark);
+        layout.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout actions=horizontal();equal(actions,button("Annuler trait",page::undo));equal(actions,button("Effacer",page::clear));layout.addView(actions);
+        LinearLayout done=horizontal();equal(done,button("Annuler",dialog::dismiss));equal(done,button("Enregistrer la signature",()->{
+            if(!editing||!id.equals(current.optString("id")))return;
+            JSONObject before=copy(current);put(current,"journalSignature",page.snapshot());dirty=true;
+            if(saveCurrent(false)){dialog.dismiss();showEditor(copy(current));toast("Signature enregistrée");}
+            else{current=before;dirty=true;}
+        }));layout.addView(done);
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
     private void reportGuide(){
         if(blocked){toast("Stockage indisponible");return;}
         final String[] names={"Ronde de sécurité","Anomalie technique","Incident / intervention","Assistance à personne","Prise ou relève de service","Compte rendu de formation"};
@@ -771,7 +890,7 @@ public class NativeCalepinActivity extends Activity {
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
-            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));incoming.add(n);
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));if(journalType(raw)>=0){put(n,"journalType",raw.optString("journalType"));long when=raw.optLong("journalAt",n.optLong("createdAt"));put(n,"journalAt",when>0?when:n.optLong("createdAt"));put(n,"journalSignature",InkPage.clean(raw.optJSONArray("journalSignature")));}incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }
@@ -1425,7 +1544,7 @@ public class NativeCalepinActivity extends Activity {
         try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
             if(out==null)throw new IOException("Fichier");
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.BLACK);p.setTextSize(12);
-            String all=n.optString("title")+"\n"+(agendaDate(n)!=null?agendaText(n)+"\n":"")+n.optString("category")+" · "+n.optString("site")+"\nAuteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
+            String all=n.optString("title")+"\n"+(agendaDate(n)!=null?agendaText(n)+"\n":"")+n.optString("category")+" · "+n.optString("site")+"\n"+(journalType(n)>=0?"Événement : "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt")))+"\nDernière modification : "+date(n.optLong("updatedAt"))+"\n":"")+"Auteur : "+n.optString("author")+" | "+date(n.optLong("createdAt"))+"\n\n"+n.optString("content")+"\n\nNote personnelle – ne remplace pas la main courante officielle.";
             ArrayList<String> lines=new ArrayList<>();for(String line:all.split("\n",-1)){if(line.isEmpty()){lines.add("");continue;}while(!line.isEmpty()){int count=p.breakText(line,true,510,null);count=Math.max(1,count);lines.add(line.substring(0,count));line=line.substring(count);}}
             int pageNo=1;
             for(int i=0;i<lines.size();){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas c=page.getCanvas();int y=45;while(i<lines.size()&&y<800){c.drawText(lines.get(i++),40,y,p);y+=17;}doc.finishPage(page);}
@@ -1451,6 +1570,8 @@ public class NativeCalepinActivity extends Activity {
                 InkPage.drawPage(canvas,new android.graphics.RectF(40,50,555,778),ink,false);
                 doc.finishPage(page);
             }
+            JSONArray sig=InkPage.clean(n.optJSONArray("journalSignature"));
+            if(journalType(n)>=0&&sig.length()>0){PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNo++).create());Canvas canvas=page.getCanvas();canvas.drawText("Signature manuscrite personnelle (non certifiée)",40,35,p);InkPage.drawPage(canvas,new android.graphics.RectF(40,50,555,778),sig,false);doc.finishPage(page);}
             doc.writeTo(out);
         }finally{doc.close();}
     }

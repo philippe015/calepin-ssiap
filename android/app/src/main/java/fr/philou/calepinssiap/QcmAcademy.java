@@ -348,13 +348,24 @@ final class QcmAcademy {
             .setNegativeButton("Annuler",null).setPositiveButton("Remplacer",(d,i)->launch.run()).show();
         else launch.run();
     }
+    private void scorePanel(boolean reveal){
+        int done=attempts.size(),total=session.size();
+        ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(Math.max(1,total));bar.setProgress(done);bar.setContentDescription("Progression de la série");panel.addView(bar);
+        panel.addView(text("Progression : "+done+"/"+total+" · "+Math.max(0,total-done)+" restantes",13,muted));
+        if(!reveal){panel.addView(text("Examen blanc · score masqué",14,accent));return;}
+        int skipped=0;for(Attempt a:attempts)if(a.expired)skipped++;
+        panel.addView(text("Score : "+score+" / "+done+" · "+grade(score,done),18,accent));
+        panel.addView(text("Bonnes : "+score+" · Erreurs : "+(done-score-skipped)+" · Passées : "+skipped,13,fg));
+        if(done>0)panel.addView(text("Réussite : "+String.format(Locale.FRANCE,"%.0f %%",100.0*score/done),13,muted));
+    }
     private void question(){question(Collections.emptySet(),30000);}
     private void question(Set<Integer> selected,long ms){
         answered=false;background=false;remaining=ms;deadline=0;boxes.clear();Question q=session.get(index);shell("SSIAP "+level+" · Question "+(index+1)+"/"+session.size());
         if(intensive)panel.addView(text("Examen intensif · Série "+(index/40+1)+"/4 · Question "+(index%40+1)+"/40",16,accent));
         panel.addView(text(q.chapter,14,muted));
         if(timed){clock=text("Temps : "+((remaining+999)/1000)+" s",18,accent);panel.addView(clock);}
-        panel.addView(text(exam?"Examen blanc":"Score : "+score+" / "+attempts.size(),14,accent));
+        scorePanel(!exam);
         panel.addView(text(q.text,21,fg));
         panel.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));
         for(int i=0;i<q.options.size();i++){
@@ -381,6 +392,7 @@ final class QcmAcademy {
     }
     private void correction(Attempt attempt){
         answered=true;shell(attempt.ok?"Réponse correcte":"Correction");
+        scorePanel(true);
         explain(attempt);
         panel.addView(button("Question suivante",this::next));
         panel.addView(button("Quitter la série",this::confirmExit));
@@ -493,6 +505,7 @@ final class QcmAcademy {
         shell("Résultat SSIAP "+level);
         panel.addView(text(score+" / "+total+" bonnes réponses",24,accent));
         panel.addView(text("Note : "+grade,24,accent));
+        scorePanel(true);
         if(intensive)for(int block=0;block<4;block++){int good=0;for(int j=block*40;j<(block+1)*40;j++)if(attempts.get(j).ok)good++;panel.addView(text("Série "+(block+1)+" : "+good+"/40 · "+grade(good,40),16,fg));}
         panel.addView(text("Barème d’entraînement : 1 point uniquement si toutes les réponses exactes sont sélectionnées et aucune réponse fausse. Ce résultat n’est pas une certification officielle.",14,muted));
         for(Attempt a:attempts)if(!a.ok){panel.addView(text("À revoir · "+a.question.chapter,15,accent));explain(a);}
