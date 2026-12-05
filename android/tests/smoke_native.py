@@ -580,8 +580,8 @@ try:
     tap("Chronomètre : 30 secondes par question",scroll=True)
     tap("Commencer la série",scroll=True)
     find("Question test 1")
-    tap("Question favorite",scroll=True)
     tap("Réponse 1",scroll=True)
+    tap("Question favorite",scroll=True)
     tap("Quitter la série",scroll=True)
     tap("Sauvegarder et quitter")
     find("Calepin SSIAP")
@@ -591,8 +591,8 @@ try:
     tap("Reprendre la série sauvegardée",scroll=True)
     find("Question test 1")
     assert find("Réponse 1").get("checked")=="true", "Sélection sauvegardée perdue"
-    assert find("Question favorite",scroll=True).get("checked")=="true", "Favori sauvegardé perdu"
     tap("Réponse 3",scroll=True)
+    assert find("Question favorite",scroll=True).get("checked")=="true", "Favori sauvegardé perdu"
     tap("Valider la réponse",scroll=True)
     find("Réponse correcte")
     find("Score : 1 / 1 · 20,0/20")
