@@ -514,8 +514,12 @@ try:
     tap("Menu")
     tap("Gestion du stockage",scroll=True)
     find("Gestion du stockage")
-    assert any("32,0 Mio" in (n.get("text") or "") for n in nodes()), "Quota du carnet incorrect"
+    assert any(any(q in (n.get("text") or "") for q in ["32,0 Mio","48,0 Mio","64,0 Mio"]) and "Carnet :" in (n.get("text") or "") for n in nodes()), "Quota du carnet incorrect"
     assert any("1 audio(s)" in (n.get("text") or "") for n in nodes()), "Compteur audio incorrect"
+    find("Photos compactes (nouvelles photos ordinaires)",scroll=True)
+    tap("Nettoyer les fichiers temporaires anciens",scroll=True)
+    find("Nettoyer le cache temporaire ?")
+    tap("Annuler")
     tap("Fermer")
     find("Calepin SSIAP")
     print("PASS : tableau de stockage et comptage des audios.")

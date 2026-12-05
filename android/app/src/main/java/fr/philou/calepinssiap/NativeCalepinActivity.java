@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24;
     private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
@@ -71,6 +71,8 @@ public class NativeCalepinActivity extends Activity {
     private String recordingNoteId,permissionNoteId;
     private JSONObject pendingClip;
     private byte[] pendingAudioExport;
+    private byte[] pendingPdfAttachment;
+    private String attachmentNoteId;
     private android.media.MediaPlayer audioPlayer;
     private final Runnable audioTick=new Runnable(){public void run(){
         if(recorder==null||audioClock==null)return;
@@ -110,7 +112,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void initializeNotebook(){
         if(initialized)return;initialized=true;locked=false;Bundle state=startupState;startupState=null;
-        try{load();}catch(Exception e){blocked=true;notes.clear();Log.e("CalepinNative","Storage unreadable",e);}
+        try{load();}catch(Exception|OutOfMemoryError e){blocked=true;notes.clear();Log.e("CalepinNative","Storage unreadable",e);}
         showHome();
         if(state!=null&&!blocked){
             cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
@@ -151,7 +153,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Planning Pro · v0.4.6\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Planning Pro · v0.4.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -222,9 +224,11 @@ public class NativeCalepinActivity extends Activity {
     private void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalArgumentException(e);}}
     private JSONObject copy(JSONObject o){try{return new JSONObject(o.toString());}catch(Exception e){throw new IllegalArgumentException(e);}}
     private JSONArray array(){return new JSONArray(notes);}
+    private long heapLimit(){return Runtime.getRuntime().maxMemory();}
+    private int notebookQuota(){return StorageBudget.quota(heapLimit());}
     private byte[] read(InputStream in)throws IOException{
         if(in==null)throw new IOException("No stream");try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] buf=new byte[8192];int n,total=0;while((n=src.read(buf))!=-1){total+=n;if(total>LIMIT+65536)throw new IOException("Trop volumineux");out.write(buf,0,n);}return out.toByteArray();
+            byte[] buf=new byte[8192];int n,total=0;while((n=src.read(buf))!=-1){total+=n;if(total>notebookQuota()+65536)throw new IOException("Trop volumineux pour la mémoire disponible");out.write(buf,0,n);}return out.toByteArray();
         }
     }
     private void load()throws Exception{
@@ -240,10 +244,10 @@ public class NativeCalepinActivity extends Activity {
     private boolean persist(){
         if(blocked){toast("Stockage en lecture seule");return false;}
         FileOutputStream out=null;
-        try{byte[] bytes=array().toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>LIMIT)throw new IOException("Trop volumineux");
+        try{byte[] bytes=array().toString().getBytes(StandardCharsets.UTF_8);if(!StorageBudget.canWrite(bytes.length,storageUsed(),getFilesDir().getUsableSpace(),heapLimit()))throw new IOException("Quota ou espace disque insuffisant");
             if(encrypted)bytes=DeviceVault.encrypt(bytes);
             out=store.startWrite();out.write(bytes);store.finishWrite(out);return true;
-        }catch(Exception e){if(out!=null)store.failWrite(out);Log.e("CalepinNative","Échec de la persistance du carnet",e);toast("Enregistrement impossible");return false;}
+        }catch(Exception|OutOfMemoryError e){if(out!=null)store.failWrite(out);Log.e("CalepinNative","Échec de la persistance du carnet",e);toast("Enregistrement impossible : espace ou mémoire insuffisants");return false;}
     }
     private boolean replaceNote(JSONObject n){
         int i=-1;for(int j=0;j<notes.size();j++)if(notes.get(j).optString("id").equals(n.optString("id"))){i=j;break;}
@@ -253,12 +257,12 @@ public class NativeCalepinActivity extends Activity {
     }
     private JSONObject blank(){
         JSONObject n=new JSONObject();long now=System.currentTimeMillis();
-        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"audio",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
+        put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"audio",new JSONArray());put(n,"pdfAttachments",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
     }
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK ENCYCLOPÉDIE SSIAP · v0.4.6",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK STORAGE PRO · v0.4.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -312,6 +316,7 @@ public class NativeCalepinActivity extends Activity {
         photoGallery=button("",this::showPhotos);body.addView(photoGallery);
         addDocumentShortcuts();
         LinearLayout documents=horizontal();equal(documents,button("PDF multipage",this::multipage));audioButton=button(audioLabel(n),this::audioMenu);equal(documents,audioButton);body.addView(documents);
+        body.addView(button("Documents PDF · "+PdfAttachments.count(n),this::pdfAttachments));
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -481,7 +486,7 @@ public class NativeCalepinActivity extends Activity {
     private boolean saveCurrent(boolean manual){
         if(!editing)return true;handler.removeCallbacks(autoSave);
         JSONObject n=copy(current);String t=title.getText().toString().trim(),c=content.getText().toString();
-        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&AudioTools.count(n)==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&FolderTools.folder(n).isEmpty()&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
+        if(t.isEmpty()&&c.trim().isEmpty()&&site.getText().toString().trim().isEmpty()&&tags.getText().toString().trim().isEmpty()&&!pinned.isChecked()&&followup.getSelectedItemPosition()==0&&n.optJSONArray("images").length()==0&&AudioTools.count(n)==0&&PdfAttachments.count(n)==0&&InkPage.clean(n.optJSONArray("ink")).length()==0&&agendaDate(n)==null&&FolderTools.folder(n).isEmpty()&&!n.optBoolean("archived")&&notes.stream().noneMatch(x->x.optString("id").equals(n.optString("id")))){dirty=false;return true;}
         put(n,"title",t.isEmpty()?"Note sans titre":t);put(n,"content",c);put(n,"site",site.getText().toString());put(n,"tags",tags.getText().toString());put(n,"category",CATEGORIES[category.getSelectedItemPosition()]);put(n,"followup",STATUS_KEYS[followup.getSelectedItemPosition()]);put(n,"pinned",pinned.isChecked());put(n,"updatedAt",System.currentTimeMillis());
         if(!replaceNote(n)){dirty=true;status.setText("Échec de l’enregistrement");return false;}
         current=n;dirty=false;status.setText("Enregistrée à "+date(n.optLong("updatedAt")));if(manual)toast("Note enregistrée");return true;
@@ -1133,7 +1138,7 @@ public class NativeCalepinActivity extends Activity {
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
-            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);copyPlanning(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));if(journalType(raw)>=0){put(n,"journalType",raw.optString("journalType"));long when=raw.optLong("journalAt",n.optLong("createdAt"));put(n,"journalAt",when>0?when:n.optLong("createdAt"));put(n,"journalSignature",InkPage.clean(raw.optJSONArray("journalSignature")));}incoming.add(n);
+            put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);copyPlanning(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));put(n,"pdfAttachments",PdfAttachments.importClips(raw));if(journalType(raw)>=0){put(n,"journalType",raw.optString("journalType"));long when=raw.optLong("journalAt",n.optLong("createdAt"));put(n,"journalAt",when>0?when:n.optLong("createdAt"));put(n,"journalSignature",InkPage.clean(raw.optJSONArray("journalSignature")));}incoming.add(n);
         }
         new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
     }
@@ -1241,11 +1246,11 @@ public class NativeCalepinActivity extends Activity {
         if(f!=null){try{revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",f),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){} f.delete();}
         cameraFile=null;cameraNoteId=null;cameraMode=PHOTO_NORMAL;
     }
-    private int addPhoto(Uri uri)throws Exception{
+    private int addPhoto(Uri uri,int mode)throws Exception{
         if(!editing||blocked||locked)return -1;
         JSONArray old=current.optJSONArray("images");if(old.length()>=12){toast("12 photos maximum");return -1;}
         int addedIndex=old.length();
-        String image=PhotoTools.encode(this,uri);
+        String image=PhotoTools.encode(this,uri,mode==PHOTO_NORMAL&&getPreferences(0).getBoolean("compactPhotos",false));
         JSONObject before=copy(current);
         JSONArray meta=PhotoTools.metadata(current,old.length());
         JSONObject info=new JSONObject();put(info,"caption","");put(info,"addedAt",System.currentTimeMillis());meta.put(info);
@@ -1463,13 +1468,14 @@ public class NativeCalepinActivity extends Activity {
     private void storageDashboard(){
         if(locked)return;
         long used=storageUsed(),free=getFilesDir().getUsableSpace();
-        int clips=0,photos=0;long audioBytes=0;
+        int clips=0,photos=0,pdfs=0;long audioBytes=0,photoBytes=0,pdfBytes=0;
         for(JSONObject note:notes){
-            JSONArray images=note.optJSONArray("images");if(images!=null)photos+=images.length();
+            JSONArray images=note.optJSONArray("images");if(images!=null){photos+=images.length();for(int j=0;j<images.length();j++){String image=images.optString(j);photoBytes+=StorageBudget.estimatedDecodedBytes(Math.max(0,image.length()-image.indexOf(',')-1));}}
+            JSONArray documents=note.optJSONArray("pdfAttachments");if(documents!=null)for(int j=0;j<documents.length();j++){JSONObject doc=documents.optJSONObject(j);if(doc!=null){pdfs++;pdfBytes+=StorageBudget.estimatedDecodedBytes(doc.optString("data").length());}}
             JSONArray audio=note.optJSONArray("audio");
             if(audio!=null)for(int j=0;j<audio.length();j++){JSONObject clip=audio.optJSONObject(j);if(clip!=null){clips++;audioBytes+=StorageBudget.estimatedDecodedBytes(clip.optString("data","").length());}}
         }
-        int quota=StorageBudget.NOTE_LIMIT;
+        int quota=notebookQuota();
         LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(10));
         form.addView(label("Carnet : "+mib(used)+" / "+mib(quota),18));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -1477,12 +1483,51 @@ public class NativeCalepinActivity extends Activity {
         form.addView(label("Espace disponible dans le carnet : "+mib(quota-used),14));
         form.addView(label(notes.size()+" note(s) · "+photos+" photo(s) · "+clips+" audio(s)",14));
         form.addView(label("Audio brut : environ "+mib(audioBytes)+" (hors encodage JSON).",14));
+        form.addView(label("Photos : environ "+mib(photoBytes)+" · "+pdfs+" PDF : "+mib(pdfBytes),14));
+        form.addView(label("Plafond adaptatif 32 / 48 / 64 Mio · mémoire maximale du processus : "+mib(heapLimit()),12));
+        if(used>=quota*8L/10)form.addView(label("Attention : carnet proche de sa limite. Exportez une sauvegarde avant de libérer de l’espace.",14));
+        if(free<used+32L*StorageBudget.MIB)form.addView(label("Attention : espace disque faible pour la réécriture atomique.",14));
         form.addView(label("Espace libre du téléphone : "+mib(free),14));
         form.addView(label("Prochain extrait estimé : "+AudioTools.duration(StorageBudget.durationMillis(audioBudget()))+" maximum, selon la place disponible.",14));
         form.addView(label(encrypted?"Chiffrement du carnet : actif":"Chiffrement du carnet : inactif",14));
         form.addView(label("Les sauvegardes externes et le cache ne sont pas compris dans la taille du carnet. Les fichiers audio exportés sont en clair.",12));
         if(blocked)form.addView(label("Stockage inaccessible : chiffres potentiellement incomplets.",13));
-        new AlertDialog.Builder(this).setTitle("Gestion du stockage").setView(form).setPositiveButton("Fermer",null).show();
+        CheckBox compact=new CheckBox(this);compact.setText("Photos compactes (nouvelles photos ordinaires)");compact.setChecked(getPreferences(0).getBoolean("compactPhotos",false));compact.setOnCheckedChangeListener((v,checked)->getPreferences(0).edit().putBoolean("compactPhotos",checked).apply());form.addView(compact);
+        form.addView(button("Nettoyer les fichiers temporaires anciens",()->new AlertDialog.Builder(this).setTitle("Nettoyer le cache temporaire ?").setMessage("Supprime uniquement les fichiers temporaires Calepin de plus de 24 h, hors capture et enregistrement actifs. Les notes, pièces jointes, sauvegardes et modèle vocal ne sont pas supprimés. Ce n’est pas un effacement forensic garanti.").setNegativeButton("Annuler",null).setPositiveButton("Nettoyer",(x,y)->{if(recorder!=null||ocrBusy||cameraFile!=null){toast("Traitement actif : nettoyage reporté");return;}long freed=PdfAttachments.cleanTemp(getCacheDir(),System.currentTimeMillis());toast("Cache libéré : "+mib(freed));}).show()));
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);new AlertDialog.Builder(this).setTitle("Gestion du stockage").setView(scroll).setPositiveButton("Fermer",null).show();
+    }
+    private void pdfAttachments(){
+        if(!editing||locked||blocked||!saveCurrent(false))return;
+        JSONArray docs=current.optJSONArray("pdfAttachments");
+        ArrayList<String> items=new ArrayList<>();items.add("Importer un PDF (8 Mio maximum)");
+        if(docs!=null)for(int i=0;i<docs.length();i++){JSONObject doc=docs.optJSONObject(i);items.add(doc==null?"PDF invalide":doc.optString("name")+" · "+mib(PdfAttachments.size(doc)));}
+        new AlertDialog.Builder(this).setTitle("Documents PDF").setItems(items.toArray(new String[0]),(d,i)->{
+            if(i==0){if(PdfAttachments.count(current)>=PdfAttachments.MAX_COUNT){toast("3 PDF maximum par note");return;}attachmentNoteId=current.optString("id");pick(PICK_PDF_ATTACHMENT,"application/pdf");return;}
+            JSONObject doc=docs.optJSONObject(i-1);if(doc==null)return;
+            new AlertDialog.Builder(this).setTitle(doc.optString("name")).setItems(new String[]{"Exporter le PDF","Supprimer le PDF"},(x,j)->{
+                if(j==0)new AlertDialog.Builder(this).setTitle("Exporter un PDF non chiffré ?").setMessage("Le document sera lisible sans mot de passe. Ouvrez-le ensuite dans votre lecteur PDF.").setNegativeButton("Annuler",null).setPositiveButton("Exporter",(a,b)->{
+                    try{pendingPdfAttachment=PdfAttachments.bytes(doc);createFile(SAVE_PDF_ATTACHMENT,"application/pdf",PdfAttachments.name(doc.optString("name")));}catch(Exception e){toast("PDF invalide");}
+                }).show();
+                else new AlertDialog.Builder(this).setTitle("Supprimer ce PDF ?").setMessage("La suppression est définitive dans cette note.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->{
+                    JSONObject before=copy(current);JSONArray list=current.optJSONArray("pdfAttachments");
+                    if(list!=null)for(int k=0;k<list.length();k++)if(doc.optString("id").equals(list.optJSONObject(k).optString("id"))){list.remove(k);break;}
+                    dirty=true;if(saveCurrent(false))showEditor(copy(current));else{current=before;dirty=true;}
+                }).show();
+            }).setNegativeButton("Fermer",null).show();
+        }).setNegativeButton("Fermer",null).show();
+    }
+    private void attachPdf(Uri uri)throws Exception{
+        if(!editing||locked||blocked||PdfAttachments.count(current)>=PdfAttachments.MAX_COUNT)throw new IOException("Note indisponible");
+        int budget=StorageBudget.attachmentBytes(storageUsed(),getFilesDir().getUsableSpace(),heapLimit(),StorageBudget.MAX_PDF_BYTES);
+        if(budget<=0)throw new IOException("Espace insuffisant");
+        String name="Document.pdf";
+        try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))name=cursor.getString(0);
+        }catch(Exception ignored){}
+        JSONObject doc=PdfAttachments.fromStream(getContentResolver().openInputStream(uri),name,budget);
+        JSONObject before=copy(current);JSONArray docs=current.optJSONArray("pdfAttachments");if(docs==null)docs=new JSONArray();
+        docs.put(doc);put(current,"pdfAttachments",docs);dirty=true;
+        if(saveCurrent(false)){showEditor(copy(current));toast("PDF joint à la note");}else{current=before;dirty=true;toast("PDF non enregistré : quota ou espace insuffisant");}
     }
     private void confirmRecording(){
         if(pendingClip!=null){recoverAudio();return;}
@@ -1491,7 +1536,7 @@ public class NativeCalepinActivity extends Activity {
         long allowed=StorageBudget.durationMillis(audioBudget());
         if(allowed<1000){toast("Espace insuffisant : exportez puis libérez des données du carnet");return;}
         new AlertDialog.Builder(this).setTitle("Autorisation d’enregistrer")
-            .setMessage("Enregistrez uniquement avec l’accord des personnes concernées. Le micro reste actif tant que la barre REC est visible. Limite actuelle : "+AudioTools.duration(allowed)+" par extrait (15 minutes maximum). L’enregistrement s’arrête en quittant l’application. "+(encrypted?"Les extraits sauvegardés seront chiffrés avec le carnet ; le fichier temporaire est en clair dans le cache privé.":"Le carnet n’est pas chiffré. Activez le chiffrement dans Sécurité du carnet pour protéger les extraits sauvegardés."))
+            .setMessage("Enregistrez uniquement avec l’accord des personnes concernées. Le micro reste actif tant que la barre REC est visible. Limite actuelle : "+AudioTools.duration(allowed)+" par extrait (30 minutes maximum, selon la mémoire et le stockage). L’enregistrement s’arrête en quittant l’application. "+(encrypted?"Les extraits sauvegardés seront chiffrés avec le carnet ; le fichier temporaire est en clair dans le cache privé.":"Le carnet n’est pas chiffré. Activez le chiffrement dans Sécurité du carnet pour protéger les extraits sauvegardés."))
             .setNegativeButton("Annuler",null).setPositiveButton("J’ai l’autorisation",(d,i)->requestMicrophone()).show();
     }
     private void requestMicrophone(){
@@ -1826,6 +1871,17 @@ public class NativeCalepinActivity extends Activity {
                 catch(Exception e){Log.w("CalepinNative","Import QCM invalide",e);toast("Banque QCM invalide : aucune ancienne banque remplacée");}
             }return;
         }
+        if(request==PICK_PDF_ATTACHMENT){
+            String id=attachmentNoteId;attachmentNoteId=null;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&editing&&!locked&&current.optString("id").equals(id)){
+                try{attachPdf(data.getData());}catch(Exception|OutOfMemoryError e){toast("PDF non importé : format, taille ou espace insuffisant");}
+            }return;
+        }
+        if(request==SAVE_PDF_ATTACHMENT){
+            byte[] bytes=pendingPdfAttachment;pendingPdfAttachment=null;
+            try{if(result==RESULT_OK&&data!=null&&data.getData()!=null&&!locked&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);toast("PDF exporté");}}}
+            catch(Exception e){toast("Échec de l’export PDF");}finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}return;
+        }
         if(request==SAVE_AUDIO){
             byte[] bytes=pendingAudioExport;pendingAudioExport=null;
             if(result!=RESULT_OK||data==null||data.getData()==null)return;
@@ -1854,7 +1910,7 @@ public class NativeCalepinActivity extends Activity {
             int mode=cameraMode,index=-1;
             try{
                 File f=pendingCameraFile();
-                if(result==RESULT_OK&&editing&&current.optString("id").equals(cameraNoteId)&&f!=null&&f.length()>0)index=addPhoto(Uri.fromFile(f));
+                if(result==RESULT_OK&&editing&&current.optString("id").equals(cameraNoteId)&&f!=null&&f.length()>0)index=addPhoto(Uri.fromFile(f),mode);
                 else if(result==RESULT_OK)toast("Capture non récupérée");
             }catch(Exception e){toast("Photo impossible à enregistrer");}finally{clearCamera();}
             if(index>=0)openDocumentTool(mode,index);
@@ -1863,7 +1919,7 @@ public class NativeCalepinActivity extends Activity {
         if(request==PICK_PHOTO){
             String id=pickerNoteId;int mode=pickerMode;pickerNoteId=null;pickerMode=PHOTO_NORMAL;
             if(result==RESULT_OK&&data!=null&&editing&&current.optString("id").equals(id)&&data.getData()!=null){
-                try{int index=addPhoto(data.getData());if(index>=0)openDocumentTool(mode,index);}
+                try{int index=addPhoto(data.getData(),mode);if(index>=0)openDocumentTool(mode,index);}
                 catch(Exception e){toast("Photo illisible ou trop volumineuse");}
             }
             return;

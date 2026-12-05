@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [android-v0.4.6]
+    branches: [android-v0.4.7]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch:
@@ -86,12 +86,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.4.6-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.4.6-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.4.7-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.4.7-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-0.4.6-APK
+          name: Calepin-SSIAP-0.4.7-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.4.6-APK
+          name: Calepin-SSIAP-0.4.7-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -124,7 +124,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-0.4.6-debug.apk
+            adb install dist/Calepin-SSIAP-0.4.7-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             python3 android/tests/smoke_native.py
@@ -138,14 +138,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.4.6'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.4.7'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.4.6-APK
+          name: Calepin-SSIAP-0.4.7-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -153,8 +153,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v0.4.6 >/dev/null 2>&1; then
+          if gh release view android-v0.4.7 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v0.4.6 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.4.6" --notes "APK de test signé debug, Android 8+. Cyberpunk Encyclopédie SSIAP : 21 fiches hors connexion, recherche, favoris et sources officielles ; planning, main courante et QCM conservés. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
+            gh release create android-v0.4.7 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.4.7" --notes "APK de test signé debug, Android 8+. Cyberpunk Storage Pro : plafond adaptatif 32/48/64 Mio, audio jusqu’à 30 min, PDF joints, photos compactes et nettoyage du cache ; encyclopédie, planning, main courante et QCM conservés. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
           fi

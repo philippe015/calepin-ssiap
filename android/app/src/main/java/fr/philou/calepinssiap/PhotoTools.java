@@ -31,7 +31,8 @@ final class PhotoTools {
         o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/(long)o.inSampleSize>max*1.5)o.inSampleSize*=2;
         o.inJustDecodeBounds=false;return BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);
     }
-    static String encode(Context context,Uri uri)throws IOException{
+    static String encode(Context context,Uri uri)throws IOException{return encode(context,uri,false);}
+    static String encode(Context context,Uri uri,boolean compact)throws IOException{
         byte[] bytes;
         try(InputStream in=context.getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             if(in==null)throw new IOException("Source");
@@ -46,11 +47,11 @@ final class PhotoTools {
             int orientation=1;try{orientation=new ExifInterface(new ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION,1);}catch(IOException ignored){}
             Matrix transform=new Matrix();
             switch(orientation){case 2:transform.setScale(-1,1);break;case 3:transform.setRotate(180);break;case 4:transform.setScale(1,-1);break;case 5:transform.setRotate(90);transform.postScale(-1,1);break;case 6:transform.setRotate(90);break;case 7:transform.setRotate(-90);transform.postScale(-1,1);break;case 8:transform.setRotate(-90);break;}
-            float scale=Math.min(1f,3200f/Math.max(b.getWidth(),b.getHeight()));transform.postScale(scale,scale);
+            float scale=Math.min(1f,(compact?1600f:3200f)/Math.max(b.getWidth(),b.getHeight()));transform.postScale(scale,scale);
             if(!transform.isIdentity()){Bitmap resized=Bitmap.createBitmap(b,0,0,b.getWidth(),b.getHeight(),transform,true);if(resized!=b){b.recycle();b=resized;}}
             for(int attempt=0;attempt<6;attempt++){
-                ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.JPEG,Math.max(70,90-attempt*5),out);
-                if(out.size()<=JPEG_LIMIT)return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+                ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.JPEG,Math.max(compact?55:70,(compact?78:90)-attempt*5),out);
+                if(out.size()<=(compact?500000:JPEG_LIMIT))return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
                 if(attempt>=2){Bitmap resized=Bitmap.createScaledBitmap(b,Math.max(1,b.getWidth()*85/100),Math.max(1,b.getHeight()*85/100),true);if(resized!=b){b.recycle();b=resized;}}
             }
             throw new IOException("Photo trop volumineuse");
