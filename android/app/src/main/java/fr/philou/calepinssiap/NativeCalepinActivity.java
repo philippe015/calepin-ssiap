@@ -124,6 +124,7 @@ public class NativeCalepinActivity extends Activity {
             String id=state.getString("editorNoteId");
             if(id!=null)for(JSONObject n:notes)if(id.equals(n.optString("id"))){showEditor(copy(n));break;}
         }
+        lastInteraction=android.os.SystemClock.elapsedRealtime();autoLockRequested=false;scheduleIdle();
         Log.i("CalepinNative","NATIVE_HOME_SHOWN");
         if(blocked)new AlertDialog.Builder(this).setTitle("Stockage inaccessible").setMessage("Le fichier des notes n’a pas été modifié. Le carnet est en lecture seule afin de préserver les données.").setPositiveButton("OK",null).show();
     }
