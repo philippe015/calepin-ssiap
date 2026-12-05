@@ -13,6 +13,7 @@ final class SecureCodec {
     static final byte[] LOCAL_MAGIC={'C','S','L',1},BACKUP_MAGIC={'C','S','P',1};
     private static final int IV=12,SALT=16,TAG=128,ITERATIONS=600000;
     private static final int MAX=StorageBudget.NOTE_LIMIT+65536;
+    private static final int BACKUP_MAX=MAX+BackupPolicy.EXTRA_LIMIT;
     private static final SecureRandom RANDOM=new SecureRandom();
     private SecureCodec(){}
     static boolean startsWith(byte[] data,byte[] prefix){
@@ -43,14 +44,14 @@ final class SecureCodec {
         finally{spec.clearPassword();if(key!=null)Arrays.fill(key,(byte)0);}
     }
     static byte[] sealBackup(byte[] plain,char[] pass)throws Exception{
-        if(pass.length<12||plain.length>MAX-64)throw new IllegalArgumentException("Size");
+        if(pass.length<12||plain.length>BACKUP_MAX-64)throw new IllegalArgumentException("Size");
         byte[] salt=random(SALT),iv=random(IV),header=join(BACKUP_MAGIC,salt,iv);
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,derive(pass,salt),new GCMParameterSpec(TAG,iv));
         c.updateAAD(header);return join(header,c.doFinal(plain));
     }
     static byte[] openBackup(byte[] data,char[] pass)throws Exception{
         int head=4+SALT+IV;
-        if(!startsWith(data,BACKUP_MAGIC)||data.length<head+16||data.length>MAX)throw new IllegalArgumentException("Format");
+        if(!startsWith(data,BACKUP_MAGIC)||data.length<head+16||data.length>BACKUP_MAX)throw new IllegalArgumentException("Format");
         byte[] salt=Arrays.copyOfRange(data,4,4+SALT),iv=Arrays.copyOfRange(data,4+SALT,head);
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,derive(pass,salt),new GCMParameterSpec(TAG,iv));
         c.updateAAD(Arrays.copyOf(data,head));return c.doFinal(data,head,data.length-head);

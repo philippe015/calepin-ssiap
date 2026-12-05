@@ -153,7 +153,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Storage Pro · v0.4.7\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Backup Pro · v0.4.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -226,9 +226,10 @@ public class NativeCalepinActivity extends Activity {
     private JSONArray array(){return new JSONArray(notes);}
     private long heapLimit(){return Runtime.getRuntime().maxMemory();}
     private int notebookQuota(){return StorageBudget.quota(heapLimit());}
-    private byte[] read(InputStream in)throws IOException{
+    private byte[] read(InputStream in)throws IOException{return readBounded(in,notebookQuota()+65536);}
+    private byte[] readBounded(InputStream in,int max)throws IOException{
         if(in==null)throw new IOException("No stream");try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] buf=new byte[8192];int n,total=0;while((n=src.read(buf))!=-1){total+=n;if(total>notebookQuota()+65536)throw new IOException("Trop volumineux pour la mémoire disponible");out.write(buf,0,n);}return out.toByteArray();
+            byte[] buf=new byte[8192];int n,total=0;while((n=src.read(buf))!=-1){total+=n;if(total>max)throw new IOException("Trop volumineux pour la mémoire disponible");out.write(buf,0,n);}return out.toByteArray();
         }
     }
     private void load()throws Exception{
@@ -262,7 +263,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK STORAGE PRO · v0.4.7",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK BACKUP PRO · v0.4.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
@@ -1071,6 +1072,17 @@ public class NativeCalepinActivity extends Activity {
     private JSONObject backupObject(){
         JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size());return b;
     }
+    private JSONObject portableObject()throws Exception{
+        JSONObject b=backupObject();put(b,"version",12);put(b,"portable",PortableBackup.capture(this,getPreferences(0)));put(b,"exportedAt",System.currentTimeMillis());return b;
+    }
+    private void backupPro(){
+        if(blocked||locked){toast("Carnet indisponible");return;}
+        long last=getPreferences(0).getLong("lastBackup",0);
+        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Sauvegarde portable chiffrée : notes, images, audios, PDF, planning, banque QCM personnelle, scores, favoris et progression.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nLa restauration complète est réservée à une installation sans carnet ni progression. Sur un carnet existant, import des notes uniquement. Les clés locales et le verrouillage Android ne sont jamais exportés.")
+            .setPositiveButton("Créer une sauvegarde", (a,b)->passwordDialog(true,null))
+            .setNeutralButton("Restaurer une sauvegarde",(a,b)->pick(PICK_SECURE,"*/*"))
+            .setNegativeButton("Fermer",null).show();
+    }
     private EditText passwordField(String hint){
         EditText e=field(hint,"",false);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});
@@ -1087,8 +1099,9 @@ public class NativeCalepinActivity extends Activity {
             String value=pass.getText().toString();
             if(value.isEmpty()||(export&&(value.length()<12||!value.equals(confirm.getText().toString())))){pass.setError(export?"12 caractères minimum et confirmation identique":"Mot de passe requis");return;}
             char[] password=value.toCharArray();pass.setText("");confirm.setText("");dlg.dismiss();
-            final byte[] plain=export?backupObject().toString().getBytes(StandardCharsets.UTF_8):null;
-            if(export&&plain.length>LIMIT+32000){java.util.Arrays.fill(password,'\0');toast("Sauvegarde trop volumineuse");return;}
+            final byte[] plain;
+            try{plain=export?portableObject().toString().getBytes(StandardCharsets.UTF_8):null;if(export&&plain.length>notebookQuota()+BackupPolicy.EXTRA_LIMIT+32000)throw new IOException("Taille");}
+            catch(Exception|OutOfMemoryError ex){Arrays.fill(password,'\0');toast("Sauvegarde intégrale impossible : données, mémoire ou taille");return;}
             final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
             progress.setMessage(export?"Chiffrement de la sauvegarde…":"Déchiffrement…");progress.setCancelable(false);progress.show();
             new Thread(()->{
@@ -1096,10 +1109,10 @@ public class NativeCalepinActivity extends Activity {
                     byte[] result=export?SecureCodec.sealBackup(plain,password):SecureCodec.openBackup(data,password);
                     runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();
                         try{if(export){pendingSecure=result;createFile(SAVE_SECURE,"application/octet-stream","calepin-sauvegarde.csp");}
-                        else importObject(new JSONObject(new String(result,StandardCharsets.UTF_8)));}
-                        catch(Exception e){toast("Sauvegarde invalide ou inaccessible");}
+                        else{try{importObject(new JSONObject(new String(result,StandardCharsets.UTF_8)),true);}finally{Arrays.fill(result,(byte)0);}}}
+                        catch(Exception|OutOfMemoryError e){toast("Sauvegarde invalide ou inaccessible");}
                     });
-                }catch(Exception e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){progress.dismiss();toast("Échec : mot de passe incorrect ou fichier invalide");}});}
+                }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){progress.dismiss();toast("Échec : mot de passe, fichier invalide ou mémoire insuffisante");}});}
                 finally{java.util.Arrays.fill(password,'\0');if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}
             },"calepin-secure-backup").start();
         }));dlg.show();
@@ -1112,12 +1125,12 @@ public class NativeCalepinActivity extends Activity {
         academy.open();
     }
     private void menu(){
-        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage"};
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage","Backup Pro"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
             switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
             case 3:themePicker();break;
             case 4:if(encrypted||getPreferences(0).getBoolean("appLock",false)){toast("Ancien carnet désactivé en mode sécurisé");break;}new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
-            case 5:about();break;case 6:storageDashboard();break;}
+            case 5:about();break;case 6:storageDashboard();break;case 7:backupPro();break;}
         }).show();
     }
     private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
@@ -1126,9 +1139,13 @@ public class NativeCalepinActivity extends Activity {
     private void importJson(Uri uri)throws Exception{
         JSONObject root=new JSONObject(new String(read(getContentResolver().openInputStream(uri)),StandardCharsets.UTF_8));importObject(root);
     }
-    private void importObject(JSONObject root)throws Exception{
+    private void importObject(JSONObject root)throws Exception{importObject(root,false);}
+    private void importObject(JSONObject root,boolean secure)throws Exception{
         if(blocked||locked)throw new IOException("Carnet indisponible");
-        JSONArray a="calepin_full_backup".equals(root.optString("type"))?root.getJSONArray("data"):new JSONArray().put(root);
+        boolean full="calepin_full_backup".equals(root.optString("type"));
+        JSONObject portable=secure&&full&&root.optInt("version")==12?root.getJSONObject("portable"):null;
+        if(portable!=null)PortableBackup.validate(portable);
+        JSONArray a=full?root.getJSONArray("data"):new JSONArray().put(root);
         ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));
         for(int i=0;i<a.length();i++){
             JSONObject raw=a.getJSONObject(i);if(!(raw.opt("title") instanceof String)&&!(raw.opt("content") instanceof String))throw new JSONException("Note invalide");
@@ -1140,7 +1157,31 @@ public class NativeCalepinActivity extends Activity {
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
             put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);copyPlanning(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));put(n,"pdfAttachments",PdfAttachments.importClips(raw));if(journalType(raw)>=0){put(n,"journalType",raw.optString("journalType"));long when=raw.optLong("journalAt",n.optLong("createdAt"));put(n,"journalAt",when>0?when:n.optLong("createdAt"));put(n,"journalSignature",InkPage.clean(raw.optJSONArray("journalSignature")));}incoming.add(n);
         }
-        new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?").setMessage("Les notes existantes ne seront pas écrasées.").setNegativeButton("Annuler",null).setPositiveButton("Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import terminé");}else notes.removeAll(incoming);}).show();
+        boolean fresh=portable!=null&&notes.isEmpty()&&PortableBackup.emptyDestination(this,getPreferences(0));
+        AlertDialog.Builder confirm=new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?");
+        String details="Les notes existantes ne seront pas écrasées.";
+        if(portable!=null){
+            details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
+            details+=fresh?"\nChoisissez Restaurer tout pour transférer aussi ces données. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : restauration complète indisponible pour éviter d’écraser la progression. Seules les notes seront ajoutées.";
+        }
+        confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import des notes terminé");}else notes.removeAll(incoming);});
+        if(fresh)confirm.setNeutralButton("Restaurer tout",(d,w)->restorePortable(incoming,portable));
+        confirm.show();
+    }
+    private void restorePortable(ArrayList<JSONObject> incoming,JSONObject state){
+        if(blocked||locked||!notes.isEmpty()||!PortableBackup.emptyDestination(this,getPreferences(0))){toast("Restauration complète réservée à un carnet vide");return;}
+        JSONObject previous=null;
+        try{
+            previous=PortableBackup.capture(this,getPreferences(0));
+            PortableBackup.apply(this,getPreferences(0),state);
+            notes.addAll(incoming);
+            if(!persist())throw new IOException("Carnet non enregistré");
+            toast("Restauration complète terminée");recreate();
+        }catch(Exception|OutOfMemoryError e){
+            notes.removeAll(incoming);
+            if(previous!=null)try{PortableBackup.rollbackEmpty(this,getPreferences(0),previous);toast("Restauration annulée : aucun carnet importé");}catch(Exception rollback){toast("Restauration interrompue : paramètres partiels possibles. Ne supprimez pas la sauvegarde.");}
+            else toast("Restauration impossible");
+        }
     }
     private void updatePhotos(){
         int n=current.optJSONArray("images").length();
@@ -1904,8 +1945,8 @@ public class NativeCalepinActivity extends Activity {
             return;
         }
         if(locked)return;
-        if(request==SAVE_SECURE){byte[] bytes=pendingSecure;pendingSecure=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);toast("Sauvegarde chiffrée enregistrée");}catch(Exception e){toast("Échec de l’écriture");}}return;}
-        if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=read(getContentResolver().openInputStream(data.getData()));if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception e){toast("Sauvegarde chiffrée invalide");}return;}
+        if(request==SAVE_SECURE){byte[] bytes=pendingSecure;pendingSecure=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();toast("Sauvegarde chiffrée enregistrée");}catch(Exception e){toast("Échec de l’écriture");}}return;}
+        if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=readBounded(getContentResolver().openInputStream(data.getData()),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception|OutOfMemoryError e){toast("Sauvegarde chiffrée invalide ou trop volumineuse");}return;}
         if(request==CAMERA){
             int mode=cameraMode,index=-1;
             try{

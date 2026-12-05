@@ -97,6 +97,7 @@ final class QcmAcademy {
         }
         return result;
     }
+    static void validatePortableBank(byte[] data)throws Exception{if(data==null||data.length>MAX)throw new IOException("Banque trop volumineuse");parse(data);}
     static void importBank(Context c,InputStream in)throws Exception{
         byte[] data=read(in);parse(data);
         AtomicFile file=new AtomicFile(new File(c.getFilesDir(),BANK));FileOutputStream out=null;

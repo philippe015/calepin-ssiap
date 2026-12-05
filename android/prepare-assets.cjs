@@ -9,6 +9,6 @@ if(!cdn.test(html))throw new Error('Dépendance Tailwind introuvable : vérifier
 html=html.replace(cdn,'<link rel="stylesheet" href="calepin.css">');
 html=html.replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://calepin.local; style-src \'unsafe-inline\' https://calepin.local; img-src data: blob:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">');
 html=html.replace('</body>','<script src="native.js"></script></body>');
-html=html.replace('v9.1 SSIAP · Carnet de poche','Android v0.4.7 · Carnet de poche');
+html=html.replace('v9.1 SSIAP · Carnet de poche','Android v0.4.8 · Carnet de poche');
 fs.writeFileSync(path.join(dest,'index.html'),html);
 fs.copyFileSync(path.join(__dirname,'native.js'),path.join(dest,'native.js'));
