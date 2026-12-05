@@ -1073,7 +1073,7 @@ public class NativeCalepinActivity extends Activity {
         JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size());return b;
     }
     private JSONObject portableObject()throws Exception{
-        JSONObject b=backupObject();put(b,"version",12);put(b,"portable",PortableBackup.capture(this,getPreferences(0)));put(b,"exportedAt",System.currentTimeMillis());return b;
+        JSONObject b=backupObject();put(b,"version",12);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
     }
     private void backupPro(){
         if(blocked||locked){toast("Carnet indisponible");return;}
@@ -1945,7 +1945,18 @@ public class NativeCalepinActivity extends Activity {
             return;
         }
         if(locked)return;
-        if(request==SAVE_SECURE){byte[] bytes=pendingSecure;pendingSecure=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();toast("Sauvegarde chiffrée enregistrée");}catch(Exception e){toast("Échec de l’écriture");}}return;}
+        if(request==SAVE_SECURE){
+            byte[] bytes=pendingSecure;pendingSecure=null;
+            try{
+                if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){
+                    try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();}
+                    getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();
+                    toast("Sauvegarde chiffrée enregistrée");
+                }
+            }catch(Exception e){toast("Échec de l’écriture");}
+            finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}
+            return;
+        }
         if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=readBounded(getContentResolver().openInputStream(data.getData()),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception|OutOfMemoryError e){toast("Sauvegarde chiffrée invalide ou trop volumineuse");}return;}
         if(request==CAMERA){
             int mode=cameraMode,index=-1;
