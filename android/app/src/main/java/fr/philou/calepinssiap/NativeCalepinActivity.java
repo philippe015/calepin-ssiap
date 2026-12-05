@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24, VERIFY_SECURE=25;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24, VERIFY_SECURE=25, PICK_AI_MODEL=26;
     private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
@@ -38,7 +38,10 @@ public class NativeCalepinActivity extends Activity {
     private static final Pattern TASK=Pattern.compile("^\\s*- \\[([ xX])\\]\\s*(.*)$");
     private final ArrayList<JSONObject> notes=new ArrayList<>(),trash=new ArrayList<>();
     private long lastInteraction=0,backgroundSince=0;
-    private boolean securityBusy=false,autoLockRequested=false;
+    private boolean securityBusy=false,autoLockRequested=false,aiBusy=false;
+    private android.speech.tts.TextToSpeech tutorTts;
+    private boolean tutorTtsReady=false;
+    private android.app.Dialog tutorDialog;
     private final Runnable idleCheck=this::checkIdle;
     private AtomicFile store;
     private boolean encrypted=false,locked=false,authPending=false,initialized=false;
@@ -158,7 +161,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Security Pro · v0.4.9\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.0\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -268,7 +271,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SECURITY PRO · v0.4.9",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.0",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
@@ -280,6 +283,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
         LinearLayout study=horizontal();equal(study,button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));equal(study,button("Encyclopédie SSIAP",this::openLibrary));body.addView(study);
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
+        body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
@@ -339,6 +343,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
         if(journalType(n)>=0){body.addView(label("Événement : "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
+        body.addView(button("Analyser cette note avec l’IA",()->{if(!settleAudio()||!saveCurrent(false))return;new AlertDialog.Builder(this).setTitle("Analyser un extrait de note ?").setMessage("Seul le titre et un extrait de texte (1000 caractères maximum) seront transmis au modèle local, pas les médias ni le reste du carnet. Retirez les données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Analyser",(a,b)->openTutor("Propose une synthèse pédagogique de cet extrait, sans inventer de faits.",SsiapTutor.clip(current.optString("title")+"\n"+current.optString("content"),1000))).show();}));
         body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
@@ -991,6 +996,108 @@ public class NativeCalepinActivity extends Activity {
         }).setNegativeButton("Fermer",null).show();
     }
     private Set<String> libraryFavorites(){return new HashSet<>(getSharedPreferences("ssiap-library",MODE_PRIVATE).getStringSet("favorites",Collections.emptySet()));}
+    private File aiModel(){return new File(getFilesDir(),"ssiap-model.litertlm");}
+    private boolean aiCompatible(){for(String abi:android.os.Build.SUPPORTED_ABIS)if("arm64-v8a".equals(abi))return true;return false;}
+    private String aiStatus(){File f=aiModel();return !aiCompatible()?"Recherche documentaire · moteur IA ARM64 indisponible":f.isFile()?"Modèle local installé · "+mib(f.length()):"Aucun modèle IA installé · recherche documentaire disponible";}
+    private void aiSettings(){
+        if(locked||aiBusy){toast("Traitement en cours");return;}
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));form.addView(label(aiStatus(),14));
+        form.addView(label("Importez un vrai modèle .litertlm compatible avec LiteRT-LM (ARM64). Le modèle n’est pas inclus dans l’APK ni dans Backup Pro. Plusieurs Go de stockage et de RAM peuvent être nécessaires.",13));
+        CheckBox gpu=new CheckBox(this);gpu.setText("Essayer GPU puis CPU (si compatible)");gpu.setChecked(getPreferences(0).getBoolean("aiGpu",false));gpu.setOnCheckedChangeListener((v,c)->getPreferences(0).edit().putBoolean("aiGpu",c).apply());form.addView(gpu);
+        form.addView(button("Importer un modèle .litertlm",()->{if(!aiCompatible()){toast("Moteur IA réservé aux appareils ARM64");return;}pick(PICK_AI_MODEL,"*/*");}));
+        form.addView(button("Supprimer le modèle",()->new AlertDialog.Builder(this).setTitle("Supprimer le modèle local ?").setMessage("Les notes et QCM sont conservés.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->{if(!aiBusy){File f=aiModel();if(!f.exists()||f.delete())toast("Modèle supprimé");else toast("Suppression impossible");}}).show()));
+        new AlertDialog.Builder(this).setTitle("Moteur IA local").setView(form).setPositiveButton("Fermer",null).show();
+    }
+    private void importAiModel(Uri uri){
+        if(locked||aiBusy||!aiCompatible())return;
+        aiBusy=true;
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);progress.setMessage("Copie du modèle local…");progress.setCancelable(false);progress.show();
+        new Thread(()->{
+            File temp=new File(getFilesDir(),"ssiap-model-import.tmp");String message;
+            try{
+                String name="";long declared=-1;
+                try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME,android.provider.OpenableColumns.SIZE},null,null,null)){
+                    if(cursor!=null&&cursor.moveToFirst()){name=cursor.getString(0);if(!cursor.isNull(1))declared=cursor.getLong(1);}
+                }
+                long max=4500000000L,reserve=256L*StorageBudget.MIB;
+                if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".litertlm")||declared>max||(declared>0&&getFilesDir().getUsableSpace()<declared+reserve))throw new IOException("Format ou espace");
+                if(temp.exists()&&!temp.delete())throw new IOException("Fichier temporaire");
+                long total=0;try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
+                    if(in==null)throw new IOException("Flux");
+                    byte[] buf=new byte[128*1024];int n;while((n=in.read(buf))!=-1){total+=n;if(total>max||getFilesDir().getUsableSpace()<reserve)throw new IOException("Taille ou espace");out.write(buf,0,n);}out.getFD().sync();
+                }
+                if(total<1000000L||(declared>0&&declared!=total))throw new IOException("Taille");
+                // Atomic replacement on the same filesystem; preserve old model on copy failure.
+                java.nio.file.Files.move(temp.toPath(),aiModel().toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                message="Modèle importé. Compatibilité à confirmer par une première inférence.";
+            }catch(Exception|OutOfMemoryError e){temp.delete();message="Import impossible : fichier .litertlm, mémoire ou espace insuffisant. Modèle précédent conservé.";}
+            final String result=message;runOnUiThread(()->{aiBusy=false;if(!isFinishing()&&!isDestroyed()){progress.dismiss();toast(result);}});
+        },"ssiap-model-import").start();
+    }
+    void openTutor(String initial,String context){
+        if(locked||blocked){toast("Carnet indisponible");return;}
+        if(tutorDialog!=null&&tutorDialog.isShowing())return;
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);tutorDialog=dialog;
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(8),dp(12),dp(8));layout.setBackgroundColor(bg);
+        TextView heading=label("SSIAP Intelligence",23);heading.setTextColor(accent);layout.addView(heading);
+        TextView status=label(aiStatus(),13);layout.addView(status);
+        layout.addView(label("Assistant pédagogique · pas une consigne d’intervention ni un avis réglementaire. Sources et texte généré sont distincts.",13));
+        if(!context.isEmpty())layout.addView(label("Contexte volontaire : "+SsiapTutor.clip(context,180),12));
+        EditText question=field("Votre question SSIAP",initial,false);question.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(350)});layout.addView(question);
+        LinearLayout controls=horizontal();equal(controls,button("Moteur IA local",this::aiSettings));equal(controls,button("Fermer assistant",dialog::dismiss));layout.addView(controls);
+        LinearLayout actions=horizontal();layout.addView(actions);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        TextView output=label("",16);output.setTextIsSelectable(true);
+        final String[] lastExchange={""};
+        final String[] currentAnswer={""};
+        Runnable search=()->{
+            String value=question.getText().toString().trim();if(value.isEmpty()){toast("Saisissez une question");return;}
+            List<SsiapLibrary.Sheet> matches=SsiapTutor.find(value);
+            area.removeAllViews();area.addView(label("Recherche documentaire · "+matches.size()+" fiche(s)",18));
+            if(matches.isEmpty())area.addView(label("Aucune fiche correspondante. Essayez SSI, SDI, évacuation, ERP, IGH ou extincteur.",14));
+            for(SsiapLibrary.Sheet sheet:matches){area.addView(label(sheet.asText(),15));area.addView(button("Source : "+sheet.reference,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(sheet.url)));}catch(Exception e){toast("Navigateur indisponible");}}));}
+            currentAnswer[0]="";if(!matches.isEmpty()){currentAnswer[0]=matches.get(0).summary;area.addView(button("Lire la fiche à voix haute",()->speakTutor(matches.get(0).summary)));}
+        };
+        equal(actions,button("Rechercher les fiches",search));
+        equal(actions,button("Interroger l’IA locale",()->{
+            String value=question.getText().toString().trim();if(value.isEmpty()){toast("Saisissez une question");return;}
+            if(aiBusy){toast("Traitement en cours");return;}if(!aiCompatible()||!aiModel().isFile()){toast("Importez d’abord un modèle compatible");status.setText(aiStatus());return;}
+            List<SsiapLibrary.Sheet> matches=SsiapTutor.find(value);
+            String prompt=SsiapTutor.prompt(value,context,matches,lastExchange[0]);
+            area.removeAllViews();area.addView(label("Réponse générée localement · à vérifier",18));output.setText("Analyse en cours…");area.addView(output);
+            area.addView(label("Fiches documentaires proposées (non générées)",14));
+            if(matches.isEmpty())area.addView(label("Aucune fiche correspondante : la réponse IA ne sera pas documentée.",13));
+            for(SsiapLibrary.Sheet sheet:matches)area.addView(button(sheet.title+" · "+sheet.reference,()->new AlertDialog.Builder(this).setTitle(sheet.title).setMessage(sheet.asText()).setPositiveButton("Fermer",null).show()));
+            currentAnswer[0]="";aiBusy=true;status.setText("Inférence locale en cours");boolean gpu=getPreferences(0).getBoolean("aiGpu",false);File model=aiModel();
+            new Thread(()->{
+                String answer;boolean success;
+                try{answer=SsiapLocalEngine.answer(getApplicationContext(),model,prompt,gpu);success=true;}
+                catch(Exception|LinkageError|OutOfMemoryError e){answer="IA indisponible : "+SsiapTutor.clip(e.getMessage(),200)+". Vérifiez le modèle, la RAM et le moteur CPU/GPU. La recherche documentaire reste disponible.";success=false;}
+                final String result=answer;final boolean ok=success;
+                runOnUiThread(()->{aiBusy=false;if(isFinishing()||isDestroyed()||!dialog.isShowing())return;status.setText(aiStatus());output.setText(result);
+                    if(ok){currentAnswer[0]=result;lastExchange[0]=SsiapTutor.clip(value+" : "+result,240);
+                        area.addView(button("Lire la réponse",()->speakTutor(result)));
+                        area.addView(button("Copier la fiche IA",()->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Fiche IA à vérifier","Réponse générée, à vérifier :\n"+result));toast("Fiche copiée");}}));
+                    }
+                });
+            },"ssiap-inference").start();
+        }));
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);
+        dialog.setOnDismissListener(x->{if(tutorTts!=null)tutorTts.stop();if(tutorDialog==dialog)tutorDialog=null;});
+        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void speakTutor(String text){
+        if(tutorTts==null){tutorTts=new android.speech.tts.TextToSpeech(this,code->{
+            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if(tutorDialog!=null&&tutorDialog.isShowing())speakTutor(text);}else toast("Voix Android indisponible");
+        });return;}
+        if(!tutorTtsReady){toast("Initialisation de la voix");return;}
+        Set<android.speech.tts.Voice> voices=tutorTts.getVoices();
+        if(voices!=null)for(android.speech.tts.Voice voice:voices)if("fr".equals(voice.getLocale().getLanguage())&&!voice.isNetworkConnectionRequired()){
+            if(tutorTts.setVoice(voice)==android.speech.tts.TextToSpeech.SUCCESS){tutorTts.speak(SsiapTutor.clip(text,3500),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"ssiap-tutor");return;}
+        }
+        toast("Installez une voix française hors connexion dans Android");
+    }
     private void openLibrary(){showLibrary("",0,false);}
     private void showLibrary(String query,int selectedTheme,boolean onlyFavorites){
         hideKeyboard();
@@ -1120,7 +1227,7 @@ public class NativeCalepinActivity extends Activity {
         long now=android.os.SystemClock.elapsedRealtime();
         if(autoLockRequested||now-lastInteraction>=lockDelay()*60000L){
             // Do not discard a recording, unsaved media, external picker, modal dialog or backup.
-            if(hasWindowFocus()&&!securityBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null){
+            if(hasWindowFocus()&&!securityBusy&&!aiBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null){
                 if(!editing||!dirty||saveCurrent(false)){
                     autoLockRequested=false;securityEvent("Verrouillage automatique");recreate();return;
                 }
@@ -2035,6 +2142,7 @@ public class NativeCalepinActivity extends Activity {
         }finally{doc.close();}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+        if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
         if(request==PICK_QCM){
             if(!locked&&result==RESULT_OK&&data!=null&&data.getData()!=null){
@@ -2116,5 +2224,5 @@ public class NativeCalepinActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
+    @Override protected void onDestroy(){if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }

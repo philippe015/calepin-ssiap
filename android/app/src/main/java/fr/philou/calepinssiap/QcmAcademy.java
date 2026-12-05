@@ -395,6 +395,7 @@ final class QcmAcademy {
         answered=true;shell(attempt.ok?"Réponse correcte":"Correction");
         scorePanel(true);
         explain(attempt);
+        if(host instanceof NativeCalepinActivity)panel.addView(button("Explication IA locale",()->{Question question=attempt.question;StringBuilder context=new StringBuilder(question.text).append("\nCorrigé fourni : ");for(int i:question.correct)context.append(question.options.get(i)).append(" ; ");context.append("\nSource de la banque : ").append(question.source);((NativeCalepinActivity)host).openTutor("Explique le corrigé fourni, sans modifier les réponses.",context.toString());}));
         panel.addView(button("Question suivante",this::next));
         panel.addView(button("Quitter la série",this::confirmExit));
     }
