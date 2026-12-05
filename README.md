@@ -1,4 +1,4 @@
-# Calepin SSIAP – Android v0.4.8
+# Calepin SSIAP – Android v0.4.9
 
 **Nouvelle orientation : application Android installable par APK.** Voir le [manuel Android](android/README.md) et les [préversions GitHub](https://github.com/philippe015/calepin-ssiap/releases). Le site web historique est conservé.
 
@@ -9,7 +9,7 @@ Application web en français, adaptée aux smartphones et ordinateurs.
 
 **Attention :** ce carnet ne remplace ni la main courante officielle de l'employeur, ni les procédures du site, ni un registre réglementaire. Les horodatages proviennent de l'appareil et les notes sont modifiables.
 
-## Android v0.4.8 : Cyberpunk Training Academy
+## Android v0.4.9 : Cyberpunk Training Academy
 
 by Philou Cyberpunk · Thèmes clair, sombre et automatique, icône et identité visuelle personnalisées.
 
@@ -130,34 +130,38 @@ Transcription locale française des extraits M4A avec Vosk et modèle français 
 
 Module de révision SSIAP 1 et SSIAP 2 : importer une banque JSON personnelle, choisir un chapitre, séries de questions uniques ou multiples, chronomètre optionnel, correction sourcée, examen blanc et reprise des erreurs. La banque de formation personnelle n’est pas publiée dans le dépôt.
 
-## Banque QCM intégrée v0.4.8
+## Banque QCM intégrée v0.4.9
 
 411 questions corrigées (229 SSIAP 1 et 182 SSIAP 2) disponibles directement dans l’APK, hors connexion, sans import. Les banques personnelles restent disponibles. Corrigés des supports fournis, non validés réglementairement. Les fichiers Excel originaux ne sont pas inclus.
 
-## Exam Pro v0.4.8
+## Exam Pro v0.4.9
 
 411 QCM conservés. Examen intensif 4 × 40 sans répétition, sauvegarde et reprise de série, historique et courbe, statistiques par chapitre, révision ciblée et lecture vocale française locale si installée.
 
-## Smart Learning v0.4.8
+## Smart Learning v0.4.9
 
 Révisions espacées des 411 QCM, favoris, suivi individuel, objectif quotidien configurable et priorité aux erreurs dues. Les corrigés d’origine et Exam Pro sont conservés. Suivi local par banque et niveau.
 
-## Main Courante Pro v0.4.8
+## Main Courante Pro v0.4.9
 
 Journal personnel horodaté, rondes et interventions, recherche, filtres, signature graphique, export PDF. Score QCM détaillé en direct et résultats d’examen. Ne remplace pas la main courante officielle.
 
-## Planning Pro v0.4.8
+## Planning Pro v0.4.9
 
 Planning personnel mensuel/annuel, vacations, heures nettes estimées, congés, repos et échéances, export PDF, transfert volontaire au calendrier Android. Calculs indicatifs, non destinés à la paie. Main courante et 411 QCM conservés.
 
-## Encyclopédie SSIAP v0.4.8
+## Encyclopédie SSIAP v0.4.9
 
 21 fiches techniques originales, hors connexion, recherche et favoris, sources Légifrance et INRS datées, copie dans les notes. Les synthèses ne remplacent pas les consignes locales ni les textes en vigueur. Planning, main courante et 411 QCM conservés.
 
-## Storage Pro v0.4.8
+## Storage Pro v0.4.9
 
 Quota adaptatif jusqu’à 64 Mio, audio jusqu’à 30 minutes selon appareil, pièces jointes PDF (3 × 8 Mio selon budget), photos compactes facultatives, tableau et nettoyage du cache. Chiffrement et sauvegardes existants conservés, médias toujours dans le carnet JSON.
 
-## Backup Pro v0.4.8
+## Backup Pro v0.4.9
 
 Sauvegarde CSP étendue aux données de révision, banque personnelle, favoris et paramètres. Restauration intégrale sur installation vide ; import des notes uniquement sur carnet existant. Ne pas supprimer l’original avant vérification de la restauration.
+
+## Security Pro v0.4.9
+
+Corbeille restaurable, protection des récents, verrouillage automatique configurable et différé pendant opérations sensibles, vérification CSP sans import, journal local et rappel de sauvegarde dans l’accueil. Sauvegarder avant mise à jour et ne pas rétrograder avec des notes en corbeille.

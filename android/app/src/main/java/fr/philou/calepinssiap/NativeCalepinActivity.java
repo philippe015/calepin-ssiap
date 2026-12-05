@@ -29,14 +29,17 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
-    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24;
+    private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, PICK_SECURE=17, SAVE_SECURE=18, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24, VERIFY_SECURE=25;
     private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
     private static final String[] STATUS={"Note simple","À suivre","En cours","Terminé"};
     private static final String[] STATUS_KEYS={"none","todo","doing","done"};
     private static final String[] VIEWS={"Carnet actif","À suivre","Favoris","Archives"};
     private static final Pattern TASK=Pattern.compile("^\\s*- \\[([ xX])\\]\\s*(.*)$");
-    private final ArrayList<JSONObject> notes=new ArrayList<>();
+    private final ArrayList<JSONObject> notes=new ArrayList<>(),trash=new ArrayList<>();
+    private long lastInteraction=0,backgroundSince=0;
+    private boolean securityBusy=false,autoLockRequested=false;
+    private final Runnable idleCheck=this::checkIdle;
     private AtomicFile store;
     private boolean encrypted=false,locked=false,authPending=false,initialized=false;
     private Bundle startupState;
@@ -103,6 +106,7 @@ public class NativeCalepinActivity extends Activity {
         dark="dark".equals(themeMode)||("auto".equals(themeMode)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
         setTheme(dark?R.style.CalepinDark:R.style.CalepinLight);
         super.onCreate(state);
+        applyPrivacy();
         store=new AtomicFile(new File(getFilesDir(),"calepin-native.json"));
         AudioTools.cleanCache(getCacheDir());
         profile=getPreferences(0).getString("profile","Moi");
@@ -112,7 +116,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void initializeNotebook(){
         if(initialized)return;initialized=true;locked=false;Bundle state=startupState;startupState=null;
-        try{load();}catch(Exception|OutOfMemoryError e){blocked=true;notes.clear();Log.e("CalepinNative","Storage unreadable",e);}
+        try{load();}catch(Exception|OutOfMemoryError e){blocked=true;notes.clear();trash.clear();Log.e("CalepinNative","Storage unreadable",e);}
         showHome();
         if(state!=null&&!blocked){
             cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
@@ -153,7 +157,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk Backup Pro · v0.4.8\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk Security Pro · v0.4.9\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -223,7 +227,7 @@ public class NativeCalepinActivity extends Activity {
     private static int index(String[] a,String s){for(int i=0;i<a.length;i++)if(a[i].equals(s))return i;return 0;}
     private void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalArgumentException(e);}}
     private JSONObject copy(JSONObject o){try{return new JSONObject(o.toString());}catch(Exception e){throw new IllegalArgumentException(e);}}
-    private JSONArray array(){return new JSONArray(notes);}
+    private JSONArray array(){JSONArray data=new JSONArray(notes);for(JSONObject n:trash)data.put(n);return data;}
     private long heapLimit(){return Runtime.getRuntime().maxMemory();}
     private int notebookQuota(){return StorageBudget.quota(heapLimit());}
     private byte[] read(InputStream in)throws IOException{return readBounded(in,notebookQuota()+65536);}
@@ -240,7 +244,7 @@ public class NativeCalepinActivity extends Activity {
         byte[] bytes=encrypted?DeviceVault.decrypt(stored):stored;
         JSONArray a=new JSONArray(new String(bytes,StandardCharsets.UTF_8));
         if(encrypted)getPreferences(0).edit().putBoolean("encrypted",true).apply();
-        for(int i=0;i<a.length();i++){JSONObject n=a.getJSONObject(i);if(!n.has("id")||n.optJSONArray("images")==null)throw new JSONException("Note invalide");notes.add(n);}
+        for(int i=0;i<a.length();i++){JSONObject n=a.getJSONObject(i);if(!n.has("id")||n.optJSONArray("images")==null)throw new JSONException("Note invalide");if(n.optLong("deletedAt",0)>0)trash.add(n);else notes.add(n);}
     }
     private boolean persist(){
         if(blocked){toast("Stockage en lecture seule");return false;}
@@ -263,8 +267,9 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK BACKUP PRO · v0.4.8",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SECURITY PRO · v0.4.9",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
+        if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -333,7 +338,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
         if(journalType(n)>=0){body.addView(label("Événement : "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
-        body.addView(button("Supprimer définitivement",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
+        body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
         pinned.setOnCheckedChangeListener((v,c)->{dirty=true;scheduleSave();});
@@ -510,7 +515,62 @@ public class NativeCalepinActivity extends Activity {
             category.setSelection(i);if(title.getText().toString().trim().isEmpty())title.setText(CATEGORIES[i]);insert("["+date(System.currentTimeMillis())+"]\n"+t[i]);}).show();
     }
     private void duplicate(){if(!settleAudio()||!saveCurrent(false))return;JSONObject n=copy(current);put(n,"id",UUID.randomUUID().toString());put(n,"title",n.optString("title")+" (copie)");put(n,"createdAt",System.currentTimeMillis());put(n,"archived",false);if(plan(n)!=null){n.remove("planning");n.remove("agendaDate");n.remove("agendaTime");n.remove("agendaType");}if(journalType(n)>=0){put(n,"journalAt",System.currentTimeMillis());n.remove("journalSignature");}showEditor(n);dirty=true;scheduleSave();}
-    private void delete(){if(!settleAudio())return;new AlertDialog.Builder(this).setTitle("Supprimer cette note ?").setMessage("Cette suppression est définitive.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{handler.removeCallbacks(autoSave);ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(current.optString("id")));if(persist())showHome();else{notes.clear();notes.addAll(before);}}).show();}
+    private void delete(){
+        if(blocked||locked||!settleAudio()||!saveCurrent(false))return;
+        final String id=current.optString("id");
+        new AlertDialog.Builder(this).setTitle("Mettre cette note à la corbeille ?").setMessage("La note, ses documents et ses médias resteront récupérables.").setNegativeButton("Annuler",null).setPositiveButton("Mettre à la corbeille",(d,w)->{
+            handler.removeCallbacks(autoSave);if(trashNote(id))showHome();
+        }).show();
+    }
+    private boolean trashNote(String id){
+        if(blocked||locked)return false;
+        for(int i=0;i<notes.size();i++){JSONObject n=notes.get(i);if(!id.equals(n.optString("id")))continue;
+            JSONObject removed=copy(n);put(removed,"deletedAt",System.currentTimeMillis());notes.remove(i);trash.add(removed);
+            if(persist()){securityEvent("Note placée en corbeille");toast("Note récupérable dans la corbeille");return true;}
+            trash.remove(removed);notes.add(i,n);return false;
+        }
+        // A completely blank, unsaved editor has no committed note.
+        return true;
+    }
+    private boolean restoreTrash(JSONObject n){
+        if(blocked||locked||!trash.contains(n))return false;
+        for(JSONObject active:notes)if(active.optString("id").equals(n.optString("id"))){toast("Identifiant déjà présent");return false;}
+        JSONObject p=plan(n);
+        if(p!=null&&"Vacation".equals(p.optString("kind"))){
+            PlanningMath.Shift shift=PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break"));
+            for(JSONObject active:notes){JSONObject other=plan(active);if(other==null||!"Vacation".equals(other.optString("kind")))continue;
+                if(PlanningMath.overlap(PlanningMath.day(p.optString("day")),shift,PlanningMath.day(other.optString("day")),PlanningMath.shift(other.optString("start"),other.optString("end"),other.optInt("break")))){toast("Vacation en chevauchement : modifiez d’abord le planning actif");return false;}
+            }
+        }
+        JSONObject restored=copy(n);restored.remove("deletedAt");put(restored,"updatedAt",System.currentTimeMillis());int index=trash.indexOf(n);trash.remove(index);notes.add(restored);
+        if(persist()){securityEvent("Note restaurée");toast("Note restaurée");return true;}
+        notes.remove(restored);trash.add(index,n);return false;
+    }
+    private boolean purgeTrash(JSONObject item){
+        if(blocked||locked)return false;
+        ArrayList<JSONObject> before=new ArrayList<>(trash);
+        if(item==null)trash.clear();else trash.remove(item);
+        if(persist()){securityEvent(item==null?"Corbeille vidée":"Note supprimée de la corbeille");return true;}
+        trash.clear();trash.addAll(before);return false;
+    }
+    private void openTrash(){
+        if(blocked||locked){toast("Carnet indisponible");return;}
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(8),dp(12),dp(8));layout.setBackgroundColor(bg);
+        layout.addView(label("Corbeille",24));layout.addView(label(trash.size()+" note(s) récupérable(s) · aucun effacement automatique",14));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        ArrayList<JSONObject> ordered=new ArrayList<>(trash);ordered.sort(Comparator.comparingLong((JSONObject n)->n.optLong("deletedAt")).reversed());
+        for(JSONObject n:ordered){
+            area.addView(label(n.optString("title")+" · "+date(n.optLong("deletedAt")),16));
+            area.addView(label(n.optString("category")+" · "+n.optJSONArray("images").length()+" photo(s) · "+AudioTools.count(n)+" audio(s) · "+PdfAttachments.count(n)+" PDF",12));
+            LinearLayout actions=horizontal();
+            equal(actions,button("Restaurer la note",()->{if(restoreTrash(n)){dialog.dismiss();showHome();openTrash();}}));
+            equal(actions,button("Supprimer définitivement",()->new AlertDialog.Builder(this).setTitle("Supprimer définitivement cette note ?").setMessage("Les données et pièces jointes seront retirées du carnet. Des sauvegardes antérieures peuvent encore les contenir.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(x,y)->{if(purgeTrash(n)){dialog.dismiss();showHome();openTrash();}}).show()));area.addView(actions);
+        }
+        if(ordered.isEmpty())area.addView(label("Corbeille vide",16));
+        if(!ordered.isEmpty())layout.addView(button("Vider la corbeille",()->new AlertDialog.Builder(this).setTitle("Vider définitivement la corbeille ?").setMessage("Toutes les notes supprimées seront retirées du carnet, sans effacement physique garanti.").setNegativeButton("Annuler",null).setPositiveButton("Vider",(x,y)->{if(purgeTrash(null)){dialog.dismiss();showHome();openTrash();}}).show()));
+        layout.addView(button("Fermer corbeille",dialog::dismiss));dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private String folderLabel(JSONObject n){String path=FolderTools.path(n);return path.isEmpty()?"Classer dans un dossier":"Dossier : "+path;}
     private boolean isFormation(JSONObject n){return !n.optBoolean("archived")&&("Formation".equals(n.optString("category"))||!FolderTools.folder(n).isEmpty());}
     private String[] availableFolders(){
@@ -754,8 +814,8 @@ public class NativeCalepinActivity extends Activity {
         EditText memo=field("Observations",existing==null?"":existing.optString("content"),true);form.addView(memo);
         if(existing!=null){
             form.addView(button("Ouvrir dans le calendrier Android",()->calendarPlanning(existing)));
-            form.addView(button("Supprimer du planning",()->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("Les pièces jointes de cette note seront aussi supprimées.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,i)->{
-                ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(existing.optString("id")));if(persist()){parent.dismiss();showHome();showPlanning(month,annual);}else{notes.clear();notes.addAll(before);}
+            form.addView(button("Supprimer du planning",()->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("La note et ses pièces jointes seront placées dans la corbeille.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,i)->{
+                if(trashNote(existing.optString("id"))){parent.dismiss();showHome();showPlanning(month,annual);}
             }).show()));
         }
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Planning · "+kind).setView(scroll).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer planning",null).create();
@@ -778,8 +838,8 @@ public class NativeCalepinActivity extends Activity {
         }));dlg.show();
         if(existing!=null){
             // Close the edit dialog before deleting its entry, preventing stale callbacks.
-            for(int i=0;i<form.getChildCount();i++){View v=form.getChildAt(i);if(v instanceof Button&&"Supprimer du planning".contentEquals(((Button)v).getText()))v.setOnClickListener(a->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("Cette suppression inclut les pièces jointes.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(b,c)->{
-                ArrayList<JSONObject> before=new ArrayList<>(notes);notes.removeIf(n->n.optString("id").equals(existing.optString("id")));if(persist()){dlg.dismiss();parent.dismiss();showHome();showPlanning(month,annual);}else{notes.clear();notes.addAll(before);}
+            for(int i=0;i<form.getChildCount();i++){View v=form.getChildAt(i);if(v instanceof Button&&"Supprimer du planning".contentEquals(((Button)v).getText()))v.setOnClickListener(a->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("La note et ses pièces jointes seront placées dans la corbeille.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(b,c)->{
+                if(trashNote(existing.optString("id"))){dlg.dismiss();parent.dismiss();showHome();showPlanning(month,annual);}
             }).show());}
         }
     }
@@ -1045,32 +1105,95 @@ public class NativeCalepinActivity extends Activity {
         try{Intent i=km.createConfirmDeviceCredentialIntent("Déverrouiller le carnet","Confirmez votre code ou schéma Android");if(i==null)throw new IllegalStateException();authPending=true;startActivityForResult(i,AUTH);}
         catch(Exception e){authPending=false;toast("Authentification Android indisponible");}
     }
+    private boolean privacyEnabled(){return getPreferences(0).getBoolean("privacyScreen",false);}
+    private void applyPrivacy(){
+        if(privacyEnabled())getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if(android.os.Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(!privacyEnabled());
+    }
+    private int lockDelay(){int value=getPreferences(0).getInt("idleMinutes",0);return value==1||value==5||value==15?value:0;}
+    private void scheduleIdle(){handler.removeCallbacks(idleCheck);if(!locked&&getPreferences(0).getBoolean("appLock",false)&&lockDelay()>0)handler.postDelayed(idleCheck,1000);}
+    @Override public void onUserInteraction(){super.onUserInteraction();lastInteraction=android.os.SystemClock.elapsedRealtime();if(!autoLockRequested)scheduleIdle();}
+    private void checkIdle(){
+        if(locked||isFinishing()||isDestroyed()||!getPreferences(0).getBoolean("appLock",false)||lockDelay()==0)return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(autoLockRequested||now-lastInteraction>=lockDelay()*60000L){
+            // Do not discard a recording, unsaved media, external picker, modal dialog or backup.
+            if(hasWindowFocus()&&!securityBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null){
+                if(!editing||!dirty||saveCurrent(false)){
+                    autoLockRequested=false;securityEvent("Verrouillage automatique");recreate();return;
+                }
+            }
+        }
+        handler.postDelayed(idleCheck,1000);
+    }
+    private void securityEvent(String action){
+        android.content.SharedPreferences pref=getPreferences(0);
+        try{
+            JSONArray old=new JSONArray(pref.getString("securityLog","[]"));JSONArray log=new JSONArray();
+            JSONObject event=new JSONObject();put(event,"at",System.currentTimeMillis());put(event,"action",action);log.put(event);
+            for(int i=0;i<old.length()&&log.length()<50;i++){JSONObject item=old.optJSONObject(i);if(item!=null)log.put(item);}
+            pref.edit().putString("securityLog",log.toString()).apply();
+        }catch(Exception ignored){}
+    }
+    private void securityLog(){
+        StringBuilder text=new StringBuilder("Historique local indicatif · 50 opérations maximum, modifiable via les données de l’appareil.\n\n");
+        try{JSONArray a=new JSONArray(getPreferences(0).getString("securityLog","[]"));for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n!=null)text.append(date(n.optLong("at"))).append(" · ").append(n.optString("action")).append("\n");}if(a.length()==0)text.append("Aucune opération enregistrée.");}catch(Exception e){text.append("Historique indisponible.");}
+        new AlertDialog.Builder(this).setTitle("Journal de sécurité").setMessage(text.toString()).setNegativeButton("Fermer",null).setNeutralButton("Effacer le journal",(x,y)->new AlertDialog.Builder(this).setTitle("Effacer l’historique local ?").setNegativeButton("Annuler",null).setPositiveButton("Effacer",(a,b)->getPreferences(0).edit().remove("securityLog").apply()).show()).show();
+    }
+    private void securitySettings(){
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        form.addView(label("Verrouillage automatique après inactivité (authentification au démarrage requise). Différé pendant une boîte de dialogue, une opération active ou une sauvegarde non terminée.",14));
+        int[] delays={0,1,5,15};int selected=0;for(int i=0;i<delays.length;i++)if(delays[i]==lockDelay())selected=i;
+        Spinner delay=spinner(new String[]{"Désactivé","1 minute","5 minutes","15 minutes"},selected,"Délai de verrouillage");form.addView(delay);
+        CheckBox privacy=new CheckBox(this);privacy.setText("Masquer le carnet dans les applications récentes");privacy.setChecked(privacyEnabled());form.addView(privacy);
+        CheckBox reminder=new CheckBox(this);reminder.setText("Rappel de sauvegarde après 7 jours (dans l’accueil)");reminder.setChecked(getPreferences(0).getBoolean("backupReminder",false));form.addView(reminder);
+        new AlertDialog.Builder(this).setTitle("Paramètres Security Pro").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",(x,y)->{
+            int minutes=delays[delay.getSelectedItemPosition()];
+            if(minutes>0&&!getPreferences(0).getBoolean("appLock",false)){toast("Activez d’abord le verrouillage au démarrage");return;}
+            if(getPreferences(0).edit().putInt("idleMinutes",minutes).putBoolean("privacyScreen",privacy.isChecked()).putBoolean("backupReminder",reminder.isChecked()).commit()){
+                applyPrivacy();lastInteraction=android.os.SystemClock.elapsedRealtime();autoLockRequested=false;scheduleIdle();securityEvent("Réglages de sécurité modifiés");showHome();
+            }else toast("Paramètres non enregistrés");
+        }).show();
+    }
+    private void verifyBackup(JSONObject root)throws Exception{
+        if(!"calepin_full_backup".equals(root.optString("type"))||!(root.optInt("version")==11||root.optInt("version")==12))throw new IOException("Format");
+        JSONArray data=root.getJSONArray("data");Set<String> ids=new HashSet<>();
+        for(int i=0;i<data.length();i++){JSONObject n=data.getJSONObject(i);String id=n.optString("id");if(id.isEmpty()||!ids.add(id)||!(n.opt("title") instanceof String)||!(n.opt("content") instanceof String))throw new IOException("Structure");
+            n.getJSONArray("images");AudioTools.importClips(n);PdfAttachments.importClips(n);
+        }
+        if(root.has("count")&&root.getInt("count")!=data.length())throw new IOException("Nombre de notes");
+        if(root.optInt("version")==12)PortableBackup.validate(root.getJSONObject("portable"));
+        securityEvent("Vérification CSP réussie");
+        new AlertDialog.Builder(this).setTitle("Intégrité de la sauvegarde vérifiée").setMessage("Authentification AES-GCM et structure contrôlées : "+data.length()+" note(s). Aucun import effectué. Ce contrôle ne remplace pas un essai de restauration complet.").setPositiveButton("Fermer",null).show();
+    }
     private void securityMenu(){
         if(locked)return;
         boolean lock=getPreferences(0).getBoolean("appLock",false);
-        String[] choices={encrypted?"Stockage chiffré : actif":"Activer le chiffrement local",lock?"Désactiver le verrouillage":"Activer le verrouillage au démarrage","Verrouiller maintenant","Sauvegarde chiffrée par mot de passe","Restaurer une sauvegarde chiffrée"};
+        String[] choices={encrypted?"Stockage chiffré : actif":"Activer le chiffrement local",lock?"Désactiver le verrouillage":"Activer le verrouillage au démarrage","Verrouiller maintenant","Sauvegarde chiffrée par mot de passe","Restaurer une sauvegarde chiffrée","Paramètres Security Pro","Vérifier une sauvegarde CSP","Journal de sécurité","Corbeille"};
         new AlertDialog.Builder(this).setTitle("Sécurité du carnet").setItems(choices,(dialog,i)->{
             if(i==0){if(encrypted)toast("AES-GCM · Android Keystore");else enableEncryption();}
             else if(i==1){
-                if(lock){new AlertDialog.Builder(this).setTitle("Désactiver le verrouillage ?").setMessage("Le chiffrement local reste actif s’il a été activé.").setNegativeButton("Annuler",null).setPositiveButton("Désactiver",(x,y)->getPreferences(0).edit().putBoolean("appLock",false).commit()).show();}
+                if(lock){new AlertDialog.Builder(this).setTitle("Désactiver le verrouillage ?").setMessage("Le chiffrement local reste actif s’il a été activé.").setNegativeButton("Annuler",null).setPositiveButton("Désactiver",(x,y)->getPreferences(0).edit().putBoolean("appLock",false).putInt("idleMinutes",0).commit()).show();}
                 else if(keyguard()==null||!keyguard().isDeviceSecure())toast("Configurez d’abord un code, schéma ou mot de passe Android.");
                 else{if(getPreferences(0).edit().putBoolean("appLock",true).commit())recreate();else toast("Réglage non enregistré");}
             }
-            else if(i==2){if(lock)recreate();else toast("Activez d’abord le verrouillage");}
+            else if(i==2){if(lock){securityEvent("Verrouillage manuel");recreate();}else toast("Activez d’abord le verrouillage");}
             else if(i==3){if(!blocked)passwordDialog(true,null);else toast("Stockage indisponible");}
             else if(i==4){if(!blocked)pick(PICK_SECURE,"*/*");else toast("Stockage indisponible");}
+            else if(i==5)securitySettings();else if(i==6)pick(VERIFY_SECURE,"*/*");else if(i==7)securityLog();else if(i==8)openTrash();
         }).setNegativeButton("Fermer",null).show();
     }
     private void enableEncryption(){
         if(blocked||encrypted)return;
         new AlertDialog.Builder(this).setTitle("Chiffrer le carnet ?").setMessage("Créez d’abord une sauvegarde portable chiffrée. La clé locale appartient à cette installation : une désinstallation ou une perte de clé peut rendre le carnet irrécupérable. La migration conserve les notes existantes. Il n’y a pas de retour au stockage non chiffré depuis cette version.").setNegativeButton("Annuler",null).setPositiveButton("Chiffrer",(dialog,i)->{
             encrypted=true;
-            if(persist()){getPreferences(0).edit().putBoolean("encrypted",true).commit();toast("Carnet chiffré");showHome();}
+            if(persist()){getPreferences(0).edit().putBoolean("encrypted",true).commit();securityEvent("Chiffrement local activé");toast("Carnet chiffré");showHome();}
             else{encrypted=false;toast("Migration non effectuée ; données conservées");}
         }).show();
     }
     private JSONObject backupObject(){
-        JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size());return b;
+        JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size()+trash.size());return b;
     }
     private JSONObject portableObject()throws Exception{
         JSONObject b=backupObject();put(b,"version",12);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
@@ -1089,7 +1212,8 @@ public class NativeCalepinActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         return e;
     }
-    private void passwordDialog(boolean export,byte[] data){
+    private void passwordDialog(boolean export,byte[] data){passwordDialog(export,data,false);}
+    private void passwordDialog(boolean export,byte[] data,boolean verify){
         LinearLayout layout=vertical();layout.setPadding(dp(16),dp(8),dp(16),dp(12));
         layout.addView(label(export?"Choisissez une phrase secrète de 12 caractères minimum. Sans elle, la sauvegarde est irrécupérable.":"Saisissez le mot de passe de la sauvegarde.",14));
         EditText pass=passwordField("Mot de passe de sauvegarde");layout.addView(pass);
@@ -1104,15 +1228,16 @@ public class NativeCalepinActivity extends Activity {
             catch(Exception|OutOfMemoryError ex){Arrays.fill(password,'\0');toast("Sauvegarde intégrale impossible : données, mémoire ou taille");return;}
             final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
             progress.setMessage(export?"Chiffrement de la sauvegarde…":"Déchiffrement…");progress.setCancelable(false);progress.show();
+            securityBusy=true;
             new Thread(()->{
                 try{
                     byte[] result=export?SecureCodec.sealBackup(plain,password):SecureCodec.openBackup(data,password);
-                    runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();
+                    runOnUiThread(()->{securityBusy=false;if(isFinishing()||isDestroyed()){Arrays.fill(result,(byte)0);return;}progress.dismiss();
                         try{if(export){pendingSecure=result;createFile(SAVE_SECURE,"application/octet-stream","calepin-sauvegarde.csp");}
-                        else{try{importObject(new JSONObject(new String(result,StandardCharsets.UTF_8)),true);}finally{Arrays.fill(result,(byte)0);}}}
+                        else{try{JSONObject root=new JSONObject(new String(result,StandardCharsets.UTF_8));if(verify)verifyBackup(root);else importObject(root,true);}finally{Arrays.fill(result,(byte)0);}}}
                         catch(Exception|OutOfMemoryError e){toast("Sauvegarde invalide ou inaccessible");}
                     });
-                }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){progress.dismiss();toast("Échec : mot de passe, fichier invalide ou mémoire insuffisante");}});}
+                }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{securityBusy=false;if(!isFinishing()&&!isDestroyed()){progress.dismiss();securityEvent("Échec de lecture CSP");toast("Échec : mot de passe, fichier invalide ou mémoire insuffisante");}});}
                 finally{java.util.Arrays.fill(password,'\0');if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}
             },"calepin-secure-backup").start();
         }));dlg.show();
@@ -1125,12 +1250,12 @@ public class NativeCalepinActivity extends Activity {
         academy.open();
     }
     private void menu(){
-        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage","Backup Pro"};
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage","Backup Pro","Corbeille"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
             switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
             case 3:themePicker();break;
             case 4:if(encrypted||getPreferences(0).getBoolean("appLock",false)){toast("Ancien carnet désactivé en mode sécurisé");break;}new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
-            case 5:about();break;case 6:storageDashboard();break;case 7:backupPro();break;}
+            case 5:about();break;case 6:storageDashboard();break;case 7:backupPro();break;case 8:openTrash();break;}
         }).show();
     }
     private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
@@ -1146,39 +1271,41 @@ public class NativeCalepinActivity extends Activity {
         JSONObject portable=secure&&full&&root.optInt("version")==12?root.getJSONObject("portable"):null;
         if(portable!=null)PortableBackup.validate(portable);
         JSONArray a=full?root.getJSONArray("data"):new JSONArray().put(root);
-        ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));
+        ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));for(JSONObject n:trash)ids.add(n.optString("id"));
         for(int i=0;i<a.length();i++){
             JSONObject raw=a.getJSONObject(i);if(!(raw.opt("title") instanceof String)&&!(raw.opt("content") instanceof String))throw new JSONException("Note invalide");
             JSONObject n=blank();for(String k:new String[]{"title","content","site","tags","author","category","followup"})if(raw.opt(k) instanceof String)put(n,k,raw.optString(k));
             for(String k:new String[]{"createdAt","updatedAt"})if(raw.opt(k) instanceof Number)put(n,k,raw.optLong(k));
-            put(n,"pinned",raw.optBoolean("pinned"));put(n,"archived",raw.optBoolean("archived"));
+            put(n,"pinned",raw.optBoolean("pinned"));put(n,"archived",raw.optBoolean("archived"));if(raw.optLong("deletedAt",0)>0)put(n,"deletedAt",raw.optLong("deletedAt"));
             String id=raw.optString("id",n.optString("id"));if(id.isEmpty())id=n.optString("id");if(!ids.add(id))continue;put(n,"id",id);
             JSONArray imgs=new JSONArray(),meta=new JSONArray(),src=raw.optJSONArray("images");
             if(src!=null){JSONArray rawMeta=raw.optJSONArray("photoMeta");for(int j=0;j<src.length()&&imgs.length()<12;j++){String p=src.optString(j);if(p.matches("^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$")){imgs.put(p);JSONObject temp=new JSONObject();JSONArray one=new JSONArray();one.put(rawMeta==null?JSONObject.NULL:rawMeta.opt(j));put(temp,"photoMeta",one);meta.put(PhotoTools.metadata(temp,1).optJSONObject(0));}}}
             put(n,"images",imgs);put(n,"photoMeta",meta);put(n,"ink",InkPage.clean(raw.optJSONArray("ink")));copyAgenda(raw,n);copyPlanning(raw,n);FolderTools.copy(raw,n);put(n,"audio",AudioTools.importClips(raw));put(n,"pdfAttachments",PdfAttachments.importClips(raw));if(journalType(raw)>=0){put(n,"journalType",raw.optString("journalType"));long when=raw.optLong("journalAt",n.optLong("createdAt"));put(n,"journalAt",when>0?when:n.optLong("createdAt"));put(n,"journalSignature",InkPage.clean(raw.optJSONArray("journalSignature")));}incoming.add(n);
         }
-        boolean fresh=portable!=null&&notes.isEmpty()&&PortableBackup.emptyDestination(this,getPreferences(0));
+        boolean fresh=portable!=null&&notes.isEmpty()&&trash.isEmpty()&&PortableBackup.emptyDestination(this,getPreferences(0));
         AlertDialog.Builder confirm=new AlertDialog.Builder(this).setTitle("Importer "+incoming.size()+" note(s) ?");
         String details="Les notes existantes ne seront pas écrasées.";
         if(portable!=null){
             details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
             details+=fresh?"\nChoisissez Restaurer tout pour transférer aussi ces données. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : restauration complète indisponible pour éviter d’écraser la progression. Seules les notes seront ajoutées.";
         }
-        confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{notes.addAll(incoming);if(persist()){showHome();toast("Import des notes terminé");}else notes.removeAll(incoming);});
+        confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{addImported(incoming);if(persist()){showHome();toast("Import des notes terminé");}else removeImported(incoming);});
         if(fresh)confirm.setNeutralButton("Restaurer tout",(d,w)->restorePortable(incoming,portable));
         confirm.show();
     }
+    private void addImported(ArrayList<JSONObject> incoming){for(JSONObject n:incoming){if(n.optLong("deletedAt",0)>0)trash.add(n);else notes.add(n);}}
+    private void removeImported(ArrayList<JSONObject> incoming){notes.removeAll(incoming);trash.removeAll(incoming);}
     private void restorePortable(ArrayList<JSONObject> incoming,JSONObject state){
-        if(blocked||locked||!notes.isEmpty()||!PortableBackup.emptyDestination(this,getPreferences(0))){toast("Restauration complète réservée à un carnet vide");return;}
+        if(blocked||locked||!notes.isEmpty()||!trash.isEmpty()||!PortableBackup.emptyDestination(this,getPreferences(0))){toast("Restauration complète réservée à un carnet vide");return;}
         JSONObject previous=null;
         try{
             previous=PortableBackup.capture(this,getPreferences(0));
             PortableBackup.apply(this,getPreferences(0),state);
-            notes.addAll(incoming);
+            addImported(incoming);
             if(!persist())throw new IOException("Carnet non enregistré");
-            toast("Restauration complète terminée");recreate();
+            securityEvent("Restauration complète effectuée");toast("Restauration complète terminée");recreate();
         }catch(Exception|OutOfMemoryError e){
-            notes.removeAll(incoming);
+            removeImported(incoming);
             if(previous!=null)try{PortableBackup.rollbackEmpty(this,getPreferences(0),previous);toast("Restauration annulée : aucun carnet importé");}catch(Exception rollback){toast("Restauration interrompue : paramètres partiels possibles. Ne supprimez pas la sauvegarde.");}
             else toast("Restauration impossible");
         }
@@ -1510,7 +1637,8 @@ public class NativeCalepinActivity extends Activity {
         if(locked)return;
         long used=storageUsed(),free=getFilesDir().getUsableSpace();
         int clips=0,photos=0,pdfs=0;long audioBytes=0,photoBytes=0,pdfBytes=0;
-        for(JSONObject note:notes){
+        ArrayList<JSONObject> allNotes=new ArrayList<>(notes);allNotes.addAll(trash);
+        for(JSONObject note:allNotes){
             JSONArray images=note.optJSONArray("images");if(images!=null){photos+=images.length();for(int j=0;j<images.length();j++){String image=images.optString(j);photoBytes+=StorageBudget.estimatedDecodedBytes(Math.max(0,image.length()-image.indexOf(',')-1));}}
             JSONArray documents=note.optJSONArray("pdfAttachments");if(documents!=null)for(int j=0;j<documents.length();j++){JSONObject doc=documents.optJSONObject(j);if(doc!=null){pdfs++;pdfBytes+=StorageBudget.estimatedDecodedBytes(doc.optString("data").length());}}
             JSONArray audio=note.optJSONArray("audio");
@@ -1523,6 +1651,7 @@ public class NativeCalepinActivity extends Activity {
         bar.setMax(100);bar.setProgress((int)Math.min(100,used*100/quota));form.addView(bar);
         form.addView(label("Espace disponible dans le carnet : "+mib(quota-used),14));
         form.addView(label(notes.size()+" note(s) · "+photos+" photo(s) · "+clips+" audio(s)",14));
+        form.addView(label("Corbeille : "+trash.size()+" note(s) incluse(s) dans le quota.",12));
         form.addView(label("Audio brut : environ "+mib(audioBytes)+" (hors encodage JSON).",14));
         form.addView(label("Photos : environ "+mib(photoBytes)+" · "+pdfs+" PDF : "+mib(pdfBytes),14));
         form.addView(label("Plafond adaptatif 32 / 48 / 64 Mio · mémoire maximale du processus : "+mib(heapLimit()),12));
@@ -1950,14 +2079,14 @@ public class NativeCalepinActivity extends Activity {
             try{
                 if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){
                     try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();}
-                    getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();
+                    getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();securityEvent("Sauvegarde CSP écrite");
                     toast("Sauvegarde chiffrée enregistrée");
                 }
             }catch(Exception e){toast("Échec de l’écriture");}
             finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}
             return;
         }
-        if(request==PICK_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=readBounded(getContentResolver().openInputStream(data.getData()),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes);}catch(Exception|OutOfMemoryError e){toast("Sauvegarde chiffrée invalide ou trop volumineuse");}return;}
+        if(request==PICK_SECURE||request==VERIFY_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=readBounded(getContentResolver().openInputStream(data.getData()),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes,request==VERIFY_SECURE);}catch(Exception|OutOfMemoryError e){toast("Sauvegarde chiffrée invalide ou trop volumineuse");}return;}
         if(request==CAMERA){
             int mode=cameraMode,index=-1;
             try{
@@ -1984,7 +2113,7 @@ public class NativeCalepinActivity extends Activity {
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
-    @Override protected void onResume(){super.onResume();if(academy!=null)academy.resumeFromBackground();}
-    @Override protected void onPause(){if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);super.onDestroy();}
+    @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
+    @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
+    @Override protected void onDestroy(){if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }
