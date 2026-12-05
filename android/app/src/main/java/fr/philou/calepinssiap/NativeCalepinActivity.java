@@ -667,7 +667,7 @@ public class NativeCalepinActivity extends Activity {
             Calendar c=Calendar.getInstance();
             new AlertDialog.Builder(this).setTitle("Filtrer par date").setItems(new String[]{"Toutes les dates","Aujourd’hui","Choisir une date"},(d,i)->{
                 if(i<2){selectedDay[0]=i==0?"":journalDay(System.currentTimeMillis());day.setText(i==0?"Toutes les dates":selectedDay[0]);refresh.run();}
-                else new DatePickerDialog(this,(picker,y,m,dd)->{selectedDay[0]=String.format(Locale.ROOT,"%04d-%02d-%02d",y,m+1,dd);day.setText(selectedDay[0]);refresh.run();},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
+                else new android.app.DatePickerDialog(this,(picker,y,m,dd)->{selectedDay[0]=String.format(Locale.ROOT,"%04d-%02d-%02d",y,m+1,dd);day.setText(selectedDay[0]);refresh.run();},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
             }).setNegativeButton("Annuler",null).show();
         });
         filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
