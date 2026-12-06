@@ -181,3 +181,8 @@ Les 100 fiches du site (commit 2ab96adc41ac0f0d8e91ba61c9ef8ac7a42aca98) sont in
 ## v0.6.0 — Schémas et références
 
 Les trois schémas pédagogiques du site (triangle du feu, SSI A, classement ERP) sont redessinés en Android natif et disponibles hors connexion via Encyclopédie SSIAP > 3 schémas SSIAP, ainsi que dans les fiches associées. Les références sont nommées et ouvrent Légifrance ou l’INRS dans le navigateur (connexion requise pour le texte externe). Sources vérifiées pour les schémas le 6 décembre 2026 : arrêté du 2 mai 2005 annexe II, arrêté ERP du 25 juin 1980 MS 53/56/59 et GN 1, CCH R. 143-19, INRS incendie. Les 150 fiches, 411 QCM et modules Oral Academy restent inchangés. Cette vérification ciblée ne constitue pas un audit juridique de toutes les fiches. APK debug : sauvegarder avant installation et vérifier la signature.
+
+
+## v0.6.1 — Réglementation Pro
+
+Neuf entrées réglementaires initiales (ERP, IGH, SSI, désenfumage, moyens de secours), avec recherche par article sans accents ni espaces, filtre, résumé hors connexion, lien officiel et QCU avec trois choix et correction. Cinq nouveaux schémas natifs : désenfumage, compartimentage, CMSI, DAS et RIA, soit huit au total. Les sources sont consultées le 6 décembre 2026 ; les résumés ne reproduisent pas les textes intégraux et ne constituent pas une validation juridique de toutes les fiches. Le navigateur nécessite Internet pour les textes officiels. Les 150 fiches et les 411 QCM existants sont conservés. APK debug : sauvegarder avant mise à jour.
