@@ -13,4 +13,6 @@ La page `presentation/` sélectionne la version Android publiée la plus récent
 
 ## Fiches en ligne
 
-[Consulter les 21 fiches SSIAP](https://philippe015.github.io/calepin-ssiap/presentation/fiches.html) — reprise fidèle de `SsiapLibrary.java` dans la version Android v0.5.2, recherche accent-insensible, filtres thème/niveau, favoris locaux, impression/PDF via navigateur. Références historiques de l'application, non revérifiées lors de la mise en ligne.
+[Consulter les 100 fiches SSIAP](https://philippe015.github.io/calepin-ssiap/presentation/fiches.html) — 21 fiches Android v0.5.2 conservées, 79 nouvelles fiches Web, 100 exercices à réponse révélable et 3 schémas pédagogiques, recherche accent-insensible, filtres thème/niveau, favoris locaux, impression/PDF via navigateur. Références historiques de l'application, non revérifiées lors de la mise en ligne.
+
+Les 79 nouvelles fiches sont des synthèses de révision avec références d’approfondissement (Légifrance/INRS consultées le 6 décembre 2026), pas une vérification juridique article par article. L’application Android reste à 21 fiches : cette évolution concerne le site uniquement.
