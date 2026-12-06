@@ -1324,8 +1324,9 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label(SsiapLibrary.CHECKED,12));
         LinearLayout libraryNav=horizontal();
         equal(libraryNav,button("Fermer encyclopédie",dialog::dismiss));
-        equal(libraryNav,button("3 schémas SSIAP",()->showSsiapDiagrams()));
+        equal(libraryNav,button("8 schémas SSIAP",()->showSsiapDiagrams()));
         layout.addView(libraryNav);
+        layout.addView(button("Réglementation Pro",this::showSsiapRegulations));
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
@@ -1359,6 +1360,54 @@ public class NativeCalepinActivity extends Activity {
             }));
         }
     }
+    private void showSsiapRegulations(){
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView heading=label("Réglementation Pro",23);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label(SsiapRegulations.CHECKED,13));
+        layout.addView(button("Retour à l’encyclopédie",dialog::dismiss));
+        EditText search=field("Rechercher un article (MS 53, DF 1…)", "",false);layout.addView(search);
+        Spinner theme=spinner(SsiapRegulations.THEMES,0,"Thème réglementation");layout.addView(theme);
+        TextView count=label("",13);layout.addView(count);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout entries=vertical();scroll.addView(entries);
+        Runnable refresh=()->{
+            entries.removeAllViews();int found=0;
+            for(SsiapRegulations.Entry entry:SsiapRegulations.ENTRIES){
+                if(!SsiapRegulations.matches(entry,search.getText().toString(),Math.max(0,theme.getSelectedItemPosition())))continue;
+                found++;entries.addView(button(entry.code+" — "+entry.title,()->showSsiapRegulationEntry(entry)));
+            }
+            count.setText(found+" référence(s)");if(found==0)entries.addView(label("Aucune référence correspondante",15));
+        };
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        selection(theme,refresh);refresh.run();
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void showSsiapRegulationEntry(SsiapRegulations.Entry entry){
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView title=label(entry.code+" — "+entry.title,22);title.setTextColor(accent);layout.addView(title);
+        layout.addView(button("Retour aux références",dialog::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content=vertical();scroll.addView(content);
+        content.addView(label(entry.theme+" · "+("IGH".equals(entry.theme)?"Arrêté du 30 décembre 2011":"Arrêté du 25 juin 1980"),14));
+        content.addView(label("Résumé pédagogique (pas le texte officiel)",15));content.addView(label(entry.summary,17));
+        content.addView(label(SsiapRegulations.CHECKED,13));
+        content.addView(button("Consulter le texte officiel — Légifrance",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(entry.url)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        content.addView(label("QCU réglementaire",20));content.addView(label(entry.question,17));
+        TextView result=label("",16);LinearLayout answers=vertical();
+        ArrayList<String> options=new ArrayList<>(Arrays.asList(entry.correct,entry.wrong1,entry.wrong2));Collections.shuffle(options);
+        for(String option:options){answers.addView(button(option,()->{
+            boolean ok=entry.correct.equals(option);result.setText((ok?"Bonne réponse":"Réponse incorrecte")+" — "+entry.correct+"\nJustification : "+entry.summary+"\nRéférence : "+entry.code);
+            for(int i=0;i<answers.getChildCount();i++)answers.getChildAt(i).setEnabled(false);
+        }));}
+        content.addView(answers);content.addView(result);content.addView(button("Recommencer la question",()->{result.setText("");for(int i=0;i<answers.getChildCount();i++)answers.getChildAt(i).setEnabled(true);}));
+        content.addView(label(SsiapLibrary.NOTICE,13));
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void showSsiapDiagrams(){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -1367,7 +1416,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Retour aux fiches",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=vertical();scroll.addView(content);
-        content.addView(label("Trois repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
+        content.addView(label("Huit repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
         for(int i=0;i<SsiapDiagrams.TITLES.length;i++)appendSsiapDiagram(content,i);
         content.addView(label(SsiapLibrary.NOTICE,13));
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
