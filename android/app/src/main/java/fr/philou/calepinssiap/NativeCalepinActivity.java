@@ -282,6 +282,7 @@ public class NativeCalepinActivity extends Activity {
         equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
         LinearLayout study=horizontal();equal(study,button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));equal(study,button("Encyclopédie SSIAP",this::openLibrary));body.addView(study);
+        body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
@@ -1138,6 +1139,54 @@ public class NativeCalepinActivity extends Activity {
             if(tutorTts.setVoice(voice)==android.speech.tts.TextToSpeech.SUCCESS){tutorTts.speak(SsiapTutor.clip(text,3500),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"ssiap-tutor");return;}
         }
         toast("Installez une voix française hors connexion dans Android");
+    }
+
+    private void openOralAcademy(){
+        if(locked||blocked){toast("Carnet indisponible");return;}
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        layout.addView(label("SSIAP 2 — Oral Academy",23));
+        layout.addView(label("60 sujets d'entraînement · 15 min préparation + 15 min présentation · jury officiel : apte/inapte, priorité à la pertinence technique.",14));
+        layout.addView(button("Fermer Oral Academy",dialog::dismiss));
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-oral",MODE_PRIVATE);
+        TextView remaining=label("",15);layout.addView(remaining);
+        Runnable refresh=()->remaining.setText((OralAcademy.DATA.length-prefs.getStringSet("used",java.util.Collections.emptySet()).size())+" sujets restant à tirer");
+        layout.addView(button("Tirer un sujet sans doublon",()->{
+            Set<String> used=new java.util.HashSet<>(prefs.getStringSet("used",java.util.Collections.emptySet()));
+            int id=OralAcademy.draw(used,new java.util.Random());if(id<0){toast("Tous les sujets ont été tirés : réinitialisez la série.");return;}
+            used.add(String.valueOf(id));if(!prefs.edit().putStringSet("used",used).commit()){toast("Tirage non sauvegardé");return;}
+            dialog.dismiss();showOralSubject(id,true);
+        }));
+        layout.addView(button("Réinitialiser les tirages",()->new AlertDialog.Builder(this).setTitle("Réinitialiser la série ?").setNegativeButton("Annuler",null).setPositiveButton("Réinitialiser",(d,w)->{prefs.edit().remove("used").apply();refresh.run();}).show()));
+        refresh.run();
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
+        for(int i=0;i<OralAcademy.DATA.length;i++){final int id=i;if(i%10==0)entries.addView(label(OralAcademy.GROUPS[i/10],19));entries.addView(button((i+1)+". "+OralAcademy.title(i),()->{dialog.dismiss();showOralSubject(id,false);}));}
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void showOralSubject(int id,boolean exam){
+        if(locked||blocked)return;
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        layout.addView(label(OralAcademy.title(id),22));layout.addView(button("Retour Oral Academy",()->{dialog.dismiss();openOralAcademy();}));
+        TextView clock=label(exam?"Préparation : 15:00":"Mode révision",24);layout.addView(clock);
+        final long[] end={0};final int[] phase={0};final Runnable[] tick={null};
+        tick[0]=()->{if(!dialog.isShowing()||end[0]==0)return;long left=Math.max(0,(end[0]-android.os.SystemClock.elapsedRealtime()+999)/1000);clock.setText((phase[0]==1?"Préparation : ":"Présentation : ")+String.format(java.util.Locale.FRANCE,"%02d:%02d",left/60,left%60));if(left>0)handler.postDelayed(tick[0],250);else{end[0]=0;clock.append(phase[0]==1?" · préparation terminée":" · présentation terminée");}};
+        Runnable startPrep=()->{handler.removeCallbacks(tick[0]);phase[0]=1;end[0]=android.os.SystemClock.elapsedRealtime()+900000;tick[0].run();};
+        Runnable startOral=()->{handler.removeCallbacks(tick[0]);phase[0]=2;end[0]=android.os.SystemClock.elapsedRealtime()+900000;tick[0].run();};
+        if(exam){layout.addView(button("Démarrer les 15 min de préparation",startPrep));layout.addView(button("Démarrer les 15 min de présentation",startOral));}
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=vertical();scroll.addView(content);
+        if(exam){EditText notes=field("Plan personnel (non sauvegardé)","",true);content.addView(notes);}
+        LinearLayout course=vertical();content.addView(course);course.setVisibility(exam?View.GONE:View.VISIBLE);
+        if(exam)content.addView(button("Afficher le corrigé (fin d'entraînement)",()->new AlertDialog.Builder(this).setTitle("Afficher le cours corrigé ?").setNegativeButton("Continuer l'examen",null).setPositiveButton("Afficher",(d,w)->course.setVisibility(View.VISIBLE)).show()));
+        TextView text=label(OralAcademy.course(id),16);text.setTextIsSelectable(true);course.addView(text);
+        course.addView(button("Jury IA locale — questions et retour indicatif",()->{
+            dialog.dismiss();openTutor("Agis comme jury d'entraînement SSIAP 2. Pose une question technique sur "+OralAcademy.title(id)+" puis commente ma réponse, sans inventer de règle. Ne prononce pas d'aptitude officielle.",OralAcademy.DATA[id][1]+" "+OralAcademy.DATA[id][3]+" "+OralAcademy.DATA[id][4]);}));
+        course.addView(button("Ajouter le cours à mes notes / export PDF",()->{if(blocked||locked)return;JSONObject n=blank();put(n,"title","Oral SSIAP 2 : "+OralAcademy.title(id));put(n,"category","Formation");put(n,"tags","oral SSIAP 2");put(n,"content",OralAcademy.course(id));dialog.dismiss();showEditor(n);}));
+        course.addView(button("Consulter le référentiel",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(OralAcademy.URL)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        course.addView(label("Auto-évaluation (non officielle)",18));
+        for(String criterion:new String[]{"Connaissances techniques exactes","Objectif et plan clairs","Exemple adapté","Questions et corrigé","Respect du temps et des limites de sécurité"}){CheckBox cb=new CheckBox(this);cb.setText(criterion);cb.setTextColor(fg);course.addView(cb);}
+        dialog.setOnDismissListener(d->handler.removeCallbacks(tick[0]));dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private void openLibrary(){showLibrary("",0,false,0);}
     private void showLibrary(String query,int selectedTheme,boolean onlyFavorites,int selectedLevel){

@@ -185,3 +185,6 @@ Accès GPU Android corrigé (OpenCL), mode automatique, test réel et diagnostic
 ## SSIAP Academy 100 v0.5.3
 
 100 fiches techniques et 100 questions de mémorisation hors connexion, six thèmes, filtres SSIAP 1/2, favoris et moteur documentaire enrichi. Reprise fidèle des fiches du site ; références indicatives. Les 411 QCM sont inchangés.
+
+## v0.5.4 — Oral Academy
+60 trames de cours de 15 minutes, tirage sans doublon persistant, deux chronomètres, auto-évaluation, jury IA local facultatif et transfert aux notes pour export PDF. Banque d'entraînement indépendante, pas les sujets officiels. Référentiel : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000023142208 .
