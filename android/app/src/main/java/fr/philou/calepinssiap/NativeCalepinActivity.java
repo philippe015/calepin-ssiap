@@ -161,7 +161,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.0\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.1\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -271,7 +271,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.0",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.1",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
@@ -999,14 +999,23 @@ public class NativeCalepinActivity extends Activity {
     private File aiModel(){return new File(getFilesDir(),"ssiap-model.litertlm");}
     private boolean aiCompatible(){for(String abi:android.os.Build.SUPPORTED_ABIS)if("arm64-v8a".equals(abi))return true;return false;}
     private String aiStatus(){File f=aiModel();return !aiCompatible()?"Recherche documentaire · moteur IA ARM64 indisponible":f.isFile()?"Modèle local installé · "+mib(f.length()):"Aucun modèle IA installé · recherche documentaire disponible";}
+    private void openModelLink(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
+    }
     private void aiSettings(){
         if(locked||aiBusy){toast("Traitement en cours");return;}
         LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));form.addView(label(aiStatus(),14));
         form.addView(label("Importez un vrai modèle .litertlm compatible avec LiteRT-LM (ARM64). Le modèle n’est pas inclus dans l’APK ni dans Backup Pro. Plusieurs Go de stockage et de RAM peuvent être nécessaires.",13));
         CheckBox gpu=new CheckBox(this);gpu.setText("Essayer GPU puis CPU (si compatible)");gpu.setChecked(getPreferences(0).getBoolean("aiGpu",false));gpu.setOnCheckedChangeListener((v,c)->getPreferences(0).edit().putBoolean("aiGpu",c).apply());form.addView(gpu);
+        form.addView(label("1. Télécharger un modèle (navigateur externe)",16));
+        form.addView(button("Télécharger Gemma 4 E2B GPU · 2,34 Go",()->openModelLink("https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true")));
+        form.addView(label("Fichier : gemma-4-E2B-it-gpu.litertlm. Activez GPU pour ce modèle. Prévoyez environ 5 Go libres pour le téléchargement et la copie.",12));
+        form.addView(button("Gemma 3 270M léger · 304 Mo",()->openModelLink("https://huggingface.co/litert-community/gemma-3-270m-it")));
+        form.addView(label("Connectez-vous à Hugging Face et acceptez les conditions, puis choisissez gemma3-270m-it-q8.litertlm dans Files. Désactivez GPU pour le premier essai CPU.",12));
+        form.addView(label("2. Revenez ici après le téléchargement. Sélectionnez le fichier .litertlm dans Téléchargements. N’utilisez pas les fichiers .task ou GGUF. Aucun téléchargement automatique. La compatibilité reste à tester.",13));
         form.addView(button("Importer un modèle .litertlm",()->{if(!aiCompatible()){toast("Moteur IA réservé aux appareils ARM64");return;}pick(PICK_AI_MODEL,"*/*");}));
         form.addView(button("Supprimer le modèle",()->new AlertDialog.Builder(this).setTitle("Supprimer le modèle local ?").setMessage("Les notes et QCM sont conservés.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->{if(!aiBusy){File f=aiModel();if(!f.exists()||f.delete())toast("Modèle supprimé");else toast("Suppression impossible");}}).show()));
-        new AlertDialog.Builder(this).setTitle("Moteur IA local").setView(form).setPositiveButton("Fermer",null).show();
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);new AlertDialog.Builder(this).setTitle("Moteur IA local").setView(scroll).setPositiveButton("Fermer",null).show();
     }
     private void importAiModel(Uri uri){
         if(locked||aiBusy||!aiCompatible())return;
