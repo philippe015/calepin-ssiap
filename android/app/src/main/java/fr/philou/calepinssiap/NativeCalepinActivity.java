@@ -161,7 +161,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.2\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.3\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -271,7 +271,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.2",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.3",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
@@ -1139,8 +1139,8 @@ public class NativeCalepinActivity extends Activity {
         }
         toast("Installez une voix française hors connexion dans Android");
     }
-    private void openLibrary(){showLibrary("",0,false);}
-    private void showLibrary(String query,int selectedTheme,boolean onlyFavorites){
+    private void openLibrary(){showLibrary("",0,false,0);}
+    private void showLibrary(String query,int selectedTheme,boolean onlyFavorites,int selectedLevel){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
@@ -1149,37 +1149,41 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label(SsiapLibrary.CHECKED,12));
         layout.addView(button("Fermer encyclopédie",dialog::dismiss));
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
-        Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");layout.addView(theme);
+        LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
+        Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
         CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
         TextView count=label("",13);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         Runnable refresh=()->{
             entries.removeAllViews();int found=0;Set<String> saved=libraryFavorites();
             for(SsiapLibrary.Sheet sheet:SsiapLibrary.SHEETS){
-                if(!SsiapLibrary.matches(sheet,search.getText().toString(),SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))continue;
-                found++;entries.addView(button(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""),()->{String q=search.getText().toString();int th=theme.getSelectedItemPosition();boolean f=favorites.isChecked();dialog.dismiss();showLibrarySheet(sheet,q,th,f);}));
+                if(!SsiapLibrary.matchesLevel(sheet,level.getSelectedItemPosition())||!SsiapLibrary.matches(sheet,search.getText().toString(),SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))continue;
+                found++;entries.addView(button(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""),()->{String q=search.getText().toString();int th=theme.getSelectedItemPosition();boolean f=favorites.isChecked();dialog.dismiss();showLibrarySheet(sheet,q,th,f,level.getSelectedItemPosition());}));
             }
             count.setText(found+" fiche(s)");if(found==0)entries.addView(label("Aucune fiche correspondante.",15));
         };
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-        selection(theme,refresh);favorites.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
+        selection(theme,refresh);selection(level,refresh);favorites.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
         layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
         if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
     }
-    private void showLibrarySheet(SsiapLibrary.Sheet sheet,String query,int theme,boolean onlyFavorites){
+    private void showLibrarySheet(SsiapLibrary.Sheet sheet,String query,int theme,boolean onlyFavorites,int level){
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(10),dp(12),dp(10));
         TextView heading=label(sheet.title,22);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(button("Retour encyclopédie",()->{dialog.dismiss();showLibrary(query,theme,onlyFavorites);}));
+        layout.addView(button("Retour encyclopédie",()->{dialog.dismiss();showLibrary(query,theme,onlyFavorites,level);}));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=vertical();scroll.addView(content);
         content.addView(label(sheet.level+" · "+sheet.theme,13));
         CheckBox favorite=new CheckBox(this);favorite.setText("Fiche favorite");favorite.setTextColor(fg);favorite.setChecked(libraryFavorites().contains(sheet.id));content.addView(favorite);
         favorite.setOnCheckedChangeListener((v,c)->{Set<String> saved=libraryFavorites();if(c)saved.add(sheet.id);else saved.remove(sheet.id);if(!getSharedPreferences("ssiap-library",MODE_PRIVATE).edit().putStringSet("favorites",saved).commit())toast("Favori non sauvegardé");});
         TextView description=label(sheet.summary,17);description.setTextIsSelectable(true);content.addView(description);
         TextView retain=label("À retenir",19);retain.setTextColor(accent);content.addView(retain);content.addView(label(sheet.tip,16));
-        content.addView(label(SsiapLibrary.NOTICE,13));
-        TextView source=label("Source : "+sheet.reference+"\n"+SsiapLibrary.CHECKED,14);source.setTextIsSelectable(true);content.addView(source);
-        content.addView(button("Consulter la source officielle",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(sheet.url)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        TextView recallTitle=label("Question de mémorisation",19);recallTitle.setTextColor(accent);content.addView(recallTitle);
+        content.addView(label(sheet.question,16));TextView response=label(sheet.answer,16);response.setTextIsSelectable(true);response.setVisibility(View.GONE);
+        Button reveal=button("Afficher la réponse",()->{});reveal.setOnClickListener(v->{boolean visible=response.getVisibility()==View.VISIBLE;response.setVisibility(visible?View.GONE:View.VISIBLE);reveal.setText(visible?"Afficher la réponse":"Masquer la réponse");});content.addView(reveal);content.addView(response);
+        content.addView(label(SsiapLibrary.NOTICE+" Les liens sont des références d’approfondissement, pas une validation réglementaire article par article.",13));
+        TextView source=label("Pour approfondir : "+sheet.reference+"\n"+SsiapLibrary.CHECKED,14);source.setTextIsSelectable(true);content.addView(source);
+        content.addView(button("Consulter la référence",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(sheet.url)));}catch(Exception e){toast("Navigateur indisponible");}}));
         content.addView(button("Copier la fiche",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(sheet.title,sheet.asText()));toast("Fiche copiée");}}));
         content.addView(button("Ajouter à mes notes",()->{
             if(blocked||locked){toast("Carnet indisponible");return;}

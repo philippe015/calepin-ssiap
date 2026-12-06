@@ -5,7 +5,9 @@ final class SsiapTutor {
     private static final Set<String> STOP=new HashSet<>(Arrays.asList("le","la","les","un","une","des","du","de","d","l","et","ou","a","au","aux","en","ce","cette","ces","est","sont","quoi","quel","quelle","quels","quelles","comment","pourquoi","que","qui","je","tu","vous","moi","dans","sur","pour","avec","explique","expliquer","reviser","ssiap","1","2"));
     private SsiapTutor(){}
     static List<SsiapLibrary.Sheet> find(String query){
-        Set<String> words=new HashSet<>(Arrays.asList(SsiapLibrary.normalize(query).split("[^a-z0-9]+")));words.removeAll(STOP);words.remove("");
+        String normalized=SsiapLibrary.normalize(query);
+        Set<String> words=new HashSet<>(Arrays.asList(normalized.split("[^a-z0-9]+")));words.removeAll(STOP);words.remove("");
+        boolean compare=normalized.matches(".*\\bssi\\s+a\\b.*")&&normalized.matches(".*\\bssi\\s+b\\b.*")||normalized.matches(".*\\bssi\\s+a\\s+(et|ou|versus)\\s+b\\b.*");
         ArrayList<SsiapLibrary.Sheet> list=new ArrayList<>();Map<String,Integer> scores=new HashMap<>();
         for(SsiapLibrary.Sheet sheet:SsiapLibrary.SHEETS){
             int score=0;String title=" "+SsiapLibrary.normalize(sheet.title)+" ",summary=" "+SsiapLibrary.normalize(sheet.summary+" "+sheet.tip)+" ";
@@ -13,6 +15,7 @@ final class SsiapTutor {
                 if(Arrays.asList(title.split("[^a-z0-9]+")).contains(token))score+=5;
                 if(Arrays.asList(summary.split("[^a-z0-9]+")).contains(token))score+=2;
             }
+            if(compare&&sheet.id.equals("ssi-a-b"))score+=30;
             if(score>0){list.add(sheet);scores.put(sheet.id,score);}
         }
         list.sort(Comparator.comparingInt((SsiapLibrary.Sheet x)->scores.get(x.id)).reversed().thenComparing(x->x.id));
