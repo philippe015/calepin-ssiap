@@ -8,7 +8,7 @@ final class SsiapRegulations {
         final String theme,code,title,summary,url,question,correct,wrong1,wrong2;
         Entry(String theme,String code,String title,String summary,String id,String question,String correct,String wrong1,String wrong2){
             this.theme=theme;this.code=code;this.title=title;this.summary=summary;
-            this.url="https://www.legifrance.gouv.fr/loda/id/"+id;
+            this.url=id.startsWith("LEGISCTA")?"https://www.legifrance.gouv.fr/codes/section_lc/JORFTEXT000000290033/"+id+"/":"https://www.legifrance.gouv.fr/codes/article_lc/"+id;
             this.question=question;this.correct=correct;this.wrong1=wrong1;this.wrong2=wrong2;
         }
     }
@@ -24,5 +24,5 @@ final class SsiapRegulations {
         new Entry("Moyens de secours","MS 14 à MS 17","Robinets d’incendie armés","Ces dispositions encadrent la conception, l’implantation, l’alimentation et les caractéristiques des RIA. Consulter les articles et le dossier du site.","LEGISCTA000020317640","Que signifie RIA ?","Robinet d’incendie armé","Réseau interne d’alarme","Registre incendie annuel")
     };
     static String normalize(String s){return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
-    static boolean matches(Entry e,String query,int theme){return (theme==0||THEMES[theme].equals(e.theme))&&normalize(e.code+" "+e.title+" "+e.summary+" "+e.theme).contains(normalize(query));}
+    static boolean matches(Entry e,String query,int theme){return (theme==0||THEMES[theme].equals(e.theme))&&(normalize(e.code+" "+e.title+" "+e.summary+" "+e.theme).contains(normalize(query))||("MS 14 à MS 17".equals(e.code)&&normalize(query).matches("ms1[4-7]")));}
 }
