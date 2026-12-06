@@ -14,5 +14,9 @@ public class OralAcademyTest {
   for(int id=0;id<60;id++){final int subject=id;List<Integer> s=OralQuiz.series(subject,5,null,rng);if(s.size()!=5||s.stream().anyMatch(x->x/5!=subject))throw new AssertionError("Sujet");}
   List<Integer> all=OralQuiz.series(-1,300,null,rng);if(all.size()!=300||new HashSet<>(all).size()!=300)throw new AssertionError("Doublon QCM");
   if(OralQuiz.series(-1,40,null,rng).size()!=40||OralQuiz.series(-1,20,null,rng).size()!=20||OralQuiz.series(-1,300,new HashSet<>(Arrays.asList("1","9")),rng).size()!=2||OralQuiz.score(3,5)!=12.0)throw new AssertionError("Séries/score");
+  if(OralExam.TOTAL!=330)throw new AssertionError("330 questions");
+  for(int id=0;id<OralExam.TOTAL;id++){OralExam.Item item=new OralExam.Item(id,rng);if(item.subject<0||item.subject>=60||new HashSet<>(item.options).size()!=item.options.size()||!item.options.containsAll(item.correct)||!item.matches(item.correct)||item.matches(Collections.emptySet()))throw new AssertionError("Item "+id);if(id>=300&&(!item.multiple()||item.matches(Collections.singleton(item.correct.iterator().next()))||item.matches(new HashSet<>(item.options))))throw new AssertionError("Multiple "+id);}
+  List<Integer> mix=OralExam.series(-1,40,null,true,rng);if(mix.size()!=40||new HashSet<>(mix).size()!=40||mix.stream().filter(x->x>=300).count()!=10)throw new AssertionError("Mixte");
+  if(OralExam.series(-1,330,new HashSet<>(Arrays.asList("0","329")),true,rng).size()!=2||OralExam.series(-1,330,null,false,rng).size()!=300||OralExam.secondsLeft(30000,29999)!=1||OralExam.secondsLeft(30000,30000)!=0)throw new AssertionError("Erreurs et chrono");
  }
 }

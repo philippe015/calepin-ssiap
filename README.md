@@ -197,3 +197,6 @@ Correctif de l’affichage du numéro de version : BuildConfig.VERSION_NAME sur 
 
 ## v0.5.7 — Cyberpunk Oral Academy QCM
 300 questions à choix unique (3 choix ou oui/non), 5 par sujet et séries aléatoires de 20 ou 40 sans répétition, correction immédiate, résultat sur 20 et erreurs locales à revoir jusqu'à réussite. Le mode oral libre reste disponible. Banque d'entraînement non officielle ; les distracteurs sont des propositions incorrectes à ne pas appliquer. Les résultats et erreurs sont des préférences locales, non synchronisées.
+
+## v0.5.8 — Cyberpunk Exam Trainer PRO
+330 questions (300 QCU et 30 nouvelles à réponses multiples), examen mixte de 40 questions dont 10 multiples, correction immédiate et barème tout ou rien pour chaque question, chrono facultatif 30/60 secondes par question. Les erreurs sont mémorisées jusqu’à une nouvelle réussite, les statistiques par sujet comptent les tentatives depuis v0.5.8 et l’historique conserve les 50 dernières séries terminées. Favoris pédagogiques locaux ; schémas graphiques de principe pour le désenfumage, SSI et moyens de secours. Jury vocal guidé : lecture des questions par voix locale, réponse orale libre et corrigé à révéler, sans reconnaissance ou notation automatique de la voix. Entraînement non officiel ; pas de synchronisation des préférences locales. Références à vérifier avec le formateur.
