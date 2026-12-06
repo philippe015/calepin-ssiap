@@ -1150,6 +1150,9 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label("SSIAP 2 — Oral Academy",23));
         layout.addView(label("60 sujets · 300 questions corrigées · Oral Academy PRO · entraînement non officiel · 15 + 15 min",14));
         layout.addView(button("Fermer Oral Academy",dialog::dismiss));
+        layout.addView(button("QCM Oral Academy · 20 questions",()->{dialog.dismiss();openOralQuiz(-1,20,false);}));
+        layout.addView(button("QCM Oral Academy · 40 questions",()->{dialog.dismiss();openOralQuiz(-1,40,false);}));
+        layout.addView(button("Réviser mes erreurs Oral Academy",()->{dialog.dismiss();openOralQuiz(-1,300,true);}));
         android.content.SharedPreferences prefs=getSharedPreferences("ssiap-oral",MODE_PRIVATE);
         TextView remaining=label("",15);layout.addView(remaining);
         Runnable refresh=()->remaining.setText((OralAcademy.DATA.length-prefs.getStringSet("used",java.util.Collections.emptySet()).size())+" sujets restant à tirer");
@@ -1164,6 +1167,54 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         for(int i=0;i<OralAcademy.DATA.length;i++){final int id=i;if(i%10==0)entries.addView(label(OralAcademy.GROUPS[i/10],19));entries.addView(button((i+1)+". "+OralAcademy.title(i),()->{dialog.dismiss();showOralSubject(id,false);}));}
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+
+    private void openOralQuiz(int subject,int limit,boolean review){
+        if(locked||blocked)return;
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-oral-qcm",MODE_PRIVATE);
+        Set<String> missed=new java.util.HashSet<>(prefs.getStringSet("missed",java.util.Collections.emptySet()));
+        java.util.Random rng=new java.util.Random();
+        List<Integer> ids=OralQuiz.series(subject,limit,review?missed:null,rng);
+        if(ids.isEmpty()){toast("Aucune erreur à revoir");openOralAcademy();return;}
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        layout.addView(label("Oral Academy — QCM",23));
+        layout.addView(label("Choix unique · entraînement non officiel · correction immédiate",13));
+        layout.addView(button("Quitter le QCM",()->new AlertDialog.Builder(this).setTitle("Quitter la série ?").setMessage("Les erreurs déjà corrigées restent mémorisées. La série inachevée n'est pas notée.").setNegativeButton("Continuer",null).setPositiveButton("Quitter",(d,w)->{dialog.dismiss();if(subject<0)openOralAcademy();}).show()));
+        TextView progress=label("",16);layout.addView(progress);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        final int[] cursor={0},correct={0};final Runnable[] show={null};
+        show[0]=()->{
+            area.removeAllViews();scroll.scrollTo(0,0);
+            if(cursor[0]>=ids.size()){
+                String result=String.format(java.util.Locale.FRANCE,"%d/%d · %.1f/20",correct[0],ids.size(),OralQuiz.score(correct[0],ids.size()));
+                prefs.edit().putString("last-result",result).apply();progress.setText("Série terminée");
+                area.addView(label("Résultat : "+result,24));area.addView(label(missed.size()+" erreur(s) à revoir dans la banque Oral Academy",16));
+                area.addView(button("Revoir les erreurs",()->{dialog.dismiss();if(!missed.isEmpty())openOralQuiz(-1,300,true);else openOralAcademy();}));
+                area.addView(button("Terminer",()->{dialog.dismiss();if(subject<0)openOralAcademy();}));return;
+            }
+            OralQuiz.Item item=new OralQuiz.Item(ids.get(cursor[0]),rng);
+            progress.setText("Question "+(cursor[0]+1)+"/"+ids.size()+" · "+correct[0]+" bonne(s) réponse(s)");
+            area.addView(label(OralAcademy.title(item.subject),16));area.addView(label(item.question,21));
+            android.widget.RadioGroup choices=new android.widget.RadioGroup(this);choices.setOrientation(android.widget.RadioGroup.VERTICAL);area.addView(choices);
+            java.util.Map<Integer,String> answers=new java.util.HashMap<>();
+            for(String option:item.options){android.widget.RadioButton rb=new android.widget.RadioButton(this);rb.setId(View.generateViewId());rb.setText(option);rb.setTextColor(fg);rb.setPadding(dp(4),dp(10),dp(4),dp(10));answers.put(rb.getId(),option);choices.addView(rb);}
+            TextView correction=label("",16);correction.setTextIsSelectable(true);correction.setVisibility(View.GONE);
+            Button validate=button("Valider ma réponse",()->{});validate.setEnabled(false);area.addView(validate);area.addView(correction);
+            Button next=button("Question suivante",()->{cursor[0]++;show[0].run();});next.setVisibility(View.GONE);area.addView(next);
+            choices.setOnCheckedChangeListener((g,id)->validate.setEnabled(answers.containsKey(id)));
+            validate.setOnClickListener(v->{
+                String answer=answers.get(choices.getCheckedRadioButtonId());if(answer==null||!validate.isEnabled())return;
+                validate.setEnabled(false);choices.setOnCheckedChangeListener(null);for(int k=0;k<choices.getChildCount();k++)choices.getChildAt(k).setEnabled(false);
+                boolean ok=item.isCorrect(answer);if(ok){correct[0]++;missed.remove(""+item.id);}else missed.add(""+item.id);
+                if(!prefs.edit().putStringSet("missed",new java.util.HashSet<>(missed)).commit())toast("Erreur : progression non sauvegardée");
+                correction.setText((ok?"Bonne réponse":"Réponse incorrecte")+"\nBonne réponse : "+item.correct+"\nExplication : "+item.explanation);correction.setVisibility(View.VISIBLE);
+                progress.setText("Question "+(cursor[0]+1)+"/"+ids.size()+" · "+correct[0]+" bonne(s) réponse(s)");
+                next.setText(cursor[0]+1==ids.size()?"Afficher le résultat":"Question suivante");next.setVisibility(View.VISIBLE);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+            });
+        };
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        show[0].run();
     }
     private void showOralSubject(int id,boolean exam){
         if(locked||blocked)return;
@@ -1187,6 +1238,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout voice=horizontal();equal(voice,button("Lire le cours (voix locale)",()->{oralSpeechDialog=dialog;speakTutor(script);}));equal(voice,button("Arrêter la lecture",()->{if(tutorTts!=null)tutorTts.stop();oralSpeechDialog=null;}));course.addView(voice);
         String diagram=OralAcademyPro.diagram(id);
         if(!diagram.isEmpty()){course.addView(label("Schéma de principe — non contractuel",19));TextView visual=label(diagram,14);visual.setTypeface(android.graphics.Typeface.MONOSPACE);visual.setTextIsSelectable(true);course.addView(visual);}
+        course.addView(button("QCM de ce sujet · 5 questions",()->openOralQuiz(id,5,false)));
         course.addView(label("Questions du jury — 5 questions d'entraînement",20));
         int questionNumber=0;
         for(String[] pair:OralAcademyPro.questions(id)){

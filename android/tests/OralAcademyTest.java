@@ -10,5 +10,9 @@ public class OralAcademyTest {
   if(OralAcademyPro.EXTRA.length!=60)throw new AssertionError("60 banques attendues");
   for(int id=0;id<60;id++){String[][] qs=OralAcademyPro.questions(id);if(qs.length!=5)throw new AssertionError("5 questions");for(String[] q:qs){if(q[0].trim().isEmpty()||q[1].trim().isEmpty()||!unique.add(id+":"+q[0].trim()))throw new AssertionError("Question vide ou répétée "+id);count++;}if(!OralAcademyPro.diagram(id).isEmpty())diagrams++;if(!OralAcademyPro.export(id).contains(qs[4][1])||OralAcademyPro.script(id).length()<250||OralAcademyPro.script(id).length()>3500)throw new AssertionError("Contenu "+id);}
   if(count!=300||diagrams!=19)throw new AssertionError("Banque PRO "+count+" / "+diagrams);
+  for(int id=0;id<300;id++){OralQuiz.Item item=new OralQuiz.Item(id,rng);if(item.options.size()<2||new HashSet<>(item.options).size()!=item.options.size()||Collections.frequency(item.options,item.correct)!=1||item.options.stream().filter(item::isCorrect).count()!=1)throw new AssertionError("QCU "+id);if(!item.explanation.equals(OralAcademyPro.questions(id/5)[id%5][1]))throw new AssertionError("Corrigé "+id);}
+  for(int id=0;id<60;id++){final int subject=id;List<Integer> s=OralQuiz.series(subject,5,null,rng);if(s.size()!=5||s.stream().anyMatch(x->x/5!=subject))throw new AssertionError("Sujet");}
+  List<Integer> all=OralQuiz.series(-1,300,null,rng);if(all.size()!=300||new HashSet<>(all).size()!=300)throw new AssertionError("Doublon QCM");
+  if(OralQuiz.series(-1,40,null,rng).size()!=40||OralQuiz.series(-1,20,null,rng).size()!=20||OralQuiz.series(-1,300,new HashSet<>(Arrays.asList("1","9")),rng).size()!=2||OralQuiz.score(3,5)!=12.0)throw new AssertionError("Séries/score");
  }
 }

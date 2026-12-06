@@ -194,3 +194,6 @@ Accès GPU Android corrigé (OpenCL), mode automatique, test réel et diagnostic
 
 ## v0.5.6 — Cyberpunk Version Fix
 Correctif de l’affichage du numéro de version : BuildConfig.VERSION_NAME sur l’accueil et dans À propos. Test Android comparant ces deux écrans à la version installée. Les fonctions de la v0.5.5 sont conservées. APK debug : sauvegarder avant toute réinstallation en cas de signature incompatible.
+
+## v0.5.7 — Cyberpunk Oral Academy QCM
+300 questions à choix unique (3 choix ou oui/non), 5 par sujet et séries aléatoires de 20 ou 40 sans répétition, correction immédiate, résultat sur 20 et erreurs locales à revoir jusqu'à réussite. Le mode oral libre reste disponible. Banque d'entraînement non officielle ; les distracteurs sont des propositions incorrectes à ne pas appliquer. Les résultats et erreurs sont des préférences locales, non synchronisées.
