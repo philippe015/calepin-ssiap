@@ -1322,7 +1322,10 @@ public class NativeCalepinActivity extends Activity {
         TextView heading=label("Encyclopédie SSIAP",23);heading.setTextColor(accent);layout.addView(heading);
         layout.addView(label(SsiapLibrary.SHEETS.length+" fiches techniques · hors connexion",14));
         layout.addView(label(SsiapLibrary.CHECKED,12));
-        layout.addView(button("Fermer encyclopédie",dialog::dismiss));
+        LinearLayout libraryNav=horizontal();
+        equal(libraryNav,button("Fermer encyclopédie",dialog::dismiss));
+        equal(libraryNav,button("3 schémas SSIAP",()->showSsiapDiagrams()));
+        layout.addView(libraryNav);
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
@@ -1343,6 +1346,32 @@ public class NativeCalepinActivity extends Activity {
         layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
         if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
     }
+    private void appendSsiapDiagram(LinearLayout content,int kind){
+        TextView title=label(SsiapDiagrams.TITLES[kind],20);title.setTextColor(accent);content.addView(title);
+        SsiapDiagrams diagram=new SsiapDiagrams(this,kind,fg,accent);
+        content.addView(diagram,new LinearLayout.LayoutParams(-1,dp(195)));
+        content.addView(label(SsiapDiagrams.DESCRIPTIONS[kind],15));
+        content.addView(label("Références réglementaires et pédagogiques · consultées le 06/12/2026",13));
+        for(int i=0;i<SsiapDiagrams.REFERENCES[kind].length;i++){
+            final String url=SsiapDiagrams.URLS[kind][i];
+            content.addView(button(SsiapDiagrams.REFERENCES[kind][i],()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
+            }));
+        }
+    }
+    private void showSsiapDiagrams(){
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView title=label("Schémas de mémorisation SSIAP",22);title.setTextColor(accent);layout.addView(title);
+        layout.addView(button("Retour aux fiches",dialog::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content=vertical();scroll.addView(content);
+        content.addView(label("Trois repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
+        for(int i=0;i<SsiapDiagrams.TITLES.length;i++)appendSsiapDiagram(content,i);
+        content.addView(label(SsiapLibrary.NOTICE,13));
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void showLibrarySheet(SsiapLibrary.Sheet sheet,String query,int theme,boolean onlyFavorites,int level){
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(10),dp(12),dp(10));
@@ -1354,6 +1383,7 @@ public class NativeCalepinActivity extends Activity {
         favorite.setOnCheckedChangeListener((v,c)->{Set<String> saved=libraryFavorites();if(c)saved.add(sheet.id);else saved.remove(sheet.id);if(!getSharedPreferences("ssiap-library",MODE_PRIVATE).edit().putStringSet("favorites",saved).commit())toast("Favori non sauvegardé");});
         TextView description=label(sheet.summary,17);description.setTextIsSelectable(true);content.addView(description);
         TextView retain=label("À retenir",19);retain.setTextColor(accent);content.addView(retain);content.addView(label(sheet.tip,16));
+        int diagramKind=SsiapDiagrams.forSheet(sheet.id);if(diagramKind>=0)appendSsiapDiagram(content,diagramKind);
         TextView recallTitle=label("Question de mémorisation",19);recallTitle.setTextColor(accent);content.addView(recallTitle);
         content.addView(label(sheet.question,16));TextView response=label(sheet.answer,16);response.setTextIsSelectable(true);response.setVisibility(View.GONE);
         Button reveal=button("Afficher la réponse",()->{});reveal.setOnClickListener(v->{boolean visible=response.getVisibility()==View.VISIBLE;response.setVisibility(visible?View.GONE:View.VISIBLE);reveal.setText(visible?"Afficher la réponse":"Masquer la réponse");});content.addView(reveal);content.addView(response);
