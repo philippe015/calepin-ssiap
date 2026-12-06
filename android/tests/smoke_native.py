@@ -753,8 +753,11 @@ try:
     print("PASS : banque embarquée 411 questions, banque personnelle conservée, niveaux distincts, réponses multiples, barème exact et reprise des erreurs.")
     find("Calepin SSIAP")
     tap("Encyclopédie SSIAP",scroll=True)
-    find("100 fiches techniques · hors connexion")
+    find("150 fiches techniques · hors connexion")
     find("Niveau encyclopédie")
+    tap("50 nouvelles fiches")
+    find("50 fiche(s)")
+    tap("50 nouvelles fiches")
     tap("Rechercher une fiche")
     adb("shell","input","text","systeme%ssecurite%sincendie")
     hide_keyboard()
@@ -785,7 +788,7 @@ try:
     tap("Masquer la réponse",scroll=True)
     tap("Retour encyclopédie")
     tap("Fermer encyclopédie")
-    print("PASS : 100 fiches hors connexion, recherche, favoris persistants et réponse de mémorisation.")
+    print("PASS : 150 fiches hors connexion, recherche, favoris persistants et réponse de mémorisation.")
 except Exception:
     diagnostics()
     try:

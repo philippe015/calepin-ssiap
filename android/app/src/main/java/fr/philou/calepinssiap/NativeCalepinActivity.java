@@ -1327,18 +1327,19 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
         CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
+        CheckBox newOnly=new CheckBox(this);newOnly.setText("50 nouvelles fiches");newOnly.setTextColor(fg);layout.addView(newOnly);
         TextView count=label("",13);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         Runnable refresh=()->{
             entries.removeAllViews();int found=0;Set<String> saved=libraryFavorites();
-            for(SsiapLibrary.Sheet sheet:SsiapLibrary.SHEETS){
+            for(int index=0;index<SsiapLibrary.SHEETS.length;index++){SsiapLibrary.Sheet sheet=SsiapLibrary.SHEETS[index];if(newOnly.isChecked()&&index<100)continue;
                 if(!SsiapLibrary.matchesLevel(sheet,level.getSelectedItemPosition())||!SsiapLibrary.matches(sheet,search.getText().toString(),SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))continue;
                 found++;entries.addView(button(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""),()->{String q=search.getText().toString();int th=theme.getSelectedItemPosition();boolean f=favorites.isChecked();dialog.dismiss();showLibrarySheet(sheet,q,th,f,level.getSelectedItemPosition());}));
             }
             count.setText(found+" fiche(s)");if(found==0)entries.addView(label("Aucune fiche correspondante.",15));
         };
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-        selection(theme,refresh);selection(level,refresh);favorites.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
+        selection(theme,refresh);selection(level,refresh);favorites.setOnCheckedChangeListener((v,c)->refresh.run());newOnly.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
         layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
         if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
     }
