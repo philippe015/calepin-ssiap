@@ -188,3 +188,6 @@ Accès GPU Android corrigé (OpenCL), mode automatique, test réel et diagnostic
 
 ## v0.5.4 — Oral Academy
 60 trames de cours de 15 minutes, tirage sans doublon persistant, deux chronomètres, auto-évaluation, jury IA local facultatif et transfert aux notes pour export PDF. Banque d'entraînement indépendante, pas les sujets officiels. Référentiel : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000023142208 .
+
+## v0.5.5 — Oral Academy PRO
+60 textes d’appui à développer en animation de 15 minutes (pas 15 minutes de lecture intégrale), 300 questions/réponses, 19 schémas textuels de principe, lecture avec voix Android française hors connexion si installée, auto-évaluation par sujet enregistrée dans les préférences locales. Export via les notes. Les sujets et questions sont des entraînements non officiels. Les articles DF 1, DF 3, DF 5 et MS 1 ont été consultés le 6 décembre 2026 ; les autres références sont des pistes à vérifier avec le formateur. La grille ne reproduit pas une notation officielle et l’IA ne décide pas de l’aptitude.

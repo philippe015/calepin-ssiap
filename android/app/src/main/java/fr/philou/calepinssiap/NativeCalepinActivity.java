@@ -40,6 +40,7 @@ public class NativeCalepinActivity extends Activity {
     private long lastInteraction=0,backgroundSince=0;
     private boolean securityBusy=false,autoLockRequested=false,aiBusy=false;
     private android.speech.tts.TextToSpeech tutorTts;
+    private android.app.Dialog oralSpeechDialog;
     private boolean tutorTtsReady=false;
     private android.app.Dialog tutorDialog;
     private final Runnable idleCheck=this::checkIdle;
@@ -1131,7 +1132,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void speakTutor(String text){
         if(tutorTts==null){tutorTts=new android.speech.tts.TextToSpeech(this,code->{
-            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if(tutorDialog!=null&&tutorDialog.isShowing())speakTutor(text);}else toast("Voix Android indisponible");
+            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if((tutorDialog!=null&&tutorDialog.isShowing())||(oralSpeechDialog!=null&&oralSpeechDialog.isShowing()))speakTutor(text);}else toast("Voix Android indisponible");
         });return;}
         if(!tutorTtsReady){toast("Initialisation de la voix");return;}
         Set<android.speech.tts.Voice> voices=tutorTts.getVoices();
@@ -1147,7 +1148,7 @@ public class NativeCalepinActivity extends Activity {
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         layout.addView(label("SSIAP 2 — Oral Academy",23));
-        layout.addView(label("60 sujets d'entraînement · 15 min préparation + 15 min présentation · jury officiel : apte/inapte, priorité à la pertinence technique.",14));
+        layout.addView(label("60 sujets · 300 questions corrigées · Oral Academy PRO · entraînement non officiel · 15 + 15 min",14));
         layout.addView(button("Fermer Oral Academy",dialog::dismiss));
         android.content.SharedPreferences prefs=getSharedPreferences("ssiap-oral",MODE_PRIVATE);
         TextView remaining=label("",15);layout.addView(remaining);
@@ -1180,13 +1181,34 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout course=vertical();content.addView(course);course.setVisibility(exam?View.GONE:View.VISIBLE);
         if(exam)content.addView(button("Afficher le corrigé (fin d'entraînement)",()->new AlertDialog.Builder(this).setTitle("Afficher le cours corrigé ?").setNegativeButton("Continuer l'examen",null).setPositiveButton("Afficher",(d,w)->course.setVisibility(View.VISIBLE)).show()));
         TextView text=label(OralAcademy.course(id),16);text.setTextIsSelectable(true);course.addView(text);
+        course.addView(label("Texte d'appui à présenter et approfondir",20));
+        String script=OralAcademyPro.script(id);
+        TextView spoken=label(script,16);spoken.setTextIsSelectable(true);course.addView(spoken);
+        LinearLayout voice=horizontal();equal(voice,button("Lire le cours (voix locale)",()->{oralSpeechDialog=dialog;speakTutor(script);}));equal(voice,button("Arrêter la lecture",()->{if(tutorTts!=null)tutorTts.stop();oralSpeechDialog=null;}));course.addView(voice);
+        String diagram=OralAcademyPro.diagram(id);
+        if(!diagram.isEmpty()){course.addView(label("Schéma de principe — non contractuel",19));TextView visual=label(diagram,14);visual.setTypeface(android.graphics.Typeface.MONOSPACE);visual.setTextIsSelectable(true);course.addView(visual);}
+        course.addView(label("Questions du jury — 5 questions d'entraînement",20));
+        int questionNumber=0;
+        for(String[] pair:OralAcademyPro.questions(id)){
+            course.addView(label((++questionNumber)+". "+pair[0],16));
+            TextView answer=label(pair[1],15);answer.setVisibility(View.GONE);
+            Button reveal=button("Afficher la réponse",()->{});reveal.setOnClickListener(v->{boolean open=answer.getVisibility()==View.VISIBLE;answer.setVisibility(open?View.GONE:View.VISIBLE);reveal.setText(open?"Afficher la réponse":"Masquer la réponse");});
+            course.addView(reveal);course.addView(answer);
+        }
+        course.addView(button("Référence technique complémentaire",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(OralAcademyPro.source(id))));}catch(Exception e){toast("Navigateur indisponible");}}));
         course.addView(button("Jury IA locale — questions et retour indicatif",()->{
             dialog.dismiss();openTutor("Agis comme jury d'entraînement SSIAP 2. Pose une question technique sur "+OralAcademy.title(id)+" puis commente ma réponse, sans inventer de règle. Ne prononce pas d'aptitude officielle.",OralAcademy.DATA[id][1]+" "+OralAcademy.DATA[id][3]+" "+OralAcademy.DATA[id][4]);}));
-        course.addView(button("Ajouter le cours à mes notes / export PDF",()->{if(blocked||locked)return;JSONObject n=blank();put(n,"title","Oral SSIAP 2 : "+OralAcademy.title(id));put(n,"category","Formation");put(n,"tags","oral SSIAP 2");put(n,"content",OralAcademy.course(id));dialog.dismiss();showEditor(n);}));
+        course.addView(button("Ajouter le cours à mes notes / export PDF",()->{if(blocked||locked)return;JSONObject n=blank();put(n,"title","Oral SSIAP 2 : "+OralAcademy.title(id));put(n,"category","Formation");put(n,"tags","oral SSIAP 2");put(n,"content",OralAcademyPro.export(id));dialog.dismiss();showEditor(n);}));
         course.addView(button("Consulter le référentiel",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(OralAcademy.URL)));}catch(Exception e){toast("Navigateur indisponible");}}));
         course.addView(label("Auto-évaluation (non officielle)",18));
-        for(String criterion:new String[]{"Connaissances techniques exactes","Objectif et plan clairs","Exemple adapté","Questions et corrigé","Respect du temps et des limites de sécurité"}){CheckBox cb=new CheckBox(this);cb.setText(criterion);cb.setTextColor(fg);course.addView(cb);}
-        dialog.setOnDismissListener(d->handler.removeCallbacks(tick[0]));dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        android.content.SharedPreferences oralPrefs=getSharedPreferences("ssiap-oral",MODE_PRIVATE);
+        final int[] mask={oralPrefs.getInt("eval-"+id,0)&31};TextView score=label("Critères cochés : "+Integer.bitCount(mask[0])+"/5 · indicatif",16);course.addView(score);
+        int criterionIndex=0;
+        for(String criterion:new String[]{"Connaissances techniques exactes","Objectif et plan clairs","Exemple adapté","Questions et corrigé","Respect du temps et des limites de sécurité"}){
+            final int bit=1<<criterionIndex++;CheckBox cb=new CheckBox(this);cb.setText(criterion);cb.setTextColor(fg);cb.setChecked((mask[0]&bit)!=0);course.addView(cb);
+            cb.setOnCheckedChangeListener((v,checked)->{if(checked)mask[0]|=bit;else mask[0]&=~bit;oralPrefs.edit().putInt("eval-"+id,mask[0]).apply();score.setText("Critères cochés : "+Integer.bitCount(mask[0])+"/5 · indicatif");});
+        }
+        dialog.setOnDismissListener(d->{handler.removeCallbacks(tick[0]);if(oralSpeechDialog==dialog){oralSpeechDialog=null;if(tutorTts!=null)tutorTts.stop();}});dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private void openLibrary(){showLibrary("",0,false,0);}
     private void showLibrary(String query,int selectedTheme,boolean onlyFavorites,int selectedLevel){
