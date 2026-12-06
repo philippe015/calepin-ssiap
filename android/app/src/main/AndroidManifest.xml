@@ -6,6 +6,9 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
     <application android:allowBackup="false" android:label="Calepin SSIAP" android:icon="@drawable/ic_calepin" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <!-- Optional vendor libraries required for LiteRT-LM GPU on Android 12+. -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL.so" android:required="false"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.camera" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/camera_paths"/>
         </provider>

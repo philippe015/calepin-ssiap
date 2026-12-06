@@ -547,6 +547,8 @@ try:
     tap("Assistant SSIAP Intelligence",scroll=True)
     find("SSIAP Intelligence")
     tap("Moteur IA local")
+    find("Mode du moteur IA",scroll=True)
+    find("Tester le moteur IA",scroll=True)
     find("Télécharger Gemma 4 E2B GPU · 2,34 Go",scroll=True)
     find("Gemma 3 270M léger · 304 Mo",scroll=True)
     find("Importer un modèle .litertlm",scroll=True)

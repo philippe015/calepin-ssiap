@@ -161,7 +161,7 @@ public class NativeCalepinActivity extends Activity {
     private String themeLabel(){return THEME_LABELS[index(THEME_KEYS,themeMode)];}
     private void about(){
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP")
-            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.1\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
+            .setMessage("Cyberpunk SSIAP Intelligence · v0.5.2\nby Philou Cyberpunk\n\nCarnet personnel Android natif. Notes hors connexion.\nNe remplace pas la main courante officielle.\nLe chiffrement local est activable dans Sécurité du carnet. Les exports JSON/PDF ordinaires restent non chiffrés.")
             .setPositiveButton("Fermer",null).show();
     }
     private LinearLayout vertical(){LinearLayout x=new LinearLayout(this);x.setOrientation(LinearLayout.VERTICAL);return x;}
@@ -271,7 +271,7 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.1",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
+        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v0.5.2",12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
         body.addView(label("Carnet de poche · "+profile,14));
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
@@ -998,7 +998,34 @@ public class NativeCalepinActivity extends Activity {
     private Set<String> libraryFavorites(){return new HashSet<>(getSharedPreferences("ssiap-library",MODE_PRIVATE).getStringSet("favorites",Collections.emptySet()));}
     private File aiModel(){return new File(getFilesDir(),"ssiap-model.litertlm");}
     private boolean aiCompatible(){for(String abi:android.os.Build.SUPPORTED_ABIS)if("arm64-v8a".equals(abi))return true;return false;}
-    private String aiStatus(){File f=aiModel();return !aiCompatible()?"Recherche documentaire · moteur IA ARM64 indisponible":f.isFile()?"Modèle local installé · "+mib(f.length()):"Aucun modèle IA installé · recherche documentaire disponible";}
+    private String aiMode(){String mode=getPreferences(0).getString("aiBackendMode","auto");return Arrays.asList("auto","cpu","gpu").contains(mode)?mode:"auto";}
+    private String aiName(){return getPreferences(0).getString("aiModelName","");}
+    private String aiStatus(){
+        File f=aiModel();if(!aiCompatible())return "Recherche documentaire · moteur IA ARM64 indisponible";
+        if(!f.isFile())return "Aucun modèle IA installé · recherche documentaire disponible";
+        return "Modèle local installé · "+mib(f.length())+" · "+aiMode().toUpperCase(Locale.ROOT)+" ("+AiBackendPolicy.order(aiMode(),aiName(),f.length())[0]+" en premier)";
+    }
+    private void testLocalAi(){
+        if(aiBusy||locked||!aiCompatible()||!aiModel().isFile()){toast("Modèle absent, incompatible ou traitement en cours");return;}
+        aiBusy=true;String mode=aiMode(),name=aiName();File model=aiModel();
+        android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo mem=new android.app.ActivityManager.MemoryInfo();if(am!=null)am.getMemoryInfo(mem);
+        String device="LiteRT-LM 0.18.0 · Android "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MODEL+"\nRAM disponible avant essai : "+mib(mem.availMem)+" / "+mib(mem.totalMem)+"\nModèle : "+mib(model.length())+"\nMode : "+mode+"\n";
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);progress.setMessage("Test réel du modèle local…");progress.setCancelable(false);progress.show();
+        new Thread(()->{
+            String report;
+            try{
+                SsiapLocalEngine.Result result=SsiapLocalEngine.answer(getApplicationContext(),model,"Réponds uniquement en français : Bonjour.",mode,name);
+                report=device+"\nInférence réussie · "+result.getBackend()+" · "+result.getElapsedMs()+" ms\nRéponse : "+result.getText()+"\n"+result.getAttempts();
+            }catch(Exception|LinkageError|OutOfMemoryError e){report=device+"\nÉchec : "+SsiapTutor.clip(e.getMessage(),2200);}
+            final String result=report;runOnUiThread(()->{
+                aiBusy=false;if(isFinishing()||isDestroyed())return;progress.dismiss();
+                new AlertDialog.Builder(this).setTitle("Diagnostic du moteur IA").setMessage(result).setNegativeButton("Fermer",null).setNeutralButton("Copier le diagnostic",(a,b)->{
+                    android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null)cb.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic SSIAP",result));
+                }).show();
+            });
+        },"ssiap-ai-test").start();
+    }
     private void openModelLink(String url){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
     }
@@ -1006,15 +1033,18 @@ public class NativeCalepinActivity extends Activity {
         if(locked||aiBusy){toast("Traitement en cours");return;}
         LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));form.addView(label(aiStatus(),14));
         form.addView(label("Importez un vrai modèle .litertlm compatible avec LiteRT-LM (ARM64). Le modèle n’est pas inclus dans l’APK ni dans Backup Pro. Plusieurs Go de stockage et de RAM peuvent être nécessaires.",13));
-        CheckBox gpu=new CheckBox(this);gpu.setText("Essayer GPU puis CPU (si compatible)");gpu.setChecked(getPreferences(0).getBoolean("aiGpu",false));gpu.setOnCheckedChangeListener((v,c)->getPreferences(0).edit().putBoolean("aiGpu",c).apply());form.addView(gpu);
+        String[] modes={"auto","gpu","cpu"};
+        Spinner backend=spinner(new String[]{"Automatique (recommandé)","GPU puis CPU","CPU uniquement"},Arrays.asList(modes).indexOf(aiMode()),"Mode du moteur IA");form.addView(backend);
+        form.addView(button("Appliquer le mode IA",()->{getPreferences(0).edit().putString("aiBackendMode",modes[backend.getSelectedItemPosition()]).apply();toast("Mode enregistré : "+aiMode());}));
+        form.addView(button("Tester le moteur IA",this::testLocalAi));
         form.addView(label("1. Télécharger un modèle (navigateur externe)",16));
         form.addView(button("Télécharger Gemma 4 E2B GPU · 2,34 Go",()->openModelLink("https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true")));
-        form.addView(label("Fichier : gemma-4-E2B-it-gpu.litertlm. Activez GPU pour ce modèle. Prévoyez environ 5 Go libres pour le téléchargement et la copie.",12));
+        form.addView(label("Fichier : gemma-4-E2B-it-gpu.litertlm. Le mode automatique privilégie GPU pour ce modèle. Prévoyez environ 5 Go libres pour le téléchargement et la copie.",12));
         form.addView(button("Gemma 3 270M léger · 304 Mo",()->openModelLink("https://huggingface.co/litert-community/gemma-3-270m-it")));
-        form.addView(label("Connectez-vous à Hugging Face et acceptez les conditions, puis choisissez gemma3-270m-it-q8.litertlm dans Files. Désactivez GPU pour le premier essai CPU.",12));
+        form.addView(label("Connectez-vous à Hugging Face et acceptez les conditions, puis choisissez gemma3-270m-it-q8.litertlm dans Files. Choisissez le mode automatique ou CPU pour le premier essai.",12));
         form.addView(label("2. Revenez ici après le téléchargement. Sélectionnez le fichier .litertlm dans Téléchargements. N’utilisez pas les fichiers .task ou GGUF. Aucun téléchargement automatique. La compatibilité reste à tester.",13));
         form.addView(button("Importer un modèle .litertlm",()->{if(!aiCompatible()){toast("Moteur IA réservé aux appareils ARM64");return;}pick(PICK_AI_MODEL,"*/*");}));
-        form.addView(button("Supprimer le modèle",()->new AlertDialog.Builder(this).setTitle("Supprimer le modèle local ?").setMessage("Les notes et QCM sont conservés.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->{if(!aiBusy){File f=aiModel();if(!f.exists()||f.delete())toast("Modèle supprimé");else toast("Suppression impossible");}}).show()));
+        form.addView(button("Supprimer le modèle",()->new AlertDialog.Builder(this).setTitle("Supprimer le modèle local ?").setMessage("Les notes et QCM sont conservés.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,b)->{if(!aiBusy){File f=aiModel();if(!f.exists()||f.delete()){getPreferences(0).edit().remove("aiModelName").apply();toast("Modèle supprimé");}else toast("Suppression impossible");}}).show()));
         ScrollView scroll=new ScrollView(this);scroll.addView(form);new AlertDialog.Builder(this).setTitle("Moteur IA local").setView(scroll).setPositiveButton("Fermer",null).show();
     }
     private void importAiModel(Uri uri){
@@ -1038,7 +1068,8 @@ public class NativeCalepinActivity extends Activity {
                 if(total<1000000L||(declared>0&&declared!=total))throw new IOException("Taille");
                 // Atomic replacement on the same filesystem; preserve old model on copy failure.
                 java.nio.file.Files.move(temp.toPath(),aiModel().toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                message="Modèle importé. Compatibilité à confirmer par une première inférence.";
+                getPreferences(0).edit().putString("aiModelName",name).putString("aiBackendMode","auto").apply();
+                message="Modèle importé. Mode automatique : "+AiBackendPolicy.order("auto",name,total)[0]+" en premier. Lancez le test du moteur.";
             }catch(Exception|OutOfMemoryError e){temp.delete();message="Import impossible : fichier .litertlm, mémoire ou espace insuffisant. Modèle précédent conservé.";}
             final String result=message;runOnUiThread(()->{aiBusy=false;if(!isFinishing()&&!isDestroyed()){progress.dismiss();toast(result);}});
         },"ssiap-model-import").start();
@@ -1079,11 +1110,11 @@ public class NativeCalepinActivity extends Activity {
             area.addView(label("Fiches documentaires proposées (non générées)",14));
             if(matches.isEmpty())area.addView(label("Aucune fiche correspondante : la réponse IA ne sera pas documentée.",13));
             for(SsiapLibrary.Sheet sheet:matches)area.addView(button(sheet.title+" · "+sheet.reference,()->new AlertDialog.Builder(this).setTitle(sheet.title).setMessage(sheet.asText()).setPositiveButton("Fermer",null).show()));
-            currentAnswer[0]="";aiBusy=true;status.setText("Inférence locale en cours");boolean gpu=getPreferences(0).getBoolean("aiGpu",false);File model=aiModel();
+            currentAnswer[0]="";aiBusy=true;status.setText("Inférence locale en cours");String mode=aiMode(),name=aiName();File model=aiModel();
             new Thread(()->{
                 String answer;boolean success;
-                try{answer=SsiapLocalEngine.answer(getApplicationContext(),model,prompt,gpu);success=true;}
-                catch(Exception|LinkageError|OutOfMemoryError e){answer="IA indisponible : "+SsiapTutor.clip(e.getMessage(),200)+". Vérifiez le modèle, la RAM et le moteur CPU/GPU. La recherche documentaire reste disponible.";success=false;}
+                try{SsiapLocalEngine.Result response=SsiapLocalEngine.answer(getApplicationContext(),model,prompt,mode,name);answer="Moteur : "+response.getBackend()+" · "+response.getElapsedMs()+" ms\n\n"+response.getText();success=true;}
+                catch(Exception|LinkageError|OutOfMemoryError e){answer="IA indisponible : "+SsiapTutor.clip(e.getMessage(),2000)+". Vérifiez le modèle, la RAM et le moteur CPU/GPU. La recherche documentaire reste disponible.";success=false;}
                 final String result=answer;final boolean ok=success;
                 runOnUiThread(()->{aiBusy=false;if(isFinishing()||isDestroyed()||!dialog.isShowing())return;status.setText(aiStatus());output.setText(result);
                     if(ok){currentAnswer[0]=result;lastExchange[0]=SsiapTutor.clip(value+" : "+result,240);
