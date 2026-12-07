@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Offline, accessible native equivalents of the three diagrams on presentation/fiches.html. */
 final class SsiapDiagrams extends View {
-    static final String[] TITLES={"Triangle du feu","SSI de catégorie A","Classement ERP","Désenfumage","Compartimentage","CMSI","DAS","RIA"};
+    static final String[] TITLES={"Triangle du feu","SSI de catégorie A","Classement ERP","Désenfumage","Compartimentage","CMSI","DAS","RIA","Sprinkleur","Colonne sèche","Colonne humide","Zones SSI","Dégagements","Éclairage de sécurité","Alarme et alerte","Détecteur automatique","Déclencheur manuel","Escalier protégé","Espace d’attente sécurisé","Extincteur"};
     static final String[] DESCRIPTIONS={
         "Combustible + comburant + source d’inflammation (énergie d’activation) : trois conditions nécessaires au déclenchement de la combustion.",
         "Le SDI détecte et transmet les informations incendie ; le SMSI assure les fonctions de mise en sécurité prévues. Schéma de principe, non schéma de câblage.",
@@ -17,17 +17,53 @@ final class SsiapDiagrams extends View {
         "Une séparation résistante au feu et des communications protégées limitent la propagation. Les exigences varient selon le bâtiment.",
         "Le CMSI traite les informations et commande les fonctions de sécurité prévues.",
         "Un dispositif actionné de sécurité change d’état pour participer à une fonction de mise en sécurité : porte, clapet ou volet par exemple.",
-        "Le robinet d’incendie armé est un moyen de secours alimenté en eau, avec tuyau et diffuseur. Utilisation selon formation et consignes."};
+        "Le robinet d’incendie armé est un moyen de secours alimenté en eau, avec tuyau et diffuseur. Utilisation selon formation et consignes.",
+        "Schéma simplifié d’un réseau à eau avec tête thermosensible ; le déclenchement dépend du type d’installation.",
+        "Conduite fixe alimentée par les sapeurs-pompiers en intervention, avec prises aux niveaux desservis.",
+        "Conduite fixe maintenue en charge par un dispositif d’alimentation en eau.",
+        "Les zones de détection et les zones de mise en sécurité répondent à des fonctions différentes. Leur correspondance dépend du dossier SSI.",
+        "Le cheminement vers une sortie doit respecter les prescriptions du classement de l’établissement et demeurer utilisable.",
+        "L’éclairage d’évacuation facilite le repérage des sorties ; l’éclairage d’ambiance limite la panique.",
+        "L’alarme avertit les occupants ou personnels désignés ; l’alerte sollicite les services de secours.",
+        "Le détecteur transmet une information au système de détection en fonction de sa technologie.",
+        "Le déclencheur manuel est un équipement de signalement par action volontaire, intégré selon la conception du système.",
+        "Un escalier protégé contribue à la mise à l’abri des fumées et au cheminement d’évacuation.",
+        "Une solution de mise à l’abri temporaire peut faire partie de la stratégie d’évacuation des personnes en difficulté.",
+        "Moyen mobile de premier secours. Le choix dépend du risque, de la formation et des consignes."};
     static final String[][] REFERENCES={
         {"Arrêté du 2 mai 2005, annexe II — référentiel SSIAP 1","INRS — conditions de survenue (ressource pédagogique)"},
         {"Arrêté du 25 juin 1980, MS 53 — principes du SSI","MS 56 — détection incendie","MS 59 — mise en sécurité incendie"},
         {"Arrêté du 25 juin 1980, GN 1 — classement ERP","CCH, R. 143-19 — catégories et effectifs"},
-        {"DF 1 — objectif","DF 2 — dossier"}, {"CO 25 — compartiments"}, {"MS 59 — mise en sécurité (cadre général)"}, {"MS 53 — fonctions du SSI (cadre général)"}, {"MS 14 à MS 17 — RIA"}};
+        {"DF 1 — objectif","DF 2 — dossier"}, {"CO 25 — compartiments"}, {"MS 59 — mise en sécurité (cadre général)"}, {"MS 53 — fonctions du SSI (cadre général)"}, {"MS 14 à MS 17 — RIA"},
+        {"MS 25 — extinction automatique à eau"},
+        {"MS 18 à MS 21 — colonnes sèches"},
+        {"MS 22 à MS 24 — colonnes en charge"},
+        {"MS 54 et MS 55 — zonage"},
+        {"CO 34 à CO 42 — dégagements"},
+        {"EC 7 à EC 10 — éclairage de sécurité"},
+        {"MS 61 et MS 70"},
+        {"MS 56 — détection"},
+        {"MS 65 — équipements d’alarme"},
+        {"DF 5 — désenfumage des escaliers"},
+        {"GN 8 et CO 57 à CO 60"},
+        {"MS 38 et MS 39 — appareils mobiles"}};
     static final String[][] URLS={
         {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983","https://www.inrs.fr/risques/incendie-lieu-travail/ce-qu-il-faut-retenir.html"},
         {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317726","https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000020317738","https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317740"},
         {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045143487","https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043818977"},
-        {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304549","https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304550"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304244"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317740"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317726"}, {"https://www.legifrance.gouv.fr/codes/section_lc/JORFTEXT000000290033/LEGISCTA000020317640/"}};
+        {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304549","https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304550"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020304244"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317740"}, {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317726"}, {"https://www.legifrance.gouv.fr/codes/section_lc/JORFTEXT000000290033/LEGISCTA000020317640/"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"}};
     private final int kind, ink, line;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     SsiapDiagrams(Context context,int kind,int ink,int line){
@@ -44,6 +80,16 @@ final class SsiapDiagrams extends View {
             case "cmsi": return 5;
             case "das": return 6;
             case "ria": return 7;
+            case "sprinkleur": return 8;
+            case "colonne-seche": case "colonnes-seches": return 9;
+            case "colonne-humide": case "colonnes-humides": return 10;
+            case "zones": case "za": case "zc-zf": return 11;
+            case "degagements": return 12;
+            case "baes": return 13;
+            case "alarme": return 14;
+            case "da": return 15;
+            case "dm": return 16;
+            case "extincteurs": return 19;
             default: return -1;
         }
     }
@@ -96,6 +142,47 @@ final class SsiapDiagrams extends View {
             c.drawCircle(130,95,29,p);c.drawCircle(130,95,17,p);
             segment(c,171,95,251,95);box(c,251,89,34,12);
             text(c,"Eau",35,20,14);text(c,"Dévidoir / tuyau",130,158,13);text(c,"Diffuseur",267,78,13);
+        }else if(kind==8){
+            segment(c,18,42,302,42);segment(c,160,42,160,72);box(c,142,72,36,18);
+            for(int dx=-3;dx<=3;dx++)segment(c,160,95,160+dx*26,151);
+            text(c,"Réseau à eau",160,26,15);text(c,"Tête thermosensible",160,174,13);
+        }else if(kind==9||kind==10){
+            box(c,82,12,165,150);for(int y:new int[]{50,91,132}){segment(c,82,y,247,y);segment(c,160,y,213,y);box(c,213,y-7,17,14);}
+            segment(c,160,18,160,147);segment(c,16,147,160,147);box(c,8,138,22,18);
+            text(c,kind==9?"Alimentation secours":"Alimentation en eau",160,180,13);text(c,"Prises",265,80,13);
+        }else if(kind==11){
+            box(c,12,22,296,128);box(c,24,35,126,44);box(c,170,35,126,44);box(c,24,96,272,42);
+            text(c,"ZD 1",87,62,16);text(c,"ZD 2",233,62,16);text(c,"Zone de mise en sécurité",160,121,13);
+            text(c,"Exemple de zonage",160,174,12);
+        }else if(kind==12){
+            box(c,12,30,296,130);segment(c,90,30,90,120);segment(c,230,30,230,120);
+            arrow(c,44,85,44,137);arrow(c,44,137,274,137);arrow(c,274,137,307,137);
+            text(c,"SORTIE",276,117,13);text(c,"Cheminement",160,178,14);
+        }else if(kind==13){
+            box(c,20,36,280,115);box(c,235,52,48,55);text(c,"SORTIE",259,85,10);
+            box(c,36,50,62,23);text(c,"BAES",67,66,12);
+            for(int x:new int[]{39,59,79,97})segment(c,x,79,x,100);
+            arrow(c,90,123,232,123);text(c,"Évacuation",160,173,14);
+        }else if(kind==14){
+            box(c,100,12,120,42);text(c,"Événement",160,38,15);
+            arrow(c,160,54,75,92);arrow(c,160,54,245,92);box(c,8,94,134,55);box(c,178,94,134,55);
+            text(c,"ALARME",75,116,15);text(c,"Occupants",75,136,12);text(c,"ALERTE",245,116,15);text(c,"Secours",245,136,12);
+        }else if(kind==15){
+            segment(c,30,37,290,37);box(c,128,37,64,23);
+            for(int i=0;i<3;i++)arrow(c,120+i*40,134,135+i*25,66);
+            text(c,"Détecteur",160,24,14);text(c,"Phénomène détecté",160,164,14);
+        }else if(kind==16){
+            box(c,112,25,96,105);box(c,132,49,56,45);text(c,"DM",160,41,13);text(c,"ACTION",160,75,12);
+            arrow(c,28,70,128,70);text(c,"Signalement manuel",160,158,14);
+        }else if(kind==17){
+            box(c,80,12,160,150);for(int i=0;i<5;i++){float x=96+i*26,y=142-i*24;segment(c,x,y,x+26,y);segment(c,x+26,y,x+26,y-24);}
+            arrow(c,160,24,160,3);text(c,"Escalier protégé",160,180,14);
+        }else if(kind==18){
+            box(c,20,20,280,140);box(c,175,42,105,98);
+            text(c,"Circulation",95,87,14);arrow(c,92,115,174,115);text(c,"EAS",227,80,20);text(c,"Mise à l’abri",227,102,12);
+        }else if(kind==19){
+            box(c,110,58,64,99);segment(c,142,58,142,33);segment(c,130,33,168,33);
+            segment(c,168,33,201,52);segment(c,201,52,201,90);text(c,"Extincteur",142,179,14);text(c,"Diffuseur",247,91,13);
         }
         c.restore();
     }
