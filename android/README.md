@@ -226,3 +226,8 @@ Accueil organisé en quatre sections, raccourcis conservés, nouveau Cockpit Pro
 ## v0.7.1 — Convention collective IDCC 1351
 
 30 repères de consultation hors connexion : sommaire des 14 articles de base et 16 fiches pratiques, dont classifications SSIAP, temps de travail, rémunération, congés et contrat. Accès depuis accueil, cockpit et recherche globale (280 ressources). Sources Légifrance et Code du travail numérique consultées le 7 décembre 2026 ; accès au texte intégral en ligne. Ce n’est pas une copie intégrale ni une validation juridique de chaque article. Vérifier les dates, conditions d’application, accords d’entreprise et contrat. Pas de calcul automatique de salaire ; aucune nouvelle donnée personnelle à sauvegarder. CSP et modules existants inchangés.
+
+
+## v0.7.2 — Assistant convention collective
+
+Recherche documentaire locale sans modèle IA ni appel réseau : questions en français, thèmes et synonymes, plusieurs fiches pertinentes (5 maximum), références et accès aux sources. La réponse reprend les repères embarqués ; elle ne calcule pas un droit individuel et indique quand les données sont insuffisantes. Exemples de questions, copie avec références et lecture vocale via la voix Android configurée. Les questions ne sont ni enregistrées ni envoyées par le moteur ; les liens officiels ouvrent le navigateur, et la lecture vocale dépend du moteur TTS. La couverture reste limitée aux 30 repères CCN, avec précisions vérifiées auprès du Code du travail numérique sur l’ancienneté, le panier et le contingent d’heures supplémentaires. Ne pas considérer le corpus comme l’intégralité de la convention ni une mise à jour automatique. CSP inchangé.
