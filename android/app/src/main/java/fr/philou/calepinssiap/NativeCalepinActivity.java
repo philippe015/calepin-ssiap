@@ -386,6 +386,71 @@ public class NativeCalepinActivity extends Activity {
         a.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
         d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private void finishCollectiveDialog(android.app.Dialog d,LinearLayout layout){
+        layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();
+        if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private EditText collectiveNumber(LinearLayout a,String name,String value){
+        a.addView(label(name,14));EditText e=field(name,value,false);e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);a.addView(e);return e;
+    }
+    private String collectiveMoney(java.math.BigDecimal n){return java.text.NumberFormat.getCurrencyInstance(Locale.FRANCE).format(n);}
+    private java.math.BigDecimal collectiveValue(EditText e,String max){return CollectivePay.value(e.getText().toString(),new java.math.BigDecimal(max));}
+    private void openCollectivePay(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Grilles et simulateur de rémunération");
+        layout.addView(button("Fermer simulateur de paie",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        a.addView(label(CollectivePay.NOTICE,14));
+        a.addView(label("Année de la grille publiée",14));Spinner year=spinner(new String[]{"2026","2025"},0,"Année de la grille");a.addView(year);
+        String[] jobs=new String[CollectivePay.ROWS.length];for(int i=0;i<jobs.length;i++)jobs[i]=CollectivePay.ROWS[i].label();
+        a.addView(label("Catégorie et coefficient",14));Spinner job=spinner(jobs,2,"Coefficient conventionnel");a.addView(job);
+        TextView minimum=label("",17);a.addView(minimum);
+        Runnable update=()->{int y=year.getSelectedItemPosition()==0?2026:2025;CollectivePay.Row row=CollectivePay.ROWS[Math.max(0,job.getSelectedItemPosition())];minimum.setText("Minimum de grille : "+collectiveMoney(row.amount(y))+" brut / 151,67 h");};
+        selection(year,update);selection(job,update);update.run();
+        a.addView(button("Afficher les 25 coefficients",()->{
+            int y=year.getSelectedItemPosition()==0?2026:2025;StringBuilder grid=new StringBuilder("Grille au 01/01/"+y+" · 151,67 h\n\n");
+            for(CollectivePay.Row row:CollectivePay.ROWS)grid.append(row.label()).append(" : ").append(collectiveMoney(row.amount(y))).append("\n");
+            new AlertDialog.Builder(this).setTitle("Grille conventionnelle "+y).setMessage(grid.toString()).setPositiveButton("Fermer",null).setNeutralButton("Source officielle",(x,w)->collectiveSource(CollectivePay.SOURCE)).show();
+        }));
+        a.addView(button("Source de la grille",()->collectiveSource(CollectivePay.SOURCE)));
+        a.addView(label("Simulation temps plein, hors sûreté aéroportuaire. Saisissez les heures déjà reconnues comme majorables. Un champ salaire vide utilise la grille, pas un salaire garanti aujourd’hui.",14));
+        EditText base=collectiveNumber(a,"Salaire de base brut mensuel (vide = grille)","");
+        a.addView(label("Taux d’ancienneté applicable à confirmer",14));final int[] rates={0,2,5,8,10,12};Spinner senior=spinner(new String[]{"0 %","2 %","5 %","8 %","10 %","12 %"},0,"Taux ancienneté");a.addView(senior);
+        EditText night=collectiveNumber(a,"Heures de nuit éligibles (21 h – 6 h)","0");
+        EditText extra=collectiveNumber(a,"Heures supplémentaires déjà décomptées","0");
+        EditText rate=collectiveNumber(a,"Majoration de ces heures en % (à vérifier)","25");
+        EditText other=collectiveNumber(a,"Autres primes brutes saisies (dont dimanche si applicable)","0");
+        EditText meals=collectiveNumber(a,"Nombre de paniers éligibles (annexe IV)","0");
+        TextView result=label("Renseignez vos hypothèses puis calculez.",16);result.setTextIsSelectable(true);
+        a.addView(button("Calculer la simulation",()->{
+            try{
+                int y=year.getSelectedItemPosition()==0?2026:2025;CollectivePay.Row row=CollectivePay.ROWS[Math.max(0,job.getSelectedItemPosition())];
+                java.math.BigDecimal b=base.getText().toString().trim().isEmpty()?row.amount(y):collectiveValue(base,"50000");
+                CollectivePay.Result v=CollectivePay.calculate(row,y,b,rates[Math.max(0,senior.getSelectedItemPosition())],collectiveValue(night,"250"),collectiveValue(extra,"150"),collectiveValue(rate,"100"),collectiveValue(other,"50000"),collectiveValue(meals,"31"));
+                result.setText("Estimation brute : "+collectiveMoney(v.gross)+"\nBase : "+collectiveMoney(v.base)+"\nAncienneté : "+collectiveMoney(v.seniority)+"\nNuit (10 % du minimum horaire) : "+collectiveMoney(v.night)+"\nHeures supplémentaires (base mensuelle / 151,67 + taux saisi) : "+collectiveMoney(v.extra)+"\nAutres primes brutes : "+collectiveMoney(v.other)+"\nPaniers séparés du brut simulé : "+collectiveMoney(v.meal)+"\n"+(b.compareTo(row.amount(y))<0?"Attention : base saisie inférieure à la grille sélectionnée.\n":"")+"Le résultat n’est pas une fiche de paie ; assiette, cumul, repos et cotisations à vérifier.");
+                hideKeyboard();
+            }catch(Exception e){result.setText("Saisie invalide : vérifiez les nombres, le taux et la catégorie (pas de prime d’ancienneté conventionnelle pour les cadres).");}
+        }));
+        a.addView(result);finishCollectiveDialog(d,layout);
+    }
+    private void openCollectiveLeave(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Estimation des congés payés");layout.addView(button("Fermer calcul congés",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        a.addView(label("Estimation en jours ouvrables pour une période de référence de 12 mois. Saisir les mois équivalents déjà reconnus comme travail effectif (y compris les assimilations applicables), sans les compter deux fois. Pas de calcul de report ni de congés supplémentaires.",14));
+        EditText work=collectiveNumber(a,"Mois équivalents de travail effectif","12"),ill=collectiveNumber(a,"Mois de maladie non professionnelle","0"),taken=collectiveNumber(a,"Jours ouvrables déjà pris sur cette période","0");
+        TextView result=label("",17);result.setTextIsSelectable(true);
+        a.addView(button("Calculer les congés",()->{try{
+            java.math.BigDecimal w=collectiveValue(work,"12"),m=collectiveValue(ill,"12"),t=collectiveValue(taken,"365");
+            java.math.BigDecimal balance=CollectivePay.leave(w,m,t);
+            result.setText("Solde estimé : "+balance.stripTrailingZeros().toPlainString()+" jour(s) ouvrable(s)\nAcquisition calculée : "+balance.add(t).stripTrailingZeros().toPlainString()+" jour(s)\nVérifier les périodes assimilées, l’arrondi de fin de période, les reports et le bulletin de paie.");hideKeyboard();
+        }catch(Exception e){result.setText("Saisie invalide : les deux périodes ne doivent pas dépasser 12 mois au total.");}}));
+        a.addView(result);a.addView(button("Source officielle — congés payés",()->collectiveSource(CollectiveAgreement.LEAVE)));finishCollectiveDialog(d,layout);
+    }
     private void openCollectiveQuestions(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -412,11 +477,12 @@ public class NativeCalepinActivity extends Activity {
                 if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Réponse IDCC 1351",last[0]));toast("Réponse copiée");}
             }));
             area.addView(button("Lire la réponse",()->speakTutor(last[0])));
+            area.addView(button("Conserver cette réponse dans mes notes",()->{String report="Question : "+value+"\n\n"+last[0];new AlertDialog.Builder(this).setTitle("Conserver volontairement ?").setMessage("La question et la réponse seront copiées dans une note du carnet, selon ses réglages de stockage. Évitez les informations personnelles inutiles.").setNegativeButton("Annuler",null).setPositiveButton("Créer la note",(x,w)->{d.dismiss();roundNote("Question IDCC 1351","Formation",report);}).show();}));
         };
         layout.addView(button("Rechercher la réponse",ask));
         layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         professionalHeading(area,"Exemples de questions");
-        for(String q:new String[]{"Quel est le coefficient d’un SSIAP 2 ?","Comment calculer la prime d’ancienneté ?","Quelles sont les règles du travail de nuit ?","Ai-je droit à une prime de panier ?","Quels sont mes droits aux congés payés ?","Quelles sont les règles des heures supplémentaires ?"}){
+        for(String q:new String[]{"Quel est le coefficient d’un SSIAP 2 ?","Comment calculer la prime d’ancienneté ?","Quelles sont les règles du travail de nuit ?","Ai-je droit à une prime de panier ?","Quels sont mes droits aux congés payés ?","Quelles sont les règles des heures supplémentaires ?","Mon employeur peut-il modifier mon planning ?","Que se passe-t-il si mon prestataire change ?","Puis-je travailler douze heures ?"}){
             area.addView(button(q,()->{input.setText(q);ask.run();}));
         }
         area.addView(label(CollectiveAgreement.NOTICE,13));
@@ -431,6 +497,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label("Prévention et sécurité · brochure 3196 · 15 février 1985",15));
         layout.addView(button("Fermer convention",d::dismiss));
         layout.addView(button("Poser une question sur la convention",this::openCollectiveQuestions));
+        LinearLayout tools=horizontal();equal(tools,button("Grilles et simulateur",this::openCollectivePay));equal(tools,button("Calcul congés",this::openCollectiveLeave));layout.addView(tools);
         layout.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
         layout.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
         EditText search=field("Rechercher dans la convention","",false);layout.addView(search);
