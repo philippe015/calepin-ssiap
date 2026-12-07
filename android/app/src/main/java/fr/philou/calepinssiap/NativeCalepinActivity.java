@@ -282,6 +282,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
         homeSection("01 / RESSOURCES ET FORMATION");
+        body.addView(button("Convention collective – IDCC 1351",this::openCollectiveAgreement));
         LinearLayout resources=horizontal();
         equal(resources,button("Aide-mémoire juridique",this::legalGuide));
         equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
@@ -349,7 +350,7 @@ public class NativeCalepinActivity extends Activity {
         p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
         professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
-        professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);a.addView(p);
+        professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
         p.addView(label("PC : "+professionalHistory("ssiap-pc","history")+" · SSI : "+professionalHistory("ssiap-ssi-simulator","history")+" · Oral QCM : "+professionalHistory("ssiap-oral-qcm","history"),15));
         professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"Simulateur SSI interactif",this::openSsiSimulator);a.addView(p);
@@ -369,26 +370,72 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label("by Philou Cyberpunk · résultats d’entraînement indicatifs",12));d.setContentView(layout);d.show();
         if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private void collectiveSource(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
+    }
+    private void showCollectiveEntry(CollectiveAgreement.Entry entry){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,entry.title);layout.addView(button("Fermer la fiche convention",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        a.addView(label(entry.theme+" · "+entry.code,14));
+        TextView summary=label(entry.summary,17);summary.setTextIsSelectable(true);a.addView(summary);
+        a.addView(label(CollectiveAgreement.CHECKED,13));a.addView(label(CollectiveAgreement.NOTICE,13));
+        a.addView(button("Consulter la source officielle",()->collectiveSource(entry.url)));
+        a.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
+        d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void openCollectiveAgreement(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Convention collective – IDCC 1351");
+        layout.addView(label("Prévention et sécurité · brochure 3196 · 15 février 1985",15));
+        layout.addView(button("Fermer convention",d::dismiss));
+        layout.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
+        layout.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
+        EditText search=field("Rechercher dans la convention","",false);layout.addView(search);
+        Spinner filter=spinner(CollectiveAgreement.THEMES,0,"Thème convention");layout.addView(filter);
+        TextView count=label("",14);layout.addView(count);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
+        Runnable refresh=()->{
+            entries.removeAllViews();int found=0;String q=ProfessionalSearch.normalize(search.getText().toString());
+            int theme=Math.max(0,filter.getSelectedItemPosition());
+            for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){
+                if(theme!=0&&!e.theme.equals(CollectiveAgreement.THEMES[theme]))continue;
+                if(ProfessionalSearch.rank(ProfessionalSearch.normalize(e.title),ProfessionalSearch.normalize(e.code+" "+e.title+" "+e.summary+" "+e.theme+" IDCC 1351"),q)<0&&!q.isEmpty())continue;
+                found++;entries.addView(button(e.title+"\n"+e.code,()->showCollectiveEntry(e)));
+            }
+            count.setText(found+" repère(s) · hors connexion");
+            if(found==0)entries.addView(label("Aucun résultat.",15));
+            entries.addView(label(CollectiveAgreement.CHECKED,13));entries.addView(label(CollectiveAgreement.NOTICE,13));
+        };
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        selection(filter,refresh);refresh.run();
+        layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void openProfessionalSearch(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Recherche globale SSIAP");layout.addView(button("Fermer recherche globale",d::dismiss));
-        layout.addView(label("250 ressources pédagogiques embarquées · sans Internet · aucune note personnelle indexée.",14));
+        layout.addView(label((SsiapLibrary.SHEETS.length+SsiapRegulations.ENTRIES.length+CollectiveAgreement.ENTRIES.length)+" ressources embarquées · sans Internet · aucune note personnelle indexée.",14));
         EditText input=field("Mot-clé ou article (MS 53, désenfumage…)", "",false);layout.addView(input);
-        Spinner filter=spinner(new String[]{"Tous","Fiche","Article"},0,"Type de ressource");layout.addView(filter);
+        Spinner filter=spinner(new String[]{"Tous","Fiche","Article","Convention"},0,"Type de ressource");layout.addView(filter);
         TextView count=label("Saisissez au moins deux caractères.",14);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout results=vertical();scroll.addView(results);
         Runnable run=()->{
             if(!d.isShowing()||!roundAvailable())return;
             results.removeAllViews();scroll.scrollTo(0,0);
-            String query=input.getText().toString();String kind=new String[]{"Tous","Fiche","Article"}[Math.max(0,filter.getSelectedItemPosition())];
+            String query=input.getText().toString();String kind=new String[]{"Tous","Fiche","Article","Convention"}[Math.max(0,filter.getSelectedItemPosition())];
             java.util.List<ProfessionalSearch.Hit> hits=ProfessionalSearch.search(query,kind,30);
             count.setText(ProfessionalSearch.normalize(query).length()<2?"Saisissez au moins deux caractères.":hits.size()+" résultat(s) affiché(s) · 30 maximum");
             for(ProfessionalSearch.Hit hit:hits){
                 results.addView(button(hit.title+"\n"+hit.kind+" · "+hit.detail,()->{
                     if(!roundAvailable())return;
                     if(hit.kind.equals("Fiche")){d.dismiss();showLibrarySheet(SsiapLibrary.SHEETS[hit.index],"",0,false,0);}
+                    else if(hit.kind.equals("Convention"))showCollectiveEntry(CollectiveAgreement.ENTRIES[hit.index]);
                     else showSsiapRegulationEntry(SsiapRegulations.ENTRIES[hit.index],()->{});
                 }));
             }
