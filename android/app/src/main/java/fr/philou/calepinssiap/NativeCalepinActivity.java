@@ -284,6 +284,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
         LinearLayout study=horizontal();equal(study,button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));equal(study,button("Encyclopédie SSIAP",this::openLibrary));body.addView(study);
         body.addView(button("Réglementation Expert",this::showSsiapRegulations));
+        body.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
@@ -1147,6 +1148,109 @@ public class NativeCalepinActivity extends Activity {
         toast("Installez une voix française hors connexion dans Android");
     }
 
+    private void openPcSimulator(){
+        if(locked||blocked){toast("Carnet indisponible");return;}
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView title=label("Simulateur PC sécurité incendie",23);title.setTextColor(accent);layout.addView(title);
+        layout.addView(button("Fermer simulateur",dialog::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        area.addView(label("SSIAP 2 · 8 scénarios · 32 décisions · hors connexion",16));
+        area.addView(label("Épreuve pratique : 20 minutes, contexte dégradé et main courante. Ici : entraînement sur écran avec choix de décisions et score indicatif.",14));
+        area.addView(label(PcSimulator.NOTICE,13));
+        CheckBox exam=new CheckBox(this);exam.setText("Mode examen blanc · 20 min · corrigé final");exam.setTextColor(fg);area.addView(exam);
+        area.addView(button("Tirage aléatoire",()->{dialog.dismiss();runPcScenario(PcSimulator.choose(new Random()),exam.isChecked());}));
+        area.addView(button("Historique du simulateur",this::showPcHistory));
+        for(int i=0;i<PcSimulator.DATA.length;i++){final int id=i;PcSimulator.Scenario e=PcSimulator.DATA[i];area.addView(button(e.site+" — "+e.title,()->{dialog.dismiss();runPcScenario(id,exam.isChecked());}));}
+        area.addView(button("Référentiel officiel SSIAP — Légifrance",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PcSimulator.SOURCE)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void showPcHistory(){
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-pc",MODE_PRIVATE);
+        StringBuilder out=new StringBuilder();
+        try{JSONArray history=new JSONArray(prefs.getString("history","[]"));for(int i=history.length()-1;i>=0;i--)out.append(history.optString(i)).append("\n\n");}catch(JSONException ignored){}
+        new AlertDialog.Builder(this).setTitle("Historique du simulateur").setMessage(out.length()==0?"Aucun exercice terminé":out.toString()).setPositiveButton("Fermer",null).show();
+    }
+    private void runPcScenario(int id,boolean exam){
+        if(locked||blocked)return;
+        PcSimulator.Scenario scenario=PcSimulator.DATA[id];
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-pc",MODE_PRIVATE);
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView heading=label(scenario.title,21);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label("SIMULATION FICTIVE · "+scenario.site+(exam?" · examen blanc":" · entraînement"),13));
+        TextView progress=label("",15),clock=label("",19);layout.addView(progress);layout.addView(clock);
+        Button quit=button("Quitter l’exercice",()->new AlertDialog.Builder(this).setTitle("Abandonner l’exercice ?").setMessage("Le résultat incomplet ne sera pas enregistré.").setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(d,w)->{dialog.dismiss();openPcSimulator();}).show());layout.addView(quit);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        final int total=scenario.steps.length;final int[] cursor={0},correct={0},critical={0};
+        final boolean[] finished={false},answered={false};
+        final String[] choices=new String[total],notes=new String[total],times=new String[total];Arrays.fill(notes,"");
+        final long start=android.os.SystemClock.elapsedRealtime(),deadline=start+PcSimulator.EXAM_SECONDS*1000L;
+        final EditText[] note={null};
+        final Runnable[] render={null},tick={null};
+        final java.util.function.Consumer<Boolean> finish=timeout->{
+            if(finished[0])return;finished[0]=true;
+            if(note[0]!=null&&cursor[0]<total)notes[cursor[0]]=note[0].getText().toString();
+            if(tick[0]!=null)handler.removeCallbacks(tick[0]);
+            int count=0;for(String c:choices)if(c!=null)count++;
+            String result=String.format(Locale.FRANCE,"%d/%d · %.1f/20",correct[0],total,PcSimulator.score(correct[0],total));
+            String verdict=PcSimulator.verdict(critical[0],count,total);
+            String when=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date());
+            StringBuilder log=new StringBuilder("MAIN COURANTE D’ENTRAÎNEMENT — FICTIVE\n"+scenario.site+" · "+scenario.title+"\n"+when+"\n"+(timeout?"Temps écoulé\n":"")+"Résultat indicatif : "+result+"\n"+verdict+" · "+critical[0]+" erreur(s) critique(s)\n");
+            for(int i=0;i<total;i++){
+                if(choices[i]==null&&notes[i].trim().isEmpty())continue;
+                log.append("\n").append(times[i]==null?"Non validé":times[i]).append(" · ").append(scenario.steps[i].signal).append("\nDécision : ").append(choices[i]==null?"Non répondue":choices[i]).append("\n");
+                if(!notes[i].trim().isEmpty())log.append("Note personnelle : ").append(notes[i]).append("\n");
+            }
+            final String report=log.toString();
+            JSONArray history=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
+            history.put(when+" · "+scenario.title+" · "+(exam?"Examen blanc":"Entraînement")+" · "+result+" · "+verdict+(timeout?" · temps écoulé":""));
+            prefs.edit().putString("history",history.toString()).apply();
+            progress.setText("Bilan de l’exercice");clock.setText(timeout?"Temps écoulé":"Exercice terminé");area.removeAllViews();scroll.scrollTo(0,0);
+            area.addView(label("Résultat indicatif : "+result,23));area.addView(label(verdict+" · "+critical[0]+" erreur(s) critique(s)",16));
+            area.addView(label("Ce score n’est pas la décision officielle apte/inapte. Un exercice pratique encadré reste nécessaire.",14));
+            area.addView(label("Correction détaillée",20));
+            for(int i=0;i<total;i++){PcSimulator.Step step=scenario.steps[i];String chosen=choices[i];area.addView(label((i+1)+". "+step.signal+"\nVotre décision : "+(chosen==null?"Non répondue":chosen)+"\nDécision attendue : "+step.correct+"\n"+step.feedback+"\n"+step.reference,15));}
+            area.addView(label("Main courante simulée",20));TextView journal=label(report,15);journal.setTextIsSelectable(true);area.addView(journal);
+            area.addView(button("Copier la main courante fictive",()->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Exercice PCS fictif",report));toast("Main courante fictive copiée");}}));
+            area.addView(button("Enregistrer dans mes notes de formation",()->{if(locked||blocked)return;JSONObject n=blank();put(n,"title","Exercice PCS fictif — "+scenario.title);put(n,"category","Formation");put(n,"tags","simulation SSIAP 2 fictive");put(n,"content",report);dialog.dismiss();showEditor(n);}));
+            area.addView(button("Rejouer",()->{dialog.dismiss();runPcScenario(id,exam);}));
+            quit.setText("Retour au simulateur");quit.setOnClickListener(v->{dialog.dismiss();openPcSimulator();});
+        };
+        render[0]=()->{
+            if(finished[0])return;
+            if(cursor[0]>=total){finish.accept(false);return;}
+            answered[0]=false;area.removeAllViews();scroll.scrollTo(0,0);
+            PcSimulator.Step step=scenario.steps[cursor[0]];
+            progress.setText("Incident "+(cursor[0]+1)+"/"+total+(exam?"":" · "+correct[0]+" bonne(s) décision(s)"));
+            area.addView(label(scenario.context,13));TextView signal=label(step.signal,20);signal.setTextColor(accent);area.addView(signal);area.addView(label(step.event,17));
+            area.addView(label("Quelle décision prenez-vous ?",18));
+            LinearLayout options=vertical();area.addView(options);
+            TextView correction=label("",15);
+            EditText entry=field("Main courante : faits, actions et transmissions (facultatif)","",true);entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(600)});note[0]=entry;
+            Button next=button(cursor[0]==total-1?"Terminer l’exercice":"Incident suivant",()->{if(!answered[0]||finished[0])return;notes[cursor[0]]=entry.getText().toString();note[0]=null;cursor[0]++;hideKeyboard();render[0].run();});next.setEnabled(false);
+            for(String choice:step.choices(new Random()))options.addView(button(choice,()->{
+                if(answered[0]||finished[0])return;answered[0]=true;
+                choices[cursor[0]]=choice;long seconds=(android.os.SystemClock.elapsedRealtime()-start)/1000;times[cursor[0]]=String.format(Locale.FRANCE,"T+%02d:%02d",seconds/60,seconds%60);
+                boolean ok=step.accepts(choice);if(ok)correct[0]++;else if(step.critical)critical[0]++;
+                for(int i=0;i<options.getChildCount();i++)options.getChildAt(i).setEnabled(false);
+                correction.setText(exam?"Décision enregistrée.":(ok?"Bonne décision":"Décision à revoir")+"\n"+step.feedback+"\n"+step.reference);next.setEnabled(true);
+            }));
+            area.addView(correction);area.addView(entry);area.addView(next);
+        };
+        tick[0]=()->{
+            if(finished[0]||!dialog.isShowing())return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            long seconds=exam?Math.max(0,(deadline-now+999)/1000):(now-start)/1000;
+            clock.setText((exam?"Temps restant : ":"Temps écoulé : ")+String.format(Locale.FRANCE,"%02d:%02d",seconds/60,seconds%60));
+            if(exam&&now>=deadline){finish.accept(true);return;}handler.postDelayed(tick[0],250);
+        };
+        dialog.setOnDismissListener(d->{if(tick[0]!=null)handler.removeCallbacks(tick[0]);});
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        render[0].run();tick[0].run();
+    }
     private void openOralAcademy(){
         if(locked||blocked){toast("Carnet indisponible");return;}
         hideKeyboard();
