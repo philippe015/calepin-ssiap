@@ -130,4 +130,9 @@ final class SsiapRegulations {
     }
     static String source(Entry e){return e.theme.equals("IGH")?"Arrêté du 30 décembre 2011":e.theme.equals("Code du travail")?"Code du travail":e.theme.equals("Formation SSIAP")?"Arrêté du 2 mai 2005":"Arrêté du 25 juin 1980";}
 
+    static String promptSources(java.util.List<Entry> refs){
+        if(refs.isEmpty())return "";
+        Entry e=refs.get(0);
+        return "\n<repere_reglementaire>"+e.code+" ("+source(e)+") : "+e.summary+"\nSource : "+e.url+"</repere_reglementaire>\nCite uniquement les références documentaires fournies. Ce repère pédagogique ne remplace pas le texte officiel.";
+    }
 }
