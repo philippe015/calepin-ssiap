@@ -49,6 +49,10 @@ def find(value,timeout=60,scroll=False):
     end=time.monotonic()+timeout
     wanted=norm(value)
     seen=[]
+    # Home grows as modules are added. Search real visible UI nodes in both
+    # directions, reversing at a scroll boundary instead of assuming the top.
+    direction="up" if scroll=="up" else "down"
+    previous_signature=None
     while time.monotonic()<end:
         try:
             seen=[]
@@ -69,9 +73,14 @@ def find(value,timeout=60,scroll=False):
         if "FATAL EXCEPTION" in crash and "Process: "+PKG in crash:
             raise RuntimeError("Crash Android détecté : "+crash)
         if scroll:
+            signature=tuple(seen)
+            if signature and signature==previous_signature:
+                direction="up" if direction=="down" else "down"
+            previous_signature=signature
             size=adb("shell","wm","size").strip().splitlines()[-1]
             width,height=map(int,re.findall(r"\d+",size)[-2:])
-            adb("shell","input","swipe",str(width//2),str(height*3//4),str(width//2),str(height//3),"350")
+            start_y,end_y=(height*3//4,height//3) if direction=="down" else (height//3,height*3//4)
+            adb("shell","input","swipe",str(width//2),str(start_y),str(width//2),str(end_y),"350")
         time.sleep(1)
     raise RuntimeError("Interface absente : "+value+" ; éléments visibles : "+repr(seen))
 def tap(value,scroll=False):
@@ -88,7 +97,7 @@ def launch():
     # Only repeat the launch if our activity is not visible; never reset app data.
     for attempt in range(3):
         try:
-            find("Calepin SSIAP",timeout=20)
+            find("Calepin SSIAP",timeout=20,scroll="up")
             return
         except RuntimeError as e:
             if "Crash Android" in str(e) or attempt==2:
@@ -146,7 +155,7 @@ try:
     adb("shell","wm","density","240")
     adb("shell","settings","put","system","screen_off_timeout","2147483647")
     launch()
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     find("by Philou Cyberpunk")
     package_info=adb("shell","dumpsys","package",PKG)
     versions=set(re.findall(r"(?m)^\s*versionName=(\S+)\s*$",package_info))
@@ -166,7 +175,7 @@ try:
     find("Prendre une photo")
     find("Importer un document")
     tap("Annuler")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : raccourcis Scanner et OCR sur l’accueil.")
     tap("Thème : Automatique")
     tap("Sombre")
@@ -206,7 +215,7 @@ try:
     find("Note personnelle")
     find("Manuscrit · 1 trait(s)")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Thème : Sombre")
     tap("Clair")
     find("Thème : Clair")
@@ -247,7 +256,7 @@ try:
     saved=read_store()
     assert next(n for n in saved if n["title"]=="TestCalepin")["photoMeta"][0]["caption"]=="SupportSSI"
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Rechercher une note",scroll=True)
     adb("shell","input","text","SupportSSI")
     hide_keyboard()
@@ -263,7 +272,7 @@ try:
     adb("shell","input","text","FormationTest")
     hide_keyboard()
     tap("Enregistrer")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     saved=read_store()
     event=next(n for n in saved if n["title"]=="FormationTest")
     assert event["agendaDate"]==adb("shell","date","+%Y-%m-%d").strip()
@@ -276,7 +285,7 @@ try:
     find("FormationTest")
     print("PASS : événement agenda créé, enregistré et rouvert après redémarrage.")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Calendrier / Agenda")
     find("* Jour férié national · • Événement personnel",scroll=True)
     tap("Fermer agenda")
@@ -289,7 +298,7 @@ try:
     find("Jour férié : Noël",scroll=True)
     print("PASS : jour férié visible et consultable dans l’agenda.")
     tap("Fermer agenda")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Aide-mémoire juridique")
     tap("CPP 53 – Flagrant délit")
     find("Article 53 du Code de procédure pénale",scroll=True)
@@ -331,7 +340,7 @@ try:
     find("Article 122-5 du Code pénal")
     tap("Retour aux fiches")
     tap("Fermer les fiches")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Mes formations")
     find("FormationTest",scroll=True)
     tap("Fermer formations")
@@ -341,7 +350,7 @@ try:
     n=find("Écrire ici…",scroll=True)
     assert "Points vérifiés" in (n.get("text") or ""), "Modèle de ronde incomplet"
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : quinze fiches, recherche juridique, formations et modèles de rapports.")
     tap("TestCalepin",scroll=True)
     tap("Photos du cours · 1",scroll=True)
@@ -369,7 +378,7 @@ try:
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert len(note["images"])==3 and note["images"][0].startswith("data:image/png;") and note["images"][2].startswith("data:image/jpeg;")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : scanner, rotation, aperçu, enregistrement direct et conservation de l’original.")
     tap("TestCalepin",scroll=True)
     tap("PDF multipage",scroll=True)
@@ -391,7 +400,7 @@ try:
     tap("Fermer PDF")
     find("Note personnelle")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : sélection, ordre, aperçu et confirmation PDF multipage.")
     tap("TestCalepin",scroll=True)
     tap("Photos du cours · 3",scroll=True)
@@ -414,14 +423,14 @@ try:
     saved=read_store(lambda notes: any(n.get("title")=="TestCalepin" and "FORMATION" in n.get("content","").upper() for n in notes))
     assert "FORMATION" in next(n for n in saved if n["title"]=="TestCalepin")["content"].upper()
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Rechercher une note",scroll=True)
     adb("shell","input","text","PREVENTION")
     hide_keyboard()
     find("TestCalepin",scroll=True)
     adb("shell","am","force-stop",PKG)
     launch()
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : OCR hors connexion, texte conservé, insertion et recherche.")
     tap("TestCalepin",scroll=True)
     tap("Classer dans un dossier",scroll=True)
@@ -438,7 +447,7 @@ try:
     for _ in range(4):
         adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"250")
     tap("Enregistrer")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     saved=read_store()
     note=next(n for n in saved if n["title"]=="TestCalepin")
     assert note["folder"]=="SSIAP 1" and note["chapter"]=="Incendie" and len(note["images"])==3
@@ -458,7 +467,7 @@ try:
     tap("Chapitre Incendie")
     find("TestCalepin",scroll=True)
     tap("Fermer formations")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : classement, sous-dossier, couleur, photos conservées et persistance.")
     adb("shell","pm","grant",PKG,"android.permission.RECORD_AUDIO")
     tap("TestCalepin",scroll=True)
@@ -488,7 +497,7 @@ try:
     for _ in range(4):
         adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"250")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : enregistrement audio, pause, reprise, persistance M4A et lecture.")
     adb("shell","am","force-stop",PKG)
     saved=read_store()
@@ -531,7 +540,7 @@ try:
     find("Note personnelle")
     read_store(lambda notes:any(n.get("title")=="TestCalepin" and "[Transcription audio" in n.get("content","") for n in notes))
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : reconnaissance Vosk française hors connexion, stockage et ajout à la note.")
     tap("Menu")
     tap("Gestion du stockage",scroll=True)
@@ -544,7 +553,7 @@ try:
     find("Nettoyer le cache temporaire ?")
     tap("Annuler")
     tap("Fermer")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : tableau de stockage et comptage des audios.")
     tap("Menu")
     tap("Backup Pro",scroll=True)
@@ -552,7 +561,7 @@ try:
     tap("Créer une sauvegarde")
     find("Sauvegarde chiffrée")
     tap("Annuler")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : accès Backup Pro et préparation de la sauvegarde chiffrée.")
     tap("Assistant SSIAP Intelligence",scroll=True)
     find("SSIAP Intelligence")
@@ -571,7 +580,7 @@ try:
     assert any("Recherche documentaire ·" in (n.get("text") or "") for n in nodes()), "Recherche documentaire absente"
     find("SDI – Détection incendie",scroll=True)
     tap("Fermer assistant")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : assistant documentaire hors connexion, sans modèle IA.")
     tap("TestCalepin",scroll=True)
     tap("Mettre à la corbeille",scroll=True)
@@ -599,7 +608,7 @@ try:
     tap("Ronde")
     find("Note personnelle")
     tap("Enregistrer")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Main courante personnelle",scroll=True)
     find("1 événement(s) · 1 ronde(s) · 0 anomalie(s) · 0 intervention(s)")
     tap("Toutes les dates")
@@ -609,7 +618,7 @@ try:
     find("Exporter un PDF non chiffré ?")
     tap("Annuler")
     tap("Fermer la main courante")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     print("PASS : main courante, création de ronde, filtre du jour et confirmation export.")
     tap("Planning Pro",scroll=True)
     find("Planning Pro")
@@ -638,12 +647,12 @@ try:
     tap("Activer le chiffrement local")
     find("Chiffrer le carnet ?")
     tap("Chiffrer")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     raw=read_store(encrypted=True)
     assert raw[:4]==b"CSL\x01" and b"TestCalepin" not in raw and b"FormationTest" not in raw and b"DocumentTest.pdf" not in raw
     adb("shell","am","force-stop",PKG)
     launch()
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Mes formations")
     find("FormationTest",scroll=True)
     tap("Fermer formations")
@@ -657,7 +666,7 @@ try:
     tap("Annuler")
     print("PASS : migration chiffrée et réouverture des notes avec audio et PDF après redémarrage.")
     tap("Retour")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
     find("SSIAP 1 : 229 questions · SSIAP 2 : 182 questions")
     find("Banque intégrée · disponible hors connexion")
@@ -686,7 +695,7 @@ try:
     tap("Question favorite",scroll=True)
     tap("Quitter la série",scroll=True)
     tap("Sauvegarder et quitter")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     adb("shell","am","force-stop",PKG)
     launch()
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
@@ -751,7 +760,7 @@ try:
     find("SSIAP 1 : 229 questions · SSIAP 2 : 182 questions")
     tap("Fermer révisions",scroll=True)
     print("PASS : banque embarquée 411 questions, banque personnelle conservée, niveaux distincts, réponses multiples, barème exact et reprise des erreurs.")
-    find("Calepin SSIAP")
+    find("Calepin SSIAP",scroll="up")
     tap("Encyclopédie SSIAP",scroll=True)
     find("150 fiches techniques · hors connexion")
     tap("20 schémas SSIAP")
