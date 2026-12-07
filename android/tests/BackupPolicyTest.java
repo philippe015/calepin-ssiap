@@ -14,6 +14,25 @@ public final class BackupPolicyTest {
         check(!BackupPolicy.number("planning","target-minutes",44641));
         check(!BackupPolicy.number("qcm","learning-v1-bundled-1-goal",11));
         check(BackupPolicy.number("qcm","learning-v1-bundled-1-goal",40));
+        check(BackupPolicy.type("regulation","answer-MS 14 à MS 17").equals("int"));
+        check(BackupPolicy.type("regulation","favorite-Art. 2 (SSIAP)").equals("boolean"));
+        check(BackupPolicy.number("regulation","answer-MS 53",-1));
+        check(!BackupPolicy.number("regulation","answer-MS 53",2));
+        check(BackupPolicy.type("oral","eval-59").equals("int"));
+        check(BackupPolicy.type("oral","eval-60").isEmpty());
+        check(BackupPolicy.number("oral","eval-0",31));
+        check(!BackupPolicy.number("oral","eval-0",32));
+        check(BackupPolicy.type("oralQcm","attempt-59").equals("int"));
+        check(BackupPolicy.type("pc","history").equals("string"));
+        check(BackupPolicy.type("ssi","history").equals("string"));
+        check(BackupPolicy.type("rounds","state").equals("string"));
+        check(BackupPolicy.type("expert","history-2").equals("string"));
+        check(BackupPolicy.type("profile","aiBackendMode").equals("string"));
+        check(BackupPolicy.type("profile","backupReminder").equals("boolean"));
+        check(BackupPolicy.type("profile","aiModelName").isEmpty());
+        check(BackupPolicy.type("profile","idleMinutes").isEmpty());
+        check(BackupPolicy.type("profile","securityLog").isEmpty());
+        check(BackupPolicy.type("unknown","history").isEmpty());
         System.out.println("PASS: portable backup allowlist and validated ranges, no device security settings");
     }
 }
