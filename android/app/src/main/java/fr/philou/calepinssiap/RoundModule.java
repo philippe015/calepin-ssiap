@@ -59,7 +59,7 @@ final class RoundModule {
     void open(){
         if(!host.roundAvailable())return;
         LinearLayout a=page("Rondes & Anomalies Pro",null);JSONObject state=read();if(state==null)return;
-        label(a,RoundRules.NOTICE,14);label(a,"Stockage privé Android non chiffré par le carnet ; hors sauvegarde CSP. Les notes exportées suivent les règles du carnet.",13);
+        label(a,RoundRules.NOTICE,14);label(a,"Stockage privé Android non chiffré par le carnet. Backup Intégral Pro inclut les données de rondes dans le CSP chiffré. Les notes exportées suivent les règles du carnet.",13);
         JSONObject current=active(state);
         int opened=0;JSONArray issues=array(state,"issues");for(int i=0;i<issues.length();i++){JSONObject x=row(issues,i);if(!"Résolue".equals(x.optString("status"))&&!x.optBoolean("training"))opened++;}
         label(a,"Anomalies réelles non résolues : "+opened,17);
