@@ -130,7 +130,7 @@ final class PortableBackup {
         if(selected.contains("qcm"))writeBank(c,state);
         for(String group:groups(state)){
             if(!selected.contains(group))continue;
-            SharedPreferences p=prefs(c,profile,group);SharedPreferences.Editor editor=p.edit();for(String key:p.getAll().keySet())if(!BackupPolicy.type(group,key).isEmpty())editor.remove(key);
+            SharedPreferences p=prefs(c,profile,group);SharedPreferences.Editor editor=p.edit();for(String key:p.getAll().keySet())if(!BackupPolicy.type(group,key).isEmpty()&&(!group.equals("profile")||state.getJSONObject(group).has(key)))editor.remove(key);
             JSONObject values=state.getJSONObject(group);Iterator<String> keys=values.keys();
             while(keys.hasNext()){
                 String k=keys.next();switch(BackupPolicy.type(group,k)){
@@ -144,6 +144,11 @@ final class PortableBackup {
     }
     static void rollbackSelected(Context c,SharedPreferences profile,JSONObject previous,Set<String> selected)throws Exception{
         if(selected.contains("qcm")&&!previous.has("personalBank"))bank(c).delete();
+        if(selected.contains("profile")){
+            SharedPreferences.Editor editor=profile.edit();
+            for(String key:profile.getAll().keySet())if(!BackupPolicy.type("profile",key).isEmpty())editor.remove(key);
+            if(!editor.commit())throw new IOException("Annulation profil");
+        }
         applySelected(c,profile,previous,selected);
     }
     static void rollbackEmpty(Context c,SharedPreferences profile,JSONObject previous)throws Exception{
