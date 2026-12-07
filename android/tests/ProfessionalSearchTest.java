@@ -15,11 +15,11 @@ public final class ProfessionalSearchTest {
         check(!sheets.isEmpty()&&sheets.size()<=5);
         for(ProfessionalSearch.Hit hit:sheets)check(hit.kind.equals("Fiche"));
         check(ProfessionalSearch.search("zzzznonexistent","Tous",30).isEmpty());
-        check(CollectiveAgreement.ENTRIES.length==30);
+        check(CollectiveAgreement.ENTRIES.length==50);
         List<ProfessionalSearch.Hit> ccn=ProfessionalSearch.search("coefficients minimaux SSIAP","Convention",30);
         check(!ccn.isEmpty()&&ccn.get(0).title.startsWith("Coefficients minimaux SSIAP"));
         check(!ProfessionalSearch.search("anciennete","Convention",30).isEmpty());
-        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES)check(e.url.startsWith("https://www.legifrance.gouv.fr/")||e.url.startsWith("https://code.travail.gouv.fr/"));
+        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES)check(e.url.startsWith("https://www.legifrance.gouv.fr/")||e.url.startsWith("https://code.travail.gouv.fr/")||e.url.startsWith("https://www.service-public.gouv.fr/"));
         System.out.println("PASS: index global, accents, articles, filtres, limites");
     }
 }
