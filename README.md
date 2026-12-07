@@ -17,10 +17,12 @@ La page `presentation/` sélectionne la version Android publiée la plus récent
 
 Les 79 nouvelles fiches sont des synthèses de révision avec références d’approfondissement (Légifrance/INRS consultées le 6 décembre 2026), pas une vérification juridique article par article. La bibliothèque Web reste à 100 fiches et 3 schémas. La bibliothèque Android est plus étendue (150 fiches techniques, 100 références et 20 schémas en v0.7.0).
 
-## Android v0.7.0 — Cyberpunk SSIAP Professional
+## Android v0.7.3 — Convention Collective Expert
 
-[Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.0](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.0) · [Compilation et tests Android réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/47861753974).
+[Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.3](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.3) · [Compilation et tests Android réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/47914323449).
 
 Cockpit Professional, recherche globale hors connexion, 150 fiches techniques, 100 références réglementaires, 20 schémas, 411 QCM historiques + 330 questions Oral Academy + 100 QCU réglementaires. Examen Expert 30/40 questions, simulateurs PC et SSI, rondes et anomalies, planning, carnet, IA locale facultative et Backup Intégral Pro CSP v13.
+
+Nouveautés v0.7.3 : module IDCC 1351, 50 repères juridiques, recherche en français, 25 coefficients (grilles datées 2025 et 2026), simulateur de rémunération, estimation des congés en jours ouvrables, explication IA locale facultative et conservation volontaire de réponses dans le carnet. Recherche globale : 300 ressources. Le corpus ne contient pas la convention intégrale ; les calculs sont indicatifs et les textes ne sont pas actualisés automatiquement. Les outils CCN sont intégrés à Android ; le site en présente les fonctionnalités.
 
 Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L’APK reste une préversion de test signée debug ; le carnet n’est pas un registre réglementaire officiel. La bibliothèque Web conserve ses 100 fiches et 3 schémas indépendamment de l’application Android.
