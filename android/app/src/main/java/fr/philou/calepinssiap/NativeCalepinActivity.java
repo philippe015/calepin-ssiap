@@ -1154,6 +1154,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         layout.addView(label("SSIAP 2 — Oral Academy",23));
         layout.addView(label("60 sujets · 330 questions · Exam Trainer PRO · entraînement non officiel",14));
+        layout.addView(label("Simulation pédagogique : 15 min de préparation + 15 min de présentation · annexe IX",13));
         layout.addView(button("Fermer Oral Academy",dialog::dismiss));
         layout.addView(button("QCM Oral Academy · 20 questions",()->{dialog.dismiss();openOralQuiz(-1,20,false);}));
         layout.addView(button("QCM Oral Academy · 40 questions",()->{dialog.dismiss();openOralQuiz(-1,40,false);}));
@@ -1280,7 +1281,7 @@ public class NativeCalepinActivity extends Activity {
         tick[0]=()->{if(!dialog.isShowing()||end[0]==0)return;long left=Math.max(0,(end[0]-android.os.SystemClock.elapsedRealtime()+999)/1000);clock.setText((phase[0]==1?"Préparation : ":"Présentation : ")+String.format(java.util.Locale.FRANCE,"%02d:%02d",left/60,left%60));if(left>0)handler.postDelayed(tick[0],250);else{end[0]=0;clock.append(phase[0]==1?" · préparation terminée":" · présentation terminée");}};
         Runnable startPrep=()->{handler.removeCallbacks(tick[0]);phase[0]=1;end[0]=android.os.SystemClock.elapsedRealtime()+900000;tick[0].run();};
         Runnable startOral=()->{handler.removeCallbacks(tick[0]);phase[0]=2;end[0]=android.os.SystemClock.elapsedRealtime()+900000;tick[0].run();};
-        if(exam){layout.addView(button("Démarrer les 15 min de préparation",startPrep));layout.addView(button("Démarrer les 15 min de présentation",startOral));}
+        if(exam){layout.addView(button("Démarrer les 15 min de préparation",startPrep));layout.addView(button("Démarrer les 15 min de présentation",startOral));layout.addView(button("Terminer la phase en cours",()->{handler.removeCallbacks(tick[0]);end[0]=0;clock.setText(phase[0]==1?"Préparation terminée":phase[0]==2?"Présentation terminée":"Phase non démarrée");}));}
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=vertical();scroll.addView(content);
         if(exam){EditText notes=field("Plan personnel (non sauvegardé)","",true);content.addView(notes);}
         LinearLayout course=vertical();content.addView(course);course.setVisibility(exam?View.GONE:View.VISIBLE);
@@ -1313,7 +1314,7 @@ public class NativeCalepinActivity extends Activity {
         android.content.SharedPreferences oralPrefs=getSharedPreferences("ssiap-oral",MODE_PRIVATE);
         final int[] mask={oralPrefs.getInt("eval-"+id,0)&31};TextView score=label("Critères cochés : "+Integer.bitCount(mask[0])+"/5 · indicatif",16);course.addView(score);
         int criterionIndex=0;
-        for(String criterion:new String[]{"Connaissances techniques exactes","Objectif et plan clairs","Exemple adapté","Questions et corrigé","Respect du temps et des limites de sécurité"}){
+        for(String criterion:new String[]{"Pertinence et exactitude techniques (critère principal)","Objectif et plan clairs","Exemple adapté","Questions et corrigé","Respect du temps et des limites de sécurité"}){
             final int bit=1<<criterionIndex++;CheckBox cb=new CheckBox(this);cb.setText(criterion);cb.setTextColor(fg);cb.setChecked((mask[0]&bit)!=0);course.addView(cb);
             cb.setOnCheckedChangeListener((v,checked)->{if(checked)mask[0]|=bit;else mask[0]&=~bit;oralPrefs.edit().putInt("eval-"+id,mask[0]).apply();score.setText("Critères cochés : "+Integer.bitCount(mask[0])+"/5 · indicatif");});
         }
@@ -1384,6 +1385,10 @@ public class NativeCalepinActivity extends Activity {
         final Runnable[] refreshRegulation={null};
         Runnable refresh=()->{
             entries.removeAllViews();int found=0,done=0,correct=0;
+            if(search.getText().toString().trim().isEmpty()){
+                entries.addView(button("Série réglementaire · 20 QCU",()->showRegulationQuiz(Math.max(0,theme.getSelectedItemPosition()),wrongOnly.isChecked(),refreshRegulation[0])));
+                entries.addView(button("Historique réglementaire",this::showRegulationHistory));
+            }
             for(SsiapRegulations.Entry entry:SsiapRegulations.ENTRIES){
                 int state=prefs.getInt("answer-"+entry.code,0);if(state!=0)done++;if(state==1)correct++;
                 if(wrongOnly.isChecked()&&state!=-1)continue;
@@ -1398,6 +1403,50 @@ public class NativeCalepinActivity extends Activity {
         refreshRegulation[0]=refresh;selection(theme,refresh);wrongOnly.setOnCheckedChangeListener((v,c)->refresh.run());favoriteOnly.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
         layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
         if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void showRegulationQuiz(int selectedTheme,boolean onlyWrong,Runnable onReturn){
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-regulation",MODE_PRIVATE);
+        ArrayList<SsiapRegulations.Entry> list=new ArrayList<>();
+        for(SsiapRegulations.Entry e:SsiapRegulations.ENTRIES)if(SsiapRegulations.matches(e,"",selectedTheme)&&(!onlyWrong||prefs.getInt("answer-"+e.code,0)==-1))list.add(e);
+        if(list.isEmpty()){toast("Aucune question disponible");return;}
+        Collections.shuffle(list);final List<SsiapRegulations.Entry> series=new ArrayList<>(list.subList(0,Math.min(20,list.size())));
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        layout.addView(label("Entraînement réglementaire",23));layout.addView(button("Quitter la série",dialog::dismiss));
+        TextView progress=label("",16);layout.addView(progress);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        final int[] cursor={0},score={0};final Runnable[] render={null};
+        render[0]=()->{
+            area.removeAllViews();scroll.scrollTo(0,0);
+            if(cursor[0]>=series.size()){
+                String result=String.format(Locale.FRANCE,"%d/%d · %.1f/20",score[0],series.size(),20.0*score[0]/series.size());
+                String when=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date());
+                JSONArray history=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
+                history.put(when+" · "+SsiapRegulations.THEMES[selectedTheme]+" · "+result);
+                prefs.edit().putString("history",history.toString()).apply();
+                progress.setText("Série terminée");area.addView(label("Résultat : "+result,24));area.addView(button("Terminer",dialog::dismiss));return;
+            }
+            SsiapRegulations.Entry e=series.get(cursor[0]);progress.setText("Question "+(cursor[0]+1)+"/"+series.size()+" · "+score[0]+" bonne(s) réponse(s)");
+            area.addView(label(e.code+" · "+e.theme,14));area.addView(label(e.question,20));
+            LinearLayout answers=vertical();area.addView(answers);TextView correction=label("",16);
+            Button next=button("Question suivante",()->{cursor[0]++;render[0].run();});next.setEnabled(false);
+            ArrayList<String> options=new ArrayList<>(Arrays.asList(e.correct,e.wrong1,e.wrong2));Collections.shuffle(options);
+            for(String option:options)answers.addView(button(option,()->{
+                if(next.isEnabled())return;boolean ok=e.correct.equals(option);if(ok)score[0]++;
+                prefs.edit().putInt("answer-"+e.code,ok?1:-1).apply();
+                for(int i=0;i<answers.getChildCount();i++)answers.getChildAt(i).setEnabled(false);
+                correction.setText((ok?"Bonne réponse":"Réponse incorrecte")+" — "+e.correct+"\n"+e.summary+"\nRéférence : "+e.code);next.setEnabled(true);
+            }));
+            area.addView(correction);area.addView(next);
+        };
+        dialog.setOnDismissListener(d->{if(onReturn!=null)onReturn.run();});
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}render[0].run();
+    }
+    private void showRegulationHistory(){
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-regulation",MODE_PRIVATE);
+        StringBuilder report=new StringBuilder();
+        try{JSONArray history=new JSONArray(prefs.getString("history","[]"));for(int i=history.length()-1;i>=0;i--)report.append(history.optString(i)).append("\n");}catch(JSONException ignored){}
+        new AlertDialog.Builder(this).setTitle("Historique réglementaire").setMessage(report.length()==0?"Aucune série terminée":report.toString()).setPositiveButton("Fermer",null).show();
     }
     private void showSsiapRegulationEntry(SsiapRegulations.Entry entry,Runnable onReturn){
         hideKeyboard();
