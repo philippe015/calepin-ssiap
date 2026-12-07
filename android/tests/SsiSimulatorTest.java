@@ -1,0 +1,36 @@
+package fr.philou.calepinssiap;
+import java.util.*;
+public final class SsiSimulatorTest {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    static void act(SsiSimulator.Model m,SsiSimulator.Action... actions){for(SsiSimulator.Action a:actions)m.act(a);}
+    public static void main(String[] args){
+        check(SsiSimulator.EXERCISES.length==6);
+        SsiSimulator.Model m=new SsiSimulator.Model(null);
+        check(m.state().equals("VEILLE GÉNÉRALE")&&m.access==1);
+        m.event(SsiSimulator.Action.DETECT,0);m.event(SsiSimulator.Action.FAULT,1);
+        check(m.anyFire()&&m.anyFault()&&m.buzzer);
+        act(m,SsiSimulator.Action.SOUND_STOP);check(!m.buzzer&&m.anyFire()&&m.anyFault());
+        act(m,SsiSimulator.Action.RESET);check(m.errors==1&&m.anyFire());
+        act(m,SsiSimulator.Action.ACCESS,SsiSimulator.Action.RESET);check(m.errors==2&&m.anyFault());
+        act(m,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT,SsiSimulator.Action.EVAC);
+        check(m.requested[0]);
+        m.event(SsiSimulator.Action.MANUAL,2);check(m.manual[2]&&!m.completed.contains(SsiSimulator.Action.REPORT));
+        act(m,SsiSimulator.Action.INSTRUCTOR,SsiSimulator.Action.RESET);
+        check(!m.anyFire()&&!m.anyFault()&&!m.anySafety()&&m.access==1&&!m.buzzer);
+        for(SsiSimulator.Exercise e:SsiSimulator.EXERCISES){
+            m=new SsiSimulator.Model(e);
+            check(m.totalGoals()>0&&m.score()==0);
+            for(SsiSimulator.Action a:e.goals){
+                if((a==SsiSimulator.Action.EVAC||a==SsiSimulator.Action.COMPARTMENT||a==SsiSimulator.Action.SMOKE)&&m.access==1)m.act(SsiSimulator.Action.ACCESS);
+                m.act(a);
+            }
+            check(m.countGoals()==m.totalGoals()&&m.errors==0&&m.score()==20);
+            if(e.dasFault)check(m.functionState(1).equals("Retour indisponible"));
+            act(m,SsiSimulator.Action.END);check(m.finished);
+        }
+        m=new SsiSimulator.Model(SsiSimulator.EXERCISES[0]);
+        act(m,SsiSimulator.Action.REPORT,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT);
+        check(m.errors==1&&m.score()==18);
+        System.out.println("PASS: six exercices SSI, droits fictifs, signal sonore, événements indépendants et score");
+    }
+}
