@@ -287,6 +287,7 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         body.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
         body.addView(button("Rondes & Anomalies Pro",this::openRounds));
+        body.addView(button("Examen SSIAP Expert",this::openExpertExam));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
@@ -1150,6 +1151,14 @@ public class NativeCalepinActivity extends Activity {
         toast("Installez une voix française hors connexion dans Android");
     }
 
+    private ExpertExamModule expertExam;
+    private void openExpertExam(){if(!roundAvailable())return;if(expertExam==null)expertExam=new ExpertExamModule(this);expertExam.open();}
+    void expertRounds(){openRounds();}
+    void expertOral(){openOralAcademy();}
+    void expertPc(){openPcSimulator();}
+    void expertSsi(){openSsiSimulator();}
+    void expertQcm(){openAcademy();}
+    void expertRegulations(){showSsiapRegulations();}
     private RoundModule roundsModule;
     private void openRounds(){if(!roundAvailable())return;if(roundsModule==null)roundsModule=new RoundModule(this);roundsModule.open();}
     boolean roundAvailable(){return !locked&&!blocked&&!isFinishing()&&!isDestroyed();}
@@ -2804,5 +2813,5 @@ public class NativeCalepinActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(roundsModule!=null)roundsModule.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
+    @Override protected void onDestroy(){if(expertExam!=null)expertExam.close();if(roundsModule!=null)roundsModule.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }
