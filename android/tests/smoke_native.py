@@ -948,6 +948,15 @@ try:
     tap("Fermer la fiche convention")
     tap("Fermer convention")
     print("PASS : convention IDCC 1351, recherche locale et fiche classification.")
+    tap("Convention collective – IDCC 1351",scroll=True)
+    tap("Poser une question sur la convention")
+    find("Assistant convention collective · IDCC 1351")
+    tap("Quel est le coefficient d’un SSIAP 2 ?",scroll=True)
+    find("Réponse documentaire",scroll=True)
+    find("Source : Coefficients minimaux SSIAP 1, 2 et 3",scroll=True)
+    tap("Fermer les questions")
+    tap("Fermer convention")
+    print("PASS : assistant CCN, réponse à une question naturelle et source.")
 except Exception:
     diagnostics()
     try:
