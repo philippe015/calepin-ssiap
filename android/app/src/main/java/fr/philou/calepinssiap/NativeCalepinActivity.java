@@ -451,12 +451,15 @@ public class NativeCalepinActivity extends Activity {
         }catch(Exception e){result.setText("Saisie invalide : les deux périodes ne doivent pas dépasser 12 mois au total.");}}));
         a.addView(result);a.addView(button("Source officielle — congés payés",()->collectiveSource(CollectiveAgreement.LEAVE)));finishCollectiveDialog(d,layout);
     }
+    private android.app.Dialog collectiveQuestionDialog,collectiveLibraryDialog;
     private void openCollectiveQuestions(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        collectiveQuestionDialog=d;
+        d.setOnDismissListener(x->{if(collectiveQuestionDialog==d)collectiveQuestionDialog=null;if(tutorTts!=null)tutorTts.stop();});
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Assistant convention collective · IDCC 1351");
-        layout.addView(label("Recherche documentaire locale · sans modèle IA · sans envoi de question sur Internet",13));
+        layout.addView(label("Recherche documentaire sans IA · reformulation IA locale facultative · aucune question envoyée sur Internet",13));
         layout.addView(button("Fermer les questions",d::dismiss));
         EditText input=field("Votre question sur la convention","",false);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(350)});layout.addView(input);
         ScrollView scroll=new ScrollView(this);LinearLayout area=vertical();scroll.addView(area);
@@ -477,7 +480,23 @@ public class NativeCalepinActivity extends Activity {
                 if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Réponse IDCC 1351",last[0]));toast("Réponse copiée");}
             }));
             area.addView(button("Lire la réponse",()->speakTutor(last[0])));
-            area.addView(button("Conserver cette réponse dans mes notes",()->{String report="Question : "+value+"\n\n"+last[0];new AlertDialog.Builder(this).setTitle("Conserver volontairement ?").setMessage("La question et la réponse seront copiées dans une note du carnet, selon ses réglages de stockage. Évitez les informations personnelles inutiles.").setNegativeButton("Annuler",null).setPositiveButton("Créer la note",(x,w)->{d.dismiss();roundNote("Question IDCC 1351","Formation",report);}).show();}));
+            if(!result.entries.isEmpty())area.addView(button("Explication IA locale (facultative)",()->{
+                if(!roundAvailable())return;
+                if(aiBusy){toast("Traitement IA en cours");return;}
+                if(!aiCompatible()||!aiModel().isFile()){toast("Modèle IA compatible non installé");return;}
+                StringBuilder context=new StringBuilder();for(int i=0;i<Math.min(3,result.entries.size());i++){CollectiveAgreement.Entry e=result.entries.get(i);context.append(e.code).append(" : ").append(e.summary).append("\n");}
+                String prompt="Reformule brièvement en français les extraits documentaires fournis. N’ajoute aucun chiffre, droit, article ou conclusion non présent dans les extraits. Indique les éléments manquants. Ce texte est explicatif, pas un avis juridique.\nQuestion : "+value+"\nExtraits :\n"+SsiapTutor.clip(context.toString(),1800);
+                TextView generated=label("Explication IA en cours · texte non vérifié",15);generated.setTextIsSelectable(true);area.addView(generated);
+                aiBusy=true;String mode=aiMode(),name=aiName();File model=aiModel();
+                new Thread(()->{
+                    String response;
+                    try{response=SsiapLocalEngine.answer(getApplicationContext(),model,prompt,mode,name).getText();}
+                    catch(Exception|LinkageError|OutOfMemoryError e){response="IA indisponible. Les fiches documentaires restent consultables.";}
+                    final String output=response;runOnUiThread(()->{aiBusy=false;if(!roundAvailable()||!d.isShowing()||!generated.isAttachedToWindow())return;generated.setText("Explication générée localement — non vérifiée, consultez les sources ci-dessus.\n\n"+output);});
+                },"ccn-local-explanation").start();
+            }));
+
+            area.addView(button("Conserver cette réponse dans mes notes",()->{String report="Question : "+value+"\n\n"+last[0];new AlertDialog.Builder(this).setTitle("Conserver volontairement ?").setMessage("La question et la réponse seront copiées dans une note du carnet, selon ses réglages de stockage. Évitez les informations personnelles inutiles.").setNegativeButton("Annuler",null).setPositiveButton("Créer la note",(x,w)->{d.dismiss();if(collectiveLibraryDialog!=null)collectiveLibraryDialog.dismiss();roundNote("Question IDCC 1351","Formation",report);}).show();}));
         };
         layout.addView(button("Rechercher la réponse",ask));
         layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -492,6 +511,7 @@ public class NativeCalepinActivity extends Activity {
     private void openCollectiveAgreement(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        collectiveLibraryDialog=d;d.setOnDismissListener(x->{if(collectiveLibraryDialog==d)collectiveLibraryDialog=null;});
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Convention collective – IDCC 1351");
         layout.addView(label("Prévention et sécurité · brochure 3196 · 15 février 1985",15));
@@ -1389,7 +1409,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void speakTutor(String text){
         if(tutorTts==null){tutorTts=new android.speech.tts.TextToSpeech(this,code->{
-            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if((tutorDialog!=null&&tutorDialog.isShowing())||(oralSpeechDialog!=null&&oralSpeechDialog.isShowing()))speakTutor(text);}else toast("Voix Android indisponible");
+            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if((tutorDialog!=null&&tutorDialog.isShowing())||(oralSpeechDialog!=null&&oralSpeechDialog.isShowing())||(collectiveQuestionDialog!=null&&collectiveQuestionDialog.isShowing()))speakTutor(text);}else toast("Voix Android indisponible");
         });return;}
         if(!tutorTtsReady){toast("Initialisation de la voix");return;}
         Set<android.speech.tts.Voice> voices=tutorTts.getVoices();
