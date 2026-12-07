@@ -53,8 +53,8 @@ final class SsiSimulator {
         private boolean requireAccess(){if(access!=2){reject("Commande réservée au niveau 2 fictif.");return false;}return true;}
         void event(Action a,int zone){
             if(finished||exercise!=null||zone<0||zone>=3)return;
-            if(a==Action.DETECT||a==Action.MANUAL){fire[zone]=true;manual[zone]=a==Action.MANUAL;buzzer=true;authorization=false;record((manual[zone]?"Déclencheur manuel : ":"Détection automatique : ")+ZONES[zone]);}
-            else if(a==Action.FAULT){fault[zone]=true;buzzer=true;authorization=false;record("Dérangement : "+ZONES[zone]);}
+            if(a==Action.DETECT||a==Action.MANUAL){completed.remove(Action.IDENTIFY);completed.remove(Action.REPORT);fire[zone]=true;manual[zone]=a==Action.MANUAL;buzzer=true;authorization=false;record((manual[zone]?"Déclencheur manuel : ":"Détection automatique : ")+ZONES[zone]);}
+            else if(a==Action.FAULT){completed.remove(Action.IDENTIFY);completed.remove(Action.REPORT);fault[zone]=true;buzzer=true;authorization=false;record("Dérangement : "+ZONES[zone]);}
         }
         void act(Action a){
             if(finished)return;
