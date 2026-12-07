@@ -912,6 +912,15 @@ try:
     tap("Abandonner")
     tap("Fermer Examen Expert")
     print("PASS : Examen Expert 30/40, navigation, rendu, résultat et historique.")
+    find("Calepin SSIAP",scroll="up")
+    tap("Menu")
+    tap("Backup Pro",scroll=True)
+    find("Backup Pro")
+    assert any("Backup Intégral Pro" in (n.get("text") or "") for n in nodes()), "Présentation de sauvegarde intégrale absente"
+    tap("Créer une sauvegarde")
+    find("Sauvegarde chiffrée")
+    tap("Annuler")
+    print("PASS : accès Backup Intégral Pro. Aucun export ni restauration réelle exécutés dans ce parcours.")
 except Exception:
     diagnostics()
     try:
