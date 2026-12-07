@@ -42,7 +42,7 @@ final class QcmAcademy {
         if(left==0){submit(true);return;}
         handler.postDelayed(this,200);
     }};
-    private static final class Question {
+    static final class Question {
         String id,chapter,text,source,fingerprint;
         int level;
         ArrayList<String> options=new ArrayList<>();
@@ -103,6 +103,11 @@ final class QcmAcademy {
         AtomicFile file=new AtomicFile(new File(c.getFilesDir(),BANK));FileOutputStream out=null;
         try{out=file.startWrite();out.write(data);file.finishWrite(out);c.getSharedPreferences("qcm-academy",Context.MODE_PRIVATE).edit().putBoolean("personal-bank",true).apply();}
         catch(Exception e){if(out!=null)file.failWrite(out);throw e;}
+    }
+    // Expert uses the bundled, validated bank only, without modifying personal settings or drafts.
+    static ArrayList<Question> expertBank(Activity host,int level)throws Exception{
+        ArrayList<Question> list=parse(read(host.getAssets().open(BUNDLED)));
+        list.removeIf(q->q.level!=level);return list;
     }
     private void load(){
         bundled.clear();personal.clear();
