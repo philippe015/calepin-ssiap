@@ -15,6 +15,7 @@ final class ExpertExamModule {
     private final SharedPreferences prefs;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private Dialog screen;
+    private AlertDialog overlay;
     private Runnable ticker;
     private int level=2;
     private boolean running;
@@ -34,7 +35,7 @@ final class ExpertExamModule {
         d.setContentView(root);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(host.roundPrivacy())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
         return area;
     }
-    void close(){running=false;if(ticker!=null){handler.removeCallbacks(ticker);ticker=null;}if(screen!=null){screen.dismiss();screen=null;}}
+    void close(){running=false;if(overlay!=null){overlay.dismiss();overlay=null;}if(ticker!=null){handler.removeCallbacks(ticker);ticker=null;}if(screen!=null){screen.dismiss();screen=null;}}
     private void launch(Runnable action){close();action.run();}
     void open(){
         if(!host.roundAvailable())return;
@@ -90,9 +91,9 @@ final class ExpertExamModule {
         final int[] cursor={0};final long deadline=SystemClock.elapsedRealtime()+ExpertExamRules.durationMs(n);
         final Runnable[] render={null};
         final java.util.function.Consumer<Boolean> finish=expired->{if(!running)return;running=false;close();result(n,questions,selections,expired);};
-        Runnable askFinish=()->new AlertDialog.Builder(host).setTitle("Terminer l’écrit ?").setMessage("Les réponses non renseignées seront comptées comme incorrectes.").setNegativeButton("Continuer",null).setPositiveButton("Confirmer le rendu",(x,y)->finish.accept(false)).show();
+        Runnable askFinish=()->overlay=new AlertDialog.Builder(host).setTitle("Terminer l’écrit ?").setMessage("Les réponses non renseignées seront comptées comme incorrectes.").setNegativeButton("Continuer",null).setPositiveButton("Confirmer le rendu",(x,y)->finish.accept(false)).show();
         btn(root,"Rendre la copie",askFinish);
-        btn(root,"Abandonner l’examen",()->new AlertDialog.Builder(host).setTitle("Abandonner sans enregistrer ?").setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(x,y)->{close();open();}).show());
+        btn(root,"Abandonner l’examen",()->overlay=new AlertDialog.Builder(host).setTitle("Abandonner sans enregistrer ?").setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(x,y)->{close();open();}).show());
         render[0]=()->{
             if(!running)return;area.removeAllViews();scroll.scrollTo(0,0);
             final int index=cursor[0];QcmAcademy.Question q=questions.get(index);
@@ -102,7 +103,7 @@ final class ExpertExamModule {
                 b.setOnCheckedChangeListener((v,checked)->{if(!running)return;if(checked)selections.get(index).add(k);else selections.get(index).remove(k);update.run();});}
             if(index>0)btn(area,"Question précédente",()->{cursor[0]--;render[0].run();});
             if(index+1<questions.size())btn(area,"Question suivante",()->{cursor[0]++;render[0].run();});
-            btn(area,"Aller à une question",()->{String[] items=new String[questions.size()];for(int i=0;i<items.length;i++)items[i]="Question "+(i+1)+(selections.get(i).isEmpty()?" · non renseignée":" · renseignée");new AlertDialog.Builder(host).setTitle("Navigation").setItems(items,(x,y)->{if(running){cursor[0]=y;render[0].run();}}).setNegativeButton("Fermer",null).show();});
+            btn(area,"Aller à une question",()->{String[] items=new String[questions.size()];for(int i=0;i<items.length;i++)items[i]="Question "+(i+1)+(selections.get(i).isEmpty()?" · non renseignée":" · renseignée");overlay=new AlertDialog.Builder(host).setTitle("Navigation").setItems(items,(x,y)->{if(running){cursor[0]=y;render[0].run();}}).setNegativeButton("Fermer",null).show();});
         };
         ticker=new Runnable(){public void run(){if(!running||screen!=d)return;long left=Math.max(0,deadline-SystemClock.elapsedRealtime());long sec=(left+999)/1000;clock.setText(String.format(Locale.FRANCE,"Temps restant : %02d:%02d",sec/60,sec%60));if(left==0)finish.accept(true);else handler.postDelayed(this,250);}};
         d.setContentView(root);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(host.roundPrivacy())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}render[0].run();ticker.run();
