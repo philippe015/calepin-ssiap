@@ -36,6 +36,6 @@ async function refresh(){
     document.querySelectorAll("[data-release]").forEach(el=>el.href=release.release);
     document.querySelectorAll("[data-sha]").forEach(el=>{if(release.sha)el.href=release.sha;else el.hidden=true;});
     status.textContent="Version vérifiée auprès de GitHub : v"+release.version+".";
-  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.5.2 reste disponible ; consultez toutes les versions.";}
+  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.6.1 reste disponible ; consultez toutes les versions.";}
 }
 refresh();
