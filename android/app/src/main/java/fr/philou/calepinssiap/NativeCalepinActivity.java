@@ -285,6 +285,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout study=horizontal();equal(study,button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));equal(study,button("Encyclopédie SSIAP",this::openLibrary));body.addView(study);
         body.addView(button("Réglementation Expert",this::showSsiapRegulations));
         body.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
+        body.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
@@ -1148,6 +1149,99 @@ public class NativeCalepinActivity extends Activity {
         toast("Installez une voix française hors connexion dans Android");
     }
 
+    private void openSsiSimulator(){
+        if(locked||blocked){toast("Carnet indisponible");return;}
+        hideKeyboard();
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView title=label("Simulateur SSI interactif",23);title.setTextColor(accent);layout.addView(title);
+        layout.addView(button("Fermer simulateur SSI",dialog::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        area.addView(label("SSI A générique · SDI / CMSI · 6 exercices + mode libre",16));
+        area.addView(label(SsiSimulator.NOTICE,14));
+        area.addView(button("Mode libre — centrale virtuelle",()->{dialog.dismiss();runSsiSimulator(-1);}));
+        area.addView(button("Tirer un exercice SSI",()->{dialog.dismiss();runSsiSimulator(new Random().nextInt(SsiSimulator.EXERCISES.length));}));
+        area.addView(button("Historique SSI",()->showSsiHistory()));
+        for(int i=0;i<SsiSimulator.EXERCISES.length;i++){final int id=i;area.addView(button(SsiSimulator.EXERCISES[i].title,()->{dialog.dismiss();runSsiSimulator(id);}));}
+        area.addView(button("Référentiel SSIAP 2 — annexe III",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SsiSimulator.TRAINING)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void showSsiHistory(){
+        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-ssi-simulator",MODE_PRIVATE);StringBuilder out=new StringBuilder();
+        try{JSONArray h=new JSONArray(prefs.getString("history","[]"));for(int i=h.length()-1;i>=0;i--)out.append(h.optString(i)).append("\n\n");}catch(JSONException ignored){}
+        new AlertDialog.Builder(this).setTitle("Historique SSI").setMessage(out.length()==0?"Aucun exercice SSI terminé":out.toString()).setPositiveButton("Fermer",null).show();
+    }
+    private void runSsiSimulator(int id){
+        if(locked||blocked)return;
+        SsiSimulator.Exercise exercise=id<0?null:SsiSimulator.EXERCISES[id];
+        SsiSimulator.Model model=new SsiSimulator.Model(exercise);
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        TextView heading=label("CENTRALE SSI VIRTUELLE",22);heading.setTextColor(accent);layout.addView(heading);
+        layout.addView(label("SIMULATION FICTIVE · SDI / CMSI",13));
+        Button quit=button("Quitter la centrale",()->new AlertDialog.Builder(this).setTitle("Quitter la simulation ?").setNegativeButton("Continuer",null).setPositiveButton("Quitter",(d,w)->{dialog.dismiss();openSsiSimulator();}).show());layout.addView(quit);
+        TextView state=label("",22);layout.addView(state);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        if(exercise!=null){area.addView(label(exercise.title,20));area.addView(label(exercise.description,15));area.addView(label("Références : "+exercise.reference,13));}
+        TextView indicators=label("",15);area.addView(indicators);
+        TextView status=label("",15);area.addView(status);
+        area.addView(label("SDI · zones de détection",18));
+        TextView[] zones=new TextView[3];for(int i=0;i<3;i++){zones[i]=label("",16);area.addView(zones[i]);}
+        area.addView(label("CMSI · fonctions et retours simulés",18));
+        TextView[] functions=new TextView[3];for(int i=0;i<3;i++){functions[i]=label("",16);area.addView(functions[i]);}
+        TextView access=label("",16);area.addView(access);
+        CheckBox audio=new CheckBox(this);audio.setText("Son pédagogique bref (facultatif)");audio.setTextColor(fg);area.addView(audio);
+        final android.media.ToneGenerator[] tone={null};
+        final Runnable beep=()->{if(!audio.isChecked()||!model.buzzer)return;try{if(tone[0]==null)tone[0]=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,35);tone[0].startTone(android.media.ToneGenerator.TONE_PROP_BEEP,220);}catch(RuntimeException ignored){}};
+        TextView feedback=label("",15);area.addView(feedback);
+        TextView goals=label("",14);area.addView(goals);
+        final Runnable refresh=()->{
+            state.setText(model.state());state.setTextColor(model.anyFire()?Color.rgb(220,55,55):model.anyFault()?Color.rgb(205,135,20):accent);
+            indicators.setText("Sous tension : OUI · Feu : "+(model.anyFire()?"ACTIF":"—")+" · Défaut : "+(model.anyFault()?"ACTIF":"—")+"\nÉvacuation : "+(model.requested[0]?"commandée":"—")+" · Mise en sécurité : "+(model.anySafety()?"commandée":"—"));
+            status.setText("Signal sonore interne : "+(model.buzzer?"ACTIF":"arrêté"));
+            for(int i=0;i<3;i++){zones[i].setText(SsiSimulator.ZONES[i]+" — "+model.zoneState(i));zones[i].setTextColor(model.fire[i]?Color.rgb(220,55,55):model.fault[i]?Color.rgb(205,135,20):fg);
+                functions[i].setText(SsiSimulator.FUNCTIONS[i]+" — "+model.functionState(i));functions[i].setTextColor(model.requested[i]&&!model.positionKnown[i]?Color.rgb(205,135,20):model.requested[i]?accent:fg);}
+            access.setText("Niveau d’accès fictif : "+model.access);feedback.setText(model.feedback);
+            goals.setText(exercise==null?"Mode libre · aucun barème":("Objectifs : "+model.countGoals()+"/"+model.totalGoals()+" · Refus pédagogiques : "+model.errors));
+        };
+        final java.util.function.Consumer<SsiSimulator.Action> act=action->{model.act(action);if(action==SsiSimulator.Action.SOUND_STOP&&tone[0]!=null)tone[0].stopTone();refresh.run();};
+        if(exercise==null){
+            area.addView(label("Événements du formateur virtuel",18));
+            Spinner zone=spinner(SsiSimulator.ZONES,0,"Zone simulée");area.addView(zone);
+            area.addView(button("Injecter une détection automatique",()->{model.event(SsiSimulator.Action.DETECT,Math.max(0,zone.getSelectedItemPosition()));refresh.run();beep.run();}));
+            area.addView(button("Injecter un déclencheur manuel",()->{model.event(SsiSimulator.Action.MANUAL,Math.max(0,zone.getSelectedItemPosition()));refresh.run();beep.run();}));
+            area.addView(button("Injecter un dérangement",()->{model.event(SsiSimulator.Action.FAULT,Math.max(0,zone.getSelectedItemPosition()));refresh.run();beep.run();}));
+            area.addView(button("Formateur : clôturer les causes fictives",()->act.accept(SsiSimulator.Action.INSTRUCTOR)));
+        }
+        area.addView(label("Commandes de l’exercice",18));
+        String[] names={"Arrêt signal sonore interne","Identifier les événements","Transmettre le bilan fictif","Changer de niveau d’accès fictif","Commander ZA — exercice","Commander ZC — exercice","Commander ZF — exercice","Examiner le dérangement","Examiner les retours DAS","Réarmement virtuel"};
+        SsiSimulator.Action[] actions={SsiSimulator.Action.SOUND_STOP,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT,SsiSimulator.Action.ACCESS,SsiSimulator.Action.EVAC,SsiSimulator.Action.COMPARTMENT,SsiSimulator.Action.SMOKE,SsiSimulator.Action.CHECK_FAULT,SsiSimulator.Action.CHECK_DAS,SsiSimulator.Action.RESET};
+        for(int i=0;i<actions.length;i++){final SsiSimulator.Action action=actions[i];area.addView(button(names[i],()->{act.accept(action);toast(model.feedback); }));}
+        audio.setOnCheckedChangeListener((v,on)->{if(on)beep.run();else if(tone[0]!=null)tone[0].stopTone();});
+        area.addView(button("Journal des événements SSI",()->new AlertDialog.Builder(this).setTitle("Journal SSI fictif").setMessage(android.text.TextUtils.join("\n",model.log)).setPositiveButton("Fermer",null).show()));
+        area.addView(button("Référence MS 53 — Légifrance",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SsiSimulator.SOURCE)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        area.addView(button("Terminer la simulation",()->{
+            if(model.finished)return;
+            model.act(SsiSimulator.Action.END);if(tone[0]!=null)tone[0].stopTone();
+            String result=exercise==null?"Mode libre · non noté":String.format(Locale.FRANCE,"Résultat indicatif : %.1f/20",model.score());
+            StringBuilder report=new StringBuilder("SSI VIRTUEL — EXERCICE FICTIF\n"+(exercise==null?"Mode libre":exercise.title)+"\n"+result+"\nObjectifs : "+model.countGoals()+"/"+model.totalGoals()+"\nRefus pédagogiques : "+model.errors+"\n");
+            if(exercise!=null){
+                report.append("Objectifs non réalisés : ");
+                boolean missing=false;for(SsiSimulator.Action action:exercise.goals)if(!model.completed.contains(action)){report.append(names[Arrays.asList(actions).indexOf(action)]).append(" ; ");missing=true;}if(!missing)report.append("aucun");report.append("\nRéférences : ").append(exercise.reference).append("\n");
+                android.content.SharedPreferences prefs=getSharedPreferences("ssiap-ssi-simulator",MODE_PRIVATE);
+                JSONArray history=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
+                history.put(new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date())+" · "+exercise.title+" · "+result);prefs.edit().putString("history",history.toString()).apply();
+            }
+            report.append("\n").append(android.text.TextUtils.join("\n",model.log));String text=report.toString();
+            area.removeAllViews();state.setText("BILAN DE SIMULATION");area.addView(label(result,24));area.addView(label("Score pédagogique, non officiel. Les refus ne correspondent pas à des codes constructeur.",14));TextView output=label(text,16);output.setTextIsSelectable(true);area.addView(output);
+            area.addView(button("Rejouer la simulation",()->{dialog.dismiss();runSsiSimulator(id);}));
+            area.addView(button("Enregistrer le bilan en note de formation",()->{if(locked||blocked)return;JSONObject n=blank();put(n,"title","SSI fictif — "+(exercise==null?"Mode libre":exercise.title));put(n,"category","Formation");put(n,"tags","simulateur SSI fictif");put(n,"content",text);dialog.dismiss();showEditor(n);}));
+            quit.setText("Retour au simulateur SSI");quit.setOnClickListener(v->{dialog.dismiss();openSsiSimulator();});scroll.scrollTo(0,0);
+        }));
+        area.addView(label(SsiSimulator.NOTICE,13));
+        refresh.run();dialog.setOnDismissListener(d->{if(tone[0]!=null){tone[0].release();tone[0]=null;}});
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void openPcSimulator(){
         if(locked||blocked){toast("Carnet indisponible");return;}
         hideKeyboard();
