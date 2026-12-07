@@ -133,8 +133,8 @@ final class RoundModule {
         EditText code=field(a,"Code QR du point (facultatif)","",150,false);
         Runnable validate=()->{qr[0]=RoundRules.matches(run.optString("qrId"),cursor,value(code));qrStatus.setText(qr[0]?"QR reconnu pour ce point":"QR non reconnu · pointage manuel uniquement");};
         code.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){validate.run();}public void afterTextChanged(android.text.Editable e){}});
-        button(a,"Lire un QR depuis une image",()->{pendingQr=raw->{if(screen!=null&&screen.isShowing()){code.setText(raw);validate.run();}};try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK_QR);}catch(Exception e){pendingQr=null;toast("Sélecteur indisponible");}});
-        label(a,"Résultat du contrôle",15);Spinner result=spinner(a,RoundRules.RESULTS);
+        button(a,"Lire un QR depuis une image",()->{if(pendingQr!=null){toast("Sélection déjà en cours");return;}pendingQr=raw->{if(screen!=null&&screen.isShowing()){code.setText(raw);validate.run();}};try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK_QR);}catch(Exception e){pendingQr=null;toast("Sélecteur indisponible");}});
+        label(a,"Résultat du contrôle",15);Spinner result=spinner(a,RoundRules.RESULTS);result.setSelection(2);
         label(a,"Criticité déclarée (si anomalie)",15);Spinner severity=spinner(a,RoundRules.PRIORITIES);
         EditText note=field(a,"Observation / mesure / motif du non-contrôle","",600,true);
         button(a,"Enregistrer le point",()->{
@@ -161,6 +161,11 @@ final class RoundModule {
             String result=check.optString("result");if(!"Non contrôlé".equals(result))done++;if("Conforme".equals(result))ok++;if("Anomalie".equals(result))bad++;
             b.append(check.optString("at")).append(" · ").append(result).append(" · ").append(check.optString("method")).append("\n").append(check.optString("note")).append("\n");
             if(check.has("issueId"))b.append("Référence anomalie : ").append(check.optString("issueId")).append("\n");
+        }
+        if(run.optBoolean("training")){
+            String[] expected={"Anomalie","Anomalie","Conforme","Anomalie"};int score=0;b.append("\nCorrection pédagogique :\n");
+            for(int i=0;i<expected.length;i++){JSONObject chosen=c.optJSONObject(i);boolean good=chosen!=null&&expected[i].equals(chosen.optString("result"));if(good)score++;b.append("Point ").append(i+1).append(" : attendu ").append(expected[i]).append(good?" · correct":" · à revoir").append("\n");}
+            b.append("Score indicatif : ").append(score).append("/4 · ").append(score*5).append("/20\n");
         }
         b.append("\nContrôlés : ").append(done).append("/").append(p.length()).append(" · Conformes : ").append(ok).append(" · Anomalies : ").append(bad).append(" · Non contrôlés : ").append(p.length()-done).append("\n").append(RoundRules.NOTICE);
         return b.toString();
@@ -209,7 +214,7 @@ final class RoundModule {
             String decoded=null;Bitmap bm=null;
             try{
                 BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;try(InputStream in=host.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,o);}
-                if(o.outWidth<=0||o.outHeight<=0)throw new IOException("Image");
+                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>50000||o.outHeight>50000)throw new IOException("Image");
                 int sample=1;while(Math.max(o.outWidth,o.outHeight)/sample>1600)sample*=2;
                 o.inJustDecodeBounds=false;o.inSampleSize=sample;try(InputStream in=host.getContentResolver().openInputStream(uri)){bm=BitmapFactory.decodeStream(in,null,o);}
                 if(bm==null||bm.getWidth()>2000||bm.getHeight()>2000)throw new IOException("Image");
