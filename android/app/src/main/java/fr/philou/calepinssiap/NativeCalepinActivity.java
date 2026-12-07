@@ -277,20 +277,25 @@ public class NativeCalepinActivity extends Activity {
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
+        LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
+        homeSection("01 / RESSOURCES ET FORMATION");
         LinearLayout resources=horizontal();
         equal(resources,button("Aide-mémoire juridique",this::legalGuide));
         equal(resources,button("Mes formations",this::formationGuide));body.addView(resources);
         LinearLayout professional=horizontal();equal(professional,button("Rapports et modèles",this::reportGuide));equal(professional,button("Sécurité du carnet",this::securityMenu));body.addView(professional);
         LinearLayout study=horizontal();equal(study,button("Révisions SSIAP 1 / SSIAP 2",this::openAcademy));equal(study,button("Encyclopédie SSIAP",this::openLibrary));body.addView(study);
         body.addView(button("Réglementation Expert",this::showSsiapRegulations));
+        homeSection("02 / SIMULATIONS ET EXAMENS");
         body.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         body.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
         body.addView(button("Rondes & Anomalies Pro",this::openRounds));
         body.addView(button("Examen SSIAP Expert",this::openExpertExam));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
+        homeSection("03 / ACTIVITÉ PROFESSIONNELLE");
         LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
+        homeSection("04 / CARNET PERSONNEL");
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
@@ -302,6 +307,93 @@ public class NativeCalepinActivity extends Activity {
         selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
         body.setFocusableInTouchMode(true);body.requestFocus();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private void homeSection(String title){
+        TextView t=label(title,12);t.setTextColor(signature);t.setLetterSpacing(0.06f);t.setPadding(0,dp(14),0,dp(4));body.addView(t);
+    }
+    private LinearLayout professionalPanel(){
+        LinearLayout p=vertical();p.setBackground(panel(surface,outline,14));p.setPadding(dp(12),dp(10),dp(12),dp(10));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(5),0,dp(5));p.setLayoutParams(lp);return p;
+    }
+    private void professionalHeading(LinearLayout p,String text){
+        TextView t=label(text,16);t.setTextColor(accent);t.setTypeface(null,android.graphics.Typeface.BOLD);p.addView(t);
+    }
+    private void professionalLink(LinearLayout p,android.app.Dialog d,String text,Runnable target){
+        p.addView(button(text,()->{if(!roundAvailable())return;d.dismiss();target.run();}));
+    }
+    private int professionalHistory(String store,String key){
+        try{return new JSONArray(getSharedPreferences(store,MODE_PRIVATE).getString(key,"[]")).length();}catch(Exception e){return 0;}
+    }
+    private String professionalLastExam(int level){
+        try{JSONArray a=new JSONArray(getSharedPreferences("ssiap-expert-exam",MODE_PRIVATE).getString("history-"+level,"[]"));JSONObject row=a.optJSONObject(a.length()-1);return row==null?"—":row.optString("grade","—");}catch(Exception e){return "—";}
+    }
+    private void openProfessional(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"CYBERPUNK SSIAP PROFESSIONAL");
+        layout.addView(label("Cockpit Professional · v"+BuildConfig.VERSION_NAME,14));
+        layout.addView(button("Fermer cockpit",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        LinearLayout p=professionalPanel();professionalHeading(p,"FORMATION · progression locale");
+        p.addView(label(SsiapLibrary.SHEETS.length+" fiches techniques · "+SsiapRegulations.ENTRIES.length+" références réglementaires",15));
+        android.content.SharedPreferences q=getSharedPreferences("qcm-academy",MODE_PRIVATE);
+        for(int level=1;level<=2;level++){
+            p.addView(label("SSIAP "+level+" · QCM : "+q.getInt("sessions-"+level,0)+" série(s) · dernière note "+q.getString("last-"+level,"—"),15));
+            p.addView(label("Écrit Expert "+level+" : "+professionalLastExam(level)+" · "+professionalHistory("ssiap-expert-exam","history-"+level)+" résultat(s)",14));
+        }
+        int evaluated=0,good=0;android.content.SharedPreferences reg=getSharedPreferences("ssiap-regulation",MODE_PRIVATE);
+        for(SsiapRegulations.Entry entry:SsiapRegulations.ENTRIES){int v=reg.getInt("answer-"+entry.code,0);if(v!=0)evaluated++;if(v==1)good++;}
+        p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
+        professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
+        professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);a.addView(p);
+        p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
+        p.addView(label("PC : "+professionalHistory("ssiap-pc","history")+" · SSI : "+professionalHistory("ssiap-ssi-simulator","history")+" · Oral QCM : "+professionalHistory("ssiap-oral-qcm","history"),15));
+        professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"Simulateur SSI interactif",this::openSsiSimulator);a.addView(p);
+        p=professionalPanel();professionalHeading(p,"TERRAIN · carnet personnel");
+        int active=0,follow=0;for(JSONObject n:notes)if(!n.optBoolean("archived")){active++;if(Arrays.asList("todo","doing").contains(n.optString("followup")))follow++;}
+        p.addView(label(active+" note(s) actives · "+follow+" à suivre",15));
+        try{JSONObject state=new JSONObject(getSharedPreferences("ssiap-rounds",MODE_PRIVATE).getString("state","{\"rounds\":[],\"issues\":[]}"));
+            JSONArray issues=state.getJSONArray("issues");int open=0;for(int i=0;i<issues.length();i++){JSONObject x=issues.optJSONObject(i);if(x!=null&&!x.optBoolean("training")&&!"Résolue".equals(x.optString("status")))open++;}
+            p.addView(label("Rondes enregistrées : "+state.getJSONArray("rounds").length()+" · anomalies réelles non résolues : "+open,15));
+        }catch(Exception e){p.addView(label("Statistiques des rondes indisponibles",14));}
+        professionalLink(p,d,"Rondes & Anomalies Pro",this::openRounds);professionalLink(p,d,"Main courante personnelle",this::openJournal);professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
+        p=professionalPanel();professionalHeading(p,"SÉCURITÉ · sauvegardes");
+        long last=getPreferences(0).getLong("lastBackup",0);
+        p.addView(label("Dernière écriture CSP : "+(last>0?date(last):"Aucune"),15));
+        p.addView(label("Chiffrement local du carnet : "+(encrypted?"actif":"non activé")+" · Les préférences des modules restent distinctes.",14));
+        professionalLink(p,d,"Backup Pro",this::backupPro);professionalLink(p,d,"Sécurité du carnet",this::securityMenu);a.addView(p);
+        layout.addView(label("by Philou Cyberpunk · résultats d’entraînement indicatifs",12));d.setContentView(layout);d.show();
+        if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
+    private void openProfessionalSearch(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Recherche globale SSIAP");layout.addView(button("Fermer recherche globale",d::dismiss));
+        layout.addView(label("250 ressources pédagogiques embarquées · sans Internet · aucune note personnelle indexée.",14));
+        EditText input=field("Mot-clé ou article (MS 53, désenfumage…)", "",false);layout.addView(input);
+        Spinner filter=spinner(new String[]{"Tous","Fiche","Article"},0,"Type de ressource");layout.addView(filter);
+        TextView count=label("Saisissez au moins deux caractères.",14);layout.addView(count);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout results=vertical();scroll.addView(results);
+        Runnable run=()->{
+            if(!d.isShowing()||!roundAvailable())return;
+            results.removeAllViews();scroll.scrollTo(0,0);
+            String query=input.getText().toString();String kind=new String[]{"Tous","Fiche","Article"}[Math.max(0,filter.getSelectedItemPosition())];
+            java.util.List<ProfessionalSearch.Hit> hits=ProfessionalSearch.search(query,kind,30);
+            count.setText(ProfessionalSearch.normalize(query).length()<2?"Saisissez au moins deux caractères.":hits.size()+" résultat(s) affiché(s) · 30 maximum");
+            for(ProfessionalSearch.Hit hit:hits){
+                results.addView(button(hit.title+"\n"+hit.kind+" · "+hit.detail,()->{
+                    if(!roundAvailable())return;
+                    if(hit.kind.equals("Fiche")){d.dismiss();showLibrarySheet(SsiapLibrary.SHEETS[hit.index],"",0,false,0);}
+                    else showSsiapRegulationEntry(SsiapRegulations.ENTRIES[hit.index],()->{});
+                }));
+            }
+        };
+        input.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){handler.removeCallbacks(run);handler.postDelayed(run,180);}public void afterTextChanged(Editable e){}});
+        selection(filter,run);d.setOnDismissListener(x->handler.removeCallbacks(run));
+        layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private String norm(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
     private void renderList(){
