@@ -850,6 +850,30 @@ try:
     tap("Retour au simulateur SSI")
     tap("Fermer simulateur SSI")
     print("PASS : centrale SSI hors connexion, alarme persistante après arrêt sonore et résultat.")
+    tap("Rondes & Anomalies Pro",scroll=True)
+    tap("Simulateur de ronde fictive",scroll=True)
+    find("Point 1 — Accueil fictif")
+    tap("Non contrôlé",scroll=True)
+    tap("Anomalie")
+    tap("Observation / mesure / motif du non-contrôle",scroll=True)
+    adb("shell","input","text","Issue%sencombree")
+    hide_keyboard()
+    tap("Enregistrer le point",scroll=True)
+    find("Point 2 — Réserve fictive")
+    adb("shell","am","force-stop",PKG)
+    launch()
+    tap("Rondes & Anomalies Pro",scroll=True)
+    tap("Reprendre la ronde en cours",scroll=True)
+    find("Point 2 — Réserve fictive")
+    tap("Clôturer en ronde incomplète",scroll=True)
+    tap("Clôturer")
+    find("Rapport de ronde")
+    state_xml=adb("exec-out","run-as",PKG,"cat","shared_prefs/ssiap-rounds.xml")
+    rounds_state=json.loads(ET.fromstring(state_xml).find("./string[@name='state']").text)
+    assert len(rounds_state["rounds"])==1
+    assert rounds_state["rounds"][0]["end"] and len(rounds_state["rounds"][0]["checks"])==1
+    assert rounds_state["issues"][0]["status"]=="Ouverte" and rounds_state["issues"][0]["training"] is True
+    print("PASS : ronde fictive, anomalie enregistrée, reprise après redémarrage et clôture partielle.")
 except Exception:
     diagnostics()
     try:
