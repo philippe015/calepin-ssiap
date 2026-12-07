@@ -1,5 +1,5 @@
 name: Android APK
-on:
+"on":
   push:
     branches: [android-v0.7.2]
   pull_request:
@@ -75,8 +75,11 @@ jobs:
       - name: Tester la recherche globale Professional
         run: |
           mkdir -p /tmp/calepin-professional
-          javac -encoding UTF-8 -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/SsiapLibrary.java android/app/src/main/java/fr/philou/calepinssiap/SsiapRegulations.java android/app/src/main/java/fr/philou/calepinssiap/CollectiveAgreement.java android/app/src/main/java/fr/philou/calepinssiap/ProfessionalSearch.java android/app/src/main/java/fr/philou/calepinssiap/CollectiveQuestionEngine.java android/tests/ProfessionalSearchTest.java android/tests/CollectiveQuestionEngineTest.java
+          javac -encoding UTF-8 -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/SsiapLibrary.java android/app/src/main/java/fr/philou/calepinssiap/SsiapRegulations.java android/app/src/main/java/fr/philou/calepinssiap/CollectiveAgreement.java android/app/src/main/java/fr/philou/calepinssiap/ProfessionalSearch.java android/tests/ProfessionalSearchTest.java
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.ProfessionalSearchTest
+      - name: Tester les questions CCN
+        run: |
+          javac -encoding UTF-8 -cp /tmp/calepin-professional -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/CollectiveQuestionEngine.java android/tests/CollectiveQuestionEngineTest.java
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.CollectiveQuestionEngineTest
       - name: Tester les règles Examen Expert
         run: |
@@ -206,5 +209,5 @@ jobs:
           if gh release view android-v0.7.2 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v0.7.2 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.7.2" --notes "APK de test signé debug, Android 8+. Assistant convention collective IDCC 1351 : questions en français, recherche documentaire locale dans 30 repères, sources, copie et lecture vocale. Réponse indicative, pas de calcul individuel ni de texte intégral. Recherche globale 280 ressources. Cockpit Professional conservé. Backup Intégral Pro CSP v13 conservé. Examen SSIAP Expert et Rondes Pro conservés. Modèle IA et clés locales exclus ; restauration réelle à tester. Simulateur SSI conservé. Simulateur PC conservé. Réglementation Expert et 20 schémas conservés. Résumés de repérage, pas de validation juridique article par article. Les 150 fiches techniques et questions de mémorisation restent disponibles. Oral Academy et QCM conservés. Modèle non inclus ; IA réelle à valider sur téléphone. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
+            gh release create android-v0.7.2 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.7.2" --notes "APK de test signé debug, Android 8+. Assistant CCN IDCC 1351 : questions en français, 30 repères hors connexion, sources officielles, copie et lecture vocale. Réponses indicatives. Recherche globale 280 ressources. Cockpit Professional conservé. Backup Intégral Pro CSP v13 conservé. Examen SSIAP Expert et Rondes Pro conservés. Modèle IA et clés locales exclus ; restauration réelle à tester. Simulateur SSI conservé. Simulateur PC conservé. Réglementation Expert et 20 schémas conservés. Résumés de repérage, pas de validation juridique article par article. Les 150 fiches techniques et questions de mémorisation restent disponibles. Oral Academy et QCM conservés. Modèle non inclus ; IA réelle à valider sur téléphone. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
           fi
