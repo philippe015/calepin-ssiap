@@ -1859,7 +1859,7 @@ public class NativeCalepinActivity extends Activity {
             n.getJSONArray("images");AudioTools.importClips(n);PdfAttachments.importClips(n);
         }
         if(root.has("count")&&root.getInt("count")!=data.length())throw new IOException("Nombre de notes");
-        if(root.optInt("version")==12||root.optInt("version")==13)PortableBackup.validate(root.getJSONObject("portable"));
+        if(root.optInt("version")==12||root.optInt("version")==13){JSONObject state=root.getJSONObject("portable");if(state.optInt("schema")!=(root.optInt("version")==13?2:1))throw new IOException("Version CSP incohérente");PortableBackup.validate(state);}
         securityEvent("Vérification CSP réussie");
         new AlertDialog.Builder(this).setTitle("Intégrité de la sauvegarde vérifiée").setMessage("Authentification AES-GCM et structure contrôlées : "+data.length()+" note(s). Aucun import effectué. Ce contrôle ne remplace pas un essai de restauration complet.").setPositiveButton("Fermer",null).show();
     }
@@ -1964,8 +1964,9 @@ public class NativeCalepinActivity extends Activity {
     private void importObject(JSONObject root,boolean secure)throws Exception{
         if(blocked||locked)throw new IOException("Carnet indisponible");
         boolean full="calepin_full_backup".equals(root.optString("type"));
+        if(secure&&(!full||!Arrays.asList(11,12,13).contains(root.optInt("version"))))throw new IOException("Format CSP non pris en charge");
         JSONObject portable=secure&&full&&(root.optInt("version")==12||root.optInt("version")==13)?root.getJSONObject("portable"):null;
-        if(portable!=null)PortableBackup.validate(portable);
+        if(portable!=null){if(portable.optInt("schema")!=(root.optInt("version")==13?2:1))throw new IOException("Version CSP incohérente");PortableBackup.validate(portable);}
         JSONArray a=full?root.getJSONArray("data"):new JSONArray().put(root);
         ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));for(JSONObject n:trash)ids.add(n.optString("id"));
         for(int i=0;i<a.length();i++){
