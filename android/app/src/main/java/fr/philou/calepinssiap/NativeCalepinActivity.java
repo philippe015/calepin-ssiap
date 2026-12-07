@@ -269,7 +269,9 @@ public class NativeCalepinActivity extends Activity {
         JSONObject n=new JSONObject();long now=System.currentTimeMillis();
         put(n,"id",UUID.randomUUID().toString());put(n,"title","");put(n,"content","");put(n,"site","");put(n,"tags","");put(n,"category","Général");put(n,"followup","none");put(n,"pinned",false);put(n,"archived",false);put(n,"images",new JSONArray());put(n,"photoMeta",new JSONArray());put(n,"ink",new JSONArray());put(n,"audio",new JSONArray());put(n,"pdfAttachments",new JSONArray());put(n,"author",profile);put(n,"createdAt",now);put(n,"updatedAt",now);return n;
     }
+    private final Runnable refreshNotes=()->{if(!editing&&!locked&&list!=null&&list.isAttachedToWindow())renderList();};
     private void showHome(){
+        handler.removeCallbacks(refreshNotes);
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
         TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v"+BuildConfig.VERSION_NAME,12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
@@ -302,7 +304,7 @@ public class NativeCalepinActivity extends Activity {
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
         catFilter=spinner(cs,categoryIndex,"Filtrer par catégorie");body.addView(catFilter);
         status=label("",14);status.setTextColor(muted);sectionStyle(status);status.setPadding(dp(12),dp(10),dp(12),dp(10));body.addView(status);list=vertical();body.addView(list);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();renderList();}public void afterTextChanged(Editable e){}});
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();handler.removeCallbacks(refreshNotes);handler.postDelayed(refreshNotes,160);}public void afterTextChanged(Editable e){}});
         selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
         selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
         body.setFocusableInTouchMode(true);body.requestFocus();
@@ -398,6 +400,7 @@ public class NativeCalepinActivity extends Activity {
     private String norm(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
     private void renderList(){
         list.removeAllViews();int active=0,follow=0,favs=0,shown=0;
+        final String normalizedQuery=norm(query);
         ArrayList<JSONObject> sorted=new ArrayList<>(notes);
         sorted.sort((a,b)->{int p=Boolean.compare(b.optBoolean("pinned"),a.optBoolean("pinned"));return p!=0?p:Long.compare(b.optLong("updatedAt"),a.optLong("updatedAt"));});
         for(JSONObject n:sorted){
@@ -406,7 +409,7 @@ public class NativeCalepinActivity extends Activity {
             if(!archived){active++;if(next)follow++;if(flag)favs++;}
             if(archived!=(viewIndex==3)||viewIndex==1&&!next||viewIndex==2&&!flag)continue;
             if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
-            if(!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)).contains(norm(query)))continue;
+            if(!normalizedQuery.isEmpty()&&!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)).contains(normalizedQuery))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
             String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n))+(FolderTools.folder(n).isEmpty()?"":"\n"+FolderTools.path(n));
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
@@ -417,6 +420,7 @@ public class NativeCalepinActivity extends Activity {
         if(shown==0)list.addView(label("Aucune note",16));
     }
     private void showEditor(JSONObject n){
+        handler.removeCallbacks(refreshNotes);
         current=n;editing=true;dirty=false;building=true;shell();
         body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
         LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(settleAudio()&&saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
@@ -2943,5 +2947,5 @@ public class NativeCalepinActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(expertExam!=null)expertExam.close();if(roundsModule!=null)roundsModule.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(roundsModule!=null)roundsModule.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }
