@@ -15,8 +15,12 @@ La page `presentation/` sélectionne la version Android publiée la plus récent
 
 [Consulter les 100 fiches SSIAP](https://philippe015.github.io/calepin-ssiap/presentation/fiches.html) — 21 fiches Android v0.5.2 conservées, 79 nouvelles fiches Web, 100 exercices à réponse révélable et 3 schémas pédagogiques, recherche accent-insensible, filtres thème/niveau, favoris locaux, impression/PDF via navigateur. Références historiques de l'application, non revérifiées lors de la mise en ligne.
 
-Les 79 nouvelles fiches sont des synthèses de révision avec références d’approfondissement (Légifrance/INRS consultées le 6 décembre 2026), pas une vérification juridique article par article. La bibliothèque Web reste à 100 fiches et 3 schémas. La version Android v0.6.1 comprend 150 fiches, 8 schémas, 411 QCM historiques et 9 QCU réglementaires supplémentaires.
+Les 79 nouvelles fiches sont des synthèses de révision avec références d’approfondissement (Légifrance/INRS consultées le 6 décembre 2026), pas une vérification juridique article par article. La bibliothèque Web reste à 100 fiches et 3 schémas. La bibliothèque Android est plus étendue (150 fiches techniques, 100 références et 20 schémas en v0.7.0).
 
-## Android v0.6.1 — Réglementation Pro
+## Android v0.7.0 — Cyberpunk SSIAP Professional
 
-Version testée avec succès par l’auteur. Accès : Encyclopédie SSIAP → Réglementation Pro. Recherche et filtre de 9 fiches réglementaires, résumés hors connexion, QCU corrigés et liens officiels ; 8 schémas techniques. [Télécharger la v0.6.1](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.6.1). Les résumés ne remplacent pas les textes en vigueur ni les consignes du site.
+[Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.0](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.0) · [Compilation et tests Android réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/47861753974).
+
+Cockpit Professional, recherche globale hors connexion, 150 fiches techniques, 100 références réglementaires, 20 schémas, 411 QCM historiques + 330 questions Oral Academy + 100 QCU réglementaires. Examen Expert 30/40 questions, simulateurs PC et SSI, rondes et anomalies, planning, carnet, IA locale facultative et Backup Intégral Pro CSP v13.
+
+Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L’APK reste une préversion de test signée debug ; le carnet n’est pas un registre réglementaire officiel. La bibliothèque Web conserve ses 100 fiches et 3 schémas indépendamment de l’application Android.
