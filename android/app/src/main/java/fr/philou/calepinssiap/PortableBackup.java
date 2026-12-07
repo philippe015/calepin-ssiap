@@ -9,12 +9,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 final class PortableBackup {
-    private static final String[] GROUPS={"profile","planning","library","qcm"};
+    static final String[] GROUPS={"profile","planning","library","qcm","regulation","oral","oralQcm","pc","ssi","rounds","expert"};
+    private static final String[] LEGACY={"profile","planning","library","qcm"};
     private static final String BANK="ssiap-qcm-bank.json";
     private PortableBackup(){}
     private static SharedPreferences prefs(Context context,SharedPreferences profile,String group){
         if(group.equals("profile"))return profile;
-        return context.getSharedPreferences(group.equals("planning")?"planning-pro":group.equals("library")?"ssiap-library":"qcm-academy",Context.MODE_PRIVATE);
+        String name;
+        switch(group){
+            case "planning":name="planning-pro";break;case "library":name="ssiap-library";break;case "qcm":name="qcm-academy";break;
+            case "regulation":name="ssiap-regulation";break;case "oral":name="ssiap-oral";break;case "oralQcm":name="ssiap-oral-qcm";break;
+            case "pc":name="ssiap-pc";break;case "ssi":name="ssiap-ssi-simulator";break;case "rounds":name="ssiap-rounds";break;case "expert":name="ssiap-expert-exam";break;
+            default:throw new IllegalArgumentException("Groupe inconnu");
+        }
+        return context.getSharedPreferences(name,Context.MODE_PRIVATE);
     }
     private static AtomicFile bank(Context c){return new AtomicFile(new File(c.getFilesDir(),BANK));}
     private static byte[] readBank(Context c)throws Exception{
@@ -26,7 +34,7 @@ final class PortableBackup {
         }catch(FileNotFoundException e){if(file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists())throw e;return null;}
     }
     static JSONObject capture(Context c,SharedPreferences profile)throws Exception{
-        JSONObject state=new JSONObject();state.put("schema",1);
+        JSONObject state=new JSONObject();state.put("schema",2);
         for(String group:GROUPS){
             JSONObject values=new JSONObject();
             for(Map.Entry<String,?> entry:prefs(c,profile,group).getAll().entrySet()){
@@ -48,6 +56,7 @@ final class PortableBackup {
         if(group.equals("profile")){
             if(key.equals("profile")&&(value.trim().isEmpty()||value.length()>1024))throw new IOException("Profil");
             if(key.equals("themeMode")&&!Arrays.asList("auto","light","dark").contains(value))throw new IOException("Thème");
+            if(key.equals("aiBackendMode")&&!Arrays.asList("auto","cpu","gpu").contains(value))throw new IOException("Mode IA");
         }
         if(group.equals("qcm")){
             if(key.startsWith("history-")&&!key.endsWith("-chapters")){JSONArray list=new JSONArray(value);if(list.length()>100)throw new IOException("Historique");for(int i=0;i<list.length();i++)list.getJSONObject(i);}
@@ -56,17 +65,31 @@ final class PortableBackup {
             else if(key.startsWith("last-")&&value.length()>40)throw new IOException("Note");
         }
     }
+    private static void validateNew(String group,String key,String value)throws Exception{
+        if(group.equals("rounds")){RoundBackupValidation.validate(new JSONObject(value));return;}
+        if(group.equals("expert")){
+            JSONArray list=new JSONArray(value);if(list.length()>50)throw new IOException("Historique Expert");
+            for(int i=0;i<list.length();i++){JSONObject row=list.getJSONObject(i);row.getString("date");row.getString("grade");JSONObject chapters=row.getJSONObject("chapters");if(chapters.length()>100)throw new IOException("Chapitres");
+                Iterator<String> keys=chapters.keys();while(keys.hasNext()){JSONObject c=chapters.getJSONObject(keys.next());int good=c.getInt("correct"),total=c.getInt("total");if(total<1||total>40||good<0||good>total)throw new IOException("Score");}}
+            return;
+        }
+        if(Arrays.asList("regulation","oralQcm","pc","ssi").contains(group)&&key.equals("history")){
+            JSONArray list=new JSONArray(value);if(list.length()>50)throw new IOException("Historique");
+            for(int i=0;i<list.length();i++)if(!(list.get(i) instanceof String)||list.getString(i).length()>2000)throw new IOException("Historique");
+        }else if(group.equals("oralQcm")&&key.equals("last-result")&&value.length()>100)throw new IOException("Résultat");
+    }
+    static String[] groups(JSONObject state){return state.optInt("schema")==1?LEGACY:GROUPS;}
     static void validate(JSONObject state)throws Exception{
-        if(state==null||state.optInt("schema")!=1||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
-        Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(GROUPS).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}
-        for(String group:GROUPS){
+        if(state==null||(state.optInt("schema")!=1&&state.optInt("schema")!=2)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
+        Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(groups(state)).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}
+        for(String group:groups(state)){
             JSONObject values=state.getJSONObject(group);if(values.length()>250)throw new IOException("Trop de paramètres");
             Iterator<String> keys=values.keys();while(keys.hasNext()){
                 String key=keys.next(),type=BackupPolicy.type(group,key);Object value=values.get(key);
                 switch(type){
                     case "boolean":if(!(value instanceof Boolean))throw new IOException("Booléen");break;
                     case "int":if(!(value instanceof Number)||((Number)value).doubleValue()!=((Number)value).intValue()||!BackupPolicy.number(group,key,((Number)value).intValue()))throw new IOException("Entier");break;
-                    case "string":if(!(value instanceof String))throw new IOException("Texte");validateString(group,key,(String)value);break;
+                    case "string":if(!(value instanceof String))throw new IOException("Texte");validateString(group,key,(String)value);validateNew(group,key,(String)value);break;
                     case "set":if(!(value instanceof JSONArray))throw new IOException("Liste");JSONArray list=(JSONArray)value;if(list.length()>5000)throw new IOException("Liste");Set<String> unique=new HashSet<>();for(int i=0;i<list.length();i++){Object item=list.get(i);if(!(item instanceof String)||((String)item).length()>100||!unique.add((String)item))throw new IOException("Identifiant");}break;
                     default:throw new IOException("Paramètre interdit");
                 }
@@ -79,10 +102,19 @@ final class PortableBackup {
     }
     static boolean emptyDestination(Context c,SharedPreferences profile){
         AtomicFile file=bank(c);if(file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists()||new File(file.getBaseFile().getPath()+".new").exists())return false;
-        for(String group:new String[]{"planning","library","qcm"}){
-            for(String key:prefs(c,profile,group).getAll().keySet())if(!key.equals("personal-bank")||!group.equals("qcm"))return false;
-        }
+        for(String group:GROUPS){if(!group.equals("profile")&&!emptyGroup(c,profile,group))return false;}
         return !prefs(c,profile,"qcm").getBoolean("personal-bank",false);
+    }
+    static boolean emptyGroup(Context c,SharedPreferences profile,String group){
+        if(group.equals("profile"))return true; // explicitly selected preferences, never security keys
+        if(group.equals("qcm")){
+            File f=bank(c).getBaseFile();if(f.exists()||new File(f.getPath()+".bak").exists()||new File(f.getPath()+".new").exists())return false;
+        }
+        for(Map.Entry<String,?> entry:prefs(c,profile,group).getAll().entrySet()){
+            if(group.equals("qcm")&&entry.getKey().equals("personal-bank")&&Boolean.FALSE.equals(entry.getValue()))continue;
+            return false;
+        }
+        return true;
     }
     private static void writeBank(Context c,JSONObject state)throws Exception{
         if(!state.has("personalBank"))return;
@@ -90,8 +122,14 @@ final class PortableBackup {
         try{out=file.startWrite();out.write(data);file.finishWrite(out);}catch(Exception e){if(out!=null)file.failWrite(out);throw e;}finally{Arrays.fill(data,(byte)0);}
     }
     static void apply(Context c,SharedPreferences profile,JSONObject state)throws Exception{
-        validate(state);writeBank(c,state);
-        for(String group:GROUPS){
+        applySelected(c,profile,state,new LinkedHashSet<>(Arrays.asList(groups(state))));
+    }
+    static void applySelected(Context c,SharedPreferences profile,JSONObject state,Set<String> selected)throws Exception{
+        validate(state);
+        if(!Arrays.asList(groups(state)).containsAll(selected))throw new IOException("Groupe absent");
+        if(selected.contains("qcm"))writeBank(c,state);
+        for(String group:groups(state)){
+            if(!selected.contains(group))continue;
             SharedPreferences p=prefs(c,profile,group);SharedPreferences.Editor editor=p.edit();for(String key:p.getAll().keySet())if(!BackupPolicy.type(group,key).isEmpty())editor.remove(key);
             JSONObject values=state.getJSONObject(group);Iterator<String> keys=values.keys();
             while(keys.hasNext()){
@@ -103,6 +141,10 @@ final class PortableBackup {
                 }
             }if(!editor.commit())throw new IOException("Paramètres non enregistrés : "+group);
         }
+    }
+    static void rollbackSelected(Context c,SharedPreferences profile,JSONObject previous,Set<String> selected)throws Exception{
+        if(selected.contains("qcm")&&!previous.has("personalBank"))bank(c).delete();
+        applySelected(c,profile,previous,selected);
     }
     static void rollbackEmpty(Context c,SharedPreferences profile,JSONObject previous)throws Exception{
         // Only called after a restore attempted on an empty destination.
