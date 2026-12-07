@@ -29,6 +29,8 @@ async function refresh(){
     try{const response=await fetch(API,{signal:controller.signal,headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw Error("HTTP "+response.status);list=await response.json();}
     finally{clearTimeout(timeout);}
     const release=selectRelease(list);
+    // Never replace a known published fallback with an older API entry.
+    if(release && (release.parts[0]===0 && (release.parts[1]<7)))throw Error("Version antérieure à la référence");
     if(!release)throw Error("Aucun APK");
     document.querySelectorAll("[data-version]").forEach(el=>el.textContent="v"+release.version);
     document.querySelectorAll("[data-size]").forEach(el=>el.textContent=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(release.size/1000000)+" Mo");
@@ -36,6 +38,6 @@ async function refresh(){
     document.querySelectorAll("[data-release]").forEach(el=>el.href=release.release);
     document.querySelectorAll("[data-sha]").forEach(el=>{if(release.sha)el.href=release.sha;else el.hidden=true;});
     status.textContent="Version vérifiée auprès de GitHub : v"+release.version+".";
-  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.6.1 reste disponible ; consultez toutes les versions.";}
+  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.7.0 reste disponible ; consultez toutes les versions.";}
 }
 refresh();
