@@ -1853,13 +1853,13 @@ public class NativeCalepinActivity extends Activity {
         }).show();
     }
     private void verifyBackup(JSONObject root)throws Exception{
-        if(!"calepin_full_backup".equals(root.optString("type"))||!(root.optInt("version")==11||root.optInt("version")==12))throw new IOException("Format");
+        if(!"calepin_full_backup".equals(root.optString("type"))||!(root.optInt("version")==11||root.optInt("version")==12||root.optInt("version")==13))throw new IOException("Format");
         JSONArray data=root.getJSONArray("data");Set<String> ids=new HashSet<>();
         for(int i=0;i<data.length();i++){JSONObject n=data.getJSONObject(i);String id=n.optString("id");if(id.isEmpty()||!ids.add(id)||!(n.opt("title") instanceof String)||!(n.opt("content") instanceof String))throw new IOException("Structure");
             n.getJSONArray("images");AudioTools.importClips(n);PdfAttachments.importClips(n);
         }
         if(root.has("count")&&root.getInt("count")!=data.length())throw new IOException("Nombre de notes");
-        if(root.optInt("version")==12)PortableBackup.validate(root.getJSONObject("portable"));
+        if(root.optInt("version")==12||root.optInt("version")==13)PortableBackup.validate(root.getJSONObject("portable"));
         securityEvent("Vérification CSP réussie");
         new AlertDialog.Builder(this).setTitle("Intégrité de la sauvegarde vérifiée").setMessage("Authentification AES-GCM et structure contrôlées : "+data.length()+" note(s). Aucun import effectué. Ce contrôle ne remplace pas un essai de restauration complet.").setPositiveButton("Fermer",null).show();
     }
@@ -1892,12 +1892,12 @@ public class NativeCalepinActivity extends Activity {
         JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size()+trash.size());return b;
     }
     private JSONObject portableObject()throws Exception{
-        JSONObject b=backupObject();put(b,"version",12);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
+        JSONObject b=backupObject();put(b,"version",13);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
     }
     private void backupPro(){
         if(blocked||locked){toast("Carnet indisponible");return;}
         long last=getPreferences(0).getLong("lastBackup",0);
-        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Sauvegarde portable chiffrée : notes, images, audios, PDF, planning, banque QCM personnelle, scores, favoris et progression.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nLa restauration complète est réservée à une installation sans carnet ni progression. Sur un carnet existant, import des notes uniquement. Les clés locales et le verrouillage Android ne sont jamais exportés.")
+        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Backup Intégral Pro · CSP chiffré : carnet, QCM, encyclopédie, réglementation, Oral Academy, simulateurs PC et SSI, rondes, examen Expert et personnalisation.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nRestauration complète sur installation vide ou sélection des modules disponibles. Aucun module de progression déjà renseigné ne sera remplacé. Les clés locales et le verrouillage Android ne sont jamais exportés.")
             .setPositiveButton("Créer une sauvegarde", (a,b)->passwordDialog(true,null))
             .setNeutralButton("Restaurer une sauvegarde",(a,b)->pick(PICK_SECURE,"*/*"))
             .setNegativeButton("Fermer",null).show();
@@ -1964,7 +1964,7 @@ public class NativeCalepinActivity extends Activity {
     private void importObject(JSONObject root,boolean secure)throws Exception{
         if(blocked||locked)throw new IOException("Carnet indisponible");
         boolean full="calepin_full_backup".equals(root.optString("type"));
-        JSONObject portable=secure&&full&&root.optInt("version")==12?root.getJSONObject("portable"):null;
+        JSONObject portable=secure&&full&&(root.optInt("version")==12||root.optInt("version")==13)?root.getJSONObject("portable"):null;
         if(portable!=null)PortableBackup.validate(portable);
         JSONArray a=full?root.getJSONArray("data"):new JSONArray().put(root);
         ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));for(JSONObject n:trash)ids.add(n.optString("id"));
@@ -1983,14 +1983,51 @@ public class NativeCalepinActivity extends Activity {
         String details="Les notes existantes ne seront pas écrasées.";
         if(portable!=null){
             details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
-            details+=fresh?"\nChoisissez Restaurer tout pour transférer aussi ces données. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : restauration complète indisponible pour éviter d’écraser la progression. Seules les notes seront ajoutées.";
+            details+=fresh?"\nChoisissez les modules à transférer. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : seules les notes inédites et les modules vides peuvent être importés ; la personnalisation peut être remplacée avec votre accord.";
         }
         confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{addImported(incoming);if(persist()){showHome();toast("Import des notes terminé");}else removeImported(incoming);});
-        if(fresh)confirm.setNeutralButton("Restaurer tout",(d,w)->restorePortable(incoming,portable));
+        if(portable!=null)confirm.setNeutralButton("Choisir les modules",(d,w)->selectPortable(incoming,portable));
         confirm.show();
     }
     private void addImported(ArrayList<JSONObject> incoming){for(JSONObject n:incoming){if(n.optLong("deletedAt",0)>0)trash.add(n);else notes.add(n);}}
     private void removeImported(ArrayList<JSONObject> incoming){notes.removeAll(incoming);trash.removeAll(incoming);}
+    private void selectPortable(ArrayList<JSONObject> incoming,JSONObject state){
+        if(blocked||locked)return;
+        String[] groups=PortableBackup.groups(state);
+        String[] names=new String[groups.length+1];boolean[] checked=new boolean[names.length];boolean[] enabled=new boolean[names.length];
+        names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
+        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
+        for(int i=0;i<groups.length;i++){
+            String group=groups[i];JSONObject data=state.optJSONObject(group);
+            boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");
+            enabled[i+1]=present&&PortableBackup.emptyGroup(this,getPreferences(0),group);
+            checked[i+1]=enabled[i+1]&&!group.equals("profile");
+            names[i+1]=labels[Arrays.asList(PortableBackup.GROUPS).indexOf(group)]+(present?(enabled[i+1]?"":" — protégé : données locales"):" — vide");
+        }
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Restauration sélective CSP").setMultiChoiceItems(names,checked,(d,i,on)->{
+            if(!enabled[i]){checked[i]=false;((AlertDialog)d).getListView().setItemChecked(i,false);toast("Module vide dans la sauvegarde ou protégé");}else checked[i]=on;
+        }).setNegativeButton("Annuler",null).setPositiveButton("Vérifier la sélection",(d,w)->{
+            Set<String> selected=new LinkedHashSet<>();for(int i=0;i<groups.length;i++)if(checked[i+1]&&enabled[i+1])selected.add(groups[i]);
+            boolean importNotes=checked[0]&&enabled[0];
+            if(selected.isEmpty()&&!importNotes){toast("Aucun élément sélectionné");return;}
+            new AlertDialog.Builder(this).setTitle("Confirmer la restauration ?").setMessage((importNotes?incoming.size()+" note(s) inédites":"Aucune note")+" · "+selected.size()+" module(s). Les modules non sélectionnés restent inchangés. Les réglages de sécurité de l’appareil ne sont pas importés.").setNegativeButton("Annuler",null).setPositiveButton("Restaurer",(x,y)->restoreSelected(incoming,state,selected,importNotes)).show();
+        }).create();dlg.show();
+    }
+    private void restoreSelected(ArrayList<JSONObject> incoming,JSONObject state,Set<String> selected,boolean importNotes){
+        if(blocked||locked)return;
+        for(String group:selected)if(!PortableBackup.emptyGroup(this,getPreferences(0),group)){toast("Module désormais renseigné : restauration annulée");return;}
+        JSONObject previous=null;boolean added=false;
+        try{
+            previous=PortableBackup.capture(this,getPreferences(0));
+            PortableBackup.applySelected(this,getPreferences(0),state,selected);
+            if(importNotes){addImported(incoming);added=true;if(!persist())throw new IOException("Carnet non enregistré");}
+            securityEvent("Restauration sélective effectuée");toast("Restauration terminée");recreate();
+        }catch(Exception|OutOfMemoryError e){
+            if(added)removeImported(incoming);
+            if(previous!=null)try{PortableBackup.rollbackSelected(this,getPreferences(0),previous,selected);toast("Restauration annulée ; données précédentes conservées");}catch(Exception rollback){toast("Restauration interrompue : données partielles possibles. Conservez votre sauvegarde.");}
+            else toast("Restauration impossible");
+        }
+    }
     private void restorePortable(ArrayList<JSONObject> incoming,JSONObject state){
         if(blocked||locked||!notes.isEmpty()||!trash.isEmpty()||!PortableBackup.emptyDestination(this,getPreferences(0))){toast("Restauration complète réservée à un carnet vide");return;}
         JSONObject previous=null;
