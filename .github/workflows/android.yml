@@ -1,10 +1,11 @@
 name: Android APK
+run-name: Calepin SSIAP v0.7.2 - ${{ github.event_name }}
 "on":
   push:
     branches: [android-v0.7.2]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
-  workflow_dispatch:
+  workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
