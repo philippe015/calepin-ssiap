@@ -16,6 +16,27 @@ final class CollectiveQuestionEngine {
         Rule(String title,String... phrases){this.title=title;this.phrases=phrases;}
     }
     private static final Rule[] RULES={
+        new Rule("Modification du planning et délai de prévenance","planning","changer mon planning","modification du planning","delai de prevenance","prevenir","horaire modifie"),
+        new Rule("Ajustement ponctuel du service","planning","delai de prevenance","ajustement ponctuel","heures ajoutees","service supplementaire","refuser une vacation"),
+        new Rule("Réduction du délai avec consentement","delai de prevenance","consentement","planning","accord du salarie"),
+        new Rule("Communication du planning initial","planning initial","remise du planning","communication du planning"),
+        new Rule("Changement de prestataire et reprise du personnel","prestataire","reprise du personnel","transfert","perte de marche","changement de marche"),
+        new Rule("Pause de vingt minutes","pause","pauses","temps de pause","pause repas"),
+        new Rule("Vacation de douze heures","12 h","12 heures","douze heures","vacation de 12"),
+        new Rule("Limites hebdomadaires de la branche","48 heures","48 h","46 heures","duree maximale","limite hebdomadaire"),
+        new Rule("Repos entre deux services","repos quotidien","repos entre","entre deux vacations","entre deux services","temps de repos"),
+        new Rule("Durée minimale de période de travail","vacation de 4 heures","vacation de 5 heures","duree minimale","minimum de 6 heures","vacation courte"),
+        new Rule("Repos compensateur de nuit","repos de nuit","repos compensateur de nuit","repos travail de nuit"),
+        new Rule("Majoration du dimanche","dimanche","dimanches","dominical"),
+        new Rule("Indemnité de panier générale","panier","prime repas"),
+        new Rule("Panier sûreté aéroportuaire","panier aeroportuaire","annexe viii"),
+        new Rule("Entretien des tenues","entretien des tenues","prime tenue","uniforme","tenue de travail"),
+        new Rule("Indemnité cynophile","prime chien","indemnite cynophile","entretien chien"),
+        new Rule("Congés acquis pendant maladie non professionnelle","conges maladie","conges pendant maladie","conges pendant un arret","conges arret maladie"),
+        new Rule("Report des congés en cas de maladie","report des conges","report de conges","conges non pris"),
+        new Rule("Acquisition des congés payés","conges payes","acquisition des conges","jours ouvrables","jours de conge"),
+        new Rule("Durée légale hebdomadaire","35 heures","35 h","duree legale"),
+
         new Rule("Coefficients minimaux SSIAP 1, 2 et 3","ssiap","chef d equipe incendie","chef de service incendie","agent incendie"),
         new Rule("Coefficients surveillance","aps","agent qualifie","agent confirme","chef de poste","cynophile","agent mobile","coefficient surveillance"),
         new Rule("Salaire minimum et coefficient","salaire","salaires","smic","grille salariale","minimum conventionnel","paye","paie","remuneration","coefficient","coefficients"),
@@ -52,21 +73,24 @@ final class CollectiveQuestionEngine {
         }
         // Specific compound topics precede generic terms, and generic hits are
         // omitted when a more useful specific rule already covers that topic.
-        String alias=q.replace("s s i a p","ssiap").replace("s s i a p","ssiap").replace("s s i a p","ssiap");
+        String alias=q.replace("s s i a p","ssiap").replaceAll("ssiap([123])","ssiap $1").replace("planning change","planning modifie");
         boolean seniorityPrime=phrase(alias,"anciennete")&&phrase(alias,"prime");
         boolean seniorityLeave=phrase(alias,"anciennete")&&(phrase(alias,"conges")||phrase(alias,"conge"));
         boolean illness=phrase(alias,"maladie")&&(phrase(alias,"essai")||phrase(alias,"periode d essai"));
+        boolean leaveIllness=(phrase(alias,"conges")||phrase(alias,"conge"))&&(phrase(alias,"maladie")||phrase(alias,"arret maladie"));
+        if(leaveIllness)hits.add(findTitle("Congés acquis pendant maladie non professionnelle"));
         if(seniorityPrime)hits.add(findTitle("Prime d’ancienneté"));
         if(seniorityLeave)hits.add(findTitle("Congés supplémentaires"));
         if(illness)hits.add(findTitle("Arrêt maladie pendant l’essai"));
         for(Rule rule:RULES){
-            if((seniorityPrime&&(rule.title.equals("Primes et indemnités")||rule.title.equals("Calcul de l’ancienneté")))
+            if((leaveIllness&&rule.title.equals("Arrêt maladie pendant l’essai"))||(seniorityPrime&&(rule.title.equals("Primes et indemnités")||rule.title.equals("Calcul de l’ancienneté")))
                 ||(seniorityLeave&&(rule.title.equals("Congés payés et fractionnement")||rule.title.equals("Calcul de l’ancienneté")))
                 ||(illness&&rule.title.equals("Durée et renouvellement")))continue;
             for(String p:rule.phrases)if(phrase(alias,p)){
                 CollectiveAgreement.Entry e=findTitle(rule.title);if(e!=null)hits.add(e);break;
             }
         }
+        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){String code=ProfessionalSearch.normalize(e.code);if(q.equals(code)||q.equals("article "+code.replace("ccn art ","")))hits.add(e);}
         hits.remove(null);
         // Fallback: only exact title/code match or multiple significant title
         // words, never random matches against an entire long summary.
@@ -88,7 +112,7 @@ final class CollectiveQuestionEngine {
         StringBuilder b=new StringBuilder("IDCC 1351 — Réponse documentaire hors connexion\n");
         if(result.identity)b.append("\nConvention du 15 février 1985 · IDCC 1351 · brochure 3196.\n");
         if(result.entries.isEmpty()&&!result.identity)b.append("\nAucune réponse suffisamment documentée dans les fiches embarquées. Consultez le texte officiel ou précisez votre question.\n");
-        for(CollectiveAgreement.Entry e:result.entries)b.append("\n").append(e.title).append("\n").append(e.summary).append("\nRéférence : ").append(e.code).append("\n").append(e.url).append("\n");
+        for(CollectiveAgreement.Entry e:result.entries)b.append("\n").append(e.theme.equals("Code du travail")?"[Code du travail] ":"[Convention / branche] ").append(e.title).append("\n").append(e.summary).append("\nRéférence : ").append(e.code).append("\n").append(e.url).append("\n");
         if(result.needsDetails)b.append("\nCes repères ne permettent pas de conclure automatiquement à votre droit individuel ni de calculer un montant. Vérifiez la date, la catégorie, le contrat et les accords applicables.\n");
         return b.append("\n").append(CollectiveAgreement.CHECKED).append("\n").append(CollectiveAgreement.NOTICE).toString();
     }
