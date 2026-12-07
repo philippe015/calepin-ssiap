@@ -350,7 +350,7 @@ public class NativeCalepinActivity extends Activity {
         p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
         professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
-        professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);a.addView(p);
+        professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
         p.addView(label("PC : "+professionalHistory("ssiap-pc","history")+" · SSI : "+professionalHistory("ssiap-ssi-simulator","history")+" · Oral QCM : "+professionalHistory("ssiap-oral-qcm","history"),15));
         professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"Simulateur SSI interactif",this::openSsiSimulator);a.addView(p);
@@ -386,6 +386,43 @@ public class NativeCalepinActivity extends Activity {
         a.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
         d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private void openCollectiveQuestions(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Assistant convention collective · IDCC 1351");
+        layout.addView(label("Recherche documentaire locale · sans modèle IA · sans envoi de question sur Internet",13));
+        layout.addView(button("Fermer les questions",d::dismiss));
+        EditText input=field("Votre question sur la convention","",false);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(350)});layout.addView(input);
+        ScrollView scroll=new ScrollView(this);LinearLayout area=vertical();scroll.addView(area);
+        final String[] last={""};TextView answer=label("",16);answer.setTextIsSelectable(true);
+        Runnable ask=()->{
+            if(!roundAvailable())return;
+            String value=input.getText().toString().trim();if(value.isEmpty()){toast("Saisissez une question");return;}hideKeyboard();
+            CollectiveQuestionEngine.Result result=CollectiveQuestionEngine.answer(value);
+            last[0]=CollectiveQuestionEngine.document(result);
+            area.removeAllViews();scroll.scrollTo(0,0);
+            professionalHeading(area,"Réponse documentaire");
+            answer.setText(last[0]);area.addView(answer);
+            for(CollectiveAgreement.Entry e:result.entries)area.addView(button("Source : "+e.title,()->collectiveSource(e.url)));
+            area.addView(button("Consulter la convention sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
+            area.addView(button("Code du travail numérique — IDCC 1351",()->collectiveSource(CollectiveAgreement.GUIDE)));
+            area.addView(button("Copier la réponse et ses références",()->{
+                android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Réponse IDCC 1351",last[0]));toast("Réponse copiée");}
+            }));
+            area.addView(button("Lire la réponse",()->speakTutor(last[0])));
+        };
+        layout.addView(button("Rechercher la réponse",ask));
+        layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        professionalHeading(area,"Exemples de questions");
+        for(String q:new String[]{"Quel est le coefficient d’un SSIAP 2 ?","Comment calculer la prime d’ancienneté ?","Quelles sont les règles du travail de nuit ?","Ai-je droit à une prime de panier ?","Quels sont mes droits aux congés payés ?","Quelles sont les règles des heures supplémentaires ?"}){
+            area.addView(button(q,()->{input.setText(q);ask.run();}));
+        }
+        area.addView(label(CollectiveAgreement.NOTICE,13));
+        layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();
+        if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void openCollectiveAgreement(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -393,6 +430,7 @@ public class NativeCalepinActivity extends Activity {
         professionalHeading(layout,"Convention collective – IDCC 1351");
         layout.addView(label("Prévention et sécurité · brochure 3196 · 15 février 1985",15));
         layout.addView(button("Fermer convention",d::dismiss));
+        layout.addView(button("Poser une question sur la convention",this::openCollectiveQuestions));
         layout.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
         layout.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
         EditText search=field("Rechercher dans la convention","",false);layout.addView(search);
