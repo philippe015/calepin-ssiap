@@ -30,3 +30,7 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 ## Programme SSIAP 1 en ligne
 
 [Consulter les 24 séquences du programme officiel SSIAP 1](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) — annexe II de l’arrêté du 2 mai 2005, 5 parties, 67 heures de référence, synthèses et questions corrigées. Le module Android avec suivi de progression est développé sur la branche `android-v0.7.4` ; la publication dépend de la compilation et des tests. Les visites et exercices pratiques en centre restent obligatoires.
+
+## SSIAP Academy — cours enrichis
+
+[SSIAP 1 : 24 séquences, 72 sous-chapitres et 72 questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) · [SSIAP 2 : 16 séquences, 70 heures de référence et questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap2.html). Supports Web indépendants ; le parcours Android v0.7.5 est en validation. Dernière référence APK validée : [v0.7.4](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.4). Les heures de référence ne sont pas des heures de formation agréée effectuées via l'application.
