@@ -17,7 +17,7 @@ La page `presentation/` sélectionne la version Android publiée la plus récent
 
 Les 79 nouvelles fiches sont des synthèses de révision avec références d’approfondissement (Légifrance/INRS consultées le 6 décembre 2026), pas une vérification juridique article par article. La bibliothèque Web reste à 100 fiches et 3 schémas. La bibliothèque Android est plus étendue (150 fiches techniques, 100 références et 20 schémas en v0.7.0).
 
-## Android v0.7.3 — Convention Collective Expert
+## Android — Convention Collective Expert (depuis v0.7.3)
 
 [Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.3](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.3) · [Compilation et tests Android réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/47914323449).
 
@@ -29,8 +29,8 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 
 ## Programme SSIAP 1 en ligne
 
-[Consulter les 24 séquences du programme officiel SSIAP 1](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) — annexe II de l’arrêté du 2 mai 2005, 5 parties, 67 heures de référence, synthèses et questions corrigées. Le module Android avec suivi de progression est développé sur la branche `android-v0.7.4` ; la publication dépend de la compilation et des tests. Les visites et exercices pratiques en centre restent obligatoires.
+[Consulter les 24 séquences du programme officiel SSIAP 1](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) — annexe II de l’arrêté du 2 mai 2005, 5 parties, 67 heures de référence, synthèses et questions corrigées. Le module Android avec suivi de progression est disponible depuis la v0.7.4. Les visites et exercices pratiques en centre restent obligatoires.
 
 ## SSIAP Academy — cours enrichis
 
-[SSIAP 1 : 24 séquences, 72 sous-chapitres et 72 questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) · [SSIAP 2 : 16 séquences, 70 heures de référence et questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap2.html). Supports Web indépendants ; le parcours Android v0.7.5 est en validation. Dernière référence APK validée : [v0.7.4](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.4). Les heures de référence ne sont pas des heures de formation agréée effectuées via l'application.
+[SSIAP 1 : 24 séquences, 72 sous-chapitres et 72 questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) · [SSIAP 2 : 16 séquences, 70 heures de référence et questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap2.html). Supports Web indépendants ; le parcours Android v0.7.5 est publié. Dernière référence APK : [v0.7.5](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.5), [compilation et tests réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48034422203). Recherche globale : 340 ressources. 929 entrées de questions et exercices dans les différentes banques (sans garantie d’unicité entre banques). Les heures de référence ne sont pas des heures de formation agréée effectuées via l'application.
