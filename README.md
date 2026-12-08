@@ -26,3 +26,7 @@ Cockpit Professional, recherche globale hors connexion, 150 fiches techniques, 1
 Nouveautés v0.7.3 : module IDCC 1351, 50 repères juridiques, recherche en français, 25 coefficients (grilles datées 2025 et 2026), simulateur de rémunération, estimation des congés en jours ouvrables, explication IA locale facultative et conservation volontaire de réponses dans le carnet. Recherche globale : 300 ressources. Le corpus ne contient pas la convention intégrale ; les calculs sont indicatifs et les textes ne sont pas actualisés automatiquement. Les outils CCN sont intégrés à Android ; le site en présente les fonctionnalités.
 
 Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L’APK reste une préversion de test signée debug ; le carnet n’est pas un registre réglementaire officiel. La bibliothèque Web conserve ses 100 fiches et 3 schémas indépendamment de l’application Android.
+
+## Programme SSIAP 1 en ligne
+
+[Consulter les 24 séquences du programme officiel SSIAP 1](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) — annexe II de l’arrêté du 2 mai 2005, 5 parties, 67 heures de référence, synthèses et questions corrigées. Le module Android avec suivi de progression est développé sur la branche `android-v0.7.4` ; la publication dépend de la compilation et des tests. Les visites et exercices pratiques en centre restent obligatoires.
