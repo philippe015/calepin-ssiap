@@ -284,6 +284,8 @@ public class NativeCalepinActivity extends Activity {
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
         body.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));
+        body.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
+        body.addView(button("Smart Learning Expert",this::openSmartLearning));
         body.addView(button("Programme officiel SSIAP 2",this::openSsiapTwoProgram));
         body.addView(button("Convention collective – IDCC 1351",this::openCollectiveAgreement));
         LinearLayout resources=horizontal();
@@ -598,7 +600,8 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         professionalHeading(a,"Objectif");a.addView(label(lesson.objective,16));
         professionalHeading(a,"Cours de révision");TextView course=label(lesson.course,16);course.setTextIsSelectable(true);a.addView(course);
-        if(level==1){a.addView(button("Fiche mémo de la séquence",()->showSsiapOneMemo(lesson)));a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
+        a.addView(button("Fiche mémo de la séquence",()->showMemo(level,lesson)));
+        if(level==1){a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
         professionalHeading(a,"Application pédagogique");a.addView(label(lesson.practice,15));
         professionalHeading(a,"Question de mémorisation");a.addView(label(lesson.question,16));
         TextView feedback=label("",15);String[] options=lesson.options();java.util.List<String> choices=new ArrayList<>(Arrays.asList(options));Collections.shuffle(choices);
@@ -616,33 +619,40 @@ public class NativeCalepinActivity extends Activity {
         a.addView(label(programNotice(level),13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
     }
-    private void openSsiapOneMemos(){
+    private void openSsiapOneMemos(){openMemos(1);}
+    private SsiapOneMemos.Memo memo(int level,String id){return level==1?SsiapOneMemos.forId(id):SsiapTwoMemos.forId(id);}
+    private String favoriteMemoKey(int level,String id){return "memo-fav-"+level+"-"+id;}
+    private void openMemos(int level){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        professionalHeading(layout,"Fiches mémo SSIAP 1");
-        layout.addView(label("24 fiches · 5 parties · Révision rapide",15));
+        professionalHeading(layout,"Fiches mémo SSIAP "+level);
+        layout.addView(label(level==1?"24 fiches · 5 parties · Révision rapide":"16 fiches · 4 parties · Révision rapide",15));
         layout.addView(button("Fermer les fiches mémo",d::dismiss));
         EditText search=field("Rechercher une fiche mémo","",false);layout.addView(search);
+        CheckBox favorites=new CheckBox(this);favorites.setText("Favoris uniquement");favorites.setTextColor(fg);layout.addView(favorites);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         Runnable refresh=()->{
             a.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());
             int found=0,part=0;
-            for(SsiapOneProgram.Lesson l:SsiapOneProgram.LESSONS){
-                SsiapOneMemos.Memo m=SsiapOneMemos.forId(l.id());
+            for(SsiapOneProgram.Lesson l:programLessons(level)){
+                SsiapOneMemos.Memo m=memo(level,l.id());
+                if(favorites.isChecked()&&!programPrefs().getBoolean(favoriteMemoKey(level,l.id()),false))continue;
                 String text=ProfessionalSearch.normalize(l.id()+" "+l.title+" "+String.join(" ",m.points)+" "+m.trap+" "+m.recall);
                 if(!q.isEmpty()&&ProfessionalSearch.rank(ProfessionalSearch.normalize(l.title),text,q)<0)continue;
-                if(part!=l.part){part=l.part;professionalHeading(a,"Partie "+part+" — "+SsiapOneProgram.PARTS[part-1]);}
-                a.addView(button(l.id()+" — "+l.title,()->showSsiapOneMemo(l)));found++;
+                if(part!=l.part){part=l.part;professionalHeading(a,"Partie "+part+" — "+programParts(level)[part-1]);}
+                a.addView(button(l.id()+" — "+l.title,()->showMemo(level,l)));found++;
             }
             if(found==0)a.addView(label("Aucune fiche correspondante.",15));
         };
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        favorites.setOnCheckedChangeListener((v,checked)->refresh.run());
         refresh.run();finishCollectiveDialog(d,layout);
     }
-    private void showSsiapOneMemo(SsiapOneProgram.Lesson lesson){
+    private void showSsiapOneMemo(SsiapOneProgram.Lesson lesson){showMemo(1,lesson);}
+    private void showMemo(int level,SsiapOneProgram.Lesson lesson){
         if(!roundAvailable())return;
-        SsiapOneMemos.Memo m=SsiapOneMemos.forId(lesson.id());
+        SsiapOneMemos.Memo m=memo(level,lesson.id());
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Mémo "+lesson.id()+" — "+lesson.title);layout.addView(button("Fermer la fiche mémo",d::dismiss));
@@ -652,15 +662,102 @@ public class NativeCalepinActivity extends Activity {
         StringBuilder report=new StringBuilder("Mémo "+lesson.id()+" — "+lesson.title+"\n\nÀ retenir\n");
         for(String point:m.points){TextView t=label("• "+point,16);t.setTextIsSelectable(true);a.addView(t);report.append("• ").append(point).append("\n");}
         professionalHeading(a,"Piège à éviter");a.addView(label(m.trap,16));professionalHeading(a,"Rappel examen");a.addView(label(m.recall,16));
-        report.append("\nPiège à éviter\n").append(m.trap).append("\n\nRappel examen\n").append(m.recall).append("\n\n").append(SsiapOneProgram.SOURCE);
+        report.append("\nPiège à éviter\n").append(m.trap).append("\n\nRappel examen\n").append(m.recall).append("\n\n").append(programSource(level));
         a.addView(button("Copier la fiche mémo",()->{
             android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-            if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Mémo SSIAP 1",report.toString()));toast("Fiche copiée");}
+            if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Mémo SSIAP "+level,report.toString()));toast("Fiche copiée");}
         }));
-        a.addView(button("Lire le cours complet",()->{d.dismiss();showSsiapOneLesson(lesson,()->{});}));
-        a.addView(button("Annexe II — source officielle",()->collectiveSource(SsiapOneProgram.SOURCE)));
-        a.addView(label("Synthèse de mémorisation, non exhaustive. "+SsiapOneProgram.NOTICE,13));
+        CheckBox favorite=new CheckBox(this);favorite.setTextColor(fg);favorite.setText("Fiche favorite");favorite.setChecked(programPrefs().getBoolean(favoriteMemoKey(level,lesson.id()),false));favorite.setOnCheckedChangeListener((v,checked)->{if(!programPrefs().edit().putBoolean(favoriteMemoKey(level,lesson.id()),checked).commit())toast("Favori non enregistré");});a.addView(favorite);
+        a.addView(button("Écouter la fiche mémo",()->{smartSpeechDialog=d;speakTutor(report.toString().split("https://")[0]);}));
+        a.addView(button("Imprimer / enregistrer en PDF",()->printSmartMemo("SSIAP "+level+" - "+lesson.title,report.toString())));
+        d.setOnDismissListener(x->{if(smartSpeechDialog==d){smartSpeechDialog=null;if(tutorTts!=null)tutorTts.stop();}});
+        a.addView(button("Lire le cours complet",()->{d.dismiss();showProgramLesson(level,lesson,()->{});}));
+        a.addView(button("Référentiel — source officielle",()->collectiveSource(programSource(level))));
+        a.addView(label("Synthèse de mémorisation, non exhaustive. "+programNotice(level),13));
         finishCollectiveDialog(d,layout);
+    }
+    private android.app.Dialog smartSpeechDialog;
+    private void printSmartMemo(String title,String report){
+        if(!roundAvailable())return;
+        android.print.PrintManager manager=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        if(manager==null){toast("Impression indisponible");return;}
+        android.webkit.WebView view=new android.webkit.WebView(this);
+        view.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView v,String url){
+                if(!roundAvailable()){v.destroy();return;}
+                manager.print(title,v.createPrintDocumentAdapter(title),new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+            }
+        });
+        view.loadDataWithBaseURL(null,"<html><meta charset='UTF-8'><body style='font-family:sans-serif;padding:24px'><h2>Calepin SSIAP — fiche mémo</h2><p style='white-space:pre-wrap'>"+android.text.TextUtils.htmlEncode(report)+"</p></body></html>","text/html","UTF-8",null);
+    }
+    private int smartDay(){return (int)Math.max(0,Math.min(99970,java.time.LocalDate.now().toEpochDay()));}
+    private Map<String,SmartLearning.State> smartStates(java.util.List<SmartLearning.Card> cards){
+        Map<String,SmartLearning.State> states=new HashMap<>();
+        for(SmartLearning.Card c:cards)try{states.put(c.id,SmartLearning.State.parse(programPrefs().getString("smart-"+c.id,"0|0|0|0")));}catch(Exception e){states.put(c.id,SmartLearning.State.empty());}
+        return states;
+    }
+    private void openSmartLearning(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Smart Learning Expert");
+        layout.addView(button("Fermer Smart Learning",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        Runnable refresh=()->{
+            a.removeAllViews();a.addView(label("88 cartes · 72 SSIAP 1 + 16 SSIAP 2",17));
+            for(int level=1;level<=2;level++){final int l=level;java.util.List<SmartLearning.Card> cards=SmartLearning.cards(l);Map<String,SmartLearning.State> states=smartStates(cards);
+                int reviewed=0;long attempts=0,known=0;for(SmartLearning.State st:states.values()){if(st.seen>0)reviewed++;attempts+=st.seen;known+=st.known;}
+                int due=SmartLearning.due(cards,states,smartDay()).size();
+                professionalHeading(a,"SSIAP "+l);a.addView(label(reviewed+"/"+cards.size()+" cartes vues · "+due+" à revoir · "+(attempts==0?"aucune évaluation":Math.round(100.0*known/attempts)+" % de réponses déclarées connues"),15));
+                a.addView(button("Réviser SSIAP "+l+" — cartes dues",()->{d.dismiss();startSmartSession(l,false);}));
+                a.addView(button("Entraînement chronométré SSIAP "+l,()->{d.dismiss();startSmartSession(l,true);}));
+            }
+            a.addView(button("Glossaire SSIAP",this::showSmartGlossary));a.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));a.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
+            a.addView(button("20 schémas SSIAP",this::showSsiapDiagrams));
+            a.addView(label("Révisions espacées : 1, 3, 7, 14, 30 jours. Une carte oubliée redevient prioritaire. Auto-évaluation, pas une note officielle. Le mode chronométré de 10 cartes / 5 minutes ne modifie pas le planning de révision.",14));
+        };refresh.run();finishCollectiveDialog(d,layout);
+    }
+    private void startSmartSession(int level,boolean timed){
+        if(!roundAvailable())return;
+        java.util.List<SmartLearning.Card> cards=SmartLearning.cards(level);
+        if(timed)Collections.shuffle(cards);else cards=SmartLearning.due(cards,smartStates(cards),smartDay());
+        final java.util.List<SmartLearning.Card> session=new ArrayList<>(cards.subList(0,Math.min(cards.size(),timed?10:20)));
+        if(session.isEmpty()){toast("Aucune carte due aujourd’hui");openSmartLearning();return;}
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,timed?"Entraînement chronométré":"Cartes de révision SSIAP "+level);
+        TextView progress=label("",16);layout.addView(progress);TextView clock=label("",14);if(timed)layout.addView(clock);
+        layout.addView(button("Quitter les cartes",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        final int[] pos={0},correct={0};final boolean[] ended={false};final long deadline=android.os.SystemClock.elapsedRealtime()+300000;
+        final Runnable[] render={null},tick={null};
+        render[0]=()->{
+            area.removeAllViews();scroll.scrollTo(0,0);
+            if(ended[0]||pos[0]>=session.size()){
+                ended[0]=true;handler.removeCallbacks(tick[0]);progress.setText("Bilan : "+correct[0]+"/"+session.size()+" cartes déclarées connues");area.addView(label("Cartes évaluées : "+pos[0]+"/"+session.size(),16));area.addView(button("Retour Smart Learning",()->{d.dismiss();openSmartLearning();}));return;
+            }
+            SmartLearning.Card c=session.get(pos[0]);progress.setText("Carte "+(pos[0]+1)+"/"+session.size());professionalHeading(area,c.title);area.addView(label(c.question,19));
+            Button reveal=button("Afficher la réponse",()->{});area.addView(reveal);
+            reveal.setOnClickListener(v->{if(ended[0])return;reveal.setEnabled(false);professionalHeading(area,"Réponse");area.addView(label(c.answer,19));area.addView(label(c.explanation,15));
+                Runnable rate=()->{};for(boolean ok:new boolean[]{true,false})area.addView(button(ok?"Je connais":"À revoir",()->{
+                    if(ended[0]||(timed&&android.os.SystemClock.elapsedRealtime()>=deadline))return;
+                    if(!timed){SmartLearning.State st=smartStates(Collections.singletonList(c)).get(c.id);if(!programPrefs().edit().putString("smart-"+c.id,st.rate(ok,smartDay()).encode()).commit()){toast("Résultat non enregistré");return;}}
+                    if(ok)correct[0]++;pos[0]++;render[0].run();
+                }));
+            });
+        };
+        tick[0]=()->{if(!d.isShowing()||ended[0])return;long remain=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);clock.setText(String.format(Locale.FRANCE,"%02d:%02d restantes",remain/60,remain%60));if(remain==0){ended[0]=true;render[0].run();}else handler.postDelayed(tick[0],1000);};
+        d.setOnDismissListener(x->handler.removeCallbacks(tick[0]));render[0].run();finishCollectiveDialog(d,layout);if(timed)tick[0].run();
+    }
+    private void showSmartGlossary(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Glossaire SSIAP");layout.addView(button("Fermer le glossaire",d::dismiss));
+        EditText search=field("Rechercher un sigle","",false);layout.addView(search);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        Runnable refresh=()->{a.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());for(String[] g:SmartLearning.GLOSSARY)if(ProfessionalSearch.normalize(g[0]+" "+g[1]).contains(q)){professionalHeading(a,g[0]);a.addView(label(g[1],16));}};
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});refresh.run();finishCollectiveDialog(d,layout);
     }
     private void showSsiapOneDetails(SsiapOneProgram.Lesson lesson){
         if(!roundAvailable())return;
@@ -1571,7 +1668,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private void speakTutor(String text){
         if(tutorTts==null){tutorTts=new android.speech.tts.TextToSpeech(this,code->{
-            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if((tutorDialog!=null&&tutorDialog.isShowing())||(oralSpeechDialog!=null&&oralSpeechDialog.isShowing())||(collectiveQuestionDialog!=null&&collectiveQuestionDialog.isShowing()))speakTutor(text);}else toast("Voix Android indisponible");
+            if(code==android.speech.tts.TextToSpeech.SUCCESS&&tutorTts!=null){tutorTtsReady=true;if((tutorDialog!=null&&tutorDialog.isShowing())||(oralSpeechDialog!=null&&oralSpeechDialog.isShowing())||(collectiveQuestionDialog!=null&&collectiveQuestionDialog.isShowing())||(smartSpeechDialog!=null&&smartSpeechDialog.isShowing()))speakTutor(text);}else toast("Voix Android indisponible");
         });return;}
         if(!tutorTtsReady){toast("Initialisation de la voix");return;}
         Set<android.speech.tts.Voice> voices=tutorTts.getVoices();
