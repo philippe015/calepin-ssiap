@@ -283,6 +283,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
+        body.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));
         body.addView(button("Programme officiel SSIAP 2",this::openSsiapTwoProgram));
         body.addView(button("Convention collective – IDCC 1351",this::openCollectiveAgreement));
         LinearLayout resources=horizontal();
@@ -597,7 +598,7 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         professionalHeading(a,"Objectif");a.addView(label(lesson.objective,16));
         professionalHeading(a,"Cours de révision");TextView course=label(lesson.course,16);course.setTextIsSelectable(true);a.addView(course);
-        if(level==1){a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
+        if(level==1){a.addView(button("Fiche mémo de la séquence",()->showSsiapOneMemo(lesson)));a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
         professionalHeading(a,"Application pédagogique");a.addView(label(lesson.practice,15));
         professionalHeading(a,"Question de mémorisation");a.addView(label(lesson.question,16));
         TextView feedback=label("",15);String[] options=lesson.options();java.util.List<String> choices=new ArrayList<>(Arrays.asList(options));Collections.shuffle(choices);
@@ -614,6 +615,52 @@ public class NativeCalepinActivity extends Activity {
         a.addView(button("Référentiel officiel — annexe "+(level==1?"II":"III"),()->collectiveSource(programSource(level))));
         a.addView(label(programNotice(level),13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
+    }
+    private void openSsiapOneMemos(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Fiches mémo SSIAP 1");
+        layout.addView(label("24 fiches · 5 parties · Révision rapide",15));
+        layout.addView(button("Fermer les fiches mémo",d::dismiss));
+        EditText search=field("Rechercher une fiche mémo","",false);layout.addView(search);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        Runnable refresh=()->{
+            a.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());
+            int found=0,part=0;
+            for(SsiapOneProgram.Lesson l:SsiapOneProgram.LESSONS){
+                SsiapOneMemos.Memo m=SsiapOneMemos.forId(l.id());
+                String text=ProfessionalSearch.normalize(l.id()+" "+l.title+" "+String.join(" ",m.points)+" "+m.trap+" "+m.recall);
+                if(!q.isEmpty()&&ProfessionalSearch.rank(ProfessionalSearch.normalize(l.title),text,q)<0)continue;
+                if(part!=l.part){part=l.part;professionalHeading(a,"Partie "+part+" — "+SsiapOneProgram.PARTS[part-1]);}
+                a.addView(button(l.id()+" — "+l.title,()->showSsiapOneMemo(l)));found++;
+            }
+            if(found==0)a.addView(label("Aucune fiche correspondante.",15));
+        };
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+        refresh.run();finishCollectiveDialog(d,layout);
+    }
+    private void showSsiapOneMemo(SsiapOneProgram.Lesson lesson){
+        if(!roundAvailable())return;
+        SsiapOneMemos.Memo m=SsiapOneMemos.forId(lesson.id());
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Mémo "+lesson.id()+" — "+lesson.title);layout.addView(button("Fermer la fiche mémo",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        a.addView(label("Partie "+lesson.part+" · "+lesson.duration()+" au référentiel",14));
+        professionalHeading(a,"À retenir");
+        StringBuilder report=new StringBuilder("Mémo "+lesson.id()+" — "+lesson.title+"\n\nÀ retenir\n");
+        for(String point:m.points){TextView t=label("• "+point,16);t.setTextIsSelectable(true);a.addView(t);report.append("• ").append(point).append("\n");}
+        professionalHeading(a,"Piège à éviter");a.addView(label(m.trap,16));professionalHeading(a,"Rappel examen");a.addView(label(m.recall,16));
+        report.append("\nPiège à éviter\n").append(m.trap).append("\n\nRappel examen\n").append(m.recall).append("\n\n").append(SsiapOneProgram.SOURCE);
+        a.addView(button("Copier la fiche mémo",()->{
+            android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Mémo SSIAP 1",report.toString()));toast("Fiche copiée");}
+        }));
+        a.addView(button("Lire le cours complet",()->{d.dismiss();showSsiapOneLesson(lesson,()->{});}));
+        a.addView(button("Annexe II — source officielle",()->collectiveSource(SsiapOneProgram.SOURCE)));
+        a.addView(label("Synthèse de mémorisation, non exhaustive. "+SsiapOneProgram.NOTICE,13));
+        finishCollectiveDialog(d,layout);
     }
     private void showSsiapOneDetails(SsiapOneProgram.Lesson lesson){
         if(!roundAvailable())return;
