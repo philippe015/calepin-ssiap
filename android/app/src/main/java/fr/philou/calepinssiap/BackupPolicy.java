@@ -10,6 +10,7 @@ final class BackupPolicy {
         }
         if(group.equals("planning")&&(key.equals("target-minutes")||key.matches("leave-base-(19[0-9]{2}|20[0-9]{2}|2100)")))return "int";
         if(group.equals("library")&&key.equals("favorites"))return "set";
+        if(group.equals("library")&&key.matches("done-(1\\.[12]|2\\.[1-8]|3\\.[1-5]|4\\.[1-7]|5\\.[12])"))return "boolean";
         if(group.equals("qcm")){
             if(key.equals("personal-bank"))return "boolean";
             if(key.matches("missed-[12]"))return "set";
