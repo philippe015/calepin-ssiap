@@ -629,6 +629,8 @@ public class NativeCalepinActivity extends Activity {
         professionalHeading(a,"Application pédagogique");a.addView(label(lesson.practice,15));
         a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));
         a.addView(button("Annexe II — source officielle",()->collectiveSource(SsiapOneProgram.SOURCE)));
+        if(lesson.id().equals("2.1")){a.addView(button("CCH R143-19 — catégories ERP",()->collectiveSource("https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043818977/")));a.addView(button("CCH R146-3 — définition IGH",()->collectiveSource("https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819081/")));}
+        if(lesson.id().equals("1.1")||lesson.id().equals("4.5"))a.addView(button("INRS — incendie et moyens d’extinction",()->collectiveSource("https://www.inrs.fr/risques/incendie-lieu-travail/evacuation-intervention-consignes-securite.html")));
         a.addView(label("Sous-chapitres pédagogiques originaux, non intitulés réglementaires. "+SsiapOneProgram.NOTICE,13));
         finishCollectiveDialog(d,layout);
     }
