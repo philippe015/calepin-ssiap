@@ -283,6 +283,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
+        body.addView(button("Programme officiel SSIAP 2",this::openSsiapTwoProgram));
         body.addView(button("Convention collective – IDCC 1351",this::openCollectiveAgreement));
         LinearLayout resources=horizontal();
         equal(resources,button("Aide-mémoire juridique",this::legalGuide));
@@ -351,7 +352,7 @@ public class NativeCalepinActivity extends Activity {
         p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
         professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
-        professionalLink(p,d,"Programme officiel SSIAP 1",this::openSsiapOneProgram);professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
+        professionalLink(p,d,"Programme officiel SSIAP 1",this::openSsiapOneProgram);professionalLink(p,d,"Programme officiel SSIAP 2",this::openSsiapTwoProgram);professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
         p.addView(label("PC : "+professionalHistory("ssiap-pc","history")+" · SSI : "+professionalHistory("ssiap-ssi-simulator","history")+" · Oral QCM : "+professionalHistory("ssiap-oral-qcm","history"),15));
         professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"Simulateur SSI interactif",this::openSsiSimulator);a.addView(p);
@@ -542,43 +543,51 @@ public class NativeCalepinActivity extends Activity {
         layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private android.content.SharedPreferences programPrefs(){return getSharedPreferences("ssiap-library",MODE_PRIVATE);}
-    private int programDone(int part){int n=0;for(SsiapOneProgram.Lesson l:SsiapOneProgram.LESSONS)if((part==0||part==l.part)&&programPrefs().getBoolean("done-"+l.id(),false))n++;return n;}
+    private SsiapOneProgram.Lesson[] programLessons(int level){return level==1?SsiapOneProgram.LESSONS:SsiapTwoProgram.LESSONS;}
+    private String[] programParts(int level){return level==1?SsiapOneProgram.PARTS:SsiapTwoProgram.PARTS;}
+    private String programKey(int level,SsiapOneProgram.Lesson l){return (level==1?"done-":"done2-")+l.id();}
+    private int programDone(int level,int part){int n=0;for(SsiapOneProgram.Lesson l:programLessons(level))if((part==0||part==l.part)&&programPrefs().getBoolean(programKey(level,l),false))n++;return n;}
+    private int programCount(int level,int part){return level==1?SsiapOneProgram.count(part):SsiapTwoProgram.count(part);}
+    private int programMinutes(int level,int part){return level==1?SsiapOneProgram.minutes(part):SsiapTwoProgram.minutes(part);}
     private String programTime(int m){return (m/60)+" h"+(m%60==0?"":" "+m%60);}
-    private void openSsiapOneProgram(){
+    private String programSource(int level){return level==1?SsiapOneProgram.SOURCE:SsiapTwoProgram.SOURCE;}
+    private String programNotice(int level){return level==1?SsiapOneProgram.NOTICE:"Support de révision SSIAP 2. Les 70 h sont celles du référentiel, hors examen et déplacement. Les applications pratiques et pédagogiques réelles restent obligatoires ; les scores ne certifient pas l’aptitude.";}
+    private void openSsiapOneProgram(){openProgram(1);}
+    private void openSsiapTwoProgram(){openProgram(2);}
+    private void openProgram(int level){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        professionalHeading(layout,"Programme officiel SSIAP 1");
-        layout.addView(label("Annexe II · arrêté du 2 mai 2005 · 67 heures · 24 séquences",15));
-        layout.addView(button("Fermer le programme SSIAP 1",d::dismiss));
+        professionalHeading(layout,"Programme officiel SSIAP "+level);
+        layout.addView(label("Annexe "+(level==1?"II":"III")+" · arrêté du 2 mai 2005 · "+(level==1?"67 heures · 24 séquences":"70 heures · 16 séquences"),15));
+        layout.addView(button("Fermer le programme SSIAP "+level,d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         final Runnable[] refreshRef={null};
         Runnable refresh=()->{
-            a.removeAllViews();int done=programDone(0);a.addView(label("Progression personnelle : "+done+"/24 séquences révisées",17));
-            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(24);bar.setProgress(done);a.addView(bar);
-            a.addView(label(SsiapOneProgram.NOTICE,13));
-            for(int i=1;i<=5;i++){final int part=i;a.addView(button("Partie "+part+" — "+SsiapOneProgram.PARTS[part-1]+"\n"+programTime(SsiapOneProgram.minutes(part))+" · "+programDone(part)+"/"+SsiapOneProgram.count(part)+" révisées",()->openSsiapOnePart(part,()->{if(d.isShowing())refreshRef[0].run();})));}
+            a.removeAllViews();int done=programDone(level,0),total=programCount(level,0);a.addView(label("Progression personnelle : "+done+"/"+total+" séquences révisées",17));
+            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(total);bar.setProgress(done);a.addView(bar);
+            a.addView(label(level==1?"24 séquences · 72 sous-chapitres · 72 questions corrigées":"16 séquences · 16 questions corrigées · accès Oral Academy et simulateurs",15));
+            a.addView(label(programNotice(level),13));
+            for(int i=1;i<=programParts(level).length;i++){final int part=i;a.addView(button("Partie "+part+" — "+programParts(level)[part-1]+"\n"+programTime(programMinutes(level,part))+" · "+programDone(level,part)+"/"+programCount(level,part)+" révisées",()->openProgramPart(level,part,()->{if(d.isShowing())refreshRef[0].run();})));}
             a.addView(button("Examen SSIAP Expert",()->{d.dismiss();openExpertExam();}));
             a.addView(button("QCM SSIAP",()->{d.dismiss();openAcademy();}));
-            a.addView(button("Consulter l’annexe II officielle",()->collectiveSource(SsiapOneProgram.SOURCE)));
+            if(level==2)a.addView(button("SSIAP 2 — Oral Academy",()->{d.dismiss();openOralAcademy();}));
+            a.addView(button("Consulter l’annexe "+(level==1?"II":"III")+" officielle",()->collectiveSource(programSource(level))));
         };refreshRef[0]=refresh;
-        d.setOnShowListener(x->refresh.run());refresh.run();
-        finishCollectiveDialog(d,layout);
-
+        d.setOnShowListener(x->refresh.run());refresh.run();finishCollectiveDialog(d,layout);
     }
-    private void openSsiapOnePart(int part,Runnable after){
+    private void openProgramPart(int level,int part,Runnable after){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        professionalHeading(layout,"Partie "+part+" — "+SsiapOneProgram.PARTS[part-1]);layout.addView(button("Fermer la partie",d::dismiss));
+        professionalHeading(layout,"Partie "+part+" — "+programParts(level)[part-1]);layout.addView(button("Fermer la partie",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
-        Runnable refresh=()->{a.removeAllViews();a.addView(label(programTime(SsiapOneProgram.minutes(part))+" · "+programDone(part)+"/"+SsiapOneProgram.count(part)+" révisées",16));};
-        // Use an explicit renderer so lesson completion updates its own parent.
         final Runnable[] render={null};
-        render[0]=()->{refresh.run();for(SsiapOneProgram.Lesson l:SsiapOneProgram.LESSONS)if(l.part==part)a.addView(button(l.id()+" — "+l.title+"\n"+l.duration()+" · "+(programPrefs().getBoolean("done-"+l.id(),false)?"Révisée":"À réviser"),()->showSsiapOneLesson(l,render[0])));};
+        render[0]=()->{a.removeAllViews();a.addView(label(programTime(programMinutes(level,part))+" · "+programDone(level,part)+"/"+programCount(level,part)+" révisées",16));for(SsiapOneProgram.Lesson l:programLessons(level))if(l.part==part)a.addView(button(l.id()+" — "+l.title+"\n"+l.duration()+" · "+(programPrefs().getBoolean(programKey(level,l),false)?"Révisée":"À réviser"),()->showProgramLesson(level,l,render[0])));};
         render[0].run();d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
     }
-    private void showSsiapOneLesson(SsiapOneProgram.Lesson lesson,Runnable after){
+    private void showSsiapOneLesson(SsiapOneProgram.Lesson lesson,Runnable after){showProgramLesson(1,lesson,after);}
+    private void showProgramLesson(int level,SsiapOneProgram.Lesson lesson,Runnable after){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
@@ -588,34 +597,74 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         professionalHeading(a,"Objectif");a.addView(label(lesson.objective,16));
         professionalHeading(a,"Cours de révision");TextView course=label(lesson.course,16);course.setTextIsSelectable(true);a.addView(course);
+        if(level==1){a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
         professionalHeading(a,"Application pédagogique");a.addView(label(lesson.practice,15));
         professionalHeading(a,"Question de mémorisation");a.addView(label(lesson.question,16));
         TextView feedback=label("",15);String[] options=lesson.options();java.util.List<String> choices=new ArrayList<>(Arrays.asList(options));Collections.shuffle(choices);
         for(String choice:choices)a.addView(button(choice,()->{boolean correct=choice.equals(lesson.correct);feedback.setText((correct?"Bonne réponse. ":"À revoir. Réponse : "+lesson.correct+". ")+lesson.explanation);}));
-        a.addView(feedback);
-        TextView state=label(programPrefs().getBoolean("done-"+lesson.id(),false)?"Séquence révisée":"Séquence à réviser",14);a.addView(state);
-        a.addView(button("Marquer la séquence comme révisée",()->{if(programPrefs().edit().putBoolean("done-"+lesson.id(),true).commit()){state.setText("Séquence révisée");toast("Progression enregistrée");after.run();}else toast("Progression non enregistrée");}));
-        a.addView(button("Remettre cette séquence à réviser",()->{if(programPrefs().edit().remove("done-"+lesson.id()).commit()){state.setText("Séquence à réviser");after.run();}}));
-        if(lesson.part==3&&lesson.sequence==5)a.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
-        if(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2)a.addView(button("Rondes & Anomalies Pro",this::openRounds));
-        a.addView(button("Référentiel officiel — annexe II",()->collectiveSource(SsiapOneProgram.SOURCE)));
-        a.addView(label(SsiapOneProgram.NOTICE,13));
+        a.addView(feedback);String key=programKey(level,lesson);
+        TextView state=label(programPrefs().getBoolean(key,false)?"Séquence révisée":"Séquence à réviser",14);a.addView(state);
+        a.addView(button("Marquer la séquence comme révisée",()->{if(programPrefs().edit().putBoolean(key,true).commit()){state.setText("Séquence révisée");toast("Progression enregistrée");after.run();}else toast("Progression non enregistrée");}));
+        a.addView(button("Remettre cette séquence à réviser",()->{if(programPrefs().edit().remove(key).commit()){state.setText("Séquence à réviser");after.run();}}));
+        if((level==1&&lesson.part==3&&lesson.sequence==5)||(level==2&&lesson.part==2))a.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
+        if(level==1&&(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2))a.addView(button("Rondes & Anomalies Pro",this::openRounds));
+        if(level==2&&lesson.part==4)a.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
+        if(level==2&&lesson.part==1&&lesson.sequence==3)a.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
+        if(level==1&&(lesson.part<=3))a.addView(button("20 schémas SSIAP",this::showSsiapDiagrams));
+        a.addView(button("Référentiel officiel — annexe "+(level==1?"II":"III"),()->collectiveSource(programSource(level))));
+        a.addView(label(programNotice(level),13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
+    }
+    private void showSsiapOneDetails(SsiapOneProgram.Lesson lesson){
+        if(!roundAvailable())return;
+        SsiapOneChapters.Detail data=SsiapOneChapters.forId(lesson.id());
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Cours détaillé — "+lesson.title);layout.addView(button("Fermer les sous-chapitres",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        a.addView(label("Objectif : "+lesson.objective,15));professionalHeading(a,"Sommaire des sous-chapitres");
+        final TextView[] headings=new TextView[data.titles.length];
+        for(int i=0;i<data.titles.length;i++){final int j=i;a.addView(button((i+1)+" — "+data.titles[i],()->{if(headings[j]!=null){int[] parent=new int[2],target=new int[2];a.getLocationOnScreen(parent);headings[j].getLocationOnScreen(target);scroll.smoothScrollTo(0,target[1]-parent[1]);}}));}
+        for(int i=0;i<data.titles.length;i++){TextView h=label((i+1)+" · "+data.titles[i],19);h.setTextColor(accent);headings[i]=h;a.addView(h);TextView p=label(data.paragraphs[i],16);p.setTextIsSelectable(true);a.addView(p);}
+        professionalHeading(a,"Application pédagogique");a.addView(label(lesson.practice,15));
+        a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));
+        a.addView(button("Annexe II — source officielle",()->collectiveSource(SsiapOneProgram.SOURCE)));
+        a.addView(label("Sous-chapitres pédagogiques originaux, non intitulés réglementaires. "+SsiapOneProgram.NOTICE,13));
+        finishCollectiveDialog(d,layout);
+    }
+    private void showSsiapOneExtraQuiz(SsiapOneProgram.Lesson lesson){
+        if(!roundAvailable())return;
+        SsiapOneChapters.Detail data=SsiapOneChapters.forId(lesson.id());
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Révision complémentaire — "+lesson.title);layout.addView(button("Fermer la révision complémentaire",d::dismiss));
+        TextView score=label("Score de cette série : 0/2 · 0 réponse(s)",16);layout.addView(score);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        final int[] totals={0,0};
+        for(int i=0;i<data.questions.length;i++){
+            SsiapOneChapters.Quiz q=data.questions[i];professionalHeading(a,"Question "+(i+1));a.addView(label(q.question,16));
+            TextView feedback=label("",15);ArrayList<String> choices=new ArrayList<>(Arrays.asList(q.options()));Collections.shuffle(choices);
+            ArrayList<Button> options=new ArrayList<>();final boolean[] answered={false};
+            for(String choice:choices){Button b=button(choice,()->{if(answered[0])return;answered[0]=true;totals[0]++;boolean ok=choice.equals(q.correct);if(ok)totals[1]++;for(Button x:options)x.setEnabled(false);feedback.setText((ok?"Bonne réponse. ":"À revoir. Réponse : "+q.correct+". ")+q.explanation);score.setText("Score de cette série : "+totals[1]+"/2 · "+totals[0]+" réponse(s)");});options.add(b);a.addView(b);}
+            a.addView(feedback);
+        }
+        a.addView(button("Recommencer les 2 questions",()->{d.dismiss();showSsiapOneExtraQuiz(lesson);}));
+        a.addView(label("Score d’entraînement de la série, non enregistré et distinct de la progression de lecture.",13));finishCollectiveDialog(d,layout);
     }
     private void openProfessionalSearch(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Recherche globale SSIAP");layout.addView(button("Fermer recherche globale",d::dismiss));
-        layout.addView(label((SsiapLibrary.SHEETS.length+SsiapRegulations.ENTRIES.length+CollectiveAgreement.ENTRIES.length+SsiapOneProgram.LESSONS.length)+" ressources embarquées · sans Internet · aucune note personnelle indexée.",14));
+        layout.addView(label((SsiapLibrary.SHEETS.length+SsiapRegulations.ENTRIES.length+CollectiveAgreement.ENTRIES.length+SsiapOneProgram.LESSONS.length+SsiapTwoProgram.LESSONS.length)+" ressources embarquées · sans Internet · aucune note personnelle indexée.",14));
         EditText input=field("Mot-clé ou article (MS 53, désenfumage…)", "",false);layout.addView(input);
-        Spinner filter=spinner(new String[]{"Tous","Fiche","Article","Convention","Cours SSIAP 1"},0,"Type de ressource");layout.addView(filter);
+        Spinner filter=spinner(new String[]{"Tous","Fiche","Article","Convention","Cours SSIAP 1","Cours SSIAP 2"},0,"Type de ressource");layout.addView(filter);
         TextView count=label("Saisissez au moins deux caractères.",14);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout results=vertical();scroll.addView(results);
         Runnable run=()->{
             if(!d.isShowing()||!roundAvailable())return;
             results.removeAllViews();scroll.scrollTo(0,0);
-            String query=input.getText().toString();String kind=new String[]{"Tous","Fiche","Article","Convention","Cours SSIAP 1"}[Math.max(0,filter.getSelectedItemPosition())];
+            String query=input.getText().toString();String kind=new String[]{"Tous","Fiche","Article","Convention","Cours SSIAP 1","Cours SSIAP 2"}[Math.max(0,filter.getSelectedItemPosition())];
             java.util.List<ProfessionalSearch.Hit> hits=ProfessionalSearch.search(query,kind,30);
             count.setText(ProfessionalSearch.normalize(query).length()<2?"Saisissez au moins deux caractères.":hits.size()+" résultat(s) affiché(s) · 30 maximum");
             for(ProfessionalSearch.Hit hit:hits){
@@ -624,6 +673,7 @@ public class NativeCalepinActivity extends Activity {
                     if(hit.kind.equals("Fiche")){d.dismiss();showLibrarySheet(SsiapLibrary.SHEETS[hit.index],"",0,false,0);}
                     else if(hit.kind.equals("Convention"))showCollectiveEntry(CollectiveAgreement.ENTRIES[hit.index]);
                     else if(hit.kind.equals("Cours SSIAP 1"))showSsiapOneLesson(SsiapOneProgram.LESSONS[hit.index],()->{});
+                    else if(hit.kind.equals("Cours SSIAP 2"))showProgramLesson(2,SsiapTwoProgram.LESSONS[hit.index],()->{});
                     else showSsiapRegulationEntry(SsiapRegulations.ENTRIES[hit.index],()->{});
                 }));
             }
@@ -2328,7 +2378,7 @@ public class NativeCalepinActivity extends Activity {
         String[] groups=PortableBackup.groups(state);
         String[] names=new String[groups.length+1];boolean[] checked=new boolean[names.length];boolean[] enabled=new boolean[names.length];
         names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
-        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programme SSIAP 1","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
+        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
         for(int i=0;i<groups.length;i++){
             String group=groups[i];JSONObject data=state.optJSONObject(group);
             boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");
