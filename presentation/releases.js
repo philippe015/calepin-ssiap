@@ -3,7 +3,7 @@
 const API="https://api.github.com/repos/philippe015/calepin-ssiap/releases?per_page=30";
 const BASE="https://github.com/philippe015/calepin-ssiap";
 const status=document.getElementById("release-status");
-const FALLBACK=[0,7,3];
+const FALLBACK=[0,7,4];
 function compareVersion(a,b){return a[0]-b[0]||a[1]-b[1]||a[2]-b[2];}
 function selectRelease(list){
   if(!Array.isArray(list)) return null;
@@ -40,6 +40,6 @@ async function refresh(){
     document.querySelectorAll("[data-release]").forEach(el=>el.href=release.release);
     document.querySelectorAll("[data-sha]").forEach(el=>{if(release.sha)el.href=release.sha;else el.hidden=true;});
     status.textContent="Version vérifiée auprès de GitHub : v"+release.version+".";
-  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.7.3 reste disponible ; consultez toutes les versions.";}
+  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.7.4 reste disponible ; consultez toutes les versions.";}
 }
 refresh();
