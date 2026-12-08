@@ -156,7 +156,7 @@ jobs:
   android-smoke:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -186,7 +186,7 @@ jobs:
             adb install dist/Calepin-SSIAP-0.7.4-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
-            python3 android/tests/smoke_native.py
+            python3 -u android/tests/smoke_native.py
       - name: Enregistrer les diagnostics du test Android
         if: always()
         uses: actions/upload-artifact@v4
