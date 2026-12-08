@@ -38,6 +38,10 @@ public final class BackupPolicyTest {
         check(BackupPolicy.type("library","done-5.2").equals("boolean"));
         check(BackupPolicy.type("library","done-5.3").isEmpty());
         check(BackupPolicy.type("library","done-2x8").isEmpty());
+        check(BackupPolicy.type("library","done2-1.9").equals("boolean"));
+        check(BackupPolicy.type("library","done2-4.2").equals("boolean"));
+        check(BackupPolicy.type("library","done2-4.3").isEmpty());
+        check(BackupPolicy.type("library","done2-5.1").isEmpty());
         System.out.println("PASS: portable backup allowlist and validated ranges, no device security settings");
     }
 }
