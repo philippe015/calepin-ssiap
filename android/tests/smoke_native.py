@@ -977,7 +977,7 @@ try:
     tap("1.1 — Le feu",scroll=True)
     find("Cours de révision",scroll=True)
     tap("La convection",scroll=True)
-    find("Bonne réponse.",scroll=True)
+    find("Bonne réponse. La convection transporte la chaleur par déplacement de matière, notamment les gaz chauds.",scroll=True)
     tap("Marquer la séquence comme révisée",scroll=True)
     find("Séquence révisée",scroll=True)
     tap("Fermer le cours")
