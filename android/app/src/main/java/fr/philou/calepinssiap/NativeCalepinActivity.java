@@ -541,7 +541,7 @@ public class NativeCalepinActivity extends Activity {
         selection(filter,refresh);refresh.run();
         layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
-    private android.content.SharedPreferences programPrefs(){return getSharedPreferences("ssiap-one-program",MODE_PRIVATE);}
+    private android.content.SharedPreferences programPrefs(){return getSharedPreferences("ssiap-library",MODE_PRIVATE);}
     private int programDone(int part){int n=0;for(SsiapOneProgram.Lesson l:SsiapOneProgram.LESSONS)if((part==0||part==l.part)&&programPrefs().getBoolean("done-"+l.id(),false))n++;return n;}
     private String programTime(int m){return (m/60)+" h"+(m%60==0?"":" "+m%60);}
     private void openSsiapOneProgram(){
@@ -596,6 +596,8 @@ public class NativeCalepinActivity extends Activity {
         TextView state=label(programPrefs().getBoolean("done-"+lesson.id(),false)?"Séquence révisée":"Séquence à réviser",14);a.addView(state);
         a.addView(button("Marquer la séquence comme révisée",()->{if(programPrefs().edit().putBoolean("done-"+lesson.id(),true).commit()){state.setText("Séquence révisée");toast("Progression enregistrée");after.run();}else toast("Progression non enregistrée");}));
         a.addView(button("Remettre cette séquence à réviser",()->{if(programPrefs().edit().remove("done-"+lesson.id()).commit()){state.setText("Séquence à réviser");after.run();}}));
+        if(lesson.part==3&&lesson.sequence==5)a.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
+        if(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2)a.addView(button("Rondes & Anomalies Pro",this::openRounds));
         a.addView(button("Référentiel officiel — annexe II",()->collectiveSource(SsiapOneProgram.SOURCE)));
         a.addView(label(SsiapOneProgram.NOTICE,13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
@@ -2326,7 +2328,7 @@ public class NativeCalepinActivity extends Activity {
         String[] groups=PortableBackup.groups(state);
         String[] names=new String[groups.length+1];boolean[] checked=new boolean[names.length];boolean[] enabled=new boolean[names.length];
         names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
-        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
+        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programme SSIAP 1","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
         for(int i=0;i<groups.length;i++){
             String group=groups[i];JSONObject data=state.optJSONObject(group);
             boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");
