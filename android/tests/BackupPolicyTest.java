@@ -42,6 +42,11 @@ public final class BackupPolicyTest {
         check(BackupPolicy.type("library","done2-4.2").equals("boolean"));
         check(BackupPolicy.type("library","done2-4.3").isEmpty());
         check(BackupPolicy.type("library","done2-5.1").isEmpty());
+        check(BackupPolicy.type("library","smart-1-1.1-2").equals("string"));
+        check(BackupPolicy.type("library","smart-2-4.2-0").equals("string"));
+        check(BackupPolicy.type("library","smart-2-4.2-1").isEmpty());
+        check(BackupPolicy.type("library","memo-fav-2-4.2").equals("boolean"));
+        check(BackupPolicy.type("library","memo-fav-2-4.3").isEmpty());
         System.out.println("PASS: portable backup allowlist and validated ranges, no device security settings");
     }
 }
