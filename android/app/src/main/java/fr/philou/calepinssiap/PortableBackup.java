@@ -53,6 +53,7 @@ final class PortableBackup {
     }
     private static void validateString(String group,String key,String value)throws Exception{
         if(value.length()>2*1024*1024)throw new IOException("Valeur trop longue");
+        if(group.equals("library")&&key.startsWith("smart-")){if(value.length()>40||!SmartLearning.validKey(key))throw new IOException("Carte inconnue");SmartLearning.State.parse(value);}
         if(group.equals("profile")){
             if(key.equals("profile")&&(value.trim().isEmpty()||value.length()>1024))throw new IOException("Profil");
             if(key.equals("themeMode")&&!Arrays.asList("auto","light","dark").contains(value))throw new IOException("Thème");
