@@ -251,3 +251,8 @@ SSIAP 1 : les 24 séquences de l’annexe II restent inchangées en ordre et dur
 ## v0.7.6 — Fiches mémo SSIAP 1
 
 24 fiches de mémorisation, une par séquence de l’annexe II : quatre points essentiels, un piège à éviter et un rappel examen. Accès rapide depuis l’accueil et depuis chaque cours SSIAP 1, recherche accent-insensible dans les mémos, copie du texte et accès au cours complet et au référentiel. Les contenus complètent les 72 sous-chapitres ; aucun changement de progression, de banque QCM ou de format CSP. Les fiches ne remplacent pas la formation pratique ni les textes applicables. Le site dispose d’une page imprimable indépendante de l’APK.
+
+
+## v0.7.7 — Smart Learning Expert
+
+40 fiches mémo (24 SSIAP 1, 16 SSIAP 2), favoris filtrables, lecture vocale française hors connexion si une voix compatible est installée, impression / enregistrement en PDF via le service Android. 88 cartes issues des questions existantes (pas 88 nouvelles questions), identifiants stables, auto-évaluation et échéances 1/3/7/14/30 jours ; erreur : échéance du jour et priorité à la prochaine série. Séries dues de 20 cartes maximum, mode chronométré aléatoire de 10 cartes en 5 minutes sans effet sur les échéances, statistiques de réponses déclarées connues. Glossaire local de 32 entrées. Les 20 schémas existants restent accessibles ; aucun nouveau schéma illustré dans cette version. États et favoris dans le groupe bibliothèque CSP v13, validation des clés et valeurs ; les anciennes versions peuvent refuser ces nouvelles clés. Pas de synchronisation cloud, pas de notification automatique, pas de certification des acquis. L’impression et la voix dépendent du téléphone et restent à tester en conditions réelles.
