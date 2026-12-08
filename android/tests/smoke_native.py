@@ -177,9 +177,9 @@ try:
     tap("Annuler")
     find("Calepin SSIAP",scroll="up")
     print("PASS : raccourcis Scanner et OCR sur l’accueil.")
-    tap("Thème : Automatique")
+    tap("Thème : Automatique",scroll="up")
     tap("Sombre")
-    find("Thème : Sombre")
+    find("Thème : Sombre",scroll="up")
     tap("+ Nouvelle note")
     tap("Titre de la note")
     adb("shell","input","text","TestCalepin")
@@ -205,7 +205,7 @@ try:
     assert len(next(n for n in saved if n["title"]=="TestCalepin")["ink"])==1
     adb("shell","am","force-stop",PKG)
     launch()
-    find("Thème : Sombre")
+    find("Thème : Sombre",scroll="up")
     find("TestCalepin",scroll=True)
     tap("TestCalepin",scroll=True)
     find("TestCalepin",scroll=True)
@@ -216,16 +216,14 @@ try:
     find("Manuscrit · 1 trait(s)")
     tap("Retour")
     find("Calepin SSIAP",scroll="up")
-    tap("Thème : Sombre")
+    tap("Thème : Sombre",scroll="up")
     tap("Clair")
-    find("Thème : Clair")
+    find("Thème : Clair",scroll="up")
     find("TestCalepin",scroll=True)
-    size=adb("shell","wm","size").strip().splitlines()[-1]
-    width,height=map(int,re.findall(r"\d+",size)[-2:])
-    adb("shell","input","swipe",str(width//2),str(height//3),str(width//2),str(height*3//4),"350")
-    tap("Thème : Clair")
+    # The home screen grows with each module; locate the theme using real scroll boundaries.
+    tap("Thème : Clair",scroll="up")
     tap("Automatique")
-    find("Thème : Automatique")
+    find("Thème : Automatique",scroll="up")
     # Synthetic PNG fixture tests actual gallery rendering and searchable caption persistence.
     # It does not simulate a hardware camera capture.
     adb("shell","am","force-stop",PKG)
