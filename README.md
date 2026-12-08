@@ -34,3 +34,7 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 ## SSIAP Academy — cours enrichis
 
 [SSIAP 1 : 24 séquences, 72 sous-chapitres et 72 questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap1.html) · [SSIAP 2 : 16 séquences, 70 heures de référence et questions corrigées](https://philippe015.github.io/calepin-ssiap/presentation/programme-ssiap2.html). Supports Web indépendants ; le parcours Android v0.7.5 est publié. Dernière référence APK : [v0.7.5](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.5), [compilation et tests réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48034422203). Recherche globale : 340 ressources. 929 entrées de questions et exercices dans les différentes banques (sans garantie d’unicité entre banques). Les heures de référence ne sont pas des heures de formation agréée effectuées via l'application.
+
+## Fiches mémo SSIAP 1
+
+[24 fiches de révision imprimables](https://philippe015.github.io/calepin-ssiap/presentation/memos-ssiap1.html) : 96 points clés, 24 pièges à éviter, 24 rappels examen. Une fiche par séquence officielle ; intégration Android dans la v0.7.6 en cours de validation. L’APK de référence reste la v0.7.5 jusqu’à publication de la nouvelle version.
