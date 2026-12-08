@@ -1019,6 +1019,16 @@ try:
     find("Progression personnelle : 1/16 séquences révisées",scroll=True)
     tap("Fermer le programme SSIAP 2")
     print("PASS : cours détaillés et quiz SSIAP 1, cours et progression séparée SSIAP 2.")
+    tap("Fiches mémo SSIAP 1",scroll=True)
+    find("24 fiches · 5 parties · Révision rapide")
+    tap("1.1 — Le feu",scroll=True)
+    find("Mémo 1.1 — Le feu")
+    find("À retenir",scroll=True)
+    find("Piège à éviter",scroll=True)
+    find("Rappel examen",scroll=True)
+    tap("Fermer la fiche mémo")
+    tap("Fermer les fiches mémo")
+    print("PASS : accès aux fiches mémo et lecture des rappels.")
 except Exception:
     diagnostics()
     try:
