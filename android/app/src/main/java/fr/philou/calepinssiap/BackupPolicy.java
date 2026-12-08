@@ -10,6 +10,8 @@ final class BackupPolicy {
         }
         if(group.equals("planning")&&(key.equals("target-minutes")||key.matches("leave-base-(19[0-9]{2}|20[0-9]{2}|2100)")))return "int";
         if(group.equals("library")&&key.equals("favorites"))return "set";
+        if(group.equals("library")&&key.matches("memo-fav-(1-(1\\.[12]|2\\.[1-8]|3\\.[1-5]|4\\.[1-7]|5\\.[12])|2-(1\\.[1-9]|2\\.[1-3]|3\\.[12]|4\\.[12]))"))return "boolean";
+        if(group.equals("library")&&key.matches("smart-(1-(1\\.[12]|2\\.[1-8]|3\\.[1-5]|4\\.[1-7]|5\\.[12])-[012]|2-(1\\.[1-9]|2\\.[1-3]|3\\.[12]|4\\.[12])-0)"))return "string";
         if(group.equals("library")&&key.matches("done2-(1\\.[1-9]|2\\.[1-3]|3\\.[12]|4\\.[12])"))return "boolean";
         if(group.equals("library")&&key.matches("done-(1\\.[12]|2\\.[1-8]|3\\.[1-5]|4\\.[1-7]|5\\.[12])"))return "boolean";
         if(group.equals("qcm")){
