@@ -115,10 +115,34 @@ jobs:
           mkdir -p /tmp/calepin-holidays
           javac -encoding UTF-8 -d /tmp/calepin-holidays android/app/src/main/java/fr/philou/calepinssiap/FrenchHolidays.java android/tests/FrenchHolidaysTest.java
           java -cp /tmp/calepin-holidays fr.philou.calepinssiap.FrenchHolidaysTest
+      - name: Cache de la dépendance JSON des tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/calepin-test-deps/json-20240303.jar
+          key: calepin-test-json-20240303-v1
       - name: Tester la structure des sauvegardes de rondes
         run: |
-          mkdir -p /tmp/calepin-round-backup
-          curl --fail --location --retry 3 'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar' -o /tmp/calepin-round-backup/json.jar
+          mkdir -p /tmp/calepin-round-backup "$HOME/.cache/calepin-test-deps"
+          JSON_JAR="$HOME/.cache/calepin-test-deps/json-20240303.jar"
+          valid_jar() {
+            test -s "$1" && jar tf "$1" | grep -Fx 'org/json/JSONObject.class' >/dev/null
+          }
+          if ! valid_jar "$JSON_JAR"; then
+            rm -f "$JSON_JAR" "$JSON_JAR.part"
+            for base in 'https://repo.maven.apache.org/maven2' 'https://maven-central.storage-download.googleapis.com/maven2'; do
+              echo "Téléchargement de org.json:json:20240303 depuis $base"
+              if curl --fail --location --retry 2 --retry-delay 30 --retry-max-time 120 --connect-timeout 15 --max-time 60 "$base/org/json/json/20240303/json-20240303.jar" -o "$JSON_JAR.part" && valid_jar "$JSON_JAR.part"; then
+                mv "$JSON_JAR.part" "$JSON_JAR"
+                break
+              fi
+              rm -f "$JSON_JAR.part"
+            done
+          fi
+          if ! valid_jar "$JSON_JAR"; then
+            echo "::error::Dépendance org.json:json:20240303 indisponible ou invalide ; tests non exécutés."
+            exit 1
+          fi
+          cp "$JSON_JAR" /tmp/calepin-round-backup/json.jar
           javac -encoding UTF-8 -cp /tmp/calepin-round-backup/json.jar -d /tmp/calepin-round-backup android/app/src/main/java/fr/philou/calepinssiap/RoundBackupValidation.java android/tests/RoundBackupValidationTest.java
           java -cp /tmp/calepin-round-backup:/tmp/calepin-round-backup/json.jar fr.philou.calepinssiap.RoundBackupValidationTest
       - name: Tester le chiffrement
