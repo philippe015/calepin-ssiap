@@ -37,4 +37,8 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 
 ## Fiches mémo SSIAP 1
 
-[24 fiches de révision imprimables](https://philippe015.github.io/calepin-ssiap/presentation/memos-ssiap1.html) : 96 points clés, 24 pièges à éviter, 24 rappels examen. Une fiche par séquence officielle ; intégration Android dans la v0.7.6 en cours de validation. L’APK de référence reste la v0.7.5 jusqu’à publication de la nouvelle version.
+[24 fiches de révision imprimables](https://philippe015.github.io/calepin-ssiap/presentation/memos-ssiap1.html) : 96 points clés, 24 pièges à éviter, 24 rappels examen. Une fiche par séquence officielle ; intégration Android depuis la v0.7.6, validée.
+
+## Smart Learning Expert — v0.7.7
+
+[Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.7](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.7) · [Compilation, tests Android et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48143020760). 40 mémos, 88 cartes de révision issues des cours, répétition espacée, 32 entrées du glossaire, favoris, voix locale et impression/PDF via Android. [16 mémos SSIAP 2 sur le Web](https://philippe015.github.io/calepin-ssiap/presentation/memos-ssiap2.html). Démonstration Web de trois cartes, sans synchronisation avec Android. APK de test debug ; formation agréée non remplacée. Les maquettes sont illustratives, pas des captures d’écran.
