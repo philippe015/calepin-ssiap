@@ -46,3 +46,7 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 ## Knowledge Expert — v0.7.8
 
 [90 nouvelles fiches techniques en ligne](https://philippe015.github.io/calepin-ssiap/presentation/knowledge.html), réparties en six thèmes de 15 fiches. L’encyclopédie Android contient 240 fiches techniques et l’index global 430 ressources. [APK v0.7.8](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.8) · [Compilation, tests et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48247773257). Le corpus est pédagogique et les références sont des pistes d’approfondissement ; objectif 300 fiches non encore atteint. Les 20 schémas, 88 cartes et 40 mémos sont conservés.
+
+## Atlas Technique Expert — v0.7.9 en validation
+
+[60 nouvelles fiches consultables en ligne](https://philippe015.github.io/calepin-ssiap/presentation/atlas.html). Android v0.7.9 : 300 fiches, 490 ressources indexées, 30 schémas de principe (10 nouveaux). [Suivre les tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48324400708). L’APK v0.7.8 reste la référence tant que la publication v0.7.9 n’est pas validée.
