@@ -18,7 +18,27 @@ final class SsiapDiagrams extends View {
         "Détection par aspiration : principe",
         "Compartiments IGH : repérage",
         "PC : distinction entre information et décision",
-        "Ronde : suivi d’une anomalie"};
+        "Ronde : suivi d’une anomalie",
+        "Détecteur optique : diffusion lumineuse",
+        "Détecteur thermique : principe",
+        "Détection linéaire : trajet optique",
+        "Boucle SSI et isolateurs",
+        "Report déporté : flux d’information",
+        "Diffuseur lumineux : visibilité",
+        "Porte et retenue électromagnétique",
+        "Ferme-porte : fermeture du vantail",
+        "Porte à deux vantaux : ordre de fermeture",
+        "Clapet coupe-feu et conduit",
+        "Alimentation normale et secours du SSI",
+        "Commande et retour de position",
+        "Pompe incendie : chaîne hydraulique",
+        "Réserve d’eau et réseau incendie",
+        "RIA dans son coffret",
+        "Fumées et perte de visibilité",
+        "Flux thermique par rayonnement",
+        "Transmission radio : boucle de confirmation",
+        "Consigne : suivi des versions",
+        "Évaluation : cycle pédagogique"};
     static final String[] DESCRIPTIONS={
         "Combustible + comburant + source d’inflammation (énergie d’activation) : trois conditions nécessaires au déclenchement de la combustion.",
         "Le SDI détecte et transmet les informations incendie ; le SMSI assure les fonctions de mise en sécurité prévues. Schéma de principe, non schéma de câblage.",
@@ -49,7 +69,27 @@ final class SsiapDiagrams extends View {
         "Un réseau de prélèvement amène des échantillons d’air à un équipement d’analyse.",
         "Repérer les volumes et niveaux sur les plans ; aucune stratégie opérationnelle universelle n’est déduite de ce dessin.",
         "Le PC reçoit des informations et coordonne selon les consignes ; une transmission n’est pas une preuve d’exécution.",
-        "Observer, tracer, transmettre et suivre selon les consignes ; une clôture exige les vérifications prévues."};
+        "Observer, tracer, transmettre et suivre selon les consignes ; une clôture exige les vérifications prévues.",
+        "Des particules dans la chambre peuvent diffuser la lumière vers un récepteur. Principe simplifié, non schéma constructeur.",
+        "Un capteur thermique analyse la température ou son évolution selon sa technologie. Les seuils dépendent du matériel.",
+        "Un faisceau traverse un volume surveillé ; son atténuation peut être analysée. Exemple avec émetteur et récepteur distincts.",
+        "Les isolateurs d’une boucle compatible peuvent limiter les effets d’un court-circuit. Dessin logique, non câblage.",
+        "Un tableau de report restitue certaines informations de l’équipement principal selon son périmètre.",
+        "Le signal lumineux doit pouvoir être perçu dans les conditions prévues. Le dessin ne représente pas une couverture réglementaire.",
+        "Un dispositif de retenue peut maintenir une porte ouverte et la libérer selon la commande prévue. Ne pas caler la porte.",
+        "Le ferme-porte contribue au mouvement de retour vers la fermeture. L’absence d’obstacle est essentielle.",
+        "Selon la conception, le sélecteur coordonne l’ordre des vantaux. Exemple sans prescription de réglage.",
+        "Le clapet contribue au maintien de la séparation dans une traversée de conduit selon sa conception.",
+        "Deux sources peuvent alimenter un équipement selon son architecture. Un défaut secteur et un arrêt complet sont distincts.",
+        "L’ordre émis et l’état remonté sont deux informations différentes. Un ordre ne démontre pas l’exécution.",
+        "La pompe contribue à l’alimentation du réseau ; la surveillance peut fournir des indications distinctes de la disponibilité réelle.",
+        "Une réserve participe à l’alimentation prévue du réseau. Le dessin ne fixe ni volume ni débit.",
+        "Le coffret peut protéger le matériel selon l’installation. L’accès et la disponibilité doivent être préservés.",
+        "Une couche de fumée réduit la visibilité et peut exposer à des produits toxiques ; ce dessin ne définit aucune zone sûre.",
+        "Le rayonnement transfère de l’énergie sans contact direct. Le dessin n’indique pas de distance de sécurité.",
+        "Un message, sa reformulation et la confirmation contribuent à limiter les incompréhensions.",
+        "Identifier la version applicable et informer les personnes concernées permet de limiter l’usage de documents obsolètes.",
+        "Observer, comparer aux critères, expliquer les écarts et réévaluer permettent de suivre les acquis."};
     static final String[][] REFERENCES={
         {"Arrêté du 2 mai 2005, annexe II — référentiel SSIAP 1","INRS — conditions de survenue (ressource pédagogique)"},
         {"Arrêté du 25 juin 1980, MS 53 — principes du SSI","MS 56 — détection incendie","MS 59 — mise en sécurité incendie"},
@@ -76,7 +116,27 @@ final class SsiapDiagrams extends View {
         {"Règlement ERP — cadre général"},
         {"Règlement IGH — cadre général"},
         {"Arrêté SSIAP — annexe II"},
-        {"Arrêté SSIAP — annexe II"}};
+        {"Arrêté SSIAP — annexe II"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"Règlement ERP — cadre d’approfondissement"},
+        {"INRS — prévention du risque incendie"},
+        {"INRS — prévention du risque incendie"},
+        {"Arrêté SSIAP — référentiel pédagogique"},
+        {"Arrêté SSIAP — référentiel pédagogique"},
+        {"Arrêté SSIAP — référentiel pédagogique"}};
     static final String[][] URLS={
         {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983","https://www.inrs.fr/risques/incendie-lieu-travail/ce-qu-il-faut-retenir.html"},
         {"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317726","https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000020317738","https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317740"},
@@ -103,9 +163,53 @@ final class SsiapDiagrams extends View {
         {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
         {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000025167121"},
         {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983"},
+        {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000290033"},
+        {"https://www.inrs.fr/risques/incendie-lieu-travail/ce-qu-il-faut-retenir.html"},
+        {"https://www.inrs.fr/risques/incendie-lieu-travail/ce-qu-il-faut-retenir.html"},
+        {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983"},
+        {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983"},
         {"https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983"}};
     private final int kind, ink, line;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean interactive=false;
+    private float zoom=1f,panX=0f,panY=0f,lastX,lastY;
+    void enableInteraction(){interactive=true;}
+    void setDiagramZoom(float value){zoom=Math.max(1f,Math.min(3f,value));if(zoom==1f){panX=0;panY=0;}clampPan();invalidate();}
+    float diagramZoom(){return zoom;}
+    private void clampPan(){
+        float fit=Math.min(getWidth()/320f,getHeight()/190f)*zoom;
+        float maxX=Math.max(0,(320*fit-getWidth())/2f),maxY=Math.max(0,(190*fit-getHeight())/2f);
+        panX=Math.max(-maxX,Math.min(maxX,panX));panY=Math.max(-maxY,Math.min(maxY,panY));
+    }
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);clampPan();}
+    @Override public boolean onTouchEvent(android.view.MotionEvent e){
+        if(!interactive)return super.onTouchEvent(e);
+        switch(e.getActionMasked()){
+            case android.view.MotionEvent.ACTION_DOWN:lastX=e.getX();lastY=e.getY();return true;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if(zoom>1f){panX+=e.getX()-lastX;panY+=e.getY()-lastY;clampPan();invalidate();}
+                lastX=e.getX();lastY=e.getY();return true;
+            case android.view.MotionEvent.ACTION_UP:performClick();return true;
+            case android.view.MotionEvent.ACTION_CANCEL:return true;
+            default:return true;
+        }
+    }
+    @Override public boolean performClick(){super.performClick();return true;}
     SsiapDiagrams(Context context,int kind,int ink,int line){
         super(context);this.kind=kind;this.ink=ink;this.line=line;
         setContentDescription("Schéma : "+TITLES[kind]+". "+DESCRIPTIONS[kind]);
@@ -143,6 +247,26 @@ final class SsiapDiagrams extends View {
             case "ke-df-ventilateur": return 22;
             case "ke-df-conduit": return 22;
             case "ke-sprinkleur-type": return 25;
+            case "ke-detecteur-optique": return 30;
+            case "ke-detecteur-thermique": return 31;
+            case "ke-detecteur-lineaire": return 32;
+            case "ke-isolateur": return 33;
+            case "ke-report-deporte": return 34;
+            case "ke-diffuseur-visuel": return 35;
+            case "ke-ventouse": return 36;
+            case "ke-ferme-porte": return 37;
+            case "ke-selecteur": return 38;
+            case "clapet": return 39;
+            case "ke-ultra-defaut-secteur": return 40;
+            case "ke-ultra-retour-position": return 41;
+            case "ke-sprinkleur-pompe": return 42;
+            case "ke-reserve-eau": return 43;
+            case "ke-ultra-ria-coffret": return 44;
+            case "ke-ultra-opacite-fumees": return 45;
+            case "ke-chaleur-flux": return 46;
+            case "ke-radio-reception": return 47;
+            case "ke-consigne-version": return 48;
+            case "ke-evaluation-critere": return 49;
             default: return -1;
         }
     }
@@ -155,8 +279,8 @@ final class SsiapDiagrams extends View {
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
-        float scale=Math.min(getWidth()/320f,getHeight()/190f);
-        c.save();c.translate((getWidth()-320*scale)/2,(getHeight()-190*scale)/2);c.scale(scale,scale);
+        float scale=Math.min(getWidth()/320f,getHeight()/190f)*zoom;
+        c.save();c.clipRect(0,0,getWidth(),getHeight());c.translate((getWidth()-320*scale)/2+panX,(getHeight()-190*scale)/2+panY);c.scale(scale,scale);
         if(kind==0){
             stroke();Path triangle=new Path();triangle.moveTo(160,34);triangle.lineTo(32,148);triangle.lineTo(288,148);triangle.close();c.drawPath(triangle,p);
             text(c,"ÉNERGIE D’ACTIVATION",160,20,12);text(c,"FEU",160,119,24);text(c,"COMBUSTIBLE",77,170,13);text(c,"COMBURANT",243,170,13);
@@ -272,6 +396,69 @@ final class SsiapDiagrams extends View {
             box(c,10,20,132,52);box(c,178,20,132,52);box(c,178,118,132,52);box(c,10,118,132,52);
             text(c,"Observer",76,51,14);text(c,"Tracer",244,51,14);text(c,"Transmettre",244,149,14);text(c,"Suivre",76,149,14);
             arrow(c,142,46,178,46);arrow(c,244,72,244,118);arrow(c,178,144,142,144);text(c,"Anomalie",160,100,12);
+        }
+
+        else if(kind==30){
+            box(c,30,25,260,135);box(c,48,69,53,40);box(c,219,69,53,40);text(c,"Source",74,93,11);text(c,"Capteur",245,93,11);
+            arrow(c,101,89,152,89);stroke();for(int i=0;i<5;i++)c.drawCircle(150+i*7,69+(i%3)*15,3,p);arrow(c,176,86,219,89);
+            text(c,"Particules",160,49,12);text(c,"Chambre optique",160,179,13);
+        }else if(kind==31){
+            box(c,98,22,124,52);text(c,"Capteur",160,53,15);for(int i=0;i<4;i++)arrow(c,100+i*40,145,115+i*30,77);
+            text(c,"Évolution thermique",160,169,13);
+        }else if(kind==32){
+            box(c,8,60,78,54);box(c,234,60,78,54);text(c,"Émetteur",47,90,12);text(c,"Récepteur",273,90,12);arrow(c,86,87,234,87);
+            stroke();for(int i=0;i<6;i++)c.drawCircle(131+i*11,68+(i%3)*17,3,p);text(c,"Trajet optique",160,43,14);text(c,"Atténuation analysée",160,150,13);
+        }else if(kind==33){
+            box(c,15,35,290,112);box(c,36,20,74,38);box(c,210,20,74,38);text(c,"Isolateur",73,44,11);text(c,"Isolateur",247,44,11);
+            for(int x:new int[]{73,160,247}){box(c,x-19,96,38,35);segment(c,x,58,x,96);}text(c,"Points surveillés",160,175,13);
+            text(c,"Portion de boucle",160,79,11);
+        }else if(kind==34){
+            box(c,10,50,132,70);box(c,178,50,132,70);text(c,"Équipement",76,77,13);text(c,"principal",76,96,13);text(c,"Report",244,88,15);
+            arrow(c,142,84,178,84);text(c,"Informations sélectionnées",160,151,12);
+        }else if(kind==35){
+            box(c,125,21,70,40);text(c,"Flash",160,46,14);for(int x:new int[]{50,90,160,230,270})arrow(c,160,65,x,128);
+            box(c,190,98,20,48);text(c,"Obstacle",233,164,12);text(c,"Signal visible",75,164,12);
+        }else if(kind==36){
+            segment(c,35,25,35,155);segment(c,35,155,265,155);segment(c,35,155,150,45);box(c,138,32,48,26);text(c,"Retenue",225,42,12);
+            arrow(c,222,90,162,132);text(c,"Vantail libéré",223,115,12);text(c,"Principe de fermeture",160,179,13);
+        }else if(kind==37){
+            box(c,36,28,248,128);segment(c,60,146,170,55);segment(c,60,42,170,55);box(c,54,31,55,20);
+            arrow(c,194,85,241,139);text(c,"Ferme-porte",180,20,13);text(c,"Retour du vantail",160,178,13);
+        }else if(kind==38){
+            box(c,30,30,260,126);segment(c,160,30,160,156);box(c,110,15,100,26);text(c,"Sélecteur",160,33,12);
+            text(c,"Vantail 1",95,92,14);text(c,"Vantail 2",225,92,14);arrow(c,95,120,149,120);arrow(c,225,120,171,120);text(c,"Ordre selon conception",160,178,12);
+        }else if(kind==39){
+            box(c,133,16,54,150);segment(c,15,65,305,65);segment(c,15,111,305,111);box(c,127,59,66,58);
+            segment(c,145,65,175,111);text(c,"Paroi",160,37,12);text(c,"Conduit",68,54,13);text(c,"Clapet",240,139,13);arrow(c,224,132,180,110);
+        }else if(kind==40){
+            box(c,12,18,134,50);box(c,174,18,134,50);text(c,"Source normale",79,48,12);text(c,"Source secours",241,48,12);
+            arrow(c,79,68,132,106);arrow(c,241,68,188,106);box(c,96,108,128,50);text(c,"Équipement SSI",160,138,13);
+        }else if(kind==41){
+            box(c,10,30,126,60);box(c,184,30,126,60);text(c,"Commande",73,64,14);text(c,"Organe",247,64,14);arrow(c,136,52,184,52);
+            arrow(c,247,90,247,130);arrow(c,247,130,73,130);arrow(c,73,130,73,90);text(c,"Retour d’état",160,153,13);
+        }else if(kind==42){
+            box(c,10,70,70,48);text(c,"Source",45,99,13);stroke();c.drawCircle(160,94,33,p);arrow(c,142,110,178,78);arrow(c,80,94,127,94);arrow(c,193,94,240,94);
+            box(c,240,70,70,48);text(c,"Réseau",275,99,12);text(c,"Pompe",160,146,14);text(c,"Surveillance",160,30,13);arrow(c,160,61,160,38);
+        }else if(kind==43){
+            box(c,22,35,116,115);for(int y:new int[]{78,95,112,129})segment(c,29,y,131,y);text(c,"Réserve",80,58,14);
+            arrow(c,138,128,203,128);box(c,203,101,105,54);text(c,"Réseau",255,133,14);text(c,"Volume non dimensionné",160,179,12);
+        }else if(kind==44){
+            box(c,58,18,204,150);stroke();c.drawCircle(132,84,43,p);c.drawCircle(132,84,29,p);c.drawCircle(132,84,15,p);
+            segment(c,175,84,220,123);box(c,215,120,22,10);text(c,"Coffret",160,14,12);text(c,"Tuyau",132,145,13);text(c,"Lance",218,151,12);
+        }else if(kind==45){
+            box(c,18,25,284,130);p.setColor(line);p.setStyle(Paint.Style.FILL);p.setAlpha(65);c.drawRect(20,27,300,91,p);p.setAlpha(255);
+            text(c,"Fumées opaques",160,59,15);for(int x:new int[]{52,104,156,208,260})arrow(c,x,94,x,126);text(c,"Visibilité dégradée",160,148,13);text(c,"Aucune zone sûre présumée",160,178,12);
+        }else if(kind==46){
+            box(c,20,43,70,102);text(c,"Source",55,89,13);text(c,"chaude",55,108,12);
+            for(int y:new int[]{57,83,109,135})arrow(c,96,y,231,y);box(c,231,43,69,102);text(c,"Objet",265,98,14);text(c,"Rayonnement",160,173,14);
+        }else if(kind==47){
+            box(c,10,25,122,50);box(c,188,25,122,50);text(c,"Émetteur",71,55,14);text(c,"Récepteur",249,55,14);arrow(c,132,50,188,50);
+            arrow(c,249,75,249,117);arrow(c,249,117,71,117);arrow(c,71,117,71,75);text(c,"Reformulation",160,110,12);text(c,"Confirmation",160,163,14);
+        }else if(kind==48){
+            box(c,12,32,130,99);box(c,178,32,130,99);text(c,"Ancienne",77,68,14);text(c,"version",77,87,12);text(c,"Version",243,68,14);text(c,"applicable",243,87,12);arrow(c,142,82,178,82);text(c,"Identifier · diffuser · tracer",160,162,12);
+        }else if(kind==49){
+            box(c,8,18,130,52);box(c,182,18,130,52);box(c,182,118,130,52);box(c,8,118,130,52);
+            text(c,"Observer",73,49,14);text(c,"Comparer",247,49,14);text(c,"Expliquer",247,149,14);text(c,"Réévaluer",73,149,14);arrow(c,138,44,182,44);arrow(c,247,70,247,118);arrow(c,182,144,138,144);arrow(c,73,118,73,70);
         }
         c.restore();
     }

@@ -687,7 +687,7 @@ public class NativeCalepinActivity extends Activity {
         if(level==1&&(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2))a.addView(button("Rondes & Anomalies Pro",this::openRounds));
         if(level==2&&lesson.part==4)a.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         if(level==2&&lesson.part==1&&lesson.sequence==3)a.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
-        if(level==1&&(lesson.part<=3))a.addView(button("30 schémas SSIAP",this::showSsiapDiagrams));
+        if(level==1&&(lesson.part<=3))a.addView(button("50 schémas SSIAP",this::showSsiapDiagrams));
         a.addView(button("Référentiel officiel — annexe "+(level==1?"II":"III"),()->collectiveSource(programSource(level))));
         a.addView(label(programNotice(level),13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
@@ -786,7 +786,7 @@ public class NativeCalepinActivity extends Activity {
                 a.addView(button("Entraînement chronométré SSIAP "+l,()->{d.dismiss();startSmartSession(l,true);}));
             }
             a.addView(button("Glossaire SSIAP",this::showSmartGlossary));a.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));a.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
-            a.addView(button("30 schémas SSIAP",this::showSsiapDiagrams));
+            a.addView(button("50 schémas SSIAP",this::showSsiapDiagrams));
             a.addView(label("Révisions espacées : 1, 3, 7, 14, 30 jours. Une carte oubliée redevient prioritaire. Auto-évaluation, pas une note officielle. Le mode chronométré de 10 cartes / 5 minutes ne modifie pas le planning de révision.",14));
         };refresh.run();finishCollectiveDialog(d,layout);
     }
@@ -2203,7 +2203,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label(SsiapLibrary.CHECKED,12));
         LinearLayout libraryNav=horizontal();
         equal(libraryNav,button("Fermer encyclopédie",dialog::dismiss));
-        equal(libraryNav,button("30 schémas SSIAP",()->showSsiapDiagrams()));
+        equal(libraryNav,button("50 schémas SSIAP",()->showSsiapDiagrams()));
         layout.addView(libraryNav);
         layout.addView(button("Réglementation Expert",this::showSsiapRegulations));
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
@@ -2230,8 +2230,9 @@ public class NativeCalepinActivity extends Activity {
         TextView title=label(SsiapDiagrams.TITLES[kind],20);title.setTextColor(accent);content.addView(title);
         SsiapDiagrams diagram=new SsiapDiagrams(this,kind,fg,accent);
         content.addView(diagram,new LinearLayout.LayoutParams(-1,dp(195)));
+        content.addView(button("Agrandir — "+SsiapDiagrams.TITLES[kind],()->showDiagramViewer(kind)));
         content.addView(label(SsiapDiagrams.DESCRIPTIONS[kind],15));
-        content.addView(label("Références réglementaires et pédagogiques · consultées le 06/12/2026",13));
+        content.addView(label("Références pédagogiques d’approfondissement · schéma de principe non dimensionné",13));
         for(int i=0;i<SsiapDiagrams.REFERENCES[kind].length;i++){
             final String url=SsiapDiagrams.URLS[kind][i];
             content.addView(button(SsiapDiagrams.REFERENCES[kind][i],()->{
@@ -2348,6 +2349,23 @@ public class NativeCalepinActivity extends Activity {
         dialog.setOnDismissListener(d->{if(onReturn!=null)onReturn.run();});
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private void showDiagramViewer(int kind){
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(10),dp(8),dp(10),dp(8));layout.setBackgroundColor(bg);
+        TextView title=label(SsiapDiagrams.TITLES[kind],20);title.setTextColor(accent);layout.addView(title);
+        layout.addView(button("Fermer le schéma",dialog::dismiss));
+        SsiapDiagrams diagram=new SsiapDiagrams(this,kind,fg,accent);diagram.enableInteraction();diagram.setBackground(panel(surface,outline,12));
+        TextView zoom=label("Zoom : 100 %",15);zoom.setTextColor(accent);layout.addView(zoom);
+        LinearLayout controls=horizontal();
+        Runnable refresh=()->zoom.setText("Zoom : "+Math.round(diagram.diagramZoom()*100)+" %");
+        equal(controls,button("Zoom −",()->{diagram.setDiagramZoom(diagram.diagramZoom()-0.5f);refresh.run();}));
+        equal(controls,button("Zoom +",()->{diagram.setDiagramZoom(diagram.diagramZoom()+0.5f);refresh.run();}));
+        equal(controls,button("100 %",()->{diagram.setDiagramZoom(1f);refresh.run();}));layout.addView(controls);
+        layout.addView(diagram,new LinearLayout.LayoutParams(-1,0,1));
+        layout.addView(label("Glissez le dessin agrandi pour le déplacer. Schéma pédagogique.",13));
+        ScrollView legend=new ScrollView(this);legend.addView(label(SsiapDiagrams.DESCRIPTIONS[kind],14));layout.addView(legend,new LinearLayout.LayoutParams(-1,dp(70)));
+        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+    }
     private void showSsiapDiagrams(){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -2356,9 +2374,21 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Retour aux fiches",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=vertical();scroll.addView(content);
-        content.addView(label("Trente repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
-        for(int i=0;i<SsiapDiagrams.TITLES.length;i++)appendSsiapDiagram(content,i);
-        content.addView(label(SsiapLibrary.NOTICE,13));
+        EditText filter=field("Rechercher un schéma","",false);
+        layout.addView(filter,2);TextView count=label("",14);layout.addView(count,3);
+        Runnable render=()->{
+            content.removeAllViews();int matches=0;String query=ProfessionalSearch.normalize(filter.getText().toString());
+            for(int i=0;i<SsiapDiagrams.TITLES.length;i++){
+                String haystack=ProfessionalSearch.normalize(SsiapDiagrams.TITLES[i]+" "+SsiapDiagrams.DESCRIPTIONS[i]);
+                if(!haystack.contains(query))continue;
+                appendSsiapDiagram(content,i);matches++;
+            }
+            count.setText(matches+" schéma(s) sur "+SsiapDiagrams.TITLES.length);
+            if(matches==0)content.addView(label("Aucun schéma correspondant.",15));
+            content.addView(label(SsiapLibrary.NOTICE,13));scroll.scrollTo(0,0);
+        };
+        filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int f){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(Editable e){}});
+        layout.setFocusableInTouchMode(true);layout.requestFocus();render.run();
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private void showLibrarySheet(SsiapLibrary.Sheet sheet,String query,int theme,boolean onlyFavorites,int level){
