@@ -2138,7 +2138,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
         CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
-        CheckBox newOnly=new CheckBox(this);newOnly.setText("150 nouvelles fiches Knowledge / Atlas Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
+        CheckBox newOnly=new CheckBox(this);newOnly.setText("250 nouvelles fiches Knowledge / Atlas / Ultra Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
         TextView count=label("",13);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         Runnable refresh=()->{
@@ -2313,7 +2313,7 @@ public class NativeCalepinActivity extends Activity {
             for(SsiapOneProgram.Lesson lesson:programLessons(courseLevel))if(lesson.id().equals(knowledge.sequence)){
                 content.addView(button("Cours associé — SSIAP "+courseLevel+" · "+lesson.id(),()->showProgramLesson(courseLevel,lesson,()->{})));break;
             }
-            content.addView(label("Ajout Knowledge / Atlas Expert · références d’approfondissement consultées le 09/12/2026. Les règles techniques détaillées et leur applicabilité restent à vérifier.",13));
+            content.addView(label("Ajout Knowledge / Atlas / Ultra Expert · références d’approfondissement, à vérifier selon le site. Les règles techniques détaillées et leur applicabilité restent à vérifier.",13));
         }
         content.addView(button("Copier la fiche",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(sheet.title,sheet.asText()));toast("Fiche copiée");}}));
         content.addView(button("Ajouter à mes notes",()->{

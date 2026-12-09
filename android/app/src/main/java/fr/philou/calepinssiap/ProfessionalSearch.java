@@ -14,7 +14,7 @@ final class ProfessionalSearch {
         static final List<Hit> ITEMS=build();
         private static List<Hit> build(){
             ArrayList<Hit> a=new ArrayList<>();
-            for(int i=0;i<SsiapLibrary.SHEETS.length;i++){SsiapLibrary.Sheet s=SsiapLibrary.SHEETS[i];a.add(new Hit("Fiche",i,s.title,s.level+" · "+s.theme+" · "+s.reference,s.summary+" "+s.tip));}
+            for(int i=0;i<SsiapLibrary.SHEETS.length;i++){SsiapLibrary.Sheet s=SsiapLibrary.SHEETS[i];a.add(new Hit("Fiche",i,s.title,s.level+" · "+s.theme+" · "+s.reference,s.summary+" "+s.tip+" "+s.question+" "+s.answer));}
             for(int i=0;i<SsiapRegulations.ENTRIES.length;i++){SsiapRegulations.Entry e=SsiapRegulations.ENTRIES[i];a.add(new Hit("Article",i,e.code+" — "+e.title,e.theme,e.summary));}
             for(int i=0;i<CollectiveAgreement.ENTRIES.length;i++){CollectiveAgreement.Entry e=CollectiveAgreement.ENTRIES[i];a.add(new Hit("Convention",i,e.title,e.code+" · "+e.theme+" · IDCC 1351",e.summary));}
             for(int i=0;i<SsiapOneProgram.LESSONS.length;i++){SsiapOneProgram.Lesson l=SsiapOneProgram.LESSONS[i];a.add(new Hit("Cours SSIAP 1",i,l.title,"SSIAP 1 · "+l.id()+" · "+SsiapOneProgram.PARTS[l.part-1],l.objective+" "+l.course+" "+l.practice+" "+SsiapOneChapters.forId(l.id()).searchable()));}

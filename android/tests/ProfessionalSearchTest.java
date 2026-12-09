@@ -26,6 +26,7 @@ public final class ProfessionalSearchTest {
             SsiapOneProgram.Lesson[] lessons=e.sheet.level.equals("SSIAP 2")?SsiapTwoProgram.LESSONS:SsiapOneProgram.LESSONS;
             check(Arrays.stream(lessons).anyMatch(l->l.id().equals(e.sequence)));
         }
+        check(ProfessionalSearch.search("Historique horodaté du SSI","Fiche",10).get(0).title.equals("Historique horodaté du SSI"));
         System.out.println("PASS: index global, accents, articles, filtres, limites");
     }
 }

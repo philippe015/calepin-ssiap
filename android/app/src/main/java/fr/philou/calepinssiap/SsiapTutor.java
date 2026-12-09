@@ -15,6 +15,7 @@ final class SsiapTutor {
                 if(Arrays.asList(title.split("[^a-z0-9]+")).contains(token))score+=5;
                 if(Arrays.asList(summary.split("[^a-z0-9]+")).contains(token))score+=2;
             }
+            if(SsiapLibrary.normalize(sheet.title).equals(normalized))score+=1000;
             if(compare&&sheet.id.equals("ssi-a-b"))score+=30;
             if(score>0){list.add(sheet);scores.put(sheet.id,score);}
         }
