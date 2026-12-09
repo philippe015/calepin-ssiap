@@ -50,3 +50,7 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 ## Atlas Technique Expert — v0.7.9 en validation
 
 [60 nouvelles fiches consultables en ligne](https://philippe015.github.io/calepin-ssiap/presentation/atlas.html). Android v0.7.9 : 300 fiches, 490 ressources indexées, 30 schémas de principe (10 nouveaux). [Suivre les tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48324400708). L’APK v0.7.8 reste la référence tant que la publication v0.7.9 n’est pas validée.
+
+## Terrain Academy — entraînement Web
+
+[20 cas pratiques SSIAP 1 et SSIAP 2](https://philippe015.github.io/calepin-ssiap/presentation/terrain-academy.html) : 10 situations agent, 10 situations chef d’équipe, QCU corrigés, score sur le premier choix, filtre par niveau et remise à zéro. Exercices fictifs non officiels ; score de session uniquement, sans synchronisation Android. Cette mise à jour Web ne modifie pas l’APK en validation.
