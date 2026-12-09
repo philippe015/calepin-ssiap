@@ -12,3 +12,26 @@
 
 /* SSIAP Academy — présentation des deux parcours */
 .academy-path{grid-column:1/-1;background:linear-gradient(125deg,#143449,#14263a);border-color:#367084}.academy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:26px 0}.academy-card{display:flex;flex-direction:column;min-width:0}.academy-card .big-number{margin:8px 0 12px}.academy-curriculum{margin:8px 0 24px;flex:1}.academy-curriculum>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:.9rem}.academy-curriculum b{flex-shrink:0;color:var(--cyan);white-space:nowrap}.academy-card>.button{margin-top:auto}.program-lesson details h4{font-size:1.04rem;color:var(--cyan);margin:18px 0 8px}.program-lesson details p{line-height:1.7}.program-lesson details summary{overflow-wrap:anywhere}@media(max-width:780px){.academy-grid{grid-template-columns:1fr}.academy-curriculum>div{font-size:.85rem}}@media print{.academy-grid{display:block}.academy-card{margin-bottom:15px;break-inside:avoid}}
+
+/* Smart Learning — site de présentation v0.7.7 */
+.showcase-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+.showcase-stats div{min-width:0}
+.smart-path{grid-column:1/-1;background:linear-gradient(120deg,#183b48,#17223b);border-color:#3c657c}
+.smart-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:stretch;margin-top:26px}
+.smart-intro,.demo-panel{min-width:0}
+.intervals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:24px 0}
+.intervals li{padding:10px 3px;border:1px solid #3b6078;background:#122d3e;text-align:center;font-size:.75rem;border-radius:8px}
+.intervals strong{display:block;font-size:clamp(1rem,2vw,1.6rem);line-height:1.2;color:var(--cyan)}
+.smart-links{display:grid;gap:10px;margin:20px 0;font-weight:700}
+.demo-progress{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted);margin-bottom:12px}
+.demo-card{min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(145deg,#18384a,#142239);border:1px solid #41627a;border-radius:14px;padding:24px}
+.demo-label{font-size:.72rem;color:var(--cyan);font-weight:800;letter-spacing:.14em}
+.demo-card h3{font-size:clamp(1.25rem,3vw,1.7rem);overflow-wrap:anywhere}
+.demo-card p:last-child{font-size:.9rem;margin-bottom:0}
+.demo-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.demo-actions button{flex:1;font:inherit;font-weight:750;cursor:pointer}
+.demo-actions button:disabled{opacity:.65;cursor:default}
+.memo-cta{margin-top:10px!important}
+@media(max-width:960px){.showcase-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.showcase-stats div:nth-child(4){border-left:0}}
+@media(max-width:780px){.smart-grid{grid-template-columns:1fr}.hero .device{max-width:440px}.nav nav{row-gap:9px}}
+@media(max-width:480px){.showcase-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.showcase-stats div:nth-child(4){border-left:1px solid var(--line)}.showcase-stats div:nth-child(odd){border-left:0}.demo-card{min-height:180px;padding:18px}.demo-actions button{min-width:120px}.intervals{gap:4px}}
