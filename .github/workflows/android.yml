@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,6 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v0.8.0' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -134,7 +135,7 @@ jobs:
           }
           if ! valid_jar "$JSON_JAR"; then
             rm -f "$JSON_JAR" "$JSON_JAR.part"
-            for base in 'https://repo.maven.apache.org/maven2' 'https://maven-central.storage-download.googleapis.com/maven2'; do
+            for base in 'https://maven-central.storage-download.googleapis.com/maven2' 'https://repo.maven.apache.org/maven2'; do
               echo "Téléchargement de org.json:json:20240303 depuis $base"
               if curl --fail --location --retry 2 --retry-delay 30 --retry-max-time 120 --connect-timeout 15 --max-time 60 "$base/org/json/json/20240303/json-20240303.jar" -o "$JSON_JAR.part" && valid_jar "$JSON_JAR.part"; then
                 mv "$JSON_JAR.part" "$JSON_JAR"
@@ -164,11 +165,20 @@ jobs:
           test -x "$SDKMANAGER"
           (set +o pipefail; yes | "$SDKMANAGER" --licenses >/dev/null)
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+          # Select a different repository on a network failure: Gradle may not
+          # continue to the next repository after an HTTP 429 or server error.
+          export CALEPIN_MAVEN_REPOSITORY=mirror
           run_gradle() {
             local attempt=1
             while true; do
+              echo "Gradle : dépôt Maven $CALEPIN_MAVEN_REPOSITORY, tentative $attempt"
               if gradle -p android --no-daemon "$@" 2>&1 | tee /tmp/calepin-gradle.log; then return 0; fi
-              if [ "$attempt" -ge 3 ] || ! grep -Eq '429|Too Many Requests' /tmp/calepin-gradle.log; then return 1; fi
+              if [ "$attempt" -ge 3 ] || ! grep -Eiq '429|Too Many Requests|status code (500|502|503|504)|Read timed out|Connect timed out|Connection reset|UnknownHostException|Temporary failure in name resolution' /tmp/calepin-gradle.log; then return 1; fi
+              if [ "$CALEPIN_MAVEN_REPOSITORY" = mirror ]; then
+                export CALEPIN_MAVEN_REPOSITORY=central
+              else
+                export CALEPIN_MAVEN_REPOSITORY=mirror
+              fi
               sleep $((attempt * 30))
               attempt=$((attempt + 1))
             done
