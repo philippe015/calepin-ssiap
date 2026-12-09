@@ -6,7 +6,7 @@ import java.util.Set;
 
 /** Original revision summaries with source links; not a replacement for applicable rules. */
 final class SsiapLibrary {
-    static final String CHECKED="Références pédagogiques · 240 fiches · 90 ajouts Knowledge Expert v0.7.8";
+    static final String CHECKED="Références pédagogiques · 300 fiches · 150 ajouts Knowledge / Atlas Expert";
     static final String NOTICE="Synthèse pédagogique hors connexion, non exhaustive. Vérifier les textes en vigueur, les prescriptions de l'établissement et la formation. Ne pas utiliser comme protocole autonome d'intervention.";
     static final String[] THEMES={"Tous les thèmes","SSI et installations","ERP et IGH","Prévention","Moyens de secours","Organisation et intervention","Management SSIAP 2"};
     static final class Sheet {
@@ -172,7 +172,7 @@ final class SsiapLibrary {
     static boolean matches(Sheet s,String query,String theme,boolean favoritesOnly,Set<String> favorites){
         if(!THEMES[0].equals(theme)&&!s.theme.equals(theme))return false;
         if(favoritesOnly&&!favorites.contains(s.id))return false;
-        String q=normalize(query),haystack=normalize(s.title+" "+s.level+" "+s.theme+" "+s.summary+" "+s.tip+" "+s.reference+" "+s.question+" "+s.answer);
+        String q=normalize(query);if(q.isEmpty())return true;String haystack=normalize(s.title+" "+s.level+" "+s.theme+" "+s.summary+" "+s.tip+" "+s.reference+" "+s.question+" "+s.answer);
         for(String word:q.split("\\s+"))if(!haystack.contains(word))return false;
         return true;
     }
