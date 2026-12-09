@@ -3,7 +3,7 @@ import java.util.*;
 public final class SsiapLibraryTest{
     private static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        Set<String> ids=new HashSet<>();check(SsiapLibrary.SHEETS.length==150);
+        Set<String> ids=new HashSet<>();check(SsiapLibrary.SHEETS.length==240);
         SsiapLibrary.Sheet ssi=SsiapLibrary.SHEETS[0];
         for(SsiapLibrary.Sheet s:SsiapLibrary.SHEETS){
             check(ids.add(s.id));check(Arrays.asList(SsiapLibrary.THEMES).contains(s.theme));check(!s.title.isEmpty()&&!s.summary.isEmpty()&&!s.tip.isEmpty()&&!s.question.isEmpty()&&!s.answer.isEmpty());
@@ -18,6 +18,16 @@ public final class SsiapLibraryTest{
         check(SsiapLibrary.matchesLevel(ssi,1)&&SsiapLibrary.matchesLevel(ssi,2));
         SsiapLibrary.Sheet compare=Arrays.stream(SsiapLibrary.SHEETS).filter(x->x.id.equals("ssi-a-b")).findFirst().orElseThrow();
         check(SsiapLibrary.matchesLevel(compare,2)&&!SsiapLibrary.matchesLevel(compare,1));
-        System.out.println("PASS: 150 fiches uniques, sources, recherche accent-insensible, thème et favoris");
+        check(KnowledgeExpert.ENTRIES.length==90);
+        Set<String> titles=new HashSet<>();
+        for(SsiapLibrary.Sheet sheet:SsiapLibrary.SHEETS)check(titles.add(SsiapLibrary.normalize(sheet.title)));
+        check(SsiapLibrary.SHEETS[149].id.equals("management-priorites"));
+        check(SsiapLibrary.SHEETS[150].id.startsWith("ke-"));
+        for(KnowledgeExpert.Entry e:KnowledgeExpert.ENTRIES){
+            check(e.sheet.id.startsWith("ke-")&&KnowledgeExpert.find(e.sheet.id)==e);
+            check(e.sequence.matches("[1-5]\\.[1-9]"));
+            check(SsiapLibrary.matches(e.sheet,e.sheet.title,"Tous les thèmes",false,Collections.emptySet()));
+        }
+        System.out.println("PASS: 240 fiches uniques, sources, recherche accent-insensible, thème et favoris");
     }
 }
