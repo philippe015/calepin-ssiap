@@ -1119,6 +1119,16 @@ try:
     tap("Fermer le glossaire")
     tap("Fermer Smart Learning")
     print("PASS : mémos SSIAP 2, cartes retournées, score enregistré et glossaire.")
+    tap("Terrain Academy — cas pratiques",scroll=True)
+    find("40 cas pratiques · 20 SSIAP 1 + 20 SSIAP 2 · hors connexion",scroll=True)
+    tap("SSIAP 1 — 10 cas",scroll=True)
+    find("Cas 1/10 · Score 0/0")
+    find("SSIAP 1",scroll=True)
+    assert find("Cas suivant",scroll=True).get("enabled")=="false", "Avancement possible sans réponse"
+    tap("Quitter Terrain Academy")
+    find("Terrain Academy")
+    tap("Fermer Terrain Academy")
+    print("PASS : Terrain Academy hors connexion, série SSIAP 1 et progression verrouillée.")
 except Exception:
     diagnostics()
     try:
