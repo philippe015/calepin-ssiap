@@ -273,14 +273,20 @@ public class NativeCalepinActivity extends Activity {
     private void showHome(){
         handler.removeCallbacks(refreshNotes);
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
-        TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(heading);
-        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v"+BuildConfig.VERSION_NAME,12);edition.setTextColor(signature);edition.setLetterSpacing(0.06f);body.addView(edition);
-        body.addView(label("Carnet de poche · "+profile,14));
+        LinearLayout hero=vertical();
+        android.graphics.drawable.GradientDrawable heroBg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{dark?0xFF192D46:0xFFE1F3FA,dark?0xFF162036:0xFFF1EAFB});
+        heroBg.setCornerRadius(dp(18));heroBg.setStroke(dp(1),outline);hero.setBackground(heroBg);
+        hero.setPadding(dp(14),dp(8),dp(14),dp(8));
+        TextView heading=label("Calepin SSIAP",27);heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);hero.addView(heading);
+        TextView edition=label("CYBERPUNK SSIAP INTELLIGENCE · v"+BuildConfig.VERSION_NAME,11);edition.setTextColor(signature);edition.setLetterSpacing(0.045f);hero.addView(edition);
+        TextView profileLine=label("Carnet de poche · "+profile,14);profileLine.setTextColor(muted);hero.addView(profileLine);
+        body.addView(hero);
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
         addDocumentShortcuts();
         LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
+        addHomeMetrics();
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
         body.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));
@@ -314,11 +320,77 @@ public class NativeCalepinActivity extends Activity {
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();handler.removeCallbacks(refreshNotes);handler.postDelayed(refreshNotes,160);}public void afterTextChanged(Editable e){}});
         selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
         selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
+        styleHomeActions();
+        addHomeNavigation();
         body.setFocusableInTouchMode(true);body.requestFocus();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
     private void homeSection(String title){
-        TextView t=label(title,12);t.setTextColor(signature);t.setLetterSpacing(0.06f);t.setPadding(0,dp(14),0,dp(4));body.addView(t);
+        TextView t=label(title,13);
+        t.setTextColor(signature);t.setTypeface(null,android.graphics.Typeface.BOLD);t.setLetterSpacing(0.045f);
+        t.setPadding(dp(10),dp(10),dp(10),dp(8));t.setBackground(panel(dark?0xFF1C273B:0xFFE8EDF7,outline,10));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(12),0,dp(5));t.setLayoutParams(lp);
+        t.setTag("home-section:"+title);body.addView(t);
+    }
+    private LinearLayout homeMetric(int number,String caption){
+        LinearLayout box=vertical();box.setBackground(panel(surface,outline,12));box.setPadding(dp(5),dp(7),dp(5),dp(7));
+        TextView value=label(Integer.toString(number),23);value.setGravity(android.view.Gravity.CENTER);value.setTextColor(accent);value.setTypeface(null,android.graphics.Typeface.BOLD);box.addView(value);
+        TextView name=label(caption,12);name.setGravity(android.view.Gravity.CENTER);name.setTextColor(muted);box.addView(name);
+        return box;
+    }
+    private void addHomeMetrics(){
+        LinearLayout metrics=horizontal();
+        equal(metrics,homeMetric(SsiapLibrary.SHEETS.length,"Fiches techniques"));
+        equal(metrics,homeMetric(TerrainAcademy.DATA.length,"Cas pratiques"));
+        equal(metrics,homeMetric(SsiapDiagrams.TITLES.length,"Schémas SSIAP"));
+        body.addView(metrics);
+    }
+    private void styleHomeButton(Button b,boolean primary,boolean fullWidth){
+        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        b.setTextColor(primary?Color.WHITE:fg);
+        int fill=primary?(dark?0xFF155E75:0xFF075985):surface;
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x4467E8F9:0x33075985),panel(fill,primary?accent:outline,14),null));
+        if(fullWidth){b.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(9),dp(12),dp(9));}
+    }
+    private void styleHomeActions(){
+        // Only the home action buttons are styled, not note cards or quiz choices.
+        for(int i=0;i<body.getChildCount();i++){
+            View child=body.getChildAt(i);
+            if(child==search)break;
+            if(child instanceof Button){Button b=(Button)child;styleHomeButton(b,false,true);}
+            else if(child instanceof LinearLayout){
+                LinearLayout row=(LinearLayout)child;
+                if(row.getOrientation()!=LinearLayout.HORIZONTAL)continue;
+                for(int j=0;j<row.getChildCount();j++)if(row.getChildAt(j) instanceof Button){
+                    Button b=(Button)row.getChildAt(j);
+                    String name=b.getText().toString();
+                    styleHomeButton(b,name.equals("+ Nouvelle note")||name.equals("Recherche globale"),false);
+                }
+            }
+        }
+    }
+    private void jumpHome(String section){
+        if(editing||locked||!(body.getParent() instanceof ScrollView))return;
+        ScrollView scroll=(ScrollView)body.getParent();
+        hideKeyboard();
+        if(section.isEmpty()){scroll.scrollTo(0,0);return;}
+        View anchor=body.findViewWithTag("home-section:"+section);
+        if(anchor==null)return;
+        android.graphics.Rect bounds=new android.graphics.Rect(0,0,anchor.getWidth(),anchor.getHeight());
+        body.offsetDescendantRectToMyCoords(anchor,bounds);
+        scroll.scrollTo(0,Math.max(0,bounds.top-dp(5)));
+    }
+    private void addHomeNavigation(){
+        LinearLayout nav=horizontal();nav.setPadding(dp(3),dp(2),dp(3),dp(2));nav.setBackgroundColor(surface);
+        String[] names={"Accueil","Cours","Examens","Outils","Notes"};
+        String[] sections={"","01 / RESSOURCES ET FORMATION","02 / SIMULATIONS ET EXAMENS","03 / ACTIVITÉ PROFESSIONNELLE","04 / CARNET PERSONNEL"};
+        for(int i=0;i<names.length;i++){
+            final String destination=sections[i];Button b=button(names[i],()->jumpHome(destination));
+            b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMaxLines(2);
+            b.setPadding(dp(2),dp(3),dp(2),dp(3));b.setTextColor(accent);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),0,dp(2),0);nav.addView(b,lp);
+        }
+        root.addView(nav,root.getChildCount()-1,new LinearLayout.LayoutParams(-1,-2));
     }
     private LinearLayout professionalPanel(){
         LinearLayout p=vertical();p.setBackground(panel(surface,outline,14));p.setPadding(dp(12),dp(10),dp(12),dp(10));

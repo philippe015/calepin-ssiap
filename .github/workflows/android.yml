@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v0.8.1 - ${{ github.event_name }}
+run-name: Calepin SSIAP v0.8.2 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v0.8.1]
+    branches: [android-v0.8.2]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v0.8.1' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v0.8.2' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -187,12 +187,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.8.1-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.8.1-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.8.2-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.8.2-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-0.8.1-APK
+          name: Calepin-SSIAP-0.8.2-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -203,7 +203,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.8.1-APK
+          name: Calepin-SSIAP-0.8.2-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -225,7 +225,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-0.8.1-debug.apk
+            adb install dist/Calepin-SSIAP-0.8.2-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             python3 -u android/tests/smoke_native.py
@@ -239,14 +239,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.8.1'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.8.2'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.8.1-APK
+          name: Calepin-SSIAP-0.8.2-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -254,8 +254,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v0.8.1 >/dev/null 2>&1; then
+          if gh release view android-v0.8.2 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v0.8.1 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.8.1" --notes "APK de test signé debug, Android 8+. Encyclopédie Ultra Expert : 400 fiches dont 100 nouvelles, 590 ressources indexées, recherche enrichie et tutorat local. Terrain Academy : 40 cas pratiques fictifs (20 SSIAP 1 et 20 SSIAP 2), séries aléatoires, correction immédiate et score de session. Smart Learning Expert : 40 mémos SSIAP 1/2, 88 cartes issues des cours, répétition espacée, favoris, glossaire, auto-évaluation chronométrée, impression PDF Android et voix locale. États intégrés au CSP. SSIAP Academy : SSIAP 1 enrichi de 72 sous-chapitres et 48 questions corrigées supplémentaires, parcours SSIAP 2 de 16 séquences et 70 h de référence. Progression distincte, recherche globale 590 ressources. Convention Collective Expert et ses simulateurs conservés. Ne remplace pas la formation pratique agréée. Cockpit Professional conservé. Backup Intégral Pro CSP v13 conservé. Examen SSIAP Expert et Rondes Pro conservés. Modèle IA et clés locales exclus ; restauration réelle à tester. Simulateur SSI conservé. Simulateur PC conservé. Réglementation Expert conservée ; 30 schémas dont 10 nouveaux. Résumés de repérage, pas de validation juridique article par article. Atlas Technique Expert conservé, 400 fiches techniques dont 100 nouveaux compléments Ultra Expert avec question et cours associé, 10 nouveaux schémas de principe. Les 240 identifiants précédents sont conservés. Références d’approfondissement, pas de validation juridique article par article. Oral Academy et QCM conservés. Modèle non inclus ; IA réelle à valider sur téléphone. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
+            gh release create android-v0.8.2 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.8.2" --notes "APK de test signé debug, Android 8+. Cyberpunk Interface Pro : accueil repensé, compteurs dynamiques, accès permanent aux quatre rubriques et retour accueil, boutons contrastés, thèmes clair et sombre conservés. Encyclopédie Ultra Expert : 400 fiches dont 100 nouvelles, 590 ressources indexées, recherche enrichie et tutorat local. Terrain Academy : 40 cas pratiques fictifs (20 SSIAP 1 et 20 SSIAP 2), séries aléatoires, correction immédiate et score de session. Smart Learning Expert : 40 mémos SSIAP 1/2, 88 cartes issues des cours, répétition espacée, favoris, glossaire, auto-évaluation chronométrée, impression PDF Android et voix locale. États intégrés au CSP. SSIAP Academy : SSIAP 1 enrichi de 72 sous-chapitres et 48 questions corrigées supplémentaires, parcours SSIAP 2 de 16 séquences et 70 h de référence. Progression distincte, recherche globale 590 ressources. Convention Collective Expert et ses simulateurs conservés. Ne remplace pas la formation pratique agréée. Cockpit Professional conservé. Backup Intégral Pro CSP v13 conservé. Examen SSIAP Expert et Rondes Pro conservés. Modèle IA et clés locales exclus ; restauration réelle à tester. Simulateur SSI conservé. Simulateur PC conservé. Réglementation Expert conservée ; 30 schémas dont 10 nouveaux. Résumés de repérage, pas de validation juridique article par article. Atlas Technique Expert conservé, 400 fiches techniques dont 100 nouveaux compléments Ultra Expert avec question et cours associé, 10 nouveaux schémas de principe. Les 240 identifiants précédents sont conservés. Références d’approfondissement, pas de validation juridique article par article. Oral Academy et QCM conservés. Modèle non inclus ; IA réelle à valider sur téléphone. Sécurité conservée. APK debug de test, ne pas utiliser en production. Jours fériés conservés. Agenda, photos, manuscrit et thèmes conservés. Test réel de création et persistance avant publication. Notes hors connexion. Sauvegardez vos données avant toute réinstallation. Signature non pérenne ; ne pas utiliser de données sensibles."
           fi
