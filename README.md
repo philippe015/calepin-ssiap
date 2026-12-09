@@ -42,3 +42,7 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 ## Smart Learning Expert — v0.7.7
 
 [Site de présentation](https://philippe015.github.io/calepin-ssiap/presentation/) · [APK v0.7.7](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.7) · [Compilation, tests Android et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48143020760). 40 mémos, 88 cartes de révision issues des cours, répétition espacée, 32 entrées du glossaire, favoris, voix locale et impression/PDF via Android. [16 mémos SSIAP 2 sur le Web](https://philippe015.github.io/calepin-ssiap/presentation/memos-ssiap2.html). Démonstration Web de trois cartes, sans synchronisation avec Android. APK de test debug ; formation agréée non remplacée. Les maquettes sont illustratives, pas des captures d’écran.
+
+## Knowledge Expert — v0.7.8
+
+[90 nouvelles fiches techniques en ligne](https://philippe015.github.io/calepin-ssiap/presentation/knowledge.html), réparties en six thèmes de 15 fiches. L’encyclopédie Android contient 240 fiches techniques et l’index global 430 ressources. [APK v0.7.8](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.8) · [Compilation, tests et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48247773257). Le corpus est pédagogique et les références sont des pistes d’approfondissement ; objectif 300 fiches non encore atteint. Les 20 schémas, 88 cartes et 40 mémos sont conservés.
