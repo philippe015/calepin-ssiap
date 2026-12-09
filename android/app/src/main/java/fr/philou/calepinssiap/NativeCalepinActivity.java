@@ -614,7 +614,7 @@ public class NativeCalepinActivity extends Activity {
         if(level==1&&(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2))a.addView(button("Rondes & Anomalies Pro",this::openRounds));
         if(level==2&&lesson.part==4)a.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         if(level==2&&lesson.part==1&&lesson.sequence==3)a.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
-        if(level==1&&(lesson.part<=3))a.addView(button("20 schémas SSIAP",this::showSsiapDiagrams));
+        if(level==1&&(lesson.part<=3))a.addView(button("30 schémas SSIAP",this::showSsiapDiagrams));
         a.addView(button("Référentiel officiel — annexe "+(level==1?"II":"III"),()->collectiveSource(programSource(level))));
         a.addView(label(programNotice(level),13));
         d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
@@ -713,7 +713,7 @@ public class NativeCalepinActivity extends Activity {
                 a.addView(button("Entraînement chronométré SSIAP "+l,()->{d.dismiss();startSmartSession(l,true);}));
             }
             a.addView(button("Glossaire SSIAP",this::showSmartGlossary));a.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));a.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
-            a.addView(button("20 schémas SSIAP",this::showSsiapDiagrams));
+            a.addView(button("30 schémas SSIAP",this::showSsiapDiagrams));
             a.addView(label("Révisions espacées : 1, 3, 7, 14, 30 jours. Une carte oubliée redevient prioritaire. Auto-évaluation, pas une note officielle. Le mode chronométré de 10 cartes / 5 minutes ne modifie pas le planning de révision.",14));
         };refresh.run();finishCollectiveDialog(d,layout);
     }
@@ -2078,14 +2078,14 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(label(SsiapLibrary.CHECKED,12));
         LinearLayout libraryNav=horizontal();
         equal(libraryNav,button("Fermer encyclopédie",dialog::dismiss));
-        equal(libraryNav,button("20 schémas SSIAP",()->showSsiapDiagrams()));
+        equal(libraryNav,button("30 schémas SSIAP",()->showSsiapDiagrams()));
         layout.addView(libraryNav);
         layout.addView(button("Réglementation Expert",this::showSsiapRegulations));
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
         CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
-        CheckBox newOnly=new CheckBox(this);newOnly.setText("90 nouvelles fiches Knowledge Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
+        CheckBox newOnly=new CheckBox(this);newOnly.setText("150 nouvelles fiches Knowledge / Atlas Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
         TextView count=label("",13);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         Runnable refresh=()->{
@@ -2231,7 +2231,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Retour aux fiches",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=vertical();scroll.addView(content);
-        content.addView(label("Vingt repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
+        content.addView(label("Trente repères visuels hors connexion. Les liens officiels s’ouvrent dans le navigateur avec Internet.",14));
         for(int i=0;i<SsiapDiagrams.TITLES.length;i++)appendSsiapDiagram(content,i);
         content.addView(label(SsiapLibrary.NOTICE,13));
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
@@ -2260,7 +2260,7 @@ public class NativeCalepinActivity extends Activity {
             for(SsiapOneProgram.Lesson lesson:programLessons(courseLevel))if(lesson.id().equals(knowledge.sequence)){
                 content.addView(button("Cours associé — SSIAP "+courseLevel+" · "+lesson.id(),()->showProgramLesson(courseLevel,lesson,()->{})));break;
             }
-            content.addView(label("Ajout Knowledge Expert · références d’approfondissement consultées le 09/12/2026. Les règles techniques détaillées et leur applicabilité restent à vérifier.",13));
+            content.addView(label("Ajout Knowledge / Atlas Expert · références d’approfondissement consultées le 09/12/2026. Les règles techniques détaillées et leur applicabilité restent à vérifier.",13));
         }
         content.addView(button("Copier la fiche",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(sheet.title,sheet.asText()));toast("Fiche copiée");}}));
         content.addView(button("Ajouter à mes notes",()->{
