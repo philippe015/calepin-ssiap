@@ -20,6 +20,12 @@ public final class ProfessionalSearchTest {
         check(!ccn.isEmpty()&&ccn.get(0).title.startsWith("Coefficients minimaux SSIAP"));
         check(!ProfessionalSearch.search("anciennete","Convention",30).isEmpty());
         for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES)check(e.url.startsWith("https://www.legifrance.gouv.fr/")||e.url.startsWith("https://code.travail.gouv.fr/")||e.url.startsWith("https://www.service-public.gouv.fr/"));
+        for(KnowledgeExpert.Entry e:KnowledgeExpert.ENTRIES){
+            List<ProfessionalSearch.Hit> hits=ProfessionalSearch.search(e.sheet.title,"Fiche",30);
+            check(hits.stream().anyMatch(h->h.title.equals(e.sheet.title)));
+            SsiapOneProgram.Lesson[] lessons=e.sheet.level.equals("SSIAP 2")?SsiapTwoProgram.LESSONS:SsiapOneProgram.LESSONS;
+            check(Arrays.stream(lessons).anyMatch(l->l.id().equals(e.sequence)));
+        }
         System.out.println("PASS: index global, accents, articles, filtres, limites");
     }
 }
