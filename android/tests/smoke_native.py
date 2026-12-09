@@ -833,8 +833,37 @@ try:
     tap("Rechercher une fiche")
     adb("shell","input","text","exutoire%sen%stoiture")
     hide_keyboard()
-    tap("Exutoire en toiture",scroll=True)
-    find("Exutoire en toiture")
+    # A title alone also matches the search result button, not just the
+    # detail heading. Confirm the transition before scrolling the detail.
+    expected_query="exutoire en toiture"
+    find(expected_query,timeout=15)
+    for attempt in range(3):
+        if keyboard_state():
+            hide_keyboard()
+        # Wait for the resized layout after dismissing the keyboard.
+        time.sleep(0.8)
+        row=find("Exutoire en toiture",timeout=15)
+        assert row.get("class")=="android.widget.Button" and row.get("clickable")=="true", "Résultat Exutoire non cliquable"
+        assert norm(row.get("text","").split("\n")[0])==norm("Exutoire en toiture")
+        # Confirm that the row is still at the same bounds before tapping.
+        stable=find("Exutoire en toiture",timeout=15)
+        if stable.get("bounds")!=row.get("bounds"):
+            continue
+        x1,y1,x2,y2=map(int,re.findall(r"\d+",stable.get("bounds")))
+        adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+        try:
+            find("Retour encyclopédie",timeout=8)
+            break
+        except RuntimeError as exc:
+            if "Crash Android" in str(exc) or attempt==2:
+                raise
+            # Retry only on the confirmed library screen with intact search.
+            find("Fermer encyclopédie",timeout=5)
+            find(expected_query,timeout=5)
+    else:
+        raise RuntimeError("Impossible d'ouvrir la fiche Exutoire en toiture")
+    heading=find("Exutoire en toiture",timeout=10)
+    assert heading.get("class")=="android.widget.TextView", "Titre de fiche détaillée absent"
     find("Schéma : Exutoire en toiture. Principe d’évacuation haute des fumées par un exutoire et d’amenée d’air basse. Non dimensionné.",scroll=True)
     find("Cours associé — SSIAP 1 · 2.6",scroll=True)
     tap("Retour encyclopédie")
