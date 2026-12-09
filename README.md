@@ -47,10 +47,14 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 
 [90 nouvelles fiches techniques en ligne](https://philippe015.github.io/calepin-ssiap/presentation/knowledge.html), réparties en six thèmes de 15 fiches. L’encyclopédie Android contient 240 fiches techniques et l’index global 430 ressources. [APK v0.7.8](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.8) · [Compilation, tests et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48247773257). Le corpus est pédagogique et les références sont des pistes d’approfondissement ; objectif 300 fiches non encore atteint. Les 20 schémas, 88 cartes et 40 mémos sont conservés.
 
-## Atlas Technique Expert — v0.7.9 en validation
+## Atlas Technique Expert — v0.7.9 validée
 
-[60 nouvelles fiches consultables en ligne](https://philippe015.github.io/calepin-ssiap/presentation/atlas.html). Android v0.7.9 : 300 fiches, 490 ressources indexées, 30 schémas de principe (10 nouveaux). [Suivre les tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48324400708). L’APK v0.7.8 reste la référence tant que la publication v0.7.9 n’est pas validée.
+[60 nouvelles fiches consultables en ligne](https://philippe015.github.io/calepin-ssiap/presentation/atlas.html). Android v0.7.9 : 300 fiches, 490 ressources indexées, 30 schémas de principe (10 nouveaux). [Tests et publication réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48340625982). [APK v0.7.9](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.7.9) : fonctionnement confirmé sur téléphone par le développeur.
 
 ## Terrain Academy — entraînement Web
 
-[20 cas pratiques SSIAP 1 et SSIAP 2](https://philippe015.github.io/calepin-ssiap/presentation/terrain-academy.html) : 10 situations agent, 10 situations chef d’équipe, QCU corrigés, score sur le premier choix, filtre par niveau et remise à zéro. Exercices fictifs non officiels ; score de session uniquement, sans synchronisation Android. Cette mise à jour Web ne modifie pas l’APK en validation.
+[20 cas pratiques SSIAP 1 et SSIAP 2](https://philippe015.github.io/calepin-ssiap/presentation/terrain-academy.html) : 10 situations agent, 10 situations chef d’équipe, QCU corrigés, score sur le premier choix, filtre par niveau et remise à zéro. Exercices fictifs non officiels ; score de session uniquement, sans synchronisation Android. Le module Web est indépendant de l’APK.
+
+## Terrain Expert — v0.8.0 en validation
+
+[Branche Android](https://github.com/philippe015/calepin-ssiap/tree/android-v0.8.0) · [Compilation et tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48350377536). Terrain Academy intègre 40 cas fictifs (20 SSIAP 1, 20 SSIAP 2), séries aléatoires, correction immédiate et score de session sur 20, hors connexion. La version conserve les 300 fiches, 30 schémas, 40 mémos, 88 cartes et 32 termes du glossaire. Les objectifs supplémentaires annoncés ne sont pas encore intégrés. La v0.7.9 reste la référence publiée jusqu’à validation de la v0.8.0.
