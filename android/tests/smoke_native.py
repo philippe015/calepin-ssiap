@@ -45,7 +45,32 @@ def nodes():
     xml=adb("exec-out","cat","/sdcard/calepin-window.xml")
     (DIAG/"last-window.xml").write_text(xml,encoding="utf-8")
     return ET.fromstring(xml).iter("node")
-def find(value,timeout=60,scroll=False):
+def matches_ui_node(n,wanted,node_class=None,clickable=None):
+    if n.get("package")!=PKG:
+        return False
+    if node_class is not None and n.get("class")!=node_class:
+        return False
+    if clickable is not None and n.get("clickable")!=str(clickable).lower():
+        return False
+    text=n.get("text") or ""
+    desc=n.get("content-desc") or ""
+    return wanted in (norm(text),norm(desc),norm(text.split("\n")[0]))
+
+def test_ui_selector():
+    # Reproduce the ambiguity: the input contains the same text as the result.
+    query="Exutoire en toiture"
+    field=ET.Element("node",{"package":PKG,"class":"android.widget.EditText","clickable":"true","text":query})
+    row=ET.Element("node",{"package":PKG,"class":"android.widget.Button","clickable":"true","text":query+"\nSSIAP 1 et 2"})
+    heading=ET.Element("node",{"package":PKG,"class":"android.widget.TextView","clickable":"false","text":query})
+    disabled=ET.Element("node",{"package":PKG,"class":"android.widget.Button","clickable":"false","text":query})
+    candidates=[field,row,heading,disabled]
+    wanted=norm(query)
+    assert [n for n in candidates if matches_ui_node(n,wanted,"android.widget.Button",True)]==[row]
+    assert [n for n in candidates if matches_ui_node(n,wanted,"android.widget.TextView")]==[heading]
+    assert [n for n in candidates if matches_ui_node(n,wanted,"android.widget.EditText")]==[field]
+    print("PASS : sélecteurs UI distincts pour champ de recherche, bouton de résultat et titre.",flush=True)
+
+def find(value,timeout=60,scroll=False,*,node_class=None,clickable=None):
     end=time.monotonic()+timeout
     wanted=norm(value)
     seen=[]
@@ -62,8 +87,8 @@ def find(value,timeout=60,scroll=False):
                 text=n.get("text") or ""
                 desc=n.get("content-desc") or ""
                 if text or desc:
-                    seen.append((text,desc))
-                if wanted in (norm(text),norm(desc),norm(text.split("\n")[0])):
+                    seen.append((text,desc,n.get("class"),n.get("clickable")) if node_class is not None or clickable is not None else (text,desc))
+                if matches_ui_node(n,wanted,node_class,clickable):
                     bounds=list(map(int,re.findall(r"\d+",n.get("bounds") or "")))
                     if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:
                         return n
@@ -82,7 +107,7 @@ def find(value,timeout=60,scroll=False):
             start_y,end_y=(height*3//4,height//3) if direction=="down" else (height//3,height*3//4)
             adb("shell","input","swipe",str(width//2),str(start_y),str(width//2),str(end_y),"350")
         time.sleep(1)
-    raise RuntimeError("Interface absente : "+value+" ; éléments visibles : "+repr(seen))
+    raise RuntimeError("Interface absente : "+value+" ; classe attendue : "+str(node_class)+" ; cliquable : "+str(clickable)+" ; éléments visibles : "+repr(seen))
 def tap(value,scroll=False):
     n=find(value,scroll=scroll)
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
@@ -150,6 +175,7 @@ def diagnostics():
     except Exception:
         pass
 try:
+    test_ui_selector()
     adb("logcat","-c")
     adb("shell","wm","size","720x1280")
     adb("shell","wm","density","240")
@@ -833,20 +859,19 @@ try:
     tap("Rechercher une fiche")
     adb("shell","input","text","exutoire%sen%stoiture")
     hide_keyboard()
-    # A title alone also matches the search result button, not just the
-    # detail heading. Confirm the transition before scrolling the detail.
+    # Filter by widget class during lookup, never after the first text match.
+    # The EditText and result button can contain exactly the same title.
     expected_query="exutoire en toiture"
-    find(expected_query,timeout=15)
+    find(expected_query,timeout=15,node_class="android.widget.EditText")
     for attempt in range(3):
         if keyboard_state():
             hide_keyboard()
         # Wait for the resized layout after dismissing the keyboard.
         time.sleep(0.8)
-        row=find("Exutoire en toiture",timeout=15)
-        assert row.get("class")=="android.widget.Button" and row.get("clickable")=="true", "Résultat Exutoire non cliquable"
+        row=find("Exutoire en toiture",timeout=20,scroll=True,node_class="android.widget.Button",clickable=True)
         assert norm(row.get("text","").split("\n")[0])==norm("Exutoire en toiture")
         # Confirm that the row is still at the same bounds before tapping.
-        stable=find("Exutoire en toiture",timeout=15)
+        stable=find("Exutoire en toiture",timeout=15,node_class="android.widget.Button",clickable=True)
         if stable.get("bounds")!=row.get("bounds"):
             continue
         x1,y1,x2,y2=map(int,re.findall(r"\d+",stable.get("bounds")))
@@ -859,11 +884,10 @@ try:
                 raise
             # Retry only on the confirmed library screen with intact search.
             find("Fermer encyclopédie",timeout=5)
-            find(expected_query,timeout=5)
+            find(expected_query,timeout=5,node_class="android.widget.EditText")
     else:
         raise RuntimeError("Impossible d'ouvrir la fiche Exutoire en toiture")
-    heading=find("Exutoire en toiture",timeout=10)
-    assert heading.get("class")=="android.widget.TextView", "Titre de fiche détaillée absent"
+    find("Exutoire en toiture",timeout=10,node_class="android.widget.TextView")
     find("Schéma : Exutoire en toiture. Principe d’évacuation haute des fumées par un exutoire et d’amenée d’air basse. Non dimensionné.",scroll=True)
     find("Cours associé — SSIAP 1 · 2.6",scroll=True)
     tap("Retour encyclopédie")
