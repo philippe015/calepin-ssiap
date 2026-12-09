@@ -2085,12 +2085,12 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
         Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
         CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
-        CheckBox newOnly=new CheckBox(this);newOnly.setText("50 nouvelles fiches");newOnly.setTextColor(fg);layout.addView(newOnly);
+        CheckBox newOnly=new CheckBox(this);newOnly.setText("90 nouvelles fiches Knowledge Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
         TextView count=label("",13);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
         Runnable refresh=()->{
             entries.removeAllViews();int found=0;Set<String> saved=libraryFavorites();
-            for(int index=0;index<SsiapLibrary.SHEETS.length;index++){SsiapLibrary.Sheet sheet=SsiapLibrary.SHEETS[index];if(newOnly.isChecked()&&index<100)continue;
+            for(int index=0;index<SsiapLibrary.SHEETS.length;index++){SsiapLibrary.Sheet sheet=SsiapLibrary.SHEETS[index];if(newOnly.isChecked()&&index<KnowledgeExpert.BASE_COUNT)continue;
                 if(!SsiapLibrary.matchesLevel(sheet,level.getSelectedItemPosition())||!SsiapLibrary.matches(sheet,search.getText().toString(),SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))continue;
                 found++;entries.addView(button(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""),()->{String q=search.getText().toString();int th=theme.getSelectedItemPosition();boolean f=favorites.isChecked();dialog.dismiss();showLibrarySheet(sheet,q,th,f,level.getSelectedItemPosition());}));
             }
@@ -2254,6 +2254,14 @@ public class NativeCalepinActivity extends Activity {
         content.addView(label(SsiapLibrary.NOTICE+" Les liens sont des références d’approfondissement, pas une validation réglementaire article par article.",13));
         TextView source=label("Pour approfondir : "+sheet.reference+"\n"+SsiapLibrary.CHECKED,14);source.setTextIsSelectable(true);content.addView(source);
         content.addView(button("Consulter la référence",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(sheet.url)));}catch(Exception e){toast("Navigateur indisponible");}}));
+        KnowledgeExpert.Entry knowledge=KnowledgeExpert.find(sheet.id);
+        if(knowledge!=null){
+            int courseLevel=sheet.level.equals("SSIAP 2")?2:1;
+            for(SsiapOneProgram.Lesson lesson:programLessons(courseLevel))if(lesson.id().equals(knowledge.sequence)){
+                content.addView(button("Cours associé — SSIAP "+courseLevel+" · "+lesson.id(),()->showProgramLesson(courseLevel,lesson,()->{})));break;
+            }
+            content.addView(label("Ajout Knowledge Expert · références d’approfondissement consultées le 09/12/2026. Les règles techniques détaillées et leur applicabilité restent à vérifier.",13));
+        }
         content.addView(button("Copier la fiche",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(sheet.title,sheet.asText()));toast("Fiche copiée");}}));
         content.addView(button("Ajouter à mes notes",()->{
             if(blocked||locked){toast("Carnet indisponible");return;}
