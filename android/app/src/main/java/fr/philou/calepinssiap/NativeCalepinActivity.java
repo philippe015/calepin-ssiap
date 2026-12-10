@@ -307,10 +307,12 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Examen SSIAP Expert",this::openExpertExam));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         homeSection("03 / ACTIVITÉ PROFESSIONNELLE");
-        LinearLayout work=horizontal();equal(work,button("Main courante personnelle",this::openJournal));equal(work,button("Planning Pro",this::openPlanning));body.addView(work);
+        body.addView(button("Planning Pro",this::openPlanning));
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
         homeSection("04 / CARNET PERSONNEL");
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
+        body.addView(label("Calepin unique : notes personnelles, consignes, observations, formations et comptes rendus. Retrouvez aussi vos anciennes notes de main courante ici.",14));
+        body.addView(button("Créer une note dans le Calepin",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));
         search=field("Rechercher une note",query,false);body.addView(search);
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
@@ -434,7 +436,7 @@ public class NativeCalepinActivity extends Activity {
         p=professionalPanel();professionalHeading(p,"TERRAIN · carnet personnel");
         int active=0,follow=0;for(JSONObject n:notes)if(!n.optBoolean("archived")){active++;if(Arrays.asList("todo","doing").contains(n.optString("followup")))follow++;}
         p.addView(label(active+" note(s) actives · "+follow+" à suivre",15));
-        professionalLink(p,d,"Main courante personnelle",this::openJournal);professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
+        professionalLink(p,d,"Calepin — Mes notes",()->jumpHome("04 / CARNET PERSONNEL"));professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SÉCURITÉ · sauvegardes");
         long last=getPreferences(0).getLong("lastBackup",0);
         p.addView(label("Dernière écriture CSP : "+(last>0?date(last):"Aucune"),15));
@@ -975,7 +977,7 @@ public class NativeCalepinActivity extends Activity {
         photoCount=label("",14);body.addView(photoCount);updatePhotos();
         LinearLayout extras=horizontal();equal(extras,button("Dictée",this::dictate));equal(extras,button("PDF",this::pdf));body.addView(extras);
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
-        if(journalType(n)>=0){body.addView(label("Événement : "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
+        if(journalType(n)>=0){body.addView(label("Ancienne note · "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
         body.addView(button("Analyser cette note avec l’IA",()->{if(!settleAudio()||!saveCurrent(false))return;new AlertDialog.Builder(this).setTitle("Analyser un extrait de note ?").setMessage("Seul le titre et un extrait de texte (1000 caractères maximum) seront transmis au modèle local, pas les médias ni le reste du carnet. Retirez les données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Analyser",(a,b)->openTutor("Propose une synthèse pédagogique de cet extrait, sans inventer de faits.",SsiapTutor.clip(current.optString("title")+"\n"+current.optString("content"),1000))).show();}));
         body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
@@ -1496,102 +1498,11 @@ public class NativeCalepinActivity extends Activity {
         }).show();
     }
     private static final String[] JOURNAL_TYPES={"Prise de service","Fin de service","Ronde","Anomalie","Intervention","Consigne","Relève"};
-    private static final String[] JOURNAL_CATEGORIES={"Prise de service","Relève","Ronde","Anomalie","Intervention","Consigne","Relève"};
-    private static final String[] JOURNAL_TEMPLATES={
-        "Horaires prévus :\nConsignes reçues :\nÉquipements vérifiés :\nPoints de vigilance :",
-        "Heure de fin :\nÉvénements restant à traiter :\nTransmission effectuée à :\nConsignes transmises :",
-        "Secteur et parcours :\nDébut / fin de ronde :\nPoints vérifiés :\nConstats factuels :\nSignalements et suites :",
-        "Lieu / équipement :\nHeure du constat :\nAnomalie constatée :\nMesures selon consignes :\nService prévenu :\nSuites :",
-        "Lieu et heure des faits :\nFaits constatés :\nInformations rapportées (à distinguer) :\nActions et alertes :\nConsignes reçues :\nSuites :",
-        "Origine et heure de la consigne :\nConsigne :\nDestinataire :\nÉchéance / suivi :",
-        "Agent sortant / entrant :\nHoraires :\nÉvénements en cours :\nConsignes transmises :\nMatériel transmis :"
-    };
+    // Preserve legacy event metadata and signatures on ordinary notes and CSP imports.
     private int journalType(JSONObject n){
         String type=n.optString("journalType","");
         for(int i=0;i<JOURNAL_TYPES.length;i++)if(JOURNAL_TYPES[i].equals(type))return i;
         return -1;
-    }
-    private String journalDay(long when){
-        return new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date(when));
-    }
-    private ArrayList<JSONObject> journalEntries(String day,int type,String query){
-        ArrayList<JSONObject> result=new ArrayList<>();
-        String needle=norm(query);
-        for(JSONObject n:notes){
-            int kind=journalType(n);
-            if(kind<0||(type>=0&&kind!=type))continue;
-            if(!day.isEmpty()&&!day.equals(journalDay(n.optLong("journalAt",n.optLong("createdAt")))))continue;
-            if(!norm(n.optString("title")+" "+n.optString("site")+" "+n.optString("content")+" "+n.optString("author")+" "+n.optString("journalType")).contains(needle))continue;
-            result.add(n);
-        }
-        result.sort(Comparator.comparingLong((JSONObject n)->n.optLong("journalAt",n.optLong("createdAt"))).reversed());
-        return result;
-    }
-    private void openJournal(){
-        if(blocked||locked){toast("Carnet indisponible");return;}
-        hideKeyboard();
-        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
-        TextView heading=label("Main courante personnelle",22);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(label("Notes modifiables et horodatées · ne remplace pas le registre officiel de l’employeur.",12));
-        LinearLayout actions=horizontal();
-        equal(actions,button("+ Événement",()->new AlertDialog.Builder(this).setTitle("Nouvel événement").setItems(JOURNAL_TYPES,(d,i)->{
-            JSONObject n=blank();long now=System.currentTimeMillis();
-            put(n,"journalType",JOURNAL_TYPES[i]);put(n,"journalAt",now);
-            put(n,"title",JOURNAL_TYPES[i]+" · "+date(now));put(n,"category",JOURNAL_CATEGORIES[i]);
-            put(n,"content",JOURNAL_TEMPLATES[i]);put(n,"tags","main courante");
-            dialog.dismiss();showEditor(n);
-        }).setNegativeButton("Annuler",null).show()));
-        final String[] selectedDay={""};
-        Button day=button("Toutes les dates",()->{});equal(actions,day);layout.addView(actions);
-        String[] filters=new String[JOURNAL_TYPES.length+1];filters[0]="Tous les événements";System.arraycopy(JOURNAL_TYPES,0,filters,1,JOURNAL_TYPES.length);
-        Spinner kind=spinner(filters,0,"Type d’événement");layout.addView(kind);
-        EditText filter=field("Rechercher un événement","",false);layout.addView(filter);
-        TextView summary=label("",14);layout.addView(summary);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout entries=vertical();scroll.addView(entries);
-        Runnable refresh=()->{
-            ArrayList<JSONObject> found=journalEntries(selectedDay[0],kind.getSelectedItemPosition()-1,filter.getText().toString());
-            entries.removeAllViews();int rondes=0,anomalies=0,interventions=0;
-            for(JSONObject n:found){int type=journalType(n);if(type==2)rondes++;if(type==3)anomalies++;if(type==4)interventions++;}
-            summary.setText(found.size()+" événement(s) · "+rondes+" ronde(s) · "+anomalies+" anomalie(s) · "+interventions+" intervention(s)");
-            if(found.isEmpty())entries.addView(label("Aucun événement correspondant.",15));
-            for(JSONObject n:found){
-                String site=n.optString("site").trim();
-                Button item=button(n.optString("title")+"\n"+(site.isEmpty()?"Site non renseigné":site)+" · "+date(n.optLong("journalAt",n.optLong("createdAt")))+(n.optBoolean("archived")?" · Archivé":""),()->{dialog.dismiss();showEditor(copy(n));});
-                entries.addView(item);
-            }
-        };
-        day.setOnClickListener(v->{
-            Calendar c=Calendar.getInstance();
-            new AlertDialog.Builder(this).setTitle("Filtrer par date").setItems(new String[]{"Toutes les dates","Aujourd’hui","Choisir une date"},(d,i)->{
-                if(i<2){selectedDay[0]=i==0?"":journalDay(System.currentTimeMillis());day.setText(i==0?"Toutes les dates":selectedDay[0]);refresh.run();}
-                else new android.app.DatePickerDialog(this,(picker,y,m,dd)->{selectedDay[0]=String.format(Locale.ROOT,"%04d-%02d-%02d",y,m+1,dd);day.setText(selectedDay[0]);refresh.run();},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
-            }).setNegativeButton("Annuler",null).show();
-        });
-        filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-        selection(kind,refresh);
-        LinearLayout bottom=horizontal();
-        equal(bottom,button("Exporter le journal PDF",()->{
-            ArrayList<JSONObject> found=journalEntries(selectedDay[0],kind.getSelectedItemPosition()-1,filter.getText().toString());
-            if(found.isEmpty()){toast("Aucun événement à exporter");return;}
-            new AlertDialog.Builder(this).setTitle("Exporter un PDF non chiffré ?").setMessage("Export textuel des événements filtrés. Les photos et signatures manuscrites ne sont pas incluses dans ce journal groupé ; exportez la note individuelle pour ses pièces jointes. Ne remplace pas le registre officiel.")
-                .setNegativeButton("Annuler",null).setPositiveButton("Exporter",(d,i)->{
-                    JSONObject report=blank();put(report,"title","Main courante personnelle");put(report,"category","Général");
-                    StringBuilder content=new StringBuilder("Événements : "+found.size()+"\nPériode : "+(selectedDay[0].isEmpty()?"Toutes les dates":selectedDay[0])+"\n\n");
-                    Collections.reverse(found);
-                    for(JSONObject n:found){
-                        content.append(date(n.optLong("journalAt",n.optLong("createdAt")))).append(" · ").append(n.optString("journalType")).append("\n")
-                            .append(n.optString("title")).append("\nSite : ").append(n.optString("site")).append("\nAuteur : ").append(n.optString("author"))
-                            .append("\nDernière modification : ").append(date(n.optLong("updatedAt",n.optLong("createdAt"))))
-                            .append("\n").append(n.optString("content")).append("\nSignature manuscrite : ").append(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"présente dans la note individuelle":"absente").append("\n\n");
-                    }
-                    put(report,"content",content.toString());pendingPdf=report;dialog.dismiss();createFile(SAVE_PDF,"application/pdf","main-courante-personnelle.pdf");
-                }).show();
-        }));
-        equal(bottom,button("Fermer la main courante",dialog::dismiss));layout.addView(bottom);
-        layout.setFocusableInTouchMode(true);layout.requestFocus();refresh.run();dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
     }
     private void journalSignature(){
         if(!editing||blocked||locked||journalType(current)<0)return;
