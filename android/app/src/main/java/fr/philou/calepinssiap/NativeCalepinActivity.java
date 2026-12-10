@@ -91,6 +91,10 @@ public class NativeCalepinActivity extends Activity {
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
+    private String noteFolderFilter="";
+    private int noteMediaFilter=0,noteSort=0;
+    private static final String[] NOTE_MEDIA={"Toutes les notes","Avec PDF","Avec photos","Avec audio","Avec manuscrit","Sans pièce jointe"};
+    private static final String[] NOTE_SORT={"Favoris puis modification récente","Modification récente","Titre A à Z","Création ancienne à récente"};
     private boolean dark=false;
     private String themeMode="auto";
     private int bg,fg,muted,accent,surface,outline,signature;
@@ -314,6 +318,8 @@ public class NativeCalepinActivity extends Activity {
         body.addView(label("Calepin unique : notes personnelles, consignes, observations, formations et comptes rendus. Retrouvez aussi vos anciennes notes de main courante ici.",14));
         body.addView(button("Créer une note dans le Calepin",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));
         search=field("Rechercher une note",query,false);body.addView(search);
+        body.addView(button("Filtres et dossiers du Calepin",this::showNotebookFilters));
+        body.addView(button("Réinitialiser la recherche",()->{noteFolderFilter="";noteMediaFilter=0;noteSort=0;query="";search.setText("");viewFilter.setSelection(0);catFilter.setSelection(0);viewIndex=0;categoryIndex=0;renderList();}));
         viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
         catFilter=spinner(cs,categoryIndex,"Filtrer par catégorie");body.addView(catFilter);
@@ -930,25 +936,57 @@ public class NativeCalepinActivity extends Activity {
         layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private String norm(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
+    private void showNotebookFilters(){
+        if(blocked||locked)return;
+        hideKeyboard();
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        ArrayList<String> keys=new ArrayList<>();keys.add("");keys.add("\u0001");
+        ArrayList<String> labels=new ArrayList<>();labels.add("Tous les dossiers");labels.add("Notes non classées");
+        TreeSet<String> paths=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for(JSONObject n:notes){String folder=FolderTools.folder(n),path=FolderTools.path(n);if(!folder.isEmpty())paths.add(folder);if(!path.isEmpty())paths.add(path);}
+        keys.addAll(paths);labels.addAll(paths);
+        form.addView(label("Dossier ou sous-dossier",14));
+        Spinner folders=spinner(labels.toArray(new String[0]),Math.max(0,keys.indexOf(noteFolderFilter)),"Dossier du Calepin");form.addView(folders);
+        form.addView(label("Pièces jointes",14));Spinner media=spinner(NOTE_MEDIA,noteMediaFilter,"Type de pièce jointe");form.addView(media);
+        form.addView(label("Tri",14));Spinner sorting=spinner(NOTE_SORT,noteSort,"Tri des notes");form.addView(sorting);
+        form.addView(label("La recherche porte sur les textes, titres, mots-clés, noms de PDF, légendes photo et transcriptions audio enregistrées. Le contenu interne des PDF n'est pas indexé.",13));
+        new AlertDialog.Builder(this).setTitle("Filtres et dossiers du Calepin").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Appliquer",(d,w)->{
+            noteFolderFilter=keys.get(folders.getSelectedItemPosition());noteMediaFilter=media.getSelectedItemPosition();noteSort=sorting.getSelectedItemPosition();renderList();
+        }).show();
+    }
+    private String pdfSearchText(JSONObject n){
+        StringBuilder b=new StringBuilder();JSONArray docs=n.optJSONArray("pdfAttachments");
+        if(docs!=null)for(int i=0;i<docs.length();i++){JSONObject doc=docs.optJSONObject(i);if(doc!=null)b.append(doc.optString("name")).append(' ');}
+        return b.toString();
+    }
+    private boolean noteHasPhotos(JSONObject n){JSONArray photos=n.optJSONArray("images");return photos!=null&&photos.length()>0;}
+    private boolean noteHasInk(JSONObject n){JSONArray ink=n.optJSONArray("ink"),sig=n.optJSONArray("journalSignature");return (ink!=null&&ink.length()>0)||(sig!=null&&sig.length()>0);}
     private void renderList(){
         list.removeAllViews();int active=0,follow=0,favs=0,shown=0;
-        final String normalizedQuery=norm(query);
+        final String normalizedQuery=NotebookSearch.normalize(query);
         ArrayList<JSONObject> sorted=new ArrayList<>(notes);
-        sorted.sort((a,b)->{int p=Boolean.compare(b.optBoolean("pinned"),a.optBoolean("pinned"));return p!=0?p:Long.compare(b.optLong("updatedAt"),a.optLong("updatedAt"));});
+        sorted.sort((a,b)->{
+            if(noteSort==2){int cmp=NotebookSearch.normalize(a.optString("title")).compareTo(NotebookSearch.normalize(b.optString("title")));if(cmp!=0)return cmp;}
+            if(noteSort==3)return Long.compare(a.optLong("createdAt"),b.optLong("createdAt"));
+            if(noteSort==0){int p=Boolean.compare(b.optBoolean("pinned"),a.optBoolean("pinned"));if(p!=0)return p;}
+            return Long.compare(b.optLong("updatedAt"),a.optLong("updatedAt"));
+        });
         for(JSONObject n:sorted){
             boolean archived=n.optBoolean("archived"),flag=n.optBoolean("pinned");String st=n.optString("followup");
             boolean next=st.equals("todo")||st.equals("doing");
             if(!archived){active++;if(next)follow++;if(flag)favs++;}
             if(archived!=(viewIndex==3)||viewIndex==1&&!next||viewIndex==2&&!flag)continue;
             if(categoryIndex>0&&!CATEGORIES[categoryIndex-1].equals(n.optString("category")))continue;
-            if(!normalizedQuery.isEmpty()&&!norm(n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)).contains(normalizedQuery))continue;
+            if(!NotebookSearch.folderMatches(noteFolderFilter,FolderTools.path(n)))continue;
+            if(!NotebookSearch.mediaMatches(noteMediaFilter,PdfAttachments.count(n)>0,noteHasPhotos(n),AudioTools.count(n)>0,noteHasInk(n)))continue;
+            if(!normalizedQuery.isEmpty()&&!NotebookSearch.matches(normalizedQuery,n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+n.optString("category")+" "+n.optString("author")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)+" "+pdfSearchText(n)))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
             String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n))+(FolderTools.folder(n).isEmpty()?"":"\n"+FolderTools.path(n));
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
             Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
             item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
         }
-        status.setText(active+" note(s) · "+follow+" à suivre · "+favs+" favori(s)");
+        status.setText(active+" note(s) · "+follow+" à suivre · "+favs+" favori(s)"+(normalizedQuery.isEmpty()&&noteFolderFilter.isEmpty()&&noteMediaFilter==0&&noteSort==0?"":"\n"+shown+" résultat(s) · "+(noteFolderFilter.isEmpty()?"Tous les dossiers":noteFolderFilter.equals("\u0001")?"Non classées":noteFolderFilter)+" · "+NOTE_MEDIA[noteMediaFilter]));
         if(shown==0)list.addView(label("Aucune note",16));
     }
     private void showEditor(JSONObject n){
@@ -965,10 +1003,12 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Documents PDF · "+PdfAttachments.count(n),this::pdfAttachments));
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
+        body.addView(button("Outils de rédaction",this::noteWritingTools));
         tasks=vertical();body.addView(tasks);renderTasks();
         agendaButton=button(agendaText(n),()->{if(plan(current)!=null)toast("Modifiez la date depuis Planning Pro");else editAgenda();});body.addView(agendaButton);
         if(plan(n)!=null)body.addView(label(planningSummary(n)+" · Modifier les horaires dans Planning Pro",13));
         folderButton=button(folderLabel(n),this::editFolder);body.addView(folderButton);
+        body.addView(button("Suggérer un dossier",this::suggestNotebookFolder));
         body.addView(label("Catégorie",14));category=spinner(CATEGORIES,index(CATEGORIES,n.optString("category")),"Catégorie");body.addView(category);
         site=field("Site / secteur",n.optString("site"),false);body.addView(site);
         tags=field("Mots-clés",n.optString("tags"),false);body.addView(tags);
@@ -1149,6 +1189,19 @@ public class NativeCalepinActivity extends Activity {
             final int line=i;CheckBox cb=new CheckBox(this);cb.setText(m.group(2).isEmpty()?"Tâche":m.group(2));cb.setTextColor(fg);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));cb.setChecked(!m.group(1).equals(" "));tasks.addView(cb);
             cb.setOnCheckedChangeListener((v,checked)->{String[] now=content.getText().toString().split("\n",-1);if(line>=now.length||!TASK.matcher(now[line]).matches())return;now[line]=now[line].replaceFirst("\\[[ xX]\\]",checked?"[x]":"[ ]");int pos=content.getSelectionStart();content.setText(String.join("\n",now));content.setSelection(Math.max(0,Math.min(pos,content.length())));});
         }
+    }
+    private void noteWritingTools(){
+        if(!editing||locked||blocked)return;
+        new AlertDialog.Builder(this).setTitle("Outils de rédaction").setItems(new String[]{"Titre de section","Liste à puces","Séparateur","Points essentiels","Questions à revoir"},(d,i)->{
+            String[] snippets={"\n=== Titre ===\n","\n• ","\n────────────────\n","\nPoints essentiels :\n• ","\nQuestions à revoir :\n- [ ] "};insert(snippets[i]);
+        }).setNegativeButton("Annuler",null).show();
+    }
+    private void suggestNotebookFolder(){
+        if(!editing||blocked||locked)return;
+        String suggestion=NotebookSearch.suggestedFolder(title.getText().toString()+" "+content.getText().toString()+" "+tags.getText().toString());
+        if(suggestion.isEmpty()){toast("Aucun dossier unique détecté. Choisissez le classement manuellement.");return;}
+        new AlertDialog.Builder(this).setTitle("Suggestion de classement").setMessage("Dossier proposé : "+suggestion+"\nSuggestion locale par mots-clés, sans modèle IA ni envoi réseau. Le sous-dossier actuel sera conservé uniquement si le dossier reste identique.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Classer",(d,i)->applyFolder(suggestion,suggestion.equals(FolderTools.folder(current))?FolderTools.chapter(current):"")).show();
     }
     private void template(){
         new AlertDialog.Builder(this).setTitle("Modèle SSIAP").setItems(CATEGORIES,(d,i)->{
