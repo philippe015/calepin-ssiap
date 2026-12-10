@@ -304,7 +304,6 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         body.addView(button("Terrain Academy — cas pratiques",this::openTerrainAcademy));
         body.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
-        body.addView(button("Rondes & Anomalies Pro",this::openRounds));
         body.addView(button("Examen SSIAP Expert",this::openExpertExam));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         homeSection("03 / ACTIVITÉ PROFESSIONNELLE");
@@ -435,11 +434,7 @@ public class NativeCalepinActivity extends Activity {
         p=professionalPanel();professionalHeading(p,"TERRAIN · carnet personnel");
         int active=0,follow=0;for(JSONObject n:notes)if(!n.optBoolean("archived")){active++;if(Arrays.asList("todo","doing").contains(n.optString("followup")))follow++;}
         p.addView(label(active+" note(s) actives · "+follow+" à suivre",15));
-        try{JSONObject state=new JSONObject(getSharedPreferences("ssiap-rounds",MODE_PRIVATE).getString("state","{\"rounds\":[],\"issues\":[]}"));
-            JSONArray issues=state.getJSONArray("issues");int open=0;for(int i=0;i<issues.length();i++){JSONObject x=issues.optJSONObject(i);if(x!=null&&!x.optBoolean("training")&&!"Résolue".equals(x.optString("status")))open++;}
-            p.addView(label("Rondes enregistrées : "+state.getJSONArray("rounds").length()+" · anomalies réelles non résolues : "+open,15));
-        }catch(Exception e){p.addView(label("Statistiques des rondes indisponibles",14));}
-        professionalLink(p,d,"Rondes & Anomalies Pro",this::openRounds);professionalLink(p,d,"Main courante personnelle",this::openJournal);professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
+        professionalLink(p,d,"Main courante personnelle",this::openJournal);professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SÉCURITÉ · sauvegardes");
         long last=getPreferences(0).getLong("lastBackup",0);
         p.addView(label("Dernière écriture CSP : "+(last>0?date(last):"Aucune"),15));
@@ -684,7 +679,6 @@ public class NativeCalepinActivity extends Activity {
         a.addView(button("Marquer la séquence comme révisée",()->{if(programPrefs().edit().putBoolean(key,true).commit()){state.setText("Séquence révisée");toast("Progression enregistrée");after.run();}else toast("Progression non enregistrée");}));
         a.addView(button("Remettre cette séquence à réviser",()->{if(programPrefs().edit().remove(key).commit()){state.setText("Séquence à réviser");after.run();}}));
         if((level==1&&lesson.part==3&&lesson.sequence==5)||(level==2&&lesson.part==2))a.addView(button("Simulateur SSI interactif",this::openSsiSimulator));
-        if(level==1&&(lesson.part==4&&lesson.sequence==4||lesson.part==5&&lesson.sequence==2))a.addView(button("Rondes & Anomalies Pro",this::openRounds));
         if(level==2&&lesson.part==4)a.addView(button("Simulateur PC sécurité incendie",this::openPcSimulator));
         if(level==2&&lesson.part==1&&lesson.sequence==3)a.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         if(level==1&&(lesson.part<=3))a.addView(button("50 schémas SSIAP",this::showSsiapDiagrams));
@@ -1785,14 +1779,13 @@ public class NativeCalepinActivity extends Activity {
 
     private ExpertExamModule expertExam;
     private void openExpertExam(){if(!roundAvailable())return;if(expertExam==null)expertExam=new ExpertExamModule(this);expertExam.open();}
-    void expertRounds(){openRounds();}
+    void expertTerrain(){openTerrainAcademy();}
     void expertOral(){openOralAcademy();}
     void expertPc(){openPcSimulator();}
     void expertSsi(){openSsiSimulator();}
     void expertQcm(){openAcademy();}
     void expertRegulations(){showSsiapRegulations();}
-    private RoundModule roundsModule;
-    private void openRounds(){if(!roundAvailable())return;if(roundsModule==null)roundsModule=new RoundModule(this);roundsModule.open();}
+    // Legacy round data remains available to portable backup, without a UI entry point.
     boolean roundAvailable(){return !locked&&!blocked&&!isFinishing()&&!isDestroyed();}
     boolean roundDark(){return dark;}
     boolean roundPrivacy(){return privacyEnabled();}
@@ -2640,7 +2633,7 @@ public class NativeCalepinActivity extends Activity {
     private void backupPro(){
         if(blocked||locked){toast("Carnet indisponible");return;}
         long last=getPreferences(0).getLong("lastBackup",0);
-        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Backup Intégral Pro · CSP chiffré : carnet, QCM, encyclopédie, réglementation, Oral Academy, simulateurs PC et SSI, rondes, examen Expert et personnalisation.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nRestauration complète sur installation vide ou sélection des modules disponibles. Aucun module de progression déjà renseigné ne sera remplacé. Les clés locales et le verrouillage Android ne sont jamais exportés.")
+        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Backup Intégral Pro · CSP chiffré : carnet, QCM, encyclopédie, réglementation, Oral Academy, simulateurs PC et SSI, anciennes données de ronde (compatibilité), examen Expert et personnalisation.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nRestauration complète sur installation vide ou sélection des modules disponibles. Aucun module de progression déjà renseigné ne sera remplacé. Les clés locales et le verrouillage Android ne sont jamais exportés.")
             .setPositiveButton("Créer une sauvegarde", (a,b)->passwordDialog(true,null))
             .setNeutralButton("Restaurer une sauvegarde",(a,b)->pick(PICK_SECURE,"*/*"))
             .setNegativeButton("Fermer",null).show();
@@ -2740,7 +2733,7 @@ public class NativeCalepinActivity extends Activity {
         String[] groups=PortableBackup.groups(state);
         String[] names=new String[groups.length+1];boolean[] checked=new boolean[names.length];boolean[] enabled=new boolean[names.length];
         names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
-        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Rondes et anomalies","Examen Expert"};
+        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","Simulateur SSI","Anciennes données de ronde (compatibilité)","Examen Expert"};
         for(int i=0;i<groups.length;i++){
             String group=groups[i];JSONObject data=state.optJSONObject(group);
             boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");
@@ -3511,7 +3504,6 @@ public class NativeCalepinActivity extends Activity {
         }finally{doc.close();}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
-        if(request==RoundModule.PICK_QR){if(roundsModule!=null)roundsModule.qrResult(result,data);return;}
         if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
         if(request==PICK_QCM){
@@ -3594,5 +3586,5 @@ public class NativeCalepinActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(roundsModule!=null)roundsModule.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }

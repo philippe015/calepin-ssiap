@@ -48,7 +48,7 @@ final class ExpertExamModule {
         label(a,level==1?"Écrit : 30 questions / 30 min · ronde pratique : 15 min à l’examen réel.":"Écrit : 40 questions / 40 min · pédagogie : 15 + 15 min · PC : 20 min à l’examen réel.",15);
         btn(a,"Démarrer l’écrit — "+ExpertExamRules.questions(level)+" questions",()->start(level));
         btn(a,"Progression et plan de révision",()->progress(level));
-        if(level==1){btn(a,"Pratique — ronde fictive",()->launch(host::expertRounds));}
+        if(level==1){btn(a,"Entraînement — cas pratiques Terrain Academy",()->launch(host::expertTerrain));}
         else {btn(a,"Pédagogie — tirage Oral Academy",()->launch(host::expertOral));btn(a,"Pratique — simulateur PC",()->launch(host::expertPc));btn(a,"Manipulation — centrale SSI",()->launch(host::expertSsi));btn(a,"Jury IA locale (facultatif)",()->launch(()->host.openTutor("Pose-moi une question de jury pédagogique SSIAP 2, attends ma réponse, puis donne un retour indicatif sans inventer de règle.","")));}
         btn(a,"Réviser les QCM et mes erreurs",()->launch(host::expertQcm));
         btn(a,"Réglementation Expert",()->launch(host::expertRegulations));
@@ -71,7 +71,7 @@ final class ExpertExamModule {
         }
         label(a,"Autres compétences — activités existantes, non équivalentes à une aptitude officielle",17);
         if(n==2){label(a,"Exercices PC enregistrés : "+count("ssiap-pc")+" · Exercices SSI enregistrés : "+count("ssiap-ssi-simulator")+" · Séries Oral Academy : "+count("ssiap-oral-qcm"),15);}
-        else label(a,"Pratique : réaliser une ronde fictive dans Rondes & Anomalies Pro, puis demander une évaluation en centre de formation.",15);
+        else label(a,"Pratique : travailler les cas fictifs dans Terrain Academy et réaliser les exercices pratiques avec un centre de formation. Les cas écrits ne remplacent pas une ronde réelle ni une évaluation pratique.",15);
         btn(a,"Réviser les erreurs dans QCM Academy",()->launch(host::expertQcm));
         btn(a,"Réviser les références réglementaires",()->launch(host::expertRegulations));
     }
