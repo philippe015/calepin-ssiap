@@ -32,3 +32,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
 La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v0.8.4 reste accessible si l'API est indisponible.
+
+## Contacter le développeur
+
+[Formulaire de contact](https://philippe015.github.io/calepin-ssiap/presentation/#contact) : suggestions, anomalies, questions et avis. Le formulaire prépare un ticket public GitHub ; un compte GitHub et une confirmation de publication sont nécessaires. Aucun envoi automatique ni stockage sur le site. Ne partagez pas de données personnelles ou confidentielles. [Suivi des messages](https://github.com/philippe015/calepin-ssiap/issues).
