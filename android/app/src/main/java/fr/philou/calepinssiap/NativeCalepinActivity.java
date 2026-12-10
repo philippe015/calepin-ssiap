@@ -91,6 +91,9 @@ public class NativeCalepinActivity extends Activity {
     private static final String[] AGENDA_TYPES={"Formation","Examen","Rendez-vous","Service","Personnel","Autre"};
     private String profile="Moi", query="";
     private int viewIndex=0,categoryIndex=0;
+    // A view-only session: never add a new note format or a separate notebook.
+    private String formationModeId="";
+    private boolean formationAwake=false;
     private String noteFolderFilter="";
     private int noteMediaFilter=0,noteSort=0;
     private static final String[] NOTE_MEDIA={"Toutes les notes","Avec PDF","Avec photos","Avec audio","Avec manuscrit","Sans pièce jointe"};
@@ -275,6 +278,7 @@ public class NativeCalepinActivity extends Activity {
     }
     private final Runnable refreshNotes=()->{if(!editing&&!locked&&list!=null&&list.isAttachedToWindow())renderList();};
     private void showHome(){
+        formationModeId="";formationAwake=false;
         handler.removeCallbacks(refreshNotes);
         editing=false;dirty=false;handler.removeCallbacks(autoSave);shell();
         LinearLayout hero=vertical();
@@ -317,6 +321,7 @@ public class NativeCalepinActivity extends Activity {
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
         body.addView(label("Calepin unique : notes personnelles, consignes, observations, formations et comptes rendus. Retrouvez aussi vos anciennes notes de main courante ici.",14));
         body.addView(button("Créer une note dans le Calepin",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));
+        body.addView(button("Formation sur site — prise de notes",this::startFormationNote));
         search=field("Rechercher une note",query,false);body.addView(search);
         body.addView(button("Filtres et dossiers du Calepin",this::showNotebookFilters));
         body.addView(button("Réinitialiser la recherche",()->{noteFolderFilter="";noteMediaFilter=0;noteSort=0;query="";search.setText("");viewFilter.setSelection(0);catFilter.setSelection(0);viewIndex=0;categoryIndex=0;renderList();}));
@@ -991,10 +996,18 @@ public class NativeCalepinActivity extends Activity {
     }
     private void showEditor(JSONObject n){
         handler.removeCallbacks(refreshNotes);
+        final boolean formationMode=!formationModeId.isEmpty()&&formationModeId.equals(n.optString("id"));
+        if(!formationMode){formationModeId="";formationAwake=false;}
         current=n;editing=true;dirty=false;building=true;shell();
+        root.setKeepScreenOn(formationMode&&formationAwake);
         body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
         LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(settleAudio()&&saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
         title=field("Titre de la note",n.optString("title"),false);body.addView(title);
+        if(formationMode){
+            TextView courseHeading=label("FORMATION SUR SITE · SAISIE RAPIDE",14);courseHeading.setTextColor(accent);body.addView(courseHeading);
+            body.addView(label(FolderTools.path(n)+(n.optString("site").isEmpty()?"":" · "+n.optString("site")),13));
+        }
+        final int courseInsertIndex=body.getChildCount();
         body.addView(button(inkButtonText(n),this::openInk));
         LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
         photoGallery=button("",this::showPhotos);body.addView(photoGallery);
@@ -1004,7 +1017,22 @@ public class NativeCalepinActivity extends Activity {
         content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
         LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         body.addView(button("Outils de rédaction",this::noteWritingTools));
+        body.addView(button(formationMode?"Revenir à l’éditeur standard":"Activer le mode formation",()->toggleFormationMode(formationMode)));
         tasks=vertical();body.addView(tasks);renderTasks();
+        if(formationMode){
+            // Prioritize writing and quick markers; all existing media and editing tools remain below.
+            body.removeView(content);body.removeView(quick);body.removeView(tasks);
+            content.setMinLines(10);content.setTextSize(18);
+            LinearLayout course=professionalPanel();professionalHeading(course,"Prise de notes en direct");
+            course.addView(label("Ajoutez vos repères au fil du cours. Les questions à revoir deviennent des tâches cochables.",13));
+            LinearLayout r1=horizontal();equal(r1,button("+ Point essentiel",()->insert("À RETENIR : ")));equal(r1,button("+ Question à revoir",()->insert("- [ ] Question : ")));course.addView(r1);
+            LinearLayout r2=horizontal();equal(r2,button("+ Exemple terrain",()->insert("EXEMPLE : ")));equal(r2,button("+ Consigne",()->insert("CONSIGNE : ")));course.addView(r2);
+            LinearLayout r3=horizontal();equal(r3,button("+ Référence",()->insert("RÉFÉRENCE À VÉRIFIER : ")));equal(r3,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));course.addView(r3);
+            course.addView(button("Enregistrer sans quitter",()->{if(settleAudio())saveCurrent(true);}));
+            CheckBox awake=new CheckBox(this);awake.setText("Garder l’écran allumé pendant cette note");awake.setTextColor(fg);awake.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));awake.setChecked(formationAwake);
+            awake.setOnCheckedChangeListener((v,checked)->{formationAwake=checked;root.setKeepScreenOn(checked);});course.addView(awake);
+            body.addView(content,courseInsertIndex);body.addView(course,courseInsertIndex+1);body.addView(quick,courseInsertIndex+2);body.addView(tasks,courseInsertIndex+3);
+        }
         agendaButton=button(agendaText(n),()->{if(plan(current)!=null)toast("Modifiez la date depuis Planning Pro");else editAgenda();});body.addView(agendaButton);
         if(plan(n)!=null)body.addView(label(planningSummary(n)+" · Modifier les horaires dans Planning Pro",13));
         folderButton=button(folderLabel(n),this::editFolder);body.addView(folderButton);
@@ -1019,7 +1047,8 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout more=horizontal();equal(more,button(n.optBoolean("archived")?"Désarchiver":"Archiver",()->{if(!settleAudio())return;put(current,"archived",!current.optBoolean("archived"));dirty=true;if(saveCurrent(false))showHome();}));equal(more,button("Dupliquer",this::duplicate));body.addView(more);
         if(journalType(n)>=0){body.addView(label("Ancienne note · "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
         body.addView(button("Analyser cette note avec l’IA",()->{if(!settleAudio()||!saveCurrent(false))return;new AlertDialog.Builder(this).setTitle("Analyser un extrait de note ?").setMessage("Seul le titre et un extrait de texte (1000 caractères maximum) seront transmis au modèle local, pas les médias ni le reste du carnet. Retirez les données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Analyser",(a,b)->openTutor("Propose une synthèse pédagogique de cet extrait, sans inventer de faits.",SsiapTutor.clip(current.optString("title")+"\n"+current.optString("content"),1000))).show();}));
-        body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);body.addView(status);
+        body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);
+        if(formationMode)body.addView(status,courseInsertIndex+1);else body.addView(status);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
         pinned.setOnCheckedChangeListener((v,c)->{dirty=true;scheduleSave();});
@@ -1319,6 +1348,35 @@ public class NativeCalepinActivity extends Activity {
                 dlg.dismiss();refresh.run();
             }).setNegativeButton("Annuler",null).show();
     }
+    private void toggleFormationMode(boolean active){
+        if(!editing||locked||blocked||!settleAudio()||!saveCurrent(false))return;
+        formationModeId=active?"":current.optString("id");formationAwake=false;
+        hideKeyboard();showEditor(copy(current));
+    }
+    private void startFormationNote(){
+        if(!roundAvailable())return;
+        hideKeyboard();
+        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        EditText subject=field("Intitulé de la formation","",false);form.addView(subject);
+        EditText folder=field("Dossier","Formations sur site",false);form.addView(folder);
+        EditText chapter=field("Sous-dossier / chapitre","",false);form.addView(chapter);
+        EditText location=field("Lieu / site (facultatif)","",false);form.addView(location);
+        subject.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+        folder.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        chapter.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        location.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+        form.addView(label("Les notes restent dans le Calepin. Photos et enregistrements audio uniquement avec les autorisations nécessaires. Aucun enregistrement automatique du cours.",13));
+        new AlertDialog.Builder(this).setTitle("Nouvelle formation sur site").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Commencer la prise de notes",(d,w)->{
+            if(!roundAvailable())return;
+            JSONObject n=blank();String name=subject.getText().toString().trim();String f=FolderTools.clean(folder.getText().toString());
+            put(n,"title",name.isEmpty()?"Formation du "+date(System.currentTimeMillis()):name);put(n,"category","Formation");
+            put(n,"site",location.getText().toString().trim());put(n,"tags","formation sur site");
+            if(f.isEmpty())f="Formations sur site";
+            for(String known:availableFolders())if(norm(known).equals(norm(f))){f=known;break;}
+            FolderTools.assign(n,f,FolderTools.clean(chapter.getText().toString()),folderColor(f));
+            formationModeId=n.optString("id");formationAwake=false;showEditor(n);saveCurrent(false);
+        }).show();
+    }
     private void formationGuide(){showFolders(null,null);}
     private void showFolders(String folder,String chapter){
         hideKeyboard();
@@ -1328,6 +1386,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout nav=horizontal();
         equal(nav,button("+ Note de cours",()->{if(blocked){toast("Stockage indisponible");return;}JSONObject n=blank();put(n,"category","Formation");if(folder!=null)FolderTools.assign(n,folder,chapter==null?"":chapter,folderColor(folder));dialog.dismiss();showEditor(n);}));
         equal(nav,button("Fermer formations",dialog::dismiss));layout.addView(nav);
+        layout.addView(button("Formation sur site",()->{dialog.dismiss();startFormationNote();}));
         if(folder!=null){
             LinearLayout options=horizontal();
             equal(options,button("Retour aux dossiers",()->{dialog.dismiss();showFolders(chapter==null?null:folder,null);}));
