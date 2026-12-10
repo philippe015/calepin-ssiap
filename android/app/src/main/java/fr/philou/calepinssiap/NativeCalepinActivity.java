@@ -777,43 +777,53 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Fermer Smart Learning",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         Runnable refresh=()->{
-            a.removeAllViews();a.addView(label("88 cartes · 72 SSIAP 1 + 16 SSIAP 2",17));
+            a.removeAllViews();a.addView(label(SmartLearning.cards(0).size()+" cartes · "+SmartLearning.cards(1).size()+" SSIAP 1 + "+SmartLearning.cards(2).size()+" SSIAP 2",17));
             for(int level=1;level<=2;level++){final int l=level;java.util.List<SmartLearning.Card> cards=SmartLearning.cards(l);Map<String,SmartLearning.State> states=smartStates(cards);
                 int reviewed=0;long attempts=0,known=0;for(SmartLearning.State st:states.values()){if(st.seen>0)reviewed++;attempts+=st.seen;known+=st.known;}
                 int due=SmartLearning.due(cards,states,smartDay()).size();
                 professionalHeading(a,"SSIAP "+l);a.addView(label(reviewed+"/"+cards.size()+" cartes vues · "+due+" à revoir · "+(attempts==0?"aucune évaluation":Math.round(100.0*known/attempts)+" % de réponses déclarées connues"),15));
+                int weak=SmartLearning.weak(cards,states).size();
+                ProgressBar coverage=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                coverage.setMax(cards.size());coverage.setProgress(reviewed);coverage.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));a.addView(coverage,new LinearLayout.LayoutParams(-1,dp(9)));
+                a.addView(label(weak+" carte(s) oubliée(s) · "+(cards.size()-reviewed)+" nouvelle(s)",14));
+                Button retry=button("Points faibles SSIAP "+l+" — "+weak+" carte(s)",()->{d.dismiss();startSmartSession(l,false,true);});retry.setEnabled(weak>0);a.addView(retry);
                 a.addView(button("Réviser SSIAP "+l+" — cartes dues",()->{d.dismiss();startSmartSession(l,false);}));
                 a.addView(button("Entraînement chronométré SSIAP "+l,()->{d.dismiss();startSmartSession(l,true);}));
             }
             a.addView(button("Glossaire SSIAP",this::showSmartGlossary));a.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));a.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
+            a.addView(button("20 mémos techniques complémentaires",this::showExtraSmartMemos));
             a.addView(button("50 schémas SSIAP",this::showSsiapDiagrams));
             a.addView(label("Révisions espacées : 1, 3, 7, 14, 30 jours. Une carte oubliée redevient prioritaire. Auto-évaluation, pas une note officielle. Le mode chronométré de 10 cartes / 5 minutes ne modifie pas le planning de révision.",14));
         };refresh.run();finishCollectiveDialog(d,layout);
     }
-    private void startSmartSession(int level,boolean timed){
+    private void startSmartSession(int level,boolean timed){startSmartSession(level,timed,false);}
+    private void startSmartSession(int level,boolean timed,boolean weakOnly){
         if(!roundAvailable())return;
         java.util.List<SmartLearning.Card> cards=SmartLearning.cards(level);
-        if(timed)Collections.shuffle(cards);else cards=SmartLearning.due(cards,smartStates(cards),smartDay());
+        if(timed)Collections.shuffle(cards);else if(weakOnly)cards=SmartLearning.weak(cards,smartStates(cards));else cards=SmartLearning.due(cards,smartStates(cards),smartDay());
         final java.util.List<SmartLearning.Card> session=new ArrayList<>(cards.subList(0,Math.min(cards.size(),timed?10:20)));
-        if(session.isEmpty()){toast("Aucune carte due aujourd’hui");openSmartLearning();return;}
+        if(session.isEmpty()){toast(weakOnly?"Aucun point faible enregistré":"Aucune carte due aujourd’hui");openSmartLearning();return;}
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,timed?"Entraînement chronométré":"Cartes de révision SSIAP "+level);
         TextView progress=label("",16);layout.addView(progress);TextView clock=label("",14);if(timed)layout.addView(clock);
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(session.size());bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));layout.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
         layout.addView(button("Quitter les cartes",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
         final int[] pos={0},correct={0};final boolean[] ended={false};final long deadline=android.os.SystemClock.elapsedRealtime()+300000;
         final Runnable[] render={null},tick={null};
         render[0]=()->{
-            area.removeAllViews();scroll.scrollTo(0,0);
+            area.removeAllViews();scroll.scrollTo(0,0);bar.setProgress(pos[0]);
             if(ended[0]||pos[0]>=session.size()){
                 ended[0]=true;handler.removeCallbacks(tick[0]);progress.setText("Bilan : "+correct[0]+"/"+session.size()+" cartes déclarées connues");area.addView(label("Cartes évaluées : "+pos[0]+"/"+session.size(),16));area.addView(button("Retour Smart Learning",()->{d.dismiss();openSmartLearning();}));return;
             }
-            SmartLearning.Card c=session.get(pos[0]);progress.setText("Carte "+(pos[0]+1)+"/"+session.size());professionalHeading(area,c.title);area.addView(label(c.question,19));
+            SmartLearning.Card c=session.get(pos[0]);progress.setText("Carte "+(pos[0]+1)+"/"+session.size());
+            LinearLayout questionPanel=professionalPanel();professionalHeading(questionPanel,c.title);questionPanel.addView(label(c.question,19));area.addView(questionPanel);
             Button reveal=button("Afficher la réponse",()->{});area.addView(reveal);
-            reveal.setOnClickListener(v->{if(ended[0])return;reveal.setEnabled(false);professionalHeading(area,"Réponse");area.addView(label(c.answer,19));area.addView(label(c.explanation,15));
-                Runnable rate=()->{};for(boolean ok:new boolean[]{true,false})area.addView(button(ok?"Je connais":"À revoir",()->{
-                    if(ended[0]||(timed&&android.os.SystemClock.elapsedRealtime()>=deadline))return;
+            reveal.setOnClickListener(v->{if(ended[0]||!reveal.isEnabled())return;reveal.setEnabled(false);
+                LinearLayout answerPanel=professionalPanel();professionalHeading(answerPanel,"Réponse");answerPanel.addView(label(c.answer,19));answerPanel.addView(label(c.explanation,15));area.addView(answerPanel);
+                final int currentIndex=pos[0];for(boolean ok:new boolean[]{true,false})area.addView(button(ok?"Je connais":"À revoir",()->{
+                    if(ended[0]||pos[0]!=currentIndex||(timed&&android.os.SystemClock.elapsedRealtime()>=deadline))return;
                     if(!timed){SmartLearning.State st=smartStates(Collections.singletonList(c)).get(c.id);if(!programPrefs().edit().putString("smart-"+c.id,st.rate(ok,smartDay()).encode()).commit()){toast("Résultat non enregistré");return;}}
                     if(ok)correct[0]++;pos[0]++;render[0].run();
                 }));
@@ -827,10 +837,32 @@ public class NativeCalepinActivity extends Activity {
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Glossaire SSIAP");layout.addView(button("Fermer le glossaire",d::dismiss));
-        EditText search=field("Rechercher un sigle","",false);layout.addView(search);
+        EditText search=field("Rechercher un sigle ou un terme","",false);layout.addView(search);TextView count=label("",14);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
-        Runnable refresh=()->{a.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());for(String[] g:SmartLearning.GLOSSARY)if(ProfessionalSearch.normalize(g[0]+" "+g[1]).contains(q)){professionalHeading(a,g[0]);a.addView(label(g[1],16));}};
+        Runnable refresh=()->{a.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());int found=0;for(String[] g:SmartLearning.GLOSSARY)if(ProfessionalSearch.normalize(g[0]+" "+g[1]).contains(q)){professionalHeading(a,g[0]);a.addView(label(g[1],16));found++;}
+            count.setText(found+" terme(s) sur "+SmartLearning.GLOSSARY.length);if(found==0)a.addView(label("Aucun terme correspondant.",15));scroll.scrollTo(0,0);};
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});refresh.run();finishCollectiveDialog(d,layout);
+    }
+    private void showExtraSmartMemos(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Mémos techniques complémentaires");layout.addView(button("Fermer les mémos techniques",d::dismiss));
+        layout.addView(label("20 mémos complémentaires · 10 SSIAP 1 + 10 SSIAP 2",15));
+        EditText search=field("Rechercher un mémo technique","",false);layout.addView(search);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        Runnable render=()->{
+            area.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());int n=0;
+            for(int l=1;l<=2;l++)for(SsiapLibrary.Sheet s:SmartLearning.extraMemos(l)){
+                if(!ProfessionalSearch.normalize(s.title+" "+s.theme+" "+s.summary+" SSIAP "+l).contains(q))continue;
+                LinearLayout panel=professionalPanel();professionalHeading(panel,s.title);panel.addView(label("SSIAP "+l+" · "+s.theme,13));
+                panel.addView(label(s.summary,15));panel.addView(label("À retenir : "+s.tip,15));panel.addView(label(s.question,15));
+                TextView answer=label(s.answer,15);answer.setVisibility(View.GONE);
+                panel.addView(button("Afficher la réponse — "+s.title,()->answer.setVisibility(answer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE)));panel.addView(answer);area.addView(panel);n++;
+            }
+            if(n==0)area.addView(label("Aucun mémo correspondant.",15));area.addView(label(SsiapLibrary.NOTICE,13));scroll.scrollTo(0,0);
+        };
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int f){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(Editable e){}});render.run();finishCollectiveDialog(d,layout);
     }
     private void showSsiapOneDetails(SsiapOneProgram.Lesson lesson){
         if(!roundAvailable())return;
