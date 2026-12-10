@@ -59,6 +59,18 @@ Les simulations sont fictives et les résumés pédagogiques non exhaustifs. L�
 
 [Branche Android](https://github.com/philippe015/calepin-ssiap/tree/android-v0.8.0) · [Compilation et tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48357305761). Terrain Academy intègre 40 cas fictifs (20 SSIAP 1, 20 SSIAP 2), séries aléatoires, correction immédiate et score de session sur 20, hors connexion. La version conserve les 300 fiches, 30 schémas, 40 mémos, 88 cartes et 32 termes du glossaire. Les objectifs supplémentaires annoncés ne sont pas encore intégrés. [APK v0.8.0 publié](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.8.0) ; compilation, tests Android et fonctionnement sur téléphone confirmés. Le site présente le module Terrain Academy, ses 20 cas Web et les 40 cas Android.
 
-## Encyclopédie Ultra Expert — v0.8.1 en validation
+## Encyclopédie Ultra Expert — v0.8.1 publiée
 
-[100 nouvelles fiches Web](https://philippe015.github.io/calepin-ssiap/presentation/ultra.html) · [Branche Android](https://github.com/philippe015/calepin-ssiap/tree/android-v0.8.1) · [Compilation et tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48369543390). 400 fiches et 590 ressources indexées prévues sur Android. Recherche globale étendue aux questions/réponses et priorité du titre exact dans le tuteur local. Les 300 anciens identifiants sont conservés. Les 30 schémas, 40 cas Terrain Academy, 40 mémos, 88 cartes et 32 termes du glossaire restent inchangés. Supports pédagogiques non exhaustifs ; références d’approfondissement, pas de validation juridique article par article. La v0.8.0 reste la dernière APK validée.
+[100 nouvelles fiches Web](https://philippe015.github.io/calepin-ssiap/presentation/ultra.html) · [Branche Android](https://github.com/philippe015/calepin-ssiap/tree/android-v0.8.1) · [Compilation et tests](https://github.com/philippe015/calepin-ssiap/actions/runs/48369543390). 400 fiches et 590 ressources indexées sur Android. Recherche globale étendue aux questions/réponses et priorité du titre exact dans le tuteur local. Les 300 anciens identifiants sont conservés. Les 30 schémas, 40 cas Terrain Academy, 40 mémos, 88 cartes et 32 termes du glossaire restent inchangés. Supports pédagogiques non exhaustifs ; références d’approfondissement, pas de validation juridique article par article. La v0.8.1 a été publiée après réussite des tests Android.
+
+## Cyberpunk Interface Pro — v0.8.2 validée
+
+Accueil natif modernisé, compteurs dynamiques et barre de navigation fixe. [APK et notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.8.2).
+
+## Visual Academy — v0.8.3 validée
+
+50 schémas hors connexion, galerie filtrable, visionneuse avec zoom 100–300 % et déplacement. 400 fiches, 590 ressources, 40 cas pratiques et interface Pro conservés. [APK v0.8.3](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v0.8.3) · [Tests réussis](https://github.com/philippe015/calepin-ssiap/actions/runs/48410739236). Fonctionnement confirmé sur téléphone.
+
+## Learning Expert — v0.8.4 en validation
+
+100 cas pratiques fictifs (50 SSIAP 1 et 50 SSIAP 2), séries intensives, barre de progression, bilan par niveau, liste des erreurs et reprise ciblée après une série terminée. Scores de session uniquement ; pas de stockage permanent des nouveaux résultats. Les 40 mémos, 88 cartes et 32 termes du glossaire restent inchangés. [Code source](https://github.com/philippe015/calepin-ssiap/tree/android-v0.8.4) · [Compilation](https://github.com/philippe015/calepin-ssiap/actions/runs/48488479944). La v0.8.3 reste la référence validée.
