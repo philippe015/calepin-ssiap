@@ -35,10 +35,14 @@ final class QcmAcademy {
     private android.speech.tts.TextToSpeech tts;
     private boolean ttsReady=false;
     private TextView clock;
+    private ProgressBar timeBar;
     private final Runnable tick=new Runnable(){public void run(){
         if(dialog==null||!dialog.isShowing()||answered||!timed||clock==null||background)return;
         long left=Math.max(0,deadline-SystemClock.elapsedRealtime());
         clock.setText("Temps : "+((left+999)/1000)+" s");
+        int tone=left<=5000?errorColor():left<=10000?(dark?0xFFFCD34D:0xFF92400E):accent;
+        clock.setTextColor(tone);
+        if(timeBar!=null){timeBar.setProgress((int)left);timeBar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));}
         if(left==0){submit(true);return;}
         handler.postDelayed(this,200);
     }};
@@ -131,19 +135,52 @@ final class QcmAcademy {
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout horizontal(){LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.HORIZONTAL);return l;}
     private TextView text(String t,int size,int color){TextView v=new TextView(host);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setPadding(0,dp(5),0,dp(5));return v;}
-    private Button button(String t,Runnable r){Button b=new Button(host);b.setAllCaps(false);b.setText(t);b.setTextColor(fg);b.setOnClickListener(v->r.run());return b;}
-    private void equal(LinearLayout l,View v){l.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
-    private CheckBox check(String t,boolean selected){CheckBox b=new CheckBox(host);b.setText(t);b.setTextColor(fg);b.setChecked(selected);return b;}
+    private int cardColor(){return dark?0xFF162235:0xFFFFFFFF;}
+    private int lineColor(){return dark?0xFF40536B:0xFFCBD5E1;}
+    private int goodColor(){return dark?0xFF86EFAC:0xFF166534;}
+    private int errorColor(){return dark?0xFFFCA5A5:0xFF991B1B;}
+    private android.graphics.drawable.GradientDrawable shape(int fill,int border,int radius){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;
+    }
+    private void styleCard(View v,int fill,int border,int radius){v.setBackground(shape(fill,border,radius));}
+    private void addSpaced(LinearLayout parent,View v){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));parent.addView(v,p);
+    }
+    private LinearLayout card(){
+        LinearLayout v=vertical();styleCard(v,cardColor(),lineColor(),14);v.setPadding(dp(12),dp(8),dp(12),dp(8));return v;
+    }
+    private void section(String title){TextView v=text(title,14,accent);v.setTypeface(null,android.graphics.Typeface.BOLD);v.setPadding(dp(2),dp(12),dp(2),dp(4));panel.addView(v);}
+    private Button button(String t,Runnable r){
+        Button b=new Button(host);b.setAllCaps(false);b.setText(t);b.setTextSize(15);b.setTextColor(fg);b.setMinHeight(dp(48));
+        b.setPadding(dp(12),dp(9),dp(12),dp(9));
+        boolean primary=t.equals("Commencer la série")||t.equals("Valider la réponse")||t.equals("Question suivante")||t.equals("Reprendre la série sauvegardée")||t.equals("Révision du jour")||t.equals("Nouvelle série");
+        int fill=primary?(dark?0xFF155E75:0xFF075985):cardColor();
+        if(primary){b.setTextColor(Color.WHITE);b.setTypeface(null,android.graphics.Typeface.BOLD);}
+        if(t.equals("SSIAP 1 ✓")||t.equals("SSIAP 2 ✓")){fill=dark?0xFF164E63:0xFFDBEAFE;b.setTextColor(dark?0xFFECFEFF:0xFF075985);b.setTypeface(null,android.graphics.Typeface.BOLD);}
+        int border=primary||t.endsWith(" ✓")?accent:lineColor();
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x337CE8F9:0x22075985),shape(fill,border,12),null));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));b.setLayoutParams(p);
+        b.setOnClickListener(v->r.run());return b;
+    }
+    private void equal(LinearLayout l,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(3),dp(3),dp(3));l.addView(v,p);}
+    private CheckBox check(String t,boolean selected){CheckBox b=new CheckBox(host);b.setText(t);b.setTextColor(fg);b.setTextSize(16);b.setMinHeight(dp(44));b.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));b.setChecked(selected);return b;}
+    private void styleAnswer(CheckBox b,boolean selected){styleCard(b,selected?(dark?0xFF164353:0xFFE0F2FE):cardColor(),selected?accent:lineColor(),12);b.setPadding(dp(8),dp(8),dp(12),dp(8));}
+    private void styleSpinner(Spinner v){
+        v.setMinimumHeight(dp(48));styleCard(v,cardColor(),lineColor(),10);v.setPadding(dp(8),dp(6),dp(8),dp(6));v.setPopupBackgroundDrawable(shape(cardColor(),lineColor(),8));
+    }
+    private void tintBar(ProgressBar bar,int color){
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(lineColor()));
+    }
     private void shell(String title){
-        handler.removeCallbacks(tick);clock=null;stopSpeech();
+        handler.removeCallbacks(tick);clock=null;timeBar=null;stopSpeech();
         if(dialog==null){
             dialog=new Dialog(host,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
             dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);dialog=null;});
             dialog.setOnKeyListener((d,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(active())confirmExit();else close();return true;}return false;});
         }
         LinearLayout root=vertical();root.setBackgroundColor(bg);root.setPadding(dp(12),dp(10),dp(12),dp(8));
-        root.addView(text(title,24,accent));
-        ScrollView scroll=new ScrollView(host);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView heading=text(title,23,accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setPadding(dp(12),dp(9),dp(12),dp(9));styleCard(heading,cardColor(),lineColor(),12);root.addView(heading);
+        ScrollView scroll=new ScrollView(host);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         panel=vertical();scroll.addView(panel);
         TextView footer=text("Cyberpunk Smart Learning · by Philou Cyberpunk",12,muted);footer.setGravity(Gravity.CENTER);root.addView(footer);
         dialog.setContentView(root);if(!dialog.isShowing())dialog.show();
@@ -288,7 +325,7 @@ final class QcmAcademy {
         panel.addView(text("Jamais évaluées : "+counts[LearningSchedule.NEW],16,muted));
         panel.addView(text("Réussite des réponses évaluées : "+(total==0?"—":String.format(Locale.FRANCE,"%.0f %%",100.0*correct/total)),15,fg));
         panel.addView(text("Objectif quotidien : "+todayCount()+" / "+dailyGoal()+" réponses évaluées",16,accent));
-        ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(dailyGoal());bar.setProgress(Math.min(todayCount(),dailyGoal()));panel.addView(bar);
+        ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(dailyGoal());bar.setProgress(Math.min(todayCount(),dailyGoal()));tintBar(bar,accent);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
         panel.addView(button("Modifier l’objectif quotidien",()->new AlertDialog.Builder(host).setTitle("Questions par jour").setItems(new String[]{"10","20","40","80"},(d,i)->{prefs.edit().putInt(learningKey()+"-goal",new int[]{10,20,40,80}[i]).apply();smartLearning();}).setNegativeButton("Annuler",null).show()));
         panel.addView(button("Révision du jour",()->{
             int limit=Math.max(0,dailyGoal()-todayCount());
@@ -308,23 +345,24 @@ final class QcmAcademy {
     private void setup(){
         session.clear();attempts.clear();boxes.clear();background=false;deadline=0;shell("Révisions SSIAP");
         long n1=0,n2=0;for(Question q:bank)if(q.level==1)n1++;else n2++;
-        panel.addView(text("SSIAP 1 : "+n1+" questions · SSIAP 2 : "+n2+" questions",16,accent));
+        LinearLayout hero=card();TextView summary=text("SSIAP 1 : "+n1+" questions · SSIAP 2 : "+n2+" questions",16,accent);summary.setTypeface(null,android.graphics.Typeface.BOLD);hero.addView(summary);
+        TextView total=text((n1+n2)+" questions corrigées",23,fg);total.setTypeface(null,android.graphics.Typeface.BOLD);hero.addView(total);hero.addView(text("Entraînement · Examen blanc · Révision ciblée",13,muted));addSpaced(panel,hero);
         panel.addView(text("Les corrections proviennent de vos fichiers de formation ; elles ne constituent pas une vérification réglementaire actuelle.",13,muted));
         panel.addView(text(usingPersonal?"Banque personnelle":"Banque intégrée · disponible hors connexion",14,muted));
         if(!bundled.isEmpty()&&usingPersonal)panel.addView(button("Utiliser la banque intégrée",()->chooseBank(false)));
         if(!personal.isEmpty()&&!usingPersonal)panel.addView(button("Utiliser ma banque personnelle",()->chooseBank(true)));
         panel.addView(button(bank.isEmpty()?"Importer la banque QCM":"Importer / remplacer ma banque personnelle",()->{close();chooseImport.run();}));
         if(bank.isEmpty()){panel.addView(text("Téléchargez banque-qcm-ssiap.json, puis sélectionnez-le ici. Le carnet utilise ensuite la banque hors connexion.",15,fg));panel.addView(button("Fermer révisions",this::close));return;}
-        LinearLayout row=horizontal();equal(row,button("SSIAP 1"+(level==1?" ✓":""),()->{level=1;setup();}));equal(row,button("SSIAP 2"+(level==2?" ✓":""),()->{level=2;setup();}));panel.addView(row);
-        TreeSet<String> chapters=new TreeSet<>();for(Question q:bank)if(q.level==level)chapters.add(q.chapter);
+        section("01 / CHOISIR LE NIVEAU");LinearLayout row=horizontal();equal(row,button("SSIAP 1"+(level==1?" ✓":""),()->{level=1;setup();}));equal(row,button("SSIAP 2"+(level==2?" ✓":""),()->{level=2;setup();}));panel.addView(row);
+        section("02 / CONFIGURER LA SÉRIE");TreeSet<String> chapters=new TreeSet<>();for(Question q:bank)if(q.level==level)chapters.add(q.chapter);
         ArrayList<String> choices=new ArrayList<>();choices.add("Tous les chapitres");choices.addAll(chapters);
-        Spinner chapter=new Spinner(host);chapter.setContentDescription("Chapitre QCM");chapter.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,choices));panel.addView(chapter);
-        Spinner size=new Spinner(host);size.setContentDescription("Nombre de questions");size.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"10 questions","20 questions","40 questions","Toutes les questions"}));size.setSelection(2);panel.addView(size);
-        Spinner difficulty=new Spinner(host);difficulty.setContentDescription("Type de difficulté");difficulty.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"Toutes les questions","Réponse unique","Réponses multiples","Mes erreurs"}));panel.addView(difficulty);
+        Spinner chapter=new Spinner(host);chapter.setContentDescription("Chapitre QCM");chapter.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,choices));styleSpinner(chapter);addSpaced(panel,chapter);
+        Spinner size=new Spinner(host);size.setContentDescription("Nombre de questions");size.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"10 questions","20 questions","40 questions","Toutes les questions"}));size.setSelection(2);styleSpinner(size);addSpaced(panel,size);
+        Spinner difficulty=new Spinner(host);difficulty.setContentDescription("Type de difficulté");difficulty.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"Toutes les questions","Réponse unique","Réponses multiples","Mes erreurs"}));styleSpinner(difficulty);addSpaced(panel,difficulty);
         CheckBox chrono=check("Chronomètre : 30 secondes par question",timed);panel.addView(chrono);
         CheckBox examen=check("Examen blanc (correction en fin de série)",exam);panel.addView(examen);
-        panel.addView(text("Séries terminées : "+prefs.getInt("sessions-"+level,0)+" · Dernière note : "+prefs.getString("last-"+level,"—"),14,fg));
-        panel.addView(text("Questions à revoir : "+pool(null,true).size(),14,muted));
+        LinearLayout metrics=card();metrics.addView(text("Séries terminées : "+prefs.getInt("sessions-"+level,0)+" · Dernière note : "+prefs.getString("last-"+level,"—"),14,fg));
+        metrics.addView(text("Questions à revoir : "+pool(null,true).size(),14,muted));addSpaced(panel,metrics);
         if(prefs.contains(draftKey()))panel.addView(button("Reprendre la série sauvegardée",this::resumeDraft));
         panel.addView(button("Commencer la série",()->{
             timed=chrono.isChecked();exam=examen.isChecked();
@@ -337,7 +375,7 @@ final class QcmAcademy {
             ArrayList<Question> list=pool(null,false);if(list.size()<160){toast("Au moins 160 questions distinctes du niveau sont nécessaires");return;}
             timed=chrono.isChecked();exam=true;start(list,160,true);
         }));
-        panel.addView(button("Revoir mes erreurs",()->{timed=chrono.isChecked();exam=false;start(pool(null,true),Integer.MAX_VALUE,false);}));
+        section("03 / SUIVI ET RÉVISION");panel.addView(button("Revoir mes erreurs",()->{timed=chrono.isChecked();exam=false;start(pool(null,true),Integer.MAX_VALUE,false);}));
         panel.addView(button("Smart Learning",this::smartLearning));
         panel.addView(button("Historique et progression",this::history));
         panel.addView(button("Statistiques par chapitre",this::chapterStats));
@@ -357,11 +395,11 @@ final class QcmAcademy {
     private void scorePanel(boolean reveal){
         int done=attempts.size(),total=session.size();
         ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(Math.max(1,total));bar.setProgress(done);bar.setContentDescription("Progression de la série");panel.addView(bar);
+        bar.setMax(Math.max(1,total));bar.setProgress(done);bar.setContentDescription("Progression de la série");tintBar(bar,accent);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
         panel.addView(text("Progression : "+done+"/"+total+" · "+Math.max(0,total-done)+" restantes",13,muted));
         if(!reveal){panel.addView(text("Examen blanc · score masqué",14,accent));return;}
         int skipped=0;for(Attempt a:attempts)if(a.expired)skipped++;
-        panel.addView(text("Score : "+score+" / "+done+" · "+grade(score,done),18,accent));
+        TextView scoreView=text("Score : "+score+" / "+done+" · "+grade(score,done),18,accent);scoreView.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(scoreView);
         panel.addView(text("Bonnes : "+score+" · Erreurs : "+(done-score-skipped)+" · Passées : "+skipped,13,fg));
         if(done>0)panel.addView(text("Réussite : "+String.format(Locale.FRANCE,"%.0f %%",100.0*score/done),13,muted));
     }
@@ -370,12 +408,13 @@ final class QcmAcademy {
         answered=false;background=false;remaining=ms;deadline=0;boxes.clear();Question q=session.get(index);shell("SSIAP "+level+" · Question "+(index+1)+"/"+session.size());
         if(intensive)panel.addView(text("Examen intensif · Série "+(index/40+1)+"/4 · Question "+(index%40+1)+"/40",16,accent));
         panel.addView(text(q.chapter,14,muted));
-        if(timed){clock=text("Temps : "+((remaining+999)/1000)+" s",18,accent);panel.addView(clock);}
+        if(timed){clock=text("Temps : "+((remaining+999)/1000)+" s",18,accent);clock.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(clock);
+            timeBar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);timeBar.setMax(30000);timeBar.setProgress((int)remaining);timeBar.setContentDescription("Temps restant");tintBar(timeBar,accent);panel.addView(timeBar,new LinearLayout.LayoutParams(-1,dp(6)));}
         scorePanel(!exam);
-        panel.addView(text(q.text,21,fg));
-        panel.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));
+        LinearLayout prompt=card();TextView questionText=text(q.text,21,fg);questionText.setTypeface(null,android.graphics.Typeface.BOLD);prompt.addView(questionText);
+        prompt.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));addSpaced(panel,prompt);
         for(int i=0;i<q.options.size();i++){
-            CheckBox b=check((i+1)+". "+q.options.get(i),selected.contains(i));b.setContentDescription("Réponse "+(i+1));boxes.add(b);panel.addView(b);b.setOnCheckedChangeListener((v,c)->saveDraft());
+            CheckBox b=check((i+1)+". "+q.options.get(i),selected.contains(i));b.setContentDescription("Réponse "+(i+1));styleAnswer(b,b.isChecked());boxes.add(b);addSpaced(panel,b);b.setOnCheckedChangeListener((v,c)->{styleAnswer(b,c);saveDraft();});
         }
         CheckBox favorite=check("Question favorite",favoriteIds().contains(q.id));panel.addView(favorite);
         favorite.setOnCheckedChangeListener((v,c)->setFavorite(q,c));
@@ -398,6 +437,7 @@ final class QcmAcademy {
     }
     private void correction(Attempt attempt){
         answered=true;shell(attempt.ok?"Réponse correcte":"Correction");
+        TextView banner=text(attempt.ok?"✓ Réponse correcte":attempt.expired?"Temps écoulé ou question passée":"Réponse à revoir",18,attempt.ok?goodColor():errorColor());banner.setTypeface(null,android.graphics.Typeface.BOLD);banner.setPadding(dp(12),dp(8),dp(12),dp(8));styleCard(banner,attempt.ok?(dark?0xFF14352E:0xFFE0F4E9):(dark?0xFF41252A:0xFFFCE5E5),attempt.ok?goodColor():errorColor(),12);addSpaced(panel,banner);
         scorePanel(true);
         explain(attempt);
         if(host instanceof NativeCalepinActivity)panel.addView(button("Explication IA locale",()->{Question question=attempt.question;StringBuilder context=new StringBuilder(question.text).append("\nCorrigé fourni : ");for(int i:question.correct)context.append(question.options.get(i)).append(" ; ");context.append("\nSource de la banque : ").append(question.source);((NativeCalepinActivity)host).openTutor("Explique le corrigé fourni, sans modifier les réponses.",context.toString());}));
@@ -410,7 +450,9 @@ final class QcmAcademy {
         if(attempt.expired)panel.addView(text("Question passée ou temps écoulé.",14,muted));
         for(int i=0;i<q.options.size();i++){
             boolean correct=q.correct.contains(i),selected=attempt.selected.contains(i);
-            panel.addView(text((correct?"✓ Bonne réponse · ":selected?"✗ Votre réponse · ":"")+q.options.get(i),16,correct?accent:fg));
+            String tag=correct?(selected?"✓ Bonne réponse · sélectionnée : ":"✓ Bonne réponse · manquante : "):selected?"✗ Votre réponse · ":"";
+            TextView option=text(tag+q.options.get(i),16,correct?goodColor():selected?errorColor():muted);
+            option.setPadding(dp(10),dp(8),dp(10),dp(8));styleCard(option,correct?(dark?0xFF14352E:0xFFE0F4E9):selected?(dark?0xFF41252A:0xFFFCE5E5):cardColor(),correct?goodColor():selected?errorColor():lineColor(),10);addSpaced(panel,option);
         }
         int missing=0,wrong=0;for(int i:q.correct)if(!attempt.selected.contains(i))missing++;for(int i:attempt.selected)if(!q.correct.contains(i))wrong++;
         panel.addView(text("Réponses exactes manquantes : "+missing+" · Réponses fausses cochées : "+wrong,14,muted));
@@ -469,7 +511,7 @@ final class QcmAcademy {
         String weakest=null;double lowest=2;
         for(String chapter:chapters){JSONObject a=stats.optJSONObject(chapter);int total=a==null?0:a.optInt("total"),good=a==null?0:a.optInt("good");
             panel.addView(text(chapter+" · "+good+"/"+total+" · "+grade(good,total),15,fg));
-            ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(total==0?0:(int)(100L*good/total));panel.addView(bar);
+            ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(total==0?0:(int)(100L*good/total));tintBar(bar,accent);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
             if(total>0&&(double)good/total<lowest){lowest=(double)good/total;weakest=chapter;}
         }
         if(weakest!=null){final String target=weakest;panel.addView(button("Réviser mon chapitre le plus faible : "+target,()->{exam=false;start(pool(target,false),20,false);}));}
@@ -510,8 +552,8 @@ final class QcmAcademy {
         Set<String> missed=missed();for(Attempt a:attempts){if(a.ok)missed.remove(a.question.id);else missed.add(a.question.id);}
         recordResult(total,grade,missed);
         shell("Résultat SSIAP "+level);
-        panel.addView(text(score+" / "+total+" bonnes réponses",24,accent));
-        panel.addView(text("Note : "+grade,24,accent));
+        LinearLayout result=card();TextView gradeView=text("Note : "+grade,32,accent);gradeView.setTypeface(null,android.graphics.Typeface.BOLD);gradeView.setGravity(Gravity.CENTER);result.addView(gradeView);
+        TextView correctView=text(score+" / "+total+" bonnes réponses",20,fg);correctView.setGravity(Gravity.CENTER);result.addView(correctView);addSpaced(panel,result);
         scorePanel(true);
         if(intensive)for(int block=0;block<4;block++){int good=0;for(int j=block*40;j<(block+1)*40;j++)if(attempts.get(j).ok)good++;panel.addView(text("Série "+(block+1)+" : "+good+"/40 · "+grade(good,40),16,fg));}
         panel.addView(text("Barème d’entraînement : 1 point uniquement si toutes les réponses exactes sont sélectionnées et aucune réponse fausse. Ce résultat n’est pas une certification officielle.",14,muted));

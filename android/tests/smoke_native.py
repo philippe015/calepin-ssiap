@@ -756,6 +756,7 @@ try:
     find("Calepin SSIAP",scroll="up")
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
     find("SSIAP 1 : 229 questions · SSIAP 2 : 183 questions")
+    find("412 questions corrigées",scroll=True)
     find("Banque intégrée · disponible hors connexion")
     tap("Examen intensif · 4 × 40",scroll=True)
     find("SSIAP 1 · Question 1/160")
@@ -788,7 +789,7 @@ try:
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
     tap("Reprendre la série sauvegardée",scroll=True)
     find("Question test 1")
-    assert find("Réponse 1").get("checked")=="true", "Sélection sauvegardée perdue"
+    assert find("Réponse 1",scroll=True).get("checked")=="true", "Sélection sauvegardée perdue"
     tap("Réponse 3",scroll=True)
     assert find("Question favorite",scroll=True).get("checked")=="true", "Favori sauvegardé perdu"
     tap("Valider la réponse",scroll=True)
