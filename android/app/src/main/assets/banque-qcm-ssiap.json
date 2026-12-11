@@ -8700,6 +8700,29 @@
       "sheet": "Th du feu",
       "row": 146,
       "number": 13
+    },
+    {
+      "id": "ssi2-autres-ms-q05-2014",
+      "level": 2,
+      "chapter": "Autres MS",
+      "question": "Quel est le rôle d'une Installation Fixe d'Extinction Automatique à Gaz ?",
+      "options": [
+        "Contenir un incendie",
+        "Eteindre un incendie à un stade précoce de son développement",
+        "Maintenir une concentration d'agent extincteur pour éviter une ré inflammation",
+        "Evacuer au plus vite l'agent extincteur",
+        "Protéger des locaux",
+        "Aucune des réponses"
+      ],
+      "correct": [
+        1,
+        2,
+        4
+      ],
+      "source": "QCM SSIAP2 CORRECTION (1).xls",
+      "sheet": "Autres MS",
+      "row": 50,
+      "number": 5
     }
   ]
 }

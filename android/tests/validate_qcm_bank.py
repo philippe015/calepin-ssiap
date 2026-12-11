@@ -3,9 +3,9 @@ from pathlib import Path
 bank=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 assert bank["schema"]==1
 questions=bank["questions"]
-assert len(questions)==411
-assert collections.Counter(q["level"] for q in questions)=={1:229,2:182}
-assert len({q["id"] for q in questions})==411
+assert len(questions)==412
+assert collections.Counter(q["level"] for q in questions)=={1:229,2:183}
+assert len({q["id"] for q in questions})==412
 keys=set()
 for q in questions:
     assert all(isinstance(q[k],str) and q[k].strip() for k in ("id","chapter","question","source","sheet"))
@@ -18,4 +18,7 @@ for q in questions:
     key=(q["level"]," ".join(q["question"].strip().lower().split()),tuple(o.strip().lower() for o in options))
     assert key not in keys
     keys.add(key)
-print("PASS : 411 questions corrigées, SSIAP 1 = 229, SSIAP 2 = 182, indices et doublons validés.")
+added=next(q for q in questions if q["id"]=="ssi2-autres-ms-q05-2014")
+assert added["level"]==2 and added["sheet"]=="Autres MS" and added["row"]==50
+assert added["correct"]==[1,2,4] and len(added["options"])==6
+print("PASS : 412 questions corrigées, SSIAP 1 = 229, SSIAP 2 = 183, indices et doublons validés.")
