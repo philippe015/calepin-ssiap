@@ -36,15 +36,24 @@ final class QcmAcademy {
     private boolean ttsReady=false;
     private TextView clock;
     private ProgressBar timeBar;
+    private int displayedSeconds=-1,displayedTone=0;
     private final Runnable tick=new Runnable(){public void run(){
         if(dialog==null||!dialog.isShowing()||answered||!timed||clock==null||background)return;
         long left=Math.max(0,deadline-SystemClock.elapsedRealtime());
-        clock.setText("Temps : "+((left+999)/1000)+" s");
-        int tone=left<=5000?errorColor():left<=10000?(dark?0xFFFCD34D:0xFF92400E):accent;
-        clock.setTextColor(tone);
-        if(timeBar!=null){timeBar.setProgress((int)left);timeBar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));}
+        int seconds=(int)((left+999)/1000);
+        int tone=seconds<=5?errorColor():seconds<=10?(dark?0xFFFCD34D:0xFF92400E):accent;
+        // Avoid continuous accessibility/layout events: one visual update per second,
+        // and change tint only at the actual threshold. Deadline stays monotonic.
+        if(seconds!=displayedSeconds){
+            displayedSeconds=seconds;clock.setText("Temps : "+seconds+" s");
+            if(timeBar!=null)timeBar.setProgress(seconds);
+        }
+        if(tone!=displayedTone){
+            displayedTone=tone;clock.setTextColor(tone);
+            if(timeBar!=null)timeBar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));
+        }
         if(left==0){submit(true);return;}
-        handler.postDelayed(this,200);
+        handler.postDelayed(this,Math.max(1,left%1000==0?1000:left%1000));
     }};
     static final class Question {
         String id,chapter,text,source,fingerprint;
@@ -172,7 +181,7 @@ final class QcmAcademy {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(lineColor()));
     }
     private void shell(String title){
-        handler.removeCallbacks(tick);clock=null;timeBar=null;stopSpeech();
+        handler.removeCallbacks(tick);clock=null;timeBar=null;displayedSeconds=-1;displayedTone=0;stopSpeech();
         if(dialog==null){
             dialog=new Dialog(host,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
             dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);dialog=null;});
@@ -409,7 +418,7 @@ final class QcmAcademy {
         if(intensive)panel.addView(text("Examen intensif · Série "+(index/40+1)+"/4 · Question "+(index%40+1)+"/40",16,accent));
         panel.addView(text(q.chapter,14,muted));
         if(timed){clock=text("Temps : "+((remaining+999)/1000)+" s",18,accent);clock.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(clock);
-            timeBar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);timeBar.setMax(30000);timeBar.setProgress((int)remaining);timeBar.setContentDescription("Temps restant");tintBar(timeBar,accent);panel.addView(timeBar,new LinearLayout.LayoutParams(-1,dp(6)));}
+            timeBar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);timeBar.setMax(30);timeBar.setProgress((int)((remaining+999)/1000));timeBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);tintBar(timeBar,accent);panel.addView(timeBar,new LinearLayout.LayoutParams(-1,dp(6)));}
         scorePanel(!exam);
         LinearLayout prompt=card();TextView questionText=text(q.text,21,fg);questionText.setTypeface(null,android.graphics.Typeface.BOLD);prompt.addView(questionText);
         prompt.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));addSpaced(panel,prompt);

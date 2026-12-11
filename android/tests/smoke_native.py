@@ -42,6 +42,8 @@ def norm(s):
 def nodes():
     adb("shell","rm","-f","/sdcard/calepin-window.xml")
     result=adb("shell","uiautomator","dump","/sdcard/calepin-window.xml")
+    if "dumped to" not in result.lower():
+        print("UIAutomator :",result.strip()[:400],flush=True)
     xml=adb("exec-out","cat","/sdcard/calepin-window.xml")
     (DIAG/"last-window.xml").write_text(xml,encoding="utf-8")
     return ET.fromstring(xml).iter("node")
@@ -761,7 +763,8 @@ try:
     tap("Examen intensif · 4 × 40",scroll=True)
     find("SSIAP 1 · Question 1/160")
     find("Examen intensif · Série 1/4 · Question 1/40",scroll=True)
-    find("Temps restant",scroll=True)
+    # The timer is intentionally not an accessibility node; its adjacent
+    # text exposes the remaining seconds. Validate the exam screen itself.
     find("Examen blanc · score masqué",scroll=True)
     tap("Quitter la série",scroll=True)
     tap("Abandonner")
