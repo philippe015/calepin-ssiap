@@ -1820,6 +1820,28 @@ public class NativeCalepinActivity extends Activity {
         JSONObject n=blank();put(n,"title",heading);put(n,"category",kind);put(n,"tags","rondes-pro personnel");put(n,"content",report);
         showEditor(n);
     }
+    private Map<String,Integer> ssiQcmProgress(){
+        Map<String,Integer> result=new HashMap<>();
+        Map<String,?> all=getSharedPreferences("ssiap-ssi-simulator",MODE_PRIVATE).getAll();
+        for(SsiProQcm.Question q:SsiProQcm.DATA){String key=SsiProQcm.key(q);Object v=all.get(key);if(v instanceof Integer&&((Integer)v==1||(Integer)v==2))result.put(key,(Integer)v);}
+        return result;
+    }
+    private void showSsiQcmProgress(){
+        if(!roundAvailable())return;
+        Map<String,Integer> progress=ssiQcmProgress();
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Progression SSI Pro QCM");layout.addView(button("Fermer progression SSI",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        area.addView(label("Dernière réponse de chaque question dans une série terminée. Ce suivi n'est pas une mesure d'aptitude pratique.",14));
+        for(String scenario:SsiProQcm.SCENARIOS){
+            int ok=SsiProQcm.count(progress,2,scenario),wrong=SsiProQcm.count(progress,1,scenario),unseen=SsiProQcm.count(progress,0,scenario);
+            LinearLayout panel=professionalPanel();professionalHeading(panel,scenario);
+            panel.addView(label(ok+" juste(s) · "+wrong+" à revoir · "+unseen+" non vue(s)",14));
+            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(ok+wrong+unseen);bar.setProgress(ok);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));area.addView(panel);
+        }
+        finishCollectiveDialog(d,layout);
+    }
     private void openSsiQcm(){
         if(!roundAvailable())return;
         hideKeyboard();
@@ -1827,10 +1849,19 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"SSI Pro QCM");layout.addView(button("Fermer SSI Pro QCM",d::dismiss));
         ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();sc.addView(area);
-        area.addView(label("10 scénarios · 30 questions · hors connexion",18));area.addView(label(SsiProQcm.NOTICE,13));
+        area.addView(label(SsiProQcm.SCENARIOS.length+" scénarios · "+SsiProQcm.DATA.length+" questions · hors connexion",18));area.addView(label(SsiProQcm.NOTICE,13));
+        Map<String,Integer> progress=ssiQcmProgress();
+        int mastered=SsiProQcm.count(progress,2,null),weak=SsiProQcm.count(progress,1,null),unseen=SsiProQcm.count(progress,0,null);
+        LinearLayout overview=professionalPanel();professionalHeading(overview,"Mon suivi de révision");
+        overview.addView(label(mastered+"/"+SsiProQcm.DATA.length+" dernières réponses justes",17));
+        overview.addView(label(weak+" à revoir · "+unseen+" non vue(s)",14));
+        ProgressBar coverage=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);coverage.setMax(SsiProQcm.DATA.length);coverage.setProgress(mastered);coverage.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));overview.addView(coverage,new LinearLayout.LayoutParams(-1,dp(8)));
+        overview.addView(button("Progression par scénario",this::showSsiQcmProgress));
+        Button weakBtn=button("Mes points faibles — "+weak+" questions",()->{List<SsiProQcm.Question> list=SsiProQcm.review(ssiQcmProgress(),1);if(list.isEmpty())return;d.dismiss();showSsiQcmSession(new SsiProQcm.Session(list),false);});weakBtn.setEnabled(weak>0);overview.addView(weakBtn);
+        Button fresh=button("Questions non vues — "+unseen,()->{List<SsiProQcm.Question> list=SsiProQcm.review(ssiQcmProgress(),0);if(list.isEmpty())return;Collections.shuffle(list);d.dismiss();showSsiQcmSession(new SsiProQcm.Session(new ArrayList<>(list.subList(0,Math.min(20,list.size())))),false);});fresh.setEnabled(unseen>0);overview.addView(fresh);area.addView(overview);
         area.addView(label("Une ou plusieurs réponses selon la question. Toutes les réponses attendues et aucune réponse fausse : 1 point. Pas de demi-point. Note indicative sur 20.",15));
         CheckBox exam=new CheckBox(this);exam.setText("Mode examen — correction finale");exam.setTextColor(fg);area.addView(exam);
-        for(int n:new int[]{10,20,30})area.addView(button("Série aléatoire — "+n+" questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(-1,n,new Random())),e);}));
+        for(int n:new int[]{10,20,30,45})area.addView(button("Série aléatoire — "+n+" questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(-1,n,new Random())),e);}));
         area.addView(button("Historique SSI",this::showSsiHistory));
         professionalHeading(area,"Choisir un scénario");
         for(int i=0;i<SsiProQcm.SCENARIOS.length;i++){final int id=i;area.addView(button(SsiProQcm.SCENARIOS[i]+" — 3 questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(id,3,new Random())),e);}));}
@@ -1862,7 +1893,9 @@ public class NativeCalepinActivity extends Activity {
                     android.content.SharedPreferences prefs=getSharedPreferences("ssiap-ssi-simulator",MODE_PRIVATE);
                     JSONArray h=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)h.put(old.optString(i));}catch(JSONException ignored){}
                     h.put(new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date())+" · SSI Pro QCM · "+result);
-                    if(!prefs.edit().putString("history",h.toString()).commit())toast("Historique non enregistré");
+                    android.content.SharedPreferences.Editor editor=prefs.edit().putString("history",h.toString());
+                    for(Map.Entry<String,Integer> entry:session.updates().entrySet())editor.putInt(entry.getKey(),entry.getValue());
+                    if(!editor.commit())toast("Historique et progression non enregistrés");
                 }
                 area.addView(label(result,23));area.addView(label("Score indicatif : une question juste = un point. Aucune pénalité supplémentaire.",14));
                 for(String name:SsiProQcm.SCENARIOS)if(session.totalFor(name)>0)area.addView(label(name+" : "+session.correctFor(name)+"/"+session.totalFor(name),15));

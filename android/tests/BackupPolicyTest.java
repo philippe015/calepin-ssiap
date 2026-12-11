@@ -25,6 +25,9 @@ public final class BackupPolicyTest {
         check(BackupPolicy.type("oralQcm","attempt-59").equals("int"));
         check(BackupPolicy.type("pc","history").equals("string"));
         check(BackupPolicy.type("ssi","history").equals("string"));
+        check(BackupPolicy.type("ssi","qcm-progress-01").equals("int")&&BackupPolicy.type("ssi","qcm-progress-45").equals("int"));
+        check(BackupPolicy.type("ssi","qcm-progress-00").isEmpty()&&BackupPolicy.type("ssi","qcm-progress-46").isEmpty());
+        check(BackupPolicy.number("ssi","qcm-progress-01",1)&&BackupPolicy.number("ssi","qcm-progress-45",2)&&!BackupPolicy.number("ssi","qcm-progress-01",3));
         check(BackupPolicy.type("rounds","state").equals("string"));
         check(BackupPolicy.type("expert","history-2").equals("string"));
         check(BackupPolicy.type("profile","aiBackendMode").equals("string"));

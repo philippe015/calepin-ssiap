@@ -36,11 +36,13 @@ final class BackupPolicy {
             if(key.matches("(attempt|correct)-([0-9]|[1-5][0-9])"))return "int";
         }
         if((group.equals("pc")||group.equals("ssi"))&&key.equals("history"))return "string";
+        if(group.equals("ssi")&&key.matches("qcm-progress-(0[1-9]|[1-3][0-9]|4[0-5])"))return "int";
         if(group.equals("rounds")&&key.equals("state"))return "string";
         if(group.equals("expert")&&key.matches("history-[12]"))return "string";
         return "";
     }
     static boolean number(String group,String key,int n){
+        if(group.equals("ssi")&&key.startsWith("qcm-progress-"))return type(group,key).equals("int")&&(n==1||n==2);
         if(group.equals("regulation"))return n>=-1&&n<=1;
         if(group.equals("oral"))return n>=0&&n<=31;
         if(group.equals("planning"))return key.equals("target-minutes")?n>=0&&n<=44640:n>=-1&&n<=366;
