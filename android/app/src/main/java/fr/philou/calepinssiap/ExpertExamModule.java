@@ -49,7 +49,7 @@ final class ExpertExamModule {
         btn(a,"Démarrer l’écrit — "+ExpertExamRules.questions(level)+" questions",()->start(level));
         btn(a,"Progression et plan de révision",()->progress(level));
         if(level==1){btn(a,"Entraînement — cas pratiques Terrain Academy",()->launch(host::expertTerrain));}
-        else {btn(a,"Pédagogie — tirage Oral Academy",()->launch(host::expertOral));btn(a,"Pratique — simulateur PC",()->launch(host::expertPc));btn(a,"Manipulation — centrale SSI",()->launch(host::expertSsi));btn(a,"Jury IA locale (facultatif)",()->launch(()->host.openTutor("Pose-moi une question de jury pédagogique SSIAP 2, attends ma réponse, puis donne un retour indicatif sans inventer de règle.","")));}
+        else {btn(a,"Pédagogie — tirage Oral Academy",()->launch(host::expertOral));btn(a,"Pratique — simulateur PC",()->launch(host::expertPc));btn(a,"Entraînement — SSI Pro QCM",()->launch(host::expertSsi));btn(a,"Jury IA locale (facultatif)",()->launch(()->host.openTutor("Pose-moi une question de jury pédagogique SSIAP 2, attends ma réponse, puis donne un retour indicatif sans inventer de règle.","")));}
         btn(a,"Réviser les QCM et mes erreurs",()->launch(host::expertQcm));
         btn(a,"Réglementation Expert",()->launch(host::expertRegulations));
         btn(a,"Référentiel officiel — annexe IX",()->{try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ExpertExamRules.SOURCE)));}catch(Exception e){toast("Navigateur indisponible");}});
