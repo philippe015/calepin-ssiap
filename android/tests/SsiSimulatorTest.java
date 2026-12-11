@@ -34,6 +34,20 @@ public final class SsiSimulatorTest {
         m=new SsiSimulator.Model(SsiSimulator.EXERCISES[0]);
         act(m,SsiSimulator.Action.REPORT,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT);
         check(m.errors==1&&m.score()==18);
+        check(m.errorCounts.get(SsiSimulator.ErrorKind.REPORT)==1&&m.lastError==null);
+        check(m.correction().contains("Bilan sans identification")&&m.correction().contains("Acquis dans cet exercice"));
+        m=new SsiSimulator.Model(SsiSimulator.EXERCISES[0]);
+        act(m,SsiSimulator.Action.REPORT,SsiSimulator.Action.REPORT,SsiSimulator.Action.CHECK_DAS);
+        check(m.errors==3&&m.errorCounts.get(SsiSimulator.ErrorKind.REPORT)==2&&m.errorCounts.get(SsiSimulator.ErrorKind.NO_COMMAND)==1);
+        check(m.lastError==SsiSimulator.ErrorKind.NO_COMMAND&&m.correction().contains("À revoir"));
+        act(m,SsiSimulator.Action.END,SsiSimulator.Action.REPORT);check(m.errors==3);
+        m=new SsiSimulator.Model(SsiSimulator.EXERCISES[4]);
+        act(m,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT,SsiSimulator.Action.ACCESS,SsiSimulator.Action.EVAC,SsiSimulator.Action.CHECK_DAS,SsiSimulator.Action.COMPARTMENT);
+        check(!m.completed.contains(SsiSimulator.Action.CHECK_DAS));
+        act(m,SsiSimulator.Action.SMOKE,SsiSimulator.Action.CHECK_DAS);
+        check(m.score()==20);
+        for(SsiSimulator.ErrorKind kind:SsiSimulator.ErrorKind.values())check(!kind.explanation().isEmpty());
+        System.out.println("PASS: corrections structurées, répétitions, objectifs manquants et nouvelle commande invalidant le contrôle DAS");
         System.out.println("PASS: dix exercices SSI, droits fictifs, signal sonore, événements indépendants et score");
     }
 }

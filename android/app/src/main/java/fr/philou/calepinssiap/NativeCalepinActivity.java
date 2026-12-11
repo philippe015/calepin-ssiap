@@ -1830,6 +1830,7 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
         LinearLayout intro=professionalPanel();professionalHeading(intro,"PUPITRE SSI · ENTRAÎNEMENT");intro.addView(label("SSI A générique · SDI / CMSI · "+SsiSimulator.EXERCISES.length+" exercices + mode libre",16));intro.addView(label("Voyants, tableau des zones, retours de position et journal chronologique.",14));area.addView(intro);
         area.addView(label(SsiSimulator.NOTICE,14));
+        area.addView(label("Entraînement guidé : explications immédiates. Évaluation : désactivez l’aide pour retrouver la correction détaillée à la fin. Le barème est identique dans les deux modes.",15));
         area.addView(button("Mode libre — centrale virtuelle",()->{dialog.dismiss();runSsiSimulator(-1);}));
         area.addView(button("Tirer un exercice SSI",()->{dialog.dismiss();runSsiSimulator(new Random().nextInt(SsiSimulator.EXERCISES.length));}));
         area.addView(button("Historique SSI",()->showSsiHistory()));
@@ -1872,11 +1873,13 @@ public class NativeCalepinActivity extends Activity {
         TextView[] zones=new TextView[3];for(int i=0;i<3;i++){zones[i]=label("",16);zones[i].setPadding(dp(10),dp(10),dp(10),dp(10));sdi.addView(zones[i]);}area.addView(sdi);
         LinearLayout cmsi=professionalPanel();professionalHeading(cmsi,"CMSI · fonctions et retours simulés");
         TextView[] functions=new TextView[3];for(int i=0;i<3;i++){functions[i]=label("",15);functions[i].setPadding(dp(10),dp(10),dp(10),dp(10));cmsi.addView(functions[i]);}area.addView(cmsi);
+        CheckBox guided=new CheckBox(this);guided.setText("Mode guidé — explications immédiates");guided.setTextColor(fg);guided.setChecked(true);area.addView(guided);
         CheckBox audio=new CheckBox(this);audio.setText("Son pédagogique bref (facultatif)");audio.setTextColor(fg);area.addView(audio);
         final android.media.ToneGenerator[] tone={null};
         final Runnable beep=()->{if(!audio.isChecked()||!model.buzzer)return;try{if(tone[0]==null)tone[0]=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,35);tone[0].startTone(android.media.ToneGenerator.TONE_PROP_BEEP,220);}catch(RuntimeException ignored){}};
         LinearLayout journal=professionalPanel();professionalHeading(journal,"Derniers événements · temps écoulé");
         TextView feedback=label("",15);journal.addView(feedback);
+        TextView teaching=label("",15);journal.addView(teaching);
         TextView recent=label("",13);recent.setTypeface(android.graphics.Typeface.MONOSPACE);journal.addView(recent);area.addView(journal);
         TextView goals=label("",14);area.addView(goals);
         ProgressBar goalBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);goalBar.setMax(Math.max(1,model.totalGoals()));goalBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));if(exercise!=null)area.addView(goalBar,new LinearLayout.LayoutParams(-1,dp(9)));
@@ -1896,11 +1899,20 @@ public class NativeCalepinActivity extends Activity {
                 functions[i].setTextColor(unknown?dark?amber:0xFF92400E:fg);functions[i].setBackground(panel(unknown?dark?0xFF3E3422:0xFFFFF3D0:surface,outline,9));
             }
             access.setText("Niveau d’accès fictif : "+model.access);feedback.setText(model.feedback);
+            teaching.setVisibility(guided.isChecked()&&!model.lastLesson.isEmpty()?View.VISIBLE:View.GONE);
+            teaching.setText(model.lastLesson);teaching.setTextColor(model.lastError!=null?(dark?amber:0xFF92400E):fg);
             recent.setText(android.text.TextUtils.join("\n",model.log.subList(Math.max(0,model.log.size()-3),model.log.size())));
             goalBar.setProgress(model.countGoals());
             goals.setText(exercise==null?"Mode libre · aucun barème":("Objectifs : "+model.countGoals()+"/"+model.totalGoals()+" · Refus pédagogiques : "+model.errors));
         };
-        final java.util.function.Consumer<SsiSimulator.Action> act=action->{model.act(action);if(action==SsiSimulator.Action.SOUND_STOP&&tone[0]!=null)tone[0].stopTone();refresh.run();};
+        guided.setOnCheckedChangeListener((v,on)->refresh.run());
+        final java.util.function.Consumer<SsiSimulator.Action> act=action->{
+            model.act(action);if(action==SsiSimulator.Action.SOUND_STOP&&tone[0]!=null)tone[0].stopTone();refresh.run();
+            if(guided.isChecked()&&model.lastError!=null){
+                new AlertDialog.Builder(this).setTitle("Correction pédagogique")
+                    .setMessage(model.lastError.title+"\n\n"+model.lastError.explanation()+"\n\nCette action n’a pas été exécutée. Barème de l’exercice : −2 points par refus, note minimale 0/20.").setPositiveButton("Compris",null).show();
+            }
+        };
         if(exercise==null){
             area.addView(label("Événements du formateur virtuel",18));
             Spinner zone=spinner(SsiSimulator.ZONES,0,"Zone simulée");area.addView(zone);
@@ -1934,10 +1946,31 @@ public class NativeCalepinActivity extends Activity {
                 JSONArray history=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
                 history.put(new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date())+" · "+exercise.title+" · "+result);prefs.edit().putString("history",history.toString()).apply();
             }
-            report.append("\n").append(android.text.TextUtils.join("\n",model.log));String text=report.toString();
-            area.removeAllViews();state.setText("BILAN DE SIMULATION");state.setTextColor(0xFFE2E8F0);state.setBackground(panel(0xFF263746,0xFF64748B,12));area.addView(label(result,24));area.addView(label("Score pédagogique, non officiel. Les refus ne correspondent pas à des codes constructeur.",14));TextView output=label(text,16);output.setTextIsSelectable(true);area.addView(output);
+            report.append("\nCORRECTION PÉDAGOGIQUE\n").append(model.correction()).append("\n\n").append(SsiSimulator.NOTICE);
+            report.append("\n\nJOURNAL\n").append(android.text.TextUtils.join("\n",model.log));String text=report.toString();
+            area.removeAllViews();state.setText("BILAN DE SIMULATION");state.setTextColor(0xFFE2E8F0);state.setBackground(panel(0xFF263746,0xFF64748B,12));area.addView(label(result,24));area.addView(label("Score pédagogique, non officiel. Les refus ne correspondent pas à des codes constructeur.",14));
+            if(exercise!=null)area.addView(label("Barème : 20 × objectifs réalisés / objectifs prévus − 2 × refus, minimum 0.",14));
+            LinearLayout correctionPanel=professionalPanel();professionalHeading(correctionPanel,"Correction détaillée des erreurs");
+            correctionPanel.addView(label(model.errors+" refus · "+model.errorCounts.size()+" type(s) d’erreur",15));
+            if(model.errorCounts.isEmpty())correctionPanel.addView(label("Aucun refus pédagogique enregistré.",15));
+            for(java.util.Map.Entry<SsiSimulator.ErrorKind,Integer> error:model.errorCounts.entrySet()){
+                professionalHeading(correctionPanel,error.getKey().title+" · "+error.getValue()+" fois");
+                correctionPanel.addView(label(error.getKey().explanation(),15));
+            }
+            area.addView(correctionPanel);
+            if(exercise!=null){
+                LinearLayout review=professionalPanel();professionalHeading(review,"Objectifs et notions à revoir");
+                for(SsiSimulator.Action goal:exercise.goals){
+                    boolean ok=model.completed.contains(goal);
+                    TextView titleGoal=label((ok?"✓ Acquis dans l’exercice : ":"À revoir : ")+SsiSimulator.objectiveTitle(goal),15);
+                    titleGoal.setTextColor(ok?(dark?0xFF86EFAC:0xFF166534):(dark?0xFFFCD34D:0xFF92400E));
+                    review.addView(titleGoal);review.addView(label(SsiSimulator.lesson(goal),14));
+                }
+                area.addView(review);
+            }
+            area.addView(button("Afficher le rapport complet",()->new AlertDialog.Builder(this).setTitle("Rapport SSI fictif").setMessage(text).setPositiveButton("Fermer",null).show()));
             area.addView(button("Rejouer la simulation",()->{dialog.dismiss();runSsiSimulator(id);}));
-            area.addView(button("Enregistrer le bilan en note de formation",()->{if(locked||blocked)return;JSONObject n=blank();put(n,"title","SSI fictif — "+(exercise==null?"Mode libre":exercise.title));put(n,"category","Formation");put(n,"tags","simulateur SSI fictif");put(n,"content",text);dialog.dismiss();showEditor(n);}));
+            area.addView(button("Enregistrer le bilan en note de formation",()->{if(locked||blocked)return;JSONObject n=blank();put(n,"title","SSI fictif — "+(exercise==null?"Mode libre":exercise.title));put(n,"category","Formation");put(n,"tags","simulateur SSI fictif correction pédagogique");put(n,"content",text);FolderTools.assign(n,"SSIAP 2","Simulateur SSI",folderColor("SSIAP 2"));dialog.dismiss();showEditor(n);}));
             quit.setText("Retour au simulateur SSI");quit.setOnClickListener(v->{dialog.dismiss();openSsiSimulator();});scroll.scrollTo(0,0);
         }));
         area.addView(label(SsiSimulator.NOTICE,13));
