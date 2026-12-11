@@ -4,11 +4,13 @@ public final class SsiSimulatorTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     static void act(SsiSimulator.Model m,SsiSimulator.Action... actions){for(SsiSimulator.Action a:actions)m.act(a);}
     public static void main(String[] args){
-        check(SsiSimulator.EXERCISES.length==6);
+        check(SsiSimulator.EXERCISES.length==10);
         SsiSimulator.Model m=new SsiSimulator.Model(null);
         check(m.state().equals("VEILLE GÉNÉRALE")&&m.access==1);
         m.event(SsiSimulator.Action.DETECT,0);m.event(SsiSimulator.Action.FAULT,1);
         check(m.anyFire()&&m.anyFault()&&m.buzzer);
+        check(m.fireCount()==1&&m.faultCount()==1&&m.commandCount()==0);
+        check(m.log.get(0).matches("\\[\\d{2,}:\\d{2}\\].+"));
         act(m,SsiSimulator.Action.SOUND_STOP);check(!m.buzzer&&m.anyFire()&&m.anyFault());
         act(m,SsiSimulator.Action.RESET);check(m.errors==1&&m.anyFire());
         act(m,SsiSimulator.Action.ACCESS,SsiSimulator.Action.RESET);check(m.errors==2&&m.anyFault());
@@ -25,12 +27,13 @@ public final class SsiSimulatorTest {
                 m.act(a);
             }
             check(m.countGoals()==m.totalGoals()&&m.errors==0&&m.score()==20);
-            if(e.dasFault)check(m.functionState(1).equals("Retour indisponible"));
+            if(e.dasFault)check(m.functionState(1).equals("Retour indisponible")&&m.unknownCount()==1);
+            else check(m.unknownCount()==0);
             act(m,SsiSimulator.Action.END);check(m.finished);
         }
         m=new SsiSimulator.Model(SsiSimulator.EXERCISES[0]);
         act(m,SsiSimulator.Action.REPORT,SsiSimulator.Action.IDENTIFY,SsiSimulator.Action.REPORT);
         check(m.errors==1&&m.score()==18);
-        System.out.println("PASS: six exercices SSI, droits fictifs, signal sonore, événements indépendants et score");
+        System.out.println("PASS: dix exercices SSI, droits fictifs, signal sonore, événements indépendants et score");
     }
 }

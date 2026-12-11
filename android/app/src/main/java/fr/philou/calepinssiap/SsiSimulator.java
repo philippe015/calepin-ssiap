@@ -24,7 +24,11 @@ final class SsiSimulator {
         new Exercise("Dérangement seul","Un défaut de détection est signalé sans alarme feu. Distinguer les états et signaler le défaut.","MS 56 à MS 58",2,false,true,false,false,Action.IDENTIFY,Action.CHECK_FAULT,Action.REPORT),
         new Exercise("Alarme et dérangement simultanés","Une alarme est présente et un défaut est signalé dans une autre zone. Les deux événements sont indépendants.","MS 53 à MS 59",0,true,true,false,false,Action.IDENTIFY,Action.CHECK_FAULT,Action.REPORT),
         new Exercise("Fonctions de mise en sécurité","Observer les fonctions fictives demandées et les retours de position ; le dossier simulé prévoit ZA, ZC et ZF. Le formateur virtuel autorise ces fonctions après transmission.","MS 53, MS 59, MS 60",1,true,false,false,false,Action.IDENTIFY,Action.REPORT,Action.EVAC,Action.COMPARTMENT,Action.SMOKE,Action.CHECK_DAS),
-        new Exercise("Retour de position indisponible","Une commande fictive de compartimentage présente un retour de position indisponible. Observer, signaler, ne pas conclure que le DAS est en sécurité.","MS 59, MS 60",2,true,false,false,true,Action.IDENTIFY,Action.REPORT,Action.COMPARTMENT,Action.CHECK_DAS)
+        new Exercise("Retour de position indisponible","Une commande fictive de compartimentage présente un retour de position indisponible. Observer, signaler, ne pas conclure que le DAS est en sécurité.","MS 59, MS 60",2,true,false,false,true,Action.IDENTIFY,Action.REPORT,Action.COMPARTMENT,Action.CHECK_DAS),
+        new Exercise("Accueil — alarme manuelle et défaut distinct","Deux informations apparaissent simultanément dans des zones différentes du bâtiment fictif. Distinguer leur origine et leurs états.","Repères pédagogiques : SDI et signalisation",1,true,true,true,false,Action.IDENTIFY,Action.CHECK_FAULT,Action.REPORT),
+        new Exercise("Réserve — compartimentage et retour inconnu","Le retour de compartimentage du modèle est indisponible. Comparer les indications de commande et de position, sans présumer du résultat physique.","Repères pédagogiques : CMSI et DAS",0,true,false,false,true,Action.IDENTIFY,Action.REPORT,Action.COMPARTMENT,Action.CHECK_DAS),
+        new Exercise("Accueil — défaut sans feu","Le tableau indique uniquement un dérangement dans une zone occupée. Ne pas confondre défaut et alarme incendie.","Repères pédagogiques : états du SDI",1,false,true,false,false,Action.IDENTIFY,Action.CHECK_FAULT,Action.REPORT),
+        new Exercise("Local technique — mise en sécurité et défaut distinct","Le scénario fictif comporte deux événements indépendants et une demande de comparaison des trois fonctions simulées.","Repères pédagogiques : SDI et CMSI",2,true,true,false,false,Action.IDENTIFY,Action.CHECK_FAULT,Action.REPORT,Action.EVAC,Action.COMPARTMENT,Action.SMOKE,Action.CHECK_DAS)
     };
     static final class Model {
         final Exercise exercise;
@@ -32,6 +36,7 @@ final class SsiSimulator {
         final boolean[] positionKnown={true,true,true};
         final EnumSet<Action> completed=EnumSet.noneOf(Action.class);
         final ArrayList<String> log=new ArrayList<>();
+        private final long started=System.nanoTime();
         int access=1,errors=0;boolean buzzer,authorization,finished;
         String feedback="";
         Model(Exercise exercise){
@@ -48,7 +53,12 @@ final class SsiSimulator {
         int countGoals(){if(exercise==null)return 0;int n=0;for(Action a:exercise.goals)if(completed.contains(a))n++;return n;}
         int totalGoals(){return exercise==null?0:exercise.goals.length;}
         double score(){return totalGoals()==0?0:Math.max(0,20.0*countGoals()/totalGoals()-2.0*errors);}
-        void record(String s){if(log.size()>=100)log.remove(0);log.add(s);feedback=s;}
+        int fireCount(){int n=0;for(boolean x:fire)if(x)n++;return n;}
+        int faultCount(){int n=0;for(boolean x:fault)if(x)n++;return n;}
+        int commandCount(){int n=0;for(boolean x:requested)if(x)n++;return n;}
+        int unknownCount(){int n=0;for(int i=0;i<requested.length;i++)if(requested[i]&&!positionKnown[i])n++;return n;}
+        String elapsed(){long sec=Math.max(0,(System.nanoTime()-started)/1000000000L);return String.format(Locale.ROOT,"%02d:%02d",sec/60,sec%60);}
+        void record(String s){if(log.size()>=100)log.remove(0);log.add("["+elapsed()+"] "+s);feedback=s;}
         private void reject(String s){errors++;record("Refus pédagogique : "+s);}
         private boolean requireAccess(){if(access!=2){reject("Commande réservée au niveau 2 fictif.");return false;}return true;}
         void event(Action a,int zone){
@@ -81,7 +91,7 @@ final class SsiSimulator {
                     completed.add(a);record("Retours examinés : distinguer commande et position effectivement connue.");break;
                 case INSTRUCTOR:
                     if(exercise!=null){record("Le formateur ne modifie pas le scénario évalué.");break;}
-                    Arrays.fill(fire,false);Arrays.fill(manual,false);Arrays.fill(fault,false);authorization=true;record("Formateur virtuel : causes simulées levées, remise en veille autorisée dans ce modèle.");break;
+                    Arrays.fill(fire,false);Arrays.fill(manual,false);Arrays.fill(fault,false);buzzer=false;authorization=true;record("Formateur virtuel : causes simulées levées, remise en veille autorisée dans ce modèle.");break;
                 case RESET:
                     if(!requireAccess())break;
                     if(exercise!=null||!authorization||anyFire()||anyFault()){reject("Réarmement refusé : situation non clôturée par le formateur virtuel.");break;}
