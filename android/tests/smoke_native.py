@@ -159,6 +159,18 @@ def hide_keyboard():
         if not keyboard_state():
             return
     raise RuntimeError("Le clavier Android reste réellement visible après fermeture")
+def cancel_photo_import():
+    tap("Importer photo",scroll=True)
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        window=adb("shell","dumpsys","window")
+        if any("documentsui" in line.lower() for line in window.splitlines() if "mCurrentFocus" in line):
+            adb("shell","input","keyevent","4")
+            find("Note personnelle",scroll="up")
+            return
+        time.sleep(0.5)
+    raise RuntimeError("Le sélecteur Android de photos n’a pas pris le focus")
+
 def diagnostics():
     for name,args in [
         ("logcat.txt",("logcat","-d","-s","AndroidRuntime:E","CalepinNative:V")),
@@ -229,9 +241,13 @@ try:
     tap("Retour")
     find("Calepin SSIAP",scroll="up")
     tap("+ Nouvelle note")
+    cancel_photo_import()
+    assert not any(not n.get("title") and not n.get("content") and not n.get("images") for n in read_store()), "Brouillon photo vide conservé"
     tap("Titre de la note")
     adb("shell","input","text","TestCalepin")
     hide_keyboard()
+    cancel_photo_import()
+    assert any(n.get("title")=="TestCalepin" for n in read_store()), "Note renseignée perdue après annulation photo"
     find("Appareil photo")
     find("Importer photo")
     tap("Photos du cours · 0")
