@@ -298,6 +298,12 @@ public class NativeCalepinActivity extends Activity {
         equal(notebook,button("Note rapide",this::startQuickNote));
         equal(notebook,button("Accéder aux notes",()->jumpHome("04 / CARNET PERSONNEL")));
         body.addView(notebook);
+        JSONObject recent=latestActiveNote();
+        if(recent!=null&&!blocked){
+            String name=recent.optString("title").trim();
+            Button resume=button("Reprendre la dernière note\n"+(name.isEmpty()?"Note sans titre":name),()->showEditor(copy(recent)));
+            resume.setMaxLines(2);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);body.addView(resume);
+        }
         addDocumentShortcuts();
         LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -343,6 +349,14 @@ public class NativeCalepinActivity extends Activity {
         addHomeNavigation();
         body.setFocusableInTouchMode(true);body.requestFocus();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private JSONObject latestActiveNote(){
+        JSONObject latest=null;
+        for(JSONObject n:notes){
+            if(n.optBoolean("archived"))continue;
+            if(latest==null||n.optLong("updatedAt")>latest.optLong("updatedAt"))latest=n;
+        }
+        return latest;
     }
     private void homeSection(String title){
         TextView t=label(title,13);
@@ -2665,15 +2679,24 @@ public class NativeCalepinActivity extends Activity {
         }).show();
     }
     private void verifyBackup(JSONObject root)throws Exception{
-        if(!"calepin_full_backup".equals(root.optString("type"))||!(root.optInt("version")==11||root.optInt("version")==12||root.optInt("version")==13))throw new IOException("Format");
+        int version=root.optInt("version");
+        if(!"calepin_full_backup".equals(root.optString("type"))||(version!=11&&BackupPolicy.portableSchema(version)==0))throw new IOException("Format CSP non pris en charge");
         JSONArray data=root.getJSONArray("data");Set<String> ids=new HashSet<>();
         for(int i=0;i<data.length();i++){JSONObject n=data.getJSONObject(i);String id=n.optString("id");if(id.isEmpty()||!ids.add(id)||!(n.opt("title") instanceof String)||!(n.opt("content") instanceof String))throw new IOException("Structure");
             n.getJSONArray("images");AudioTools.importClips(n);PdfAttachments.importClips(n);
         }
         if(root.has("count")&&root.getInt("count")!=data.length())throw new IOException("Nombre de notes");
-        if(root.optInt("version")==12||root.optInt("version")==13){JSONObject state=root.getJSONObject("portable");if(state.optInt("schema")!=(root.optInt("version")==13?2:1))throw new IOException("Version CSP incohérente");PortableBackup.validate(state);}
+        readPortableState(root,version);
         securityEvent("Vérification CSP réussie");
         new AlertDialog.Builder(this).setTitle("Intégrité de la sauvegarde vérifiée").setMessage("Authentification AES-GCM et structure contrôlées : "+data.length()+" note(s). Aucun import effectué. Ce contrôle ne remplace pas un essai de restauration complet.").setPositiveButton("Fermer",null).show();
+    }
+    private JSONObject readPortableState(JSONObject root,int version)throws Exception{
+        int schema=BackupPolicy.portableSchema(version);
+        if(schema==0)return null;
+        JSONObject state=root.getJSONObject("portable");
+        if(state.optInt("schema")!=schema)throw new IOException("Version CSP incohérente");
+        PortableBackup.validate(state);
+        return state;
     }
     private void securityMenu(){
         if(locked)return;
@@ -2704,15 +2727,19 @@ public class NativeCalepinActivity extends Activity {
         JSONObject b=new JSONObject();put(b,"type","calepin_full_backup");put(b,"version",11);put(b,"data",array());put(b,"count",notes.size()+trash.size());return b;
     }
     private JSONObject portableObject()throws Exception{
-        JSONObject b=backupObject();put(b,"version",13);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
+        JSONObject b=backupObject();put(b,"version",BackupPolicy.CSP_VERSION);JSONObject state=PortableBackup.capture(this,getPreferences(0));put(state.getJSONObject("profile"),"themeMode",themeMode);put(state.getJSONObject("profile"),"profile",profile);PortableBackup.validate(state);put(b,"portable",state);put(b,"exportedAt",System.currentTimeMillis());return b;
     }
     private void backupPro(){
         if(blocked||locked){toast("Carnet indisponible");return;}
         long last=getPreferences(0).getLong("lastBackup",0);
-        new AlertDialog.Builder(this).setTitle("Backup Pro").setMessage("Backup Intégral Pro · CSP chiffré : carnet, QCM, encyclopédie, réglementation, Oral Academy, simulateurs PC et SSI, anciennes données de ronde (compatibilité), examen Expert et personnalisation.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune")+"\n\nRestauration complète sur installation vide ou sélection des modules disponibles. Aucun module de progression déjà renseigné ne sera remplacé. Les clés locales et le verrouillage Android ne sont jamais exportés.")
-            .setPositiveButton("Créer une sauvegarde", (a,b)->passwordDialog(true,null))
-            .setNeutralButton("Restaurer une sauvegarde",(a,b)->pick(PICK_SECURE,"*/*"))
-            .setNegativeButton("Fermer",null).show();
+        LinearLayout actions=vertical();actions.setPadding(dp(20),dp(6),dp(20),dp(10));
+        actions.addView(label("Backup Intégral Pro · CSP chiffré : notes, pièces jointes, progression QCM, réglages, favoris et autres modules. Le verrouillage et les clés de cet appareil ne sont pas exportés.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune"),14));
+        ScrollView scroller=new ScrollView(this);scroller.addView(actions);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Backup Pro").setView(scroller).setNegativeButton("Fermer",null).create();
+        actions.addView(button("Créer une sauvegarde",()->{dialog.dismiss();passwordDialog(true,null);}));
+        actions.addView(button("Vérifier une sauvegarde CSP",()->{dialog.dismiss();pick(VERIFY_SECURE,"*/*");}));
+        actions.addView(button("Restaurer une sauvegarde",()->{dialog.dismiss();pick(PICK_SECURE,"*/*");}));
+        dialog.show();
     }
     private EditText passwordField(String hint){
         EditText e=field(hint,"",false);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -2741,7 +2768,7 @@ public class NativeCalepinActivity extends Activity {
                 try{
                     byte[] result=export?SecureCodec.sealBackup(plain,password):SecureCodec.openBackup(data,password);
                     runOnUiThread(()->{securityBusy=false;if(isFinishing()||isDestroyed()){Arrays.fill(result,(byte)0);return;}progress.dismiss();
-                        try{if(export){pendingSecure=result;createFile(SAVE_SECURE,"application/octet-stream","calepin-sauvegarde.csp");}
+                        try{if(export){pendingSecure=result;createFile(SAVE_SECURE,"application/octet-stream","calepin-"+new SimpleDateFormat("yyyy-MM-dd_HHmmss",Locale.ROOT).format(new Date())+".csp");}
                         else{try{JSONObject root=new JSONObject(new String(result,StandardCharsets.UTF_8));if(verify)verifyBackup(root);else importObject(root,true);}finally{Arrays.fill(result,(byte)0);}}}
                         catch(Exception|OutOfMemoryError e){toast("Sauvegarde invalide ou inaccessible");}
                     });
@@ -2776,9 +2803,9 @@ public class NativeCalepinActivity extends Activity {
     private void importObject(JSONObject root,boolean secure)throws Exception{
         if(blocked||locked)throw new IOException("Carnet indisponible");
         boolean full="calepin_full_backup".equals(root.optString("type"));
-        if(secure&&(!full||!Arrays.asList(11,12,13).contains(root.optInt("version"))))throw new IOException("Format CSP non pris en charge");
-        JSONObject portable=secure&&full&&(root.optInt("version")==12||root.optInt("version")==13)?root.getJSONObject("portable"):null;
-        if(portable!=null){if(portable.optInt("schema")!=(root.optInt("version")==13?2:1))throw new IOException("Version CSP incohérente");PortableBackup.validate(portable);}
+        int version=root.optInt("version");
+        if(secure&&(!full||(version!=11&&BackupPolicy.portableSchema(version)==0)))throw new IOException("Format CSP non pris en charge");
+        JSONObject portable=secure?readPortableState(root,version):null;
         JSONArray a=full?root.getJSONArray("data"):new JSONArray().put(root);
         ArrayList<JSONObject> incoming=new ArrayList<>();Set<String> ids=new HashSet<>();for(JSONObject n:notes)ids.add(n.optString("id"));for(JSONObject n:trash)ids.add(n.optString("id"));
         for(int i=0;i<a.length();i++){
@@ -2796,6 +2823,7 @@ public class NativeCalepinActivity extends Activity {
         String details="Les notes existantes ne seront pas écrasées.";
         if(portable!=null){
             details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
+            if(version<BackupPolicy.CSP_VERSION)details+="\nAncienne sauvegarde : le réglage des sons QCM n’est pas inclus.";
             details+=fresh?"\nChoisissez les modules à transférer. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : seules les notes inédites et les modules vides peuvent être importés ; la personnalisation peut être remplacée avec votre accord.";
         }
         confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{addImported(incoming);if(persist()){showHome();toast("Import des notes terminé");}else removeImported(incoming);});

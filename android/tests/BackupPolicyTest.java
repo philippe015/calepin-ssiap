@@ -5,6 +5,11 @@ public final class BackupPolicyTest {
         check(BackupPolicy.type("qcm","learning-v1-bundled-2-today").equals("int"));
         check(BackupPolicy.type("qcm","history-personal-1-chapters").equals("string"));
         check(BackupPolicy.type("qcm","missed-2").equals("set"));
+        check(BackupPolicy.type("qcm","answer-sounds").equals("boolean"));
+        check(BackupPolicy.type("profile","answer-sounds").isEmpty());
+        check(BackupPolicy.portableSchema(11)==0 && BackupPolicy.portableSchema(12)==1
+            && BackupPolicy.portableSchema(13)==2 && BackupPolicy.portableSchema(14)==3
+            && BackupPolicy.portableSchema(15)==0);
         check(BackupPolicy.type("qcm","draft-bundled-1").equals("string"));
         check(BackupPolicy.type("profile","encrypted").isEmpty());
         check(BackupPolicy.type("profile","appLock").isEmpty());

@@ -1,7 +1,11 @@
 package fr.philou.calepinssiap;
 final class BackupPolicy {
     static final int EXTRA_LIMIT=12*1024*1024;
+    static final int PORTABLE_SCHEMA=3, CSP_VERSION=14;
     private BackupPolicy(){}
+    static int portableSchema(int version){
+        switch(version){case 12:return 1;case 13:return 2;case CSP_VERSION:return PORTABLE_SCHEMA;default:return 0;}
+    }
     static String type(String group,String key){
         if(group.equals("profile")){
             if(key.equals("profile")||key.equals("themeMode"))return "string";
@@ -16,7 +20,7 @@ final class BackupPolicy {
         if(group.equals("library")&&key.matches("done2-(1\\.[1-9]|2\\.[1-3]|3\\.[12]|4\\.[12])"))return "boolean";
         if(group.equals("library")&&key.matches("done-(1\\.[12]|2\\.[1-8]|3\\.[1-5]|4\\.[1-7]|5\\.[12])"))return "boolean";
         if(group.equals("qcm")){
-            if(key.equals("personal-bank"))return "boolean";
+            if(key.equals("personal-bank")||key.equals("answer-sounds"))return "boolean";
             if(key.matches("missed-[12]"))return "set";
             if(key.matches("sessions-[12]|learning-v1-(personal|bundled)-[12]-(today|goal)"))return "int";
             if(key.matches("last-[12]|draft-(personal|bundled)-[12]|history-(personal|bundled)-[12](-chapters)?|learning-v1-(personal|bundled)-[12](-day)?"))return "string";

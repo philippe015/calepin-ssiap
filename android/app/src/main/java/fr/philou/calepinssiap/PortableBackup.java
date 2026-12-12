@@ -34,7 +34,7 @@ final class PortableBackup {
         }catch(FileNotFoundException e){if(file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists())throw e;return null;}
     }
     static JSONObject capture(Context c,SharedPreferences profile)throws Exception{
-        JSONObject state=new JSONObject();state.put("schema",2);
+        JSONObject state=new JSONObject();state.put("schema",BackupPolicy.PORTABLE_SCHEMA);
         for(String group:GROUPS){
             JSONObject values=new JSONObject();
             for(Map.Entry<String,?> entry:prefs(c,profile,group).getAll().entrySet()){
@@ -81,7 +81,7 @@ final class PortableBackup {
     }
     static String[] groups(JSONObject state){return state.optInt("schema")==1?LEGACY:GROUPS;}
     static void validate(JSONObject state)throws Exception{
-        if(state==null||(state.optInt("schema")!=1&&state.optInt("schema")!=2)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
+        if(state==null||(state.optInt("schema")<1||state.optInt("schema")>BackupPolicy.PORTABLE_SCHEMA)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
         Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(groups(state)).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}
         for(String group:groups(state)){
             JSONObject values=state.getJSONObject(group);if(values.length()>250)throw new IOException("Trop de paramètres");

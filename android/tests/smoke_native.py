@@ -1,5 +1,6 @@
 from ime_visibility import ime_visibility
-import re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
+from backup_roundtrip import check_backup
+import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
     try:
@@ -195,6 +196,8 @@ try:
     adb("shell","wm","density","240")
     adb("shell","settings","put","system","screen_off_timeout","2147483647")
     launch()
+    if os.environ.get("CALEPIN_DISPOSABLE_EMULATOR") == "1":
+        check_backup(adb,nodes,tap,find,launch,hide_keyboard,read_store,PKG)
     find("Calepin SSIAP",scroll="up")
     find("by Philou Cyberpunk")
     # Verify the new native navigation without changing stored data.
