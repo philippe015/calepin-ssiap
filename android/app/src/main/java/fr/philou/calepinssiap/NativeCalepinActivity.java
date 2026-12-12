@@ -15,6 +15,7 @@ import android.speech.RecognizerIntent;
 import android.util.AtomicFile;
 import android.util.Base64;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
@@ -291,6 +292,10 @@ public class NativeCalepinActivity extends Activity {
         body.addView(hero);
         if(getPreferences(0).getBoolean("backupReminder",false)&&System.currentTimeMillis()-getPreferences(0).getLong("lastBackup",0)>=7L*86400000L)body.addView(button("Rappel : sauvegarde CSP conseillée",this::backupPro));
         LinearLayout actions=horizontal();equal(actions,button("+ Nouvelle note",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));equal(actions,button("Menu",this::menu));body.addView(actions);
+        LinearLayout notebook=horizontal();
+        equal(notebook,button("Note rapide",this::startQuickNote));
+        equal(notebook,button("Accéder aux notes",()->jumpHome("04 / CARNET PERSONNEL")));
+        body.addView(notebook);
         addDocumentShortcuts();
         LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
@@ -376,7 +381,7 @@ public class NativeCalepinActivity extends Activity {
                 for(int j=0;j<row.getChildCount();j++)if(row.getChildAt(j) instanceof Button){
                     Button b=(Button)row.getChildAt(j);
                     String name=b.getText().toString();
-                    styleHomeButton(b,name.equals("+ Nouvelle note")||name.equals("Recherche globale"),false);
+                    styleHomeButton(b,name.equals("+ Nouvelle note")||name.equals("Note rapide")||name.equals("Recherche globale"),false);
                 }
             }
         }
@@ -987,12 +992,27 @@ public class NativeCalepinActivity extends Activity {
             if(!normalizedQuery.isEmpty()&&!NotebookSearch.matches(normalizedQuery,n.optString("title")+" "+n.optString("content")+" "+n.optString("site")+" "+n.optString("tags")+" "+n.optString("category")+" "+n.optString("author")+" "+FolderTools.path(n)+" "+AudioTools.searchText(n)+" "+PhotoTools.searchText(n)+" "+pdfSearchText(n)))continue;
             String t=n.optString("title","Note sans titre");if(t.trim().isEmpty())t="Note sans titre";
             String desc=n.optString("category","Général")+" · "+date(n.optLong("updatedAt",System.currentTimeMillis()))+(agendaDate(n)==null?"":"\n"+agendaText(n))+(FolderTools.folder(n).isEmpty()?"":"\n"+FolderTools.path(n));
+            int photoTotal=n.optJSONArray("images").length();
+            if(photoTotal>0)desc+=" · "+photoTotal+(photoTotal==1?" photo":" photos");
             String preview=n.optString("content");if(preview.length()>90)preview=preview.substring(0,90)+"…";
             Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
             item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
         }
         status.setText(active+" note(s) · "+follow+" à suivre · "+favs+" favori(s)"+(normalizedQuery.isEmpty()&&noteFolderFilter.isEmpty()&&noteMediaFilter==0&&noteSort==0?"":"\n"+shown+" résultat(s) · "+(noteFolderFilter.isEmpty()?"Tous les dossiers":noteFolderFilter.equals("\u0001")?"Non classées":noteFolderFilter)+" · "+NOTE_MEDIA[noteMediaFilter]));
         if(shown==0)list.addView(label("Aucune note",16));
+    }
+    private void startQuickNote(){
+        if(blocked||locked){toast("Stockage indisponible");return;}
+        showEditor(blank());
+        final EditText noteBody=content;
+        final String noteId=current.optString("id");
+        noteBody.requestFocus();
+        noteBody.post(()->{
+            if(editing&&!locked&&content==noteBody&&noteBody.hasFocus()&&noteId.equals(current.optString("id"))){
+                InputMethodManager keyboard=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                if(keyboard!=null)keyboard.showSoftInput(noteBody,InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
     }
     private void showEditor(JSONObject n){
         handler.removeCallbacks(refreshNotes);
@@ -1001,21 +1021,25 @@ public class NativeCalepinActivity extends Activity {
         current=n;editing=true;dirty=false;building=true;shell();
         root.setKeepScreenOn(formationMode&&formationAwake);
         body.addView(label("Note personnelle",24));body.addView(label("Créée : "+date(n.optLong("createdAt",System.currentTimeMillis())),13));
-        LinearLayout nav=horizontal();equal(nav,button("Retour",this::leaveEditor));equal(nav,button("Enregistrer",()->{if(settleAudio()&&saveCurrent(true)){hideKeyboard();showHome();}}));body.addView(nav);
+        LinearLayout nav=horizontal();nav.setPadding(dp(10),0,dp(10),0);nav.setBackgroundColor(surface);
+        equal(nav,button("Retour",this::leaveEditor));Button save=button("Enregistrer",()->{if(settleAudio()&&saveCurrent(true)){hideKeyboard();showHome();}});
+        styleHomeButton(save,true,false);equal(nav,save);
+        root.addView(nav,0,new LinearLayout.LayoutParams(-1,-2));
         title=field("Titre de la note",n.optString("title"),false);body.addView(title);
         if(formationMode){
             TextView courseHeading=label("FORMATION SUR SITE · SAISIE RAPIDE",14);courseHeading.setTextColor(accent);body.addView(courseHeading);
             body.addView(label(FolderTools.path(n)+(n.optString("site").isEmpty()?"":" · "+n.optString("site")),13));
         }
         final int courseInsertIndex=body.getChildCount();
-        body.addView(button(inkButtonText(n),this::openInk));
         LinearLayout capture=horizontal();equal(capture,button("Appareil photo",this::camera));equal(capture,button("Importer photo",this::pickPhoto));body.addView(capture);
-        photoGallery=button("",this::showPhotos);body.addView(photoGallery);
+        LinearLayout attachments=horizontal();
+        photoGallery=button("",this::showPhotos);equal(attachments,photoGallery);
+        equal(attachments,button(inkButtonText(n),this::openInk));body.addView(attachments);
+        content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
+        LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         addDocumentShortcuts();
         LinearLayout documents=horizontal();equal(documents,button("PDF multipage",this::multipage));audioButton=button(audioLabel(n),this::audioMenu);equal(documents,audioButton);body.addView(documents);
         body.addView(button("Documents PDF · "+PdfAttachments.count(n),this::pdfAttachments));
-        content=field("Écrire ici…",n.optString("content"),true);body.addView(content);
-        LinearLayout quick=horizontal();equal(quick,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));equal(quick,button("+ Tâche",()->insert("- [ ] ")));equal(quick,button("Modèle",this::template));body.addView(quick);
         body.addView(button("Outils de rédaction",this::noteWritingTools));
         body.addView(button(formationMode?"Revenir à l’éditeur standard":"Activer le mode formation",()->toggleFormationMode(formationMode)));
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -1048,7 +1072,8 @@ public class NativeCalepinActivity extends Activity {
         if(journalType(n)>=0){body.addView(label("Ancienne note · "+n.optString("journalType")+" · "+date(n.optLong("journalAt",n.optLong("createdAt"))),13));body.addView(button(InkPage.clean(n.optJSONArray("journalSignature")).length()>0?"Signature manuscrite · enregistrée":"Signature manuscrite",this::journalSignature));}
         body.addView(button("Analyser cette note avec l’IA",()->{if(!settleAudio()||!saveCurrent(false))return;new AlertDialog.Builder(this).setTitle("Analyser un extrait de note ?").setMessage("Seul le titre et un extrait de texte (1000 caractères maximum) seront transmis au modèle local, pas les médias ni le reste du carnet. Retirez les données confidentielles.").setNegativeButton("Annuler",null).setPositiveButton("Analyser",(a,b)->openTutor("Propose une synthèse pédagogique de cet extrait, sans inventer de faits.",SsiapTutor.clip(current.optString("title")+"\n"+current.optString("content"),1000))).show();}));
         body.addView(button("Mettre à la corbeille",this::delete));status=label("Enregistrement automatique",13);
-        if(formationMode)body.addView(status,courseInsertIndex+1);else body.addView(status);
+        if(formationMode)body.addView(status,courseInsertIndex+1);
+        else body.addView(status,body.indexOfChild(quick)+1);
         for(EditText e:new EditText[]{title,content,site,tags})e.addTextChangedListener(watcher);
         content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!building)renderTasks();}public void afterTextChanged(Editable e){}});
         pinned.setOnCheckedChangeListener((v,c)->{dirty=true;scheduleSave();});
@@ -2945,12 +2970,47 @@ public class NativeCalepinActivity extends Activity {
         dirty=true;if(saveCurrent(false)){updatePhotos();toast("Photo ajoutée");return addedIndex;}else{current=before;dirty=true;updatePhotos();toast("Photo non enregistrée : stockage plein ou indisponible");return -1;}
     }
     private void showPhotos(){
+        if(!editing||locked)return;
+        hideKeyboard();
         JSONArray a=current.optJSONArray("images");
         if(a.length()==0){new AlertDialog.Builder(this).setTitle("Photos du cours").setMessage("Aucune photo pour cette note. Utilisez Appareil photo ou Importer photo.").setPositiveButton("Fermer",null).show();return;}
+        final String noteId=current.optString("id");
         JSONArray meta=PhotoTools.metadata(current,a.length());
-        String[] labels=new String[a.length()];
-        for(int i=0;i<labels.length;i++){String c=meta.optJSONObject(i).optString("caption");labels[i]="Photo "+(i+1)+(c.isEmpty()?"":" · "+c);}
-        new AlertDialog.Builder(this).setTitle("Photos du cours").setItems(labels,(d,i)->viewPhoto(i)).setNegativeButton("Fermer",null).show();
+        final ArrayList<String> sources=new ArrayList<>();
+        final ArrayList<ImageView> thumbnails=new ArrayList<>();
+        final java.util.concurrent.atomic.AtomicBoolean closed=new java.util.concurrent.atomic.AtomicBoolean();
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout gallery=vertical();gallery.setPadding(dp(16),dp(6),dp(16),dp(8));scroll.addView(gallery);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Photos du cours").setView(scroll).setNegativeButton("Fermer",null).create();
+        for(int i=0;i<a.length();i++){
+            final int index=i;
+            String image=a.optString(i),caption=meta.optJSONObject(i).optString("caption");
+            sources.add(image);
+            String name="Photo "+(i+1)+(caption.isEmpty()?"":" · "+caption);
+            Runnable open=()->{
+                if(!editing||locked||!noteId.equals(current.optString("id"))||!image.equals(current.optJSONArray("images").optString(index)))return;
+                dialog.dismiss();viewPhoto(index);
+            };
+            LinearLayout row=horizontal();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(4),0,dp(4));
+            ImageView thumb=new ImageView(this);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);thumb.setBackground(panel(surface,outline,8));
+            thumb.setContentDescription("Aperçu photo "+(i+1));thumb.setOnClickListener(v->open.run());
+            row.addView(thumb,new LinearLayout.LayoutParams(dp(78),dp(58)));thumbnails.add(thumb);
+            equal(row,button(name,open));gallery.addView(row);
+        }
+        dialog.setOnDismissListener(d->{closed.set(true);for(ImageView thumb:thumbnails)thumb.setImageDrawable(null);});
+        dialog.show();
+        new Thread(()->{
+            for(int i=0;i<sources.size()&&!closed.get();i++){
+                Bitmap decoded;
+                try{decoded=PhotoTools.decode(sources.get(i),160);}catch(Exception|OutOfMemoryError e){decoded=null;}
+                if(decoded==null)continue;
+                final Bitmap bitmap=decoded;final ImageView thumb=thumbnails.get(i);
+                handler.post(()->{
+                    if(closed.get()||locked||isFinishing()||isDestroyed()){bitmap.recycle();return;}
+                    thumb.setImageBitmap(bitmap);
+                });
+            }
+        },"calepin-photo-previews").start();
     }
     private void scanDocument(int index){
         if(!editing||blocked)return;
