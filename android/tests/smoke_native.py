@@ -760,11 +760,12 @@ try:
     find("SSIAP 1 : 229 questions · SSIAP 2 : 183 questions")
     find("412 questions corrigées",scroll=True)
     find("Banque intégrée · disponible hors connexion",scroll=True)
+    # Test the 160-question structure without a deadline during slow adb scans.
+    if find("Chronomètre : 30 secondes par question",scroll=True).get("checked")=="true":
+        tap("Chronomètre : 30 secondes par question",scroll=True)
     tap("Examen intensif · 4 × 40",scroll=True)
     find("SSIAP 1 · Question 1/160")
     find("Examen intensif · Série 1/4 · Question 1/40",scroll=True)
-    # The timer is intentionally not an accessibility node; its adjacent
-    # text exposes the remaining seconds. Validate the exam screen itself.
     find("Examen blanc · score masqué",scroll=True)
     tap("Quitter la série",scroll=True)
     tap("Abandonner")
@@ -848,6 +849,19 @@ try:
     find("Question test 1",scroll=True)
     tap("Quitter la série",scroll=True)
     tap("Abandonner")
+    # Separate timed smoke: keep the actual 30-second deadline and check that
+    # UIAutomator can read the animated screen, then verify automatic expiry.
+    if find("Chronomètre : 30 secondes par question",scroll=True).get("checked")!="true":
+        tap("Chronomètre : 30 secondes par question",scroll=True)
+    if find("Examen blanc (correction en fin de série)",scroll=True).get("checked")=="true":
+        tap("Examen blanc (correction en fin de série)",scroll=True)
+    tap("Commencer la série",scroll=True)
+    find("Chronomètre visuel",timeout=18,scroll=True)
+    find("Correction",timeout=65)
+    find("Bonnes : 0 · Erreurs : 0 · Passées : 1",scroll=True)
+    tap("Quitter la série",scroll=True)
+    tap("Abandonner")
+    print("PASS : chronomètre accessible, expiration réelle et passage automatique.")
     tap("Utiliser la banque intégrée",scroll=True)
     find("SSIAP 1 : 229 questions · SSIAP 2 : 183 questions")
     tap("Fermer révisions",scroll=True)

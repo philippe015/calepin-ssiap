@@ -34,24 +34,42 @@ final class QcmAcademy {
     private String sessionId="";
     private android.speech.tts.TextToSpeech tts;
     private boolean ttsReady=false;
-    private TextView clock;
-    private ProgressBar timeBar;
-    private int displayedSeconds=-1,displayedTone=0;
+    private CountdownView clock;
+    /** Draw the timer without changing TextView text, layout, or accessibility
+     * properties at each tick. Accessibility services can query remaining time. */
+    private final class CountdownView extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private int seconds=30;
+        CountdownView(long ms){
+            super(host);
+            seconds=(int)Math.max(0,Math.min(30,(ms+999)/1000));
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            setContentDescription("Chronomètre visuel");
+        }
+        void update(int value){
+            int next=Math.max(0,Math.min(30,value));
+            if(next!=seconds){seconds=next;invalidate();}
+        }
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setText("Temps : "+seconds+" s");
+            info.setClassName("android.widget.TextView");
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);
+            int tone=seconds<=5?errorColor():seconds<=10?(dark?0xFFFCD34D:0xFF92400E):accent;
+            float textSize=18*getResources().getDisplayMetrics().scaledDensity;
+            paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);paint.setTextSize(textSize);paint.setColor(tone);
+            float baseline=dp(4)-paint.ascent();canvas.drawText("Temps : "+seconds+" s",dp(2),baseline,paint);
+            float left=dp(2),right=Math.max(left,getWidth()-dp(2)),bottom=getHeight()-dp(5),top=bottom-dp(6);
+            paint.setColor(lineColor());canvas.drawRoundRect(left,top,right,bottom,dp(3),dp(3),paint);
+            if(seconds>0){paint.setColor(tone);canvas.drawRoundRect(left,top,left+(right-left)*seconds/30f,bottom,dp(3),dp(3),paint);}
+        }
+    }
     private final Runnable tick=new Runnable(){public void run(){
         if(dialog==null||!dialog.isShowing()||answered||!timed||clock==null||background)return;
         long left=Math.max(0,deadline-SystemClock.elapsedRealtime());
-        int seconds=(int)((left+999)/1000);
-        int tone=seconds<=5?errorColor():seconds<=10?(dark?0xFFFCD34D:0xFF92400E):accent;
-        // Avoid continuous accessibility/layout events: one visual update per second,
-        // and change tint only at the actual threshold. Deadline stays monotonic.
-        if(seconds!=displayedSeconds){
-            displayedSeconds=seconds;clock.setText("Temps : "+seconds+" s");
-            if(timeBar!=null)timeBar.setProgress(seconds);
-        }
-        if(tone!=displayedTone){
-            displayedTone=tone;clock.setTextColor(tone);
-            if(timeBar!=null)timeBar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));
-        }
+        clock.update((int)((left+999)/1000));
         if(left==0){submit(true);return;}
         handler.postDelayed(this,Math.max(1,left%1000==0?1000:left%1000));
     }};
@@ -181,7 +199,7 @@ final class QcmAcademy {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(lineColor()));
     }
     private void shell(String title){
-        handler.removeCallbacks(tick);clock=null;timeBar=null;displayedSeconds=-1;displayedTone=0;stopSpeech();
+        handler.removeCallbacks(tick);clock=null;stopSpeech();
         if(dialog==null){
             dialog=new Dialog(host,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
             dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);dialog=null;});
@@ -417,8 +435,7 @@ final class QcmAcademy {
         answered=false;background=false;remaining=ms;deadline=0;boxes.clear();Question q=session.get(index);shell("SSIAP "+level+" · Question "+(index+1)+"/"+session.size());
         if(intensive)panel.addView(text("Examen intensif · Série "+(index/40+1)+"/4 · Question "+(index%40+1)+"/40",16,accent));
         panel.addView(text(q.chapter,14,muted));
-        if(timed){clock=text("Temps : "+((remaining+999)/1000)+" s",18,accent);clock.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(clock);
-            timeBar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);timeBar.setMax(30);timeBar.setProgress((int)((remaining+999)/1000));timeBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);tintBar(timeBar,accent);panel.addView(timeBar,new LinearLayout.LayoutParams(-1,dp(6)));}
+        if(timed){clock=new CountdownView(remaining);int height=Math.max(dp(46),(int)Math.ceil(25*host.getResources().getDisplayMetrics().scaledDensity)+dp(22));panel.addView(clock,new LinearLayout.LayoutParams(-1,height));}
         scorePanel(!exam);
         LinearLayout prompt=card();TextView questionText=text(q.text,21,fg);questionText.setTypeface(null,android.graphics.Typeface.BOLD);prompt.addView(questionText);
         prompt.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));addSpaced(panel,prompt);
