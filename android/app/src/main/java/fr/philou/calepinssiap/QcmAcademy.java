@@ -405,7 +405,7 @@ final class QcmAcademy {
         section("03 / SUIVI ET RÉVISION");panel.addView(button("Revoir mes erreurs",()->{timed=chrono.isChecked();exam=false;start(pool(null,true),Integer.MAX_VALUE,false);}));
         panel.addView(button("Smart Learning",this::smartLearning));
         panel.addView(button("Historique et progression",this::history));
-        panel.addView(button("Statistiques par chapitre",this::chapterStats));
+        panel.addView(button("Statistiques par chapitre",()->{timed=chrono.isChecked();chapterStats();}));
         panel.addView(button("Fermer révisions",this::close));
     }
     private void start(ArrayList<Question> list,int max,boolean intensiveMode){Collections.shuffle(list);startOrdered(list,max,intensiveMode);}
@@ -531,16 +531,52 @@ final class QcmAcademy {
         for(int i=rows.length()-1;i>=0;i--){JSONObject a=rows.optJSONObject(i);if(a==null)continue;panel.addView(text(fmt.format(new Date(a.optLong("date")))+" · "+(a.optBoolean("intensive")?"Intensif":a.optBoolean("exam")?"Examen blanc":"Révision")+" · "+a.optInt("good")+"/"+a.optInt("total")+" · "+grade(a.optInt("good"),a.optInt("total")),15,fg));}
         panel.addView(button("Retour aux révisions",this::setup));
     }
+    private void startTargetedRevision(RevisionProgress.Chapter<Question> chapter){
+        List<Question> planned=chapter.practice(10);
+        if(planned.isEmpty())return;
+        exam=false;
+        startOrdered(new ArrayList<>(planned),10,false);
+    }
+
     private void chapterStats(){
         shell("Statistiques SSIAP "+level);
-        JSONObject stats=chapterData();TreeSet<String> chapters=new TreeSet<>();for(Question q:bank)if(q.level==level)chapters.add(q.chapter);
-        String weakest=null;double lowest=2;
-        for(String chapter:chapters){JSONObject a=stats.optJSONObject(chapter);int total=a==null?0:a.optInt("total"),good=a==null?0:a.optInt("good");
-            panel.addView(text(chapter+" · "+good+"/"+total+" · "+grade(good,total),15,fg));
-            ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(total==0?0:(int)(100L*good/total));tintBar(bar,accent);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
-            if(total>0&&(double)good/total<lowest){lowest=(double)good/total;weakest=chapter;}
+        JSONObject stats=chapterData(),learning=learningData();
+        long now=System.currentTimeMillis();
+        TreeMap<String,RevisionProgress.Chapter<Question>> chapters=new TreeMap<>();
+        for(Question q:bank)if(q.level==level){
+            JSONObject entry=learningEntry(learning,q);
+            long scheduledAt=entry==null?0:entry.optLong("due");
+            chapters.computeIfAbsent(q.chapter,RevisionProgress.Chapter::new)
+                .add(q,statusOf(entry),scheduledAt,now);
         }
-        if(weakest!=null){final String target=weakest;panel.addView(button("Réviser mon chapitre le plus faible : "+target,()->{exam=false;start(pool(target,false),20,false);}));}
+        RevisionProgress.Chapter<Question> recommended=RevisionProgress.recommended(chapters.values());
+        if(recommended!=null){
+            LinearLayout next=card();
+            next.addView(text("Chapitre conseillé : "+recommended.name,18,accent));
+            next.addView(text("Les erreurs passent en premier, puis les révisions dues et les questions jamais évaluées.",14,fg));
+            next.addView(button("Lancer une révision ciblée · "+Math.min(10,recommended.reviewable())+" question(s)",
+                ()->startTargetedRevision(recommended)));
+            addSpaced(panel,next);
+        }else if(!chapters.isEmpty()){
+            panel.addView(text("Aucune révision ciblée nécessaire pour le moment.",15,fg));
+        }
+        if(chapters.isEmpty())panel.addView(text("Aucune question pour ce niveau dans cette banque.",15,fg));
+        for(RevisionProgress.Chapter<Question> chapter:chapters.values()){
+            LinearLayout box=card();
+            JSONObject attempts=stats.optJSONObject(chapter.name);
+            int total=attempts==null?0:attempts.optInt("total"),good=attempts==null?0:attempts.optInt("good");
+            box.addView(text(chapter.name+" · "+good+"/"+total+" · "+grade(good,total),15,fg));
+            String coverage="Questions évaluées : "+chapter.seen+" / "+chapter.total;
+            box.addView(text(coverage,15,fg));
+            ProgressBar bar=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(chapter.total);bar.setProgress(chapter.seen);bar.setContentDescription(coverage);
+            tintBar(bar,accent);box.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
+            box.addView(text("Maîtrisées : "+chapter.mastered+" · À retravailler : "+chapter.errors,14,fg));
+            box.addView(text("Jamais évaluées : "+chapter.unseen()+" · Autres révisions dues : "+chapter.due,13,muted));
+            if(chapter.reviewable()>0)box.addView(button("Réviser : "+chapter.name,()->startTargetedRevision(chapter)));
+            else box.addView(button("S’entraîner : "+chapter.name,()->{exam=false;start(pool(chapter.name,false),10,false);}));
+            addSpaced(panel,box);
+        }
         panel.addView(button("Retour aux révisions",this::setup));
     }
     private void recordResult(int total,String grade,Set<String> missed){
