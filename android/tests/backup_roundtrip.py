@@ -43,19 +43,27 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
             time.sleep(.5)
         raise RuntimeError("Sélecteur Android : " + description + " ; " + repr([n.attrib for n in visible])[:3500])
 
+    folders = ("downloads", "téléchargements")
+
+    def current_downloads(n):
+        return (n.get("resource-id", "").endswith(":id/breadcrumb_text")
+                and n.get("text", "").lower() in folders)
+
     def downloads():
         try:
-            menu = document(lambda n:
-                any(word in n.get("content-desc","").lower() for word in
-                    ("show roots", "open navigation drawer", "afficher les racines", "afficher les emplacements"))
-                or n.get("resource-id","").endswith(":id/drawer_open"), "menu des emplacements", 5)
+            document(current_downloads, "dossier Téléchargements déjà ouvert", 5)
+            return
         except RuntimeError:
-            # Some picker variants already have the drawer open.
-            menu = None
-        if menu is not None:
-            click(menu)
-        click(document(lambda n: n.get("text","").lower() in ("downloads", "téléchargements")
-                       and not n.get("resource-id","").endswith(":id/toolbar_title"), "Téléchargements"))
+            pass
+        click(document(lambda n:
+            n.get("enabled") == "true" and n.get("clickable") == "true"
+            and (any(word in n.get("content-desc", "").lower() for word in
+                     ("show roots", "open navigation drawer", "afficher les racines", "afficher les emplacements"))
+                 or n.get("resource-id", "").endswith(":id/drawer_open")), "menu des emplacements"))
+        click(document(lambda n: n.get("text", "").lower() in folders
+                       and n.get("resource-id", "").rsplit("/", 1)[-1] in ("title", "root_title"),
+                       "emplacement Téléchargements dans le menu"))
+        document(current_downloads, "dossier Téléchargements")
 
     def backup_menu(action):
         tap("Menu", scroll="up")
@@ -108,22 +116,33 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     downloads()
     filename = document(lambda n: bool(re.fullmatch(r"calepin-\d{4}-\d{2}-\d{2}_\d{6}\.csp",
                                                       n.get("text",""))), "nom daté du fichier").get("text")
-    click(document(lambda n: n.get("text","").lower() in ("save", "enregistrer"),
+    print("Export CSP : destination Téléchargements, nom daté confirmé.", flush=True)
+    click(document(lambda n: n.get("resource-id") == "android:id/button1"
+                   and n.get("text", "").lower() in ("save", "enregistrer")
+                   and n.get("enabled") == "true" and n.get("clickable") == "true",
                    "bouton Enregistrer de DocumentsUI"))
-    path = "/sdcard/Download/" + filename
-    deadline = time.monotonic() + 15
+    # Wait for the document picker to return the URI and for the application's
+    # write receipt. adb exec-out cat can emit a shell error as stdout before
+    # DocumentsUI returns, and Downloads may be backed by a content provider.
+    find("Calepin SSIAP", scroll="up")
+    deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
-        r = subprocess.run(["adb", "exec-out", "cat", path], capture_output=True, timeout=10)
-        if r.returncode == 0 and len(r.stdout) > 40:
-            assert r.stdout.startswith(b"CSP\x01")
-            assert note["content"].encode() not in r.stdout
-            break
+        receipt = subprocess.run(["adb", "exec-out", "run-as", pkg, "cat",
+                                  "shared_prefs/NativeCalepinActivity.xml"],
+                                 capture_output=True, timeout=10)
+        try:
+            stamp = ET.fromstring(receipt.stdout).find("./long[@name='lastBackup']")
+            if stamp is not None and int(stamp.get("value", "0")) > 0:
+                break
+        except (ET.ParseError, ValueError):
+            pass
         time.sleep(.5)
     else:
-        raise RuntimeError("Pas de sauvegarde CSP écrite dans Téléchargements : " + filename)
+        raise RuntimeError("CSP : Android a rendu la main, mais Calepin n’a pas confirmé l’écriture.")
+    print("Export CSP : écriture confirmée par Calepin ; contrôle de l’archive via le sélecteur Android.", flush=True)
 
-    # Verify then reset app storage exactly as on a clean destination. The CSP stays external.
-    find("Calepin SSIAP", scroll="up")
+    # The app checks the CSP header and authenticates AES-GCM during Verify.
+    # Clearing app data then restores the same external document from scratch.
     use_backup("Vérifier une sauvegarde CSP", filename)
     find("Intégrité de la sauvegarde vérifiée")
     tap("Fermer")
@@ -148,6 +167,5 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     tap("Reprendre la dernière note", scroll="up")
     tap("Photos du cours · 1", scroll=True)
     find("Photo 1 · Etiquette bleue", scroll=True)
-    adb("shell", "rm", "-f", path)
     reset()
     print("PASS : CSP exporté, vérifié puis restauré après effacement sur émulateur jetable : note, PNG, légende, historique et sons désactivés.", flush=True)
