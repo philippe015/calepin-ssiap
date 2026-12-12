@@ -21,6 +21,7 @@ final class QcmAcademy {
     private final int bg,fg,accent,muted;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final SharedPreferences prefs;
+    private final QuizSounds sounds;
     private Dialog dialog;
     private LinearLayout panel;
     private ArrayList<Question> bank=new ArrayList<>(),session=new ArrayList<>(),bundled=new ArrayList<>(),personal=new ArrayList<>();
@@ -91,6 +92,7 @@ final class QcmAcademy {
         bg=Color.parseColor(dark?"#0B101C":"#F1F5F9");fg=Color.parseColor(dark?"#E5EDF8":"#172554");
         accent=Color.parseColor(dark?"#67E8F9":"#075985");muted=Color.parseColor(dark?"#AABCD2":"#475569");
         prefs=host.getSharedPreferences("qcm-academy",Context.MODE_PRIVATE);
+        sounds=new QuizSounds(host);
     }
     private static byte[] read(InputStream stream)throws IOException{
         if(stream==null)throw new IOException("Flux absent");
@@ -199,10 +201,10 @@ final class QcmAcademy {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(lineColor()));
     }
     private void shell(String title){
-        handler.removeCallbacks(tick);clock=null;stopSpeech();
+        handler.removeCallbacks(tick);clock=null;stopSpeech();sounds.stop();
         if(dialog==null){
             dialog=new Dialog(host,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-            dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);dialog=null;});
+            dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);sounds.close();dialog=null;});
             dialog.setOnKeyListener((d,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(active())confirmExit();else close();return true;}return false;});
         }
         LinearLayout root=vertical();root.setBackgroundColor(bg);root.setPadding(dp(12),dp(10),dp(12),dp(8));
@@ -263,6 +265,7 @@ final class QcmAcademy {
         }catch(Exception e){session.clear();attempts.clear();toast("Série incompatible avec la banque actuelle ; démarrez une nouvelle série.");setup();}
     }
     void pauseForBackground(){
+        sounds.stop();
         if(!active()||background)return;
         if(timed&&!answered&&deadline>0)remaining=Math.max(0,deadline-SystemClock.elapsedRealtime());
         background=true;handler.removeCallbacks(tick);stopSpeech();saveDraft();
@@ -273,7 +276,7 @@ final class QcmAcademy {
     }
     void close(){
         if(active())saveDraft();
-        handler.removeCallbacks(tick);stopSpeech();
+        handler.removeCallbacks(tick);stopSpeech();sounds.close();
         if(tts!=null){tts.shutdown();tts=null;ttsReady=false;}
         if(dialog!=null){Dialog d=dialog;dialog=null;d.dismiss();}
         session.clear();attempts.clear();boxes.clear();background=false;deadline=0;
@@ -369,6 +372,16 @@ final class QcmAcademy {
         panel.addView(text("Une erreur : nouvelle révision dans 10 minutes. Réussites successives : 1, 3, 7, 14 puis 30 jours. Maîtrisée après 3 réussites consécutives. Les résultats sont comptabilisés après validation d’une série entière.",13,muted));
         panel.addView(button("Retour aux révisions",this::setup));
     }
+    private boolean soundEnabled(){return prefs.getBoolean("answer-sounds",true);}
+    private void previewSounds(){
+        if(!soundEnabled()){toast("Activez les sons des réponses pour les écouter.");return;}
+        new AlertDialog.Builder(host).setTitle("Écouter les sons")
+            .setItems(new String[]{"Bonne réponse","Mauvaise réponse"},(d,i)->{
+                if(!sounds.play(i==0?AnswerFeedback.Cue.CORRECT:AnswerFeedback.Cue.INCORRECT))
+                    toast("Son indisponible : vérifiez le mode silencieux, Ne pas déranger et le volume média.");
+            }).setNegativeButton("Annuler",null).show();
+    }
+
     private void setup(){
         session.clear();attempts.clear();boxes.clear();background=false;deadline=0;shell("Révisions SSIAP");
         long n1=0,n2=0;for(Question q:bank)if(q.level==1)n1++;else n2++;
@@ -388,6 +401,13 @@ final class QcmAcademy {
         Spinner difficulty=new Spinner(host);difficulty.setContentDescription("Type de difficulté");difficulty.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"Toutes les questions","Réponse unique","Réponses multiples","Mes erreurs"}));styleSpinner(difficulty);addSpaced(panel,difficulty);
         CheckBox chrono=check("Chronomètre : 30 secondes par question",timed);panel.addView(chrono);
         CheckBox examen=check("Examen blanc (correction en fin de série)",exam);panel.addView(examen);
+        CheckBox sound=check("Sons des réponses",soundEnabled());panel.addView(sound);
+        sound.setOnCheckedChangeListener((v,enabled)->{
+            prefs.edit().putBoolean("answer-sounds",enabled).apply();
+            if(!enabled)sounds.stop();
+        });
+        panel.addView(text("Deux sons en correction immédiate. Examen blanc et questions passées restent silencieux.",13,muted));
+        panel.addView(button("Écouter les sons",this::previewSounds));
         LinearLayout metrics=card();metrics.addView(text("Séries terminées : "+prefs.getInt("sessions-"+level,0)+" · Dernière note : "+prefs.getString("last-"+level,"—"),14,fg));
         metrics.addView(text("Questions à revoir : "+pool(null,true).size(),14,muted));addSpaced(panel,metrics);
         if(prefs.contains(draftKey()))panel.addView(button("Reprendre la série sauvegardée",this::resumeDraft));
@@ -460,6 +480,7 @@ final class QcmAcademy {
         remaining=0;saveDraft();
         if(exam){next();return;}
         correction(attempt);
+        if(!background)sounds.play(AnswerFeedback.cue(soundEnabled(),exam,attempt.expired,attempt.ok));
     }
     private void correction(Attempt attempt){
         answered=true;shell(attempt.ok?"Réponse correcte":"Correction");
@@ -619,6 +640,14 @@ final class QcmAcademy {
         scorePanel(true);
         if(intensive)for(int block=0;block<4;block++){int good=0;for(int j=block*40;j<(block+1)*40;j++)if(attempts.get(j).ok)good++;panel.addView(text("Série "+(block+1)+" : "+good+"/40 · "+grade(good,40),16,fg));}
         panel.addView(text("Barème d’entraînement : 1 point uniquement si toutes les réponses exactes sont sélectionnées et aucune réponse fausse. Ce résultat n’est pas une certification officielle.",14,muted));
+        ArrayList<Question> review=new ArrayList<>();
+        for(Attempt a:attempts)if(!a.ok)review.add(a.question);
+        if(!review.isEmpty()){
+            panel.addView(button("Refaire les erreurs de cette série · "+review.size(),()->{
+                exam=false;timed=false;startOrdered(review,review.size(),false);
+            }));
+            panel.addView(text("Questions ratées ou passées, sans chronomètre et avec correction immédiate.",13,muted));
+        }
         for(Attempt a:attempts)if(!a.ok){panel.addView(text("À revoir · "+a.question.chapter,15,accent));explain(a);}
         panel.addView(button("Nouvelle série",this::setup));panel.addView(button("Fermer révisions",this::close));
     }

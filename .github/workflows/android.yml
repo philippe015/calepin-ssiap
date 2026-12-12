@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v0.9.6 - ${{ github.event_name }}
+run-name: Calepin SSIAP v0.9.7 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v0.9.6]
+    branches: [android-v0.9.7]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v0.9.6' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v0.9.7' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -126,6 +126,10 @@ jobs:
         run: |
           javac -encoding UTF-8 -d /tmp/calepin-revision android/app/src/main/java/fr/philou/calepinssiap/LearningSchedule.java android/app/src/main/java/fr/philou/calepinssiap/RevisionProgress.java android/tests/RevisionProgressTest.java
           java -cp /tmp/calepin-revision fr.philou.calepinssiap.RevisionProgressTest
+      - name: Tester les règles de retour sonore en révision SSIAP
+        run: |
+          javac -encoding UTF-8 -d /tmp/calepin-feedback android/app/src/main/java/fr/philou/calepinssiap/AnswerFeedback.java android/tests/AnswerFeedbackTest.java
+          java -cp /tmp/calepin-feedback fr.philou.calepinssiap.AnswerFeedbackTest
       - name: Tester le calcul des jours fériés
         run: |
           mkdir -p /tmp/calepin-holidays
@@ -197,12 +201,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.9.6-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.9.6-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-0.9.7-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-0.9.7-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-0.9.6-APK
+          name: Calepin-SSIAP-0.9.7-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -213,7 +217,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.9.6-APK
+          name: Calepin-SSIAP-0.9.7-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -235,7 +239,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-0.9.6-debug.apk
+            adb install dist/Calepin-SSIAP-0.9.7-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             python3 -u android/tests/smoke_native.py
@@ -249,14 +253,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.9.6'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v0.9.7'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-0.9.6-APK
+          name: Calepin-SSIAP-0.9.7-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -264,8 +268,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v0.9.6 >/dev/null 2>&1; then
+          if gh release view android-v0.9.7 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v0.9.6 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.9.6" --notes "APK de test signé debug, Android 8+. Révisions SSIAP : suivi des questions distinctes évaluées et maîtrisées par chapitre ; proposition d’un chapitre et série ciblée de 10 questions maximum (erreurs, révisions dues, puis questions jamais évaluées). Les 412 QCM, le chrono, la sauvegarde et les historiques existants sont conservés. Version de test : sauvegardez vos données avant toute réinstallation ; signature non pérenne."
+            gh release create android-v0.9.7 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v0.9.7" --notes "APK de test signé debug, Android 8+. Révisions SSIAP : sons distincts pour une bonne ou une mauvaise réponse en correction immédiate, option mémorisée et écoute des sons. Silence en examen blanc, en cas de passage/expiration et si le téléphone est en silencieux ou Ne pas déranger. Relancez les questions ratées ou passées d’une série directement depuis son bilan, sans chrono. Les 412 QCM et le suivi par chapitre sont conservés. Version de test : sauvegardez vos données avant toute réinstallation ; signature non pérenne."
           fi
