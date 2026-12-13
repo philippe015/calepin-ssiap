@@ -64,7 +64,7 @@ public class NativeCalepinActivity extends Activity {
     private String pendingPagesTitle;
     private boolean pendingPagesCaptions;
     private String cameraFile,cameraNoteId,pickerNoteId;
-    private static final int PICK_COMETE=29, CAMERA_COMETE=30;
+    private static final int PICK_COMETE=29, CAMERA_COMETE=30, PICK_COMETE_PDF=31;
     private java.time.YearMonth cometeMonth;
     private boolean cometeAnnual;
     private android.app.Dialog cometeParent;
@@ -1608,13 +1608,14 @@ public class NativeCalepinActivity extends Activity {
     }
     private void cometeSource(android.app.Dialog parent,java.time.YearMonth month,boolean annual){
         new AlertDialog.Builder(this).setTitle("Scanner un planning Comète")
-                .setItems(new String[]{"Importer une capture d’écran ou une photo","Photographier le planning","Coller le texte du planning"},(d,i)->{
+                .setItems(new String[]{"Importer un document PDF","Importer une capture d’écran ou une photo","Photographier le planning","Coller le texte du planning"},(d,i)->{
                     if(blocked||locked||ocrBusy||cometeMonth!=null)return;
-                    if(i==2){cometeReview(parent,month,annual,"");return;}
+                    if(i==3){cometeReview(parent,month,annual,"");return;}
                     cometeMonth=month;cometeAnnual=annual;cometeParent=parent;
                     try{
-                        if(i==0){
-                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK_COMETE);
+                        if(i==0||i==1){
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType(i==0?"application/pdf":"image/*"),i==0?PICK_COMETE_PDF:PICK_COMETE);
                         }else{
                             File dir=new File(getCacheDir(),"camera");
                             if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cache");
@@ -1625,14 +1626,14 @@ public class NativeCalepinActivity extends Activity {
                             picture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                             startActivityForResult(picture,CAMERA_COMETE);
                         }
-                    }catch(Exception error){cometeMonth=null;cometeParent=null;if(i==1)clearCamera();toast("Source indisponible. Essaie d’importer une capture ou de coller le texte.");}
+                    }catch(Exception error){cometeMonth=null;cometeParent=null;if(i==2)clearCamera();toast("Source indisponible. Essaie un PDF, une capture ou du texte.");}
                 }).setNegativeButton("Annuler",null).show();
     }
     private void cometeActivityResult(int request,int result,Intent data){
         final java.time.YearMonth month=cometeMonth;cometeMonth=null;
         final boolean annual=cometeAnnual;
         final android.app.Dialog parent=cometeParent;cometeParent=null;
-        final boolean photo=request==CAMERA_COMETE;
+        final boolean photo=request==CAMERA_COMETE,pdf=request==PICK_COMETE_PDF;
         final File file=photo?pendingCameraFile():null;
         if(photo&&file!=null)try{
             revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -1641,7 +1642,7 @@ public class NativeCalepinActivity extends Activity {
         final Uri source=photo?(file==null?null:Uri.fromFile(file)):(data==null?null:data.getData());
         if(result!=RESULT_OK||locked||blocked||month==null||source==null){
             if(file!=null)file.delete();
-            if(result==RESULT_OK&&!locked&&!blocked)toast("Image indisponible. Recommence le scan.");
+            if(result==RESULT_OK&&!locked&&!blocked)toast("Document indisponible. Recommence le scan.");
             return;
         }
         ocrBusy=true;
@@ -1653,10 +1654,20 @@ public class NativeCalepinActivity extends Activity {
             if(isFinishing()||isDestroyed())return;
             progress.dismiss();
             if(locked||blocked)return;
-            if(error!=null)toast("Image illisible. Essaie une capture plus nette ou colle le texte.");
+            if(error!=null){
+                String message=pdf?(error instanceof IOException?error.getMessage():"PDF illisible ou protégé. Essaie une capture ou colle le texte."):
+                        "Image illisible. Essaie une capture plus nette ou colle le texte.";
+                toast(message);
+            }
             cometeReview(parent,month,annual,error==null?recognized:"");
         });
         new Thread(()->{
+            if(pdf){
+                try{finish.done(CometePdfReader.read(this,source),null);}
+                catch(Exception error){finish.done("",error);}
+                catch(OutOfMemoryError error){finish.done("",new IOException("PDF trop complexe. Essaie un document plus court."));}
+                return;
+            }
             String image;
             try{image=PhotoTools.encode(this,source,false);}
             catch(Exception|OutOfMemoryError error){finish.done("",new IOException("Image illisible"));return;}
@@ -3875,7 +3886,7 @@ public class NativeCalepinActivity extends Activity {
         },"calepin-json-read").start();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
-        if(request==PICK_COMETE||request==CAMERA_COMETE){cometeActivityResult(request,result,data);return;}
+        if(request==PICK_COMETE||request==PICK_COMETE_PDF||request==CAMERA_COMETE){cometeActivityResult(request,result,data);return;}
         if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
         if(request==PICK_QCM){

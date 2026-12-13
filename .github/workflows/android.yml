@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc7 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc8 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc7]
+    branches: [android-v1.0.0-rc8]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc7' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc8' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -206,12 +206,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc7-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc7-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc7-APK
+          name: Calepin-SSIAP-1.0.0-rc8-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -222,7 +222,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc7-APK
+          name: Calepin-SSIAP-1.0.0-rc8-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -244,7 +244,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc7-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 python3 -u android/tests/smoke_native.py
@@ -258,14 +258,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc7'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc8'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc7-APK
+          name: Calepin-SSIAP-1.0.0-rc8-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -273,8 +273,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc7 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc8 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc7 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc7" --notes "APK debug de test (Android 8+). Planning Pro importe une capture ou une photo de planning Comète avec OCR local, prévisualisation et détection des doublons et chevauchements. Import depuis une image, sans connexion à un compte Comète. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
+            gh release create android-v1.0.0-rc8 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc8" --notes "APK debug de test (Android 8+). Planning Pro lit maintenant les documents PDF Comète jusqu’à 12 pages, ainsi que les captures et photos, avec OCR local et prévisualisation. Les vacations sont ajoutées après validation ; les doublons et les chevauchements sont bloqués. Aucun compte Comète requis. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
           fi

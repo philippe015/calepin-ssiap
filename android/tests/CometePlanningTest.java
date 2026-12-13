@@ -20,6 +20,11 @@ public final class CometePlanningTest {
                 "10/11 07:00–19:00\n2026-12-10 07:00–19:00 12:00\n11/12/2026 CP\n",december);
         require(bad.entries.size()==1&&bad.rejected.size()==8,"lignes ambiguës ignorées");
         require(bad.entries.get(0).day.toString().equals("2026-12-11"),"pas de transfert entre jours");
+        CometePlanning.Parsed multipage=CometePlanning.parse(
+                "03/12/2026\n"+CometePlanning.PAGE_BREAK+"\n07:00 - 19:00\n"+
+                "04/12/2026 08:00 - 20:00",december);
+        require(multipage.entries.size()==1&&multipage.entries.get(0).day.getDayOfMonth()==4,
+                "ne pas associer la date d’une page aux heures de la suivante");
         System.out.println("PASS : formats Comète, mois, nuit, congé, repos et rejet des lectures ambiguës.");
     }
     private static void require(boolean test,String label){if(!test)throw new AssertionError(label);}

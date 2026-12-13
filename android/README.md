@@ -266,3 +266,15 @@ SSIAP 1 : les 24 séquences de l’annexe II restent inchangées en ordre et dur
 ## v0.7.9 — Atlas Technique Expert
 
 60 nouvelles fiches (10 par thème existant), soit 300 fiches techniques, 150 compléments Knowledge/Atlas Expert et 490 ressources indexées. Les 240 identifiants précédents sont conservés, de même que les favoris. Dix schémas natifs supplémentaires : exutoire, ouvrant de façade, chaîne du désenfumage mécanique, traversée, isolement, surveillance sprinkler, aspiration, repérage des compartiments IGH, PC et suivi d’anomalie. Total 30 schémas ; plusieurs accessibles depuis les fiches concernées. Les schémas sont fonctionnels, non dimensionnés, sans procédures de commande réelles. Les références Légifrance (ERP, IGH, annexes II/III SSIAP) et INRS sont des pistes d’approfondissement consultées le 09/12/2026, pas une validation article par article. Les QCM, 40 mémos, 88 cartes, glossaire 32 entrées et CSP sont inchangés. Tests de recherche, unicité, correspondance de cours et affichage d’une nouvelle fiche illustrée.
+
+### Importer un planning Comète au format PDF
+
+Dans **Planning Pro → Scanner un planning Comète → Importer un document PDF**,
+ouvre le planning depuis Fichiers. Le document est reconnu sur le téléphone,
+jusqu’à 12 pages et 24 Mo, sans connexion à un compte Comète. Les photos et
+captures restent disponibles. Les PDF protégés par mot de passe ne sont pas pris en charge.
+
+Confirme le mois si les dates sont abrégées, puis vérifie les dates, horaires
+et pauses à l’écran. Appuie sur **Ajouter au planning** pour enregistrer les
+vacations cochées. Les doublons et les chevauchements ne sont pas réimportés ;
+aucune vacation existante n’est supprimée.

@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 /** Conservative parsing of Comète-style lists. Nothing is saved by this class. */
 final class CometePlanning {
+    static final String PAGE_BREAK="--- Page suivante ---";
     private static final String DAYS="LU|MA|ME|JE|VE|SA|DI|LUN(?:DI)?|MAR(?:DI)?|MER(?:CREDI)?|JEU(?:DI)?|VEN(?:DREDI)?|SAM(?:EDI)?|DIM(?:ANCHE)?";
     private static final String DAY="(?:(?<weekday>"+DAYS+")\\.?\\s+)?";
     private static final Pattern ISO=Pattern.compile("^"+DAY+"(?<year>20\\d{2}|19\\d{2}|2100)-(?<month>\\d{2})-(?<day>\\d{2})(?![\\w/:])\\s*",Pattern.CASE_INSENSITIVE);
@@ -47,6 +48,7 @@ final class CometePlanning {
         for(String raw:text.split("\\r\\n|[\\n\\r\\u0085\\u2028\\u2029]")){
             String line=raw.replace('\u00a0',' ').replace('\u202f',' ').trim();
             if(line.isEmpty())continue;
+            if(PAGE_BREAK.equals(line)){finish(row,out);row=null;continue;}
             Matcher m=ISO.matcher(line);
             int layout=0;
             if(!m.find()){m=NUMERIC.matcher(line);layout=1;if(!m.find()){m=SHORT.matcher(line);layout=2;if(!m.find())m=null;}}
