@@ -1,4 +1,4 @@
-"""Android CSP round trip. Seeds synthetic data and clears only a CI emulator."""
+"""Android JSON round trip without credentials. Seeds synthetic data and clears only a CI emulator."""
 import base64
 import json
 import os
@@ -15,15 +15,11 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
         adb("shell", "getprop", "ro.kernel.qemu").strip() != "1"
         and adb("shell", "getprop", "ro.boot.qemu").strip() != "1"
     ):
-        raise RuntimeError("Le test CSP efface les données : émulateur CI jetable obligatoire.")
+        raise RuntimeError("Le test JSON efface les données : émulateur CI jetable obligatoire.")
 
     def reset():
         assert "Success" in adb("shell", "pm", "clear", pkg)
         launch()
-
-    def fill(hint, value):
-        tap(hint)
-        adb("shell", "input", "text", value)
 
     def click(node):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
@@ -70,16 +66,6 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
         tap("Backup Pro", scroll=True)
         tap(action, scroll=True)
 
-    def use_backup(action, filename):
-        backup_menu(action)
-        downloads()
-        click(document(lambda n: n.get("text") == filename or n.get("content-desc") == filename, filename))
-        find("Déchiffrer la sauvegarde")
-        tap("Utiliser un PIN à 4 chiffres")
-        fill("PIN de sauvegarde", password)
-        hide_keyboard()
-        tap("Ouvrir")
-
     def seed(path, content):
         subprocess.run(["adb", "shell", "run-as", pkg, "tee", path], input=content,
                        text=True, stdout=subprocess.DEVNULL, check=True, timeout=15)
@@ -91,13 +77,12 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
              + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
              + png_chunk(b"IDAT", zlib.compress(b"\0\x05\x60\x89")) + png_chunk(b"IEND", b""))
     image = "data:image/png;base64," + base64.b64encode(pixel).decode("ascii")
-    note = dict(id="csp-test-note", title="Note CSP test", content="Exercice extincteurs",
+    note = dict(id="json-test-note", title="Note JSON test", content="Exercice extincteurs",
                 createdAt=1797091200000, updatedAt=1797091200000, images=[image],
                 photoMeta=[dict(caption="Etiquette bleue", addedAt=1797091200000)])
     history = '[{"date":"12/12/2026","correct":9,"total":10,"grade":"18,0/20"}]'
     prefs = '<map><boolean name="answer-sounds" value="false"/><int name="sessions-1" value="1"/>' \
             '<string name="last-1">18,0/20</string><string name="history-bundled-1">' + history + '</string></map>'
-    password = "CalepinFixtureCsp2026"  # disposable fixture, never a real user's secret
     adb("shell", "am", "force-stop", pkg)
     adb("shell", "run-as", pkg, "mkdir", "-p", "files", "shared_prefs")
     seed("files/calepin-native.json", json.dumps([note]))
@@ -108,48 +93,14 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     find("Photos du cours · 1")
     adb("shell", "am", "force-stop", pkg)
     launch()
-    def prepare_export():
-        find("Sauvegarde chiffrée")
-        fill("Mot de passe de sauvegarde", password)
-        fill("Confirmer le mot de passe", password)
-        hide_keyboard()
-        tap("Préparer")
-
-    # Share only encrypted data; no Drive account or transfer is needed in CI.
-    backup_menu("Exporter vers Google Drive")
-    find("Sauvegarde sur Google Drive")
-    tap("Partager vers Drive")
-    prepare_export()
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        focus = [l.lower() for l in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus" in l]
-        if any("chooser" in l or "intentresolver" in l for l in focus):
-            break
-        time.sleep(.5)
-    else:
-        raise RuntimeError("Le sélecteur Android de partage ne s’est pas ouvert")
-    staged = adb("shell","run-as",pkg,"ls","cache/backup-share").splitlines()
-    assert len(staged) == 1 and staged[0].endswith(".csp"), staged
-    sealed = subprocess.check_output(["adb","exec-out","run-as",pkg,"cat",
-                                      "cache/backup-share/"+staged[0]], timeout=10)
-    assert sealed.startswith(b"CSP\x01") and len(sealed)>48 and note["content"].encode() not in sealed
-    adb("shell","input","keyevent","4")
-    find("Calepin SSIAP", scroll="up")
-    print("PASS : partage Android ouvert pour une archive chiffrée, annulé sans choisir de compte.", flush=True)
-
     backup_menu("Créer une sauvegarde")
-    find("Sauvegarde chiffrée")
-    tap("Utiliser un PIN à 4 chiffres")
-    password="0372"
-    fill("PIN de sauvegarde", password)
-    fill("Confirmer le PIN", password)
-    hide_keyboard()
-    tap("Préparer")
-    print("PASS : sauvegarde créée avec un PIN de quatre chiffres, sans code de secours.", flush=True)
+    find("Sauvegarde sans code")
+    assert any("Toute personne" in n.get("text","") or "toute personne" in n.get("text","") for n in nodes())
+    tap("Exporter sans code")
     downloads()
-    filename = document(lambda n: bool(re.fullmatch(r"calepin-\d{4}-\d{2}-\d{2}_\d{6}\.csp",
+    filename = document(lambda n: bool(re.fullmatch(r"calepin-sans-code-\d{4}-\d{2}-\d{2}_\d{6}\.json",
                                                       n.get("text",""))), "nom daté du fichier").get("text")
-    print("Export CSP : destination Téléchargements, nom daté confirmé.", flush=True)
+    print("Export JSON : destination Téléchargements, nom daté confirmé.", flush=True)
     click(document(lambda n: n.get("resource-id") == "android:id/button1"
                    and n.get("text", "").lower() in ("save", "enregistrer")
                    and n.get("enabled") == "true" and n.get("clickable") == "true",
@@ -164,26 +115,24 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
                                   "shared_prefs/NativeCalepinActivity.xml"],
                                  capture_output=True, timeout=10)
         try:
-            stamp = ET.fromstring(receipt.stdout).find("./long[@name='lastBackup']")
+            stamp = ET.fromstring(receipt.stdout).find("./long[@name='lastPlainBackup']")
             if stamp is not None and int(stamp.get("value", "0")) > 0:
                 break
         except (ET.ParseError, ValueError):
             pass
         time.sleep(.5)
     else:
-        raise RuntimeError("CSP : Android a rendu la main, mais Calepin n’a pas confirmé l’écriture.")
-    print("Export CSP : écriture confirmée par Calepin ; contrôle de l’archive via le sélecteur Android.", flush=True)
+        raise RuntimeError("JSON : Android a rendu la main, mais Calepin n’a pas confirmé l’écriture.")
+    print("Export JSON : écriture confirmée par Calepin ; contrôle de l’archive via le sélecteur Android.", flush=True)
 
-    # The app checks the CSP header and authenticates AES-GCM during Verify.
-    # Clearing app data then restores the same external document from scratch.
-    use_backup("Vérifier une sauvegarde CSP", filename)
-    find("Intégrité de la sauvegarde vérifiée")
-    tap("Fermer")
+    # The document is external. Restore from scratch without any credential prompt.
     reset()
-    use_backup("Restaurer une sauvegarde", filename)
+    backup_menu("Restaurer une sauvegarde")
+    downloads()
+    click(document(lambda n: n.get("text")==filename or n.get("content-desc")==filename,filename))
     find("Importer 1 note(s) ?")
     tap("Choisir les modules")
-    find("Restauration sélective CSP")
+    find("Restauration sélective")
     tap("Vérifier la sélection")
     tap("Restaurer")
     find("Calepin SSIAP", scroll="up")
@@ -201,4 +150,4 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     tap("Photos du cours · 1", scroll=True)
     find("Photo 1 · Etiquette bleue", scroll=True)
     reset()
-    print("PASS : CSP exporté, vérifié puis restauré après effacement sur émulateur jetable : note, PNG, légende, historique et sons désactivés.", flush=True)
+    print("PASS : JSON exporté puis restauré sans code après effacement sur émulateur jetable : note, PNG, légende, historique et sons désactivés.", flush=True)
