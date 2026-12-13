@@ -2762,69 +2762,45 @@ public class NativeCalepinActivity extends Activity {
     private void passwordDialog(boolean export,byte[] data,boolean verify,boolean share){
         LinearLayout layout=vertical();layout.setPadding(dp(16),dp(8),dp(16),dp(12));
         ScrollView scroll=new ScrollView(this);scroll.addView(layout);
-        TextView intro=label(export?"Utilisez votre mot de passe ou générez un code de secours. Gardez-le séparément du fichier CSP.":"Saisissez le mot de passe ou le code de secours exact, tirets compris.",14);
-        layout.addView(intro);
-        LinearLayout manual=vertical();layout.addView(manual);
-        EditText pass=passwordField("Mot de passe de sauvegarde");manual.addView(pass);
-        EditText confirm=passwordField("Confirmer le mot de passe");if(export)manual.addView(confirm);
-        CheckBox reveal=new CheckBox(this);reveal.setText(export?"Afficher les mots de passe":"Afficher la saisie");manual.addView(reveal);
+        layout.addView(label(export?"Choisissez le mot de passe de cette sauvegarde. Le mode PIN ne génère aucun code de secours.":"Saisissez le PIN ou le mot de passe utilisé lors de la création. Un ancien code de secours doit toujours être saisi tel qu’affiché.",14));
+        CheckBox pin=new CheckBox(this);pin.setText("Utiliser un PIN à 4 chiffres");layout.addView(pin);
+        TextView warning=label("Protection faible : un PIN se devine facilement si le fichier est copié. Pour des notes sensibles ou un dossier Drive partagé, utilisez plutôt un mot de passe long.",13);
+        warning.setVisibility(View.GONE);if(export)layout.addView(warning);
+        EditText pass=passwordField("Mot de passe de sauvegarde");layout.addView(pass);
+        EditText confirm=passwordField("Confirmer le mot de passe");if(export)layout.addView(confirm);
+        CheckBox reveal=new CheckBox(this);reveal.setText("Afficher la saisie");layout.addView(reveal);
         reveal.setOnCheckedChangeListener((v,visible)->{
             for(EditText entry:new EditText[]{pass,confirm}){
                 entry.setTransformationMethod(visible?null:android.text.method.PasswordTransformationMethod.getInstance());
                 entry.setSelection(entry.length());
             }
         });
-        TextView length=label("0 / 12 caractères minimum",13);
-        if(export){
-            manual.addView(length);
-            pass.addTextChangedListener(new TextWatcher(){
-                public void beforeTextChanged(CharSequence s,int start,int count,int after){}
-                public void onTextChanged(CharSequence s,int start,int before,int count){
-                    int n=BackupPassword.length(s.toString());
-                    length.setText(n>=12?n+" caractères · longueur suffisante":n+" / 12 caractères minimum");
-                }
-                public void afterTextChanged(Editable s){}
-            });
-        }
-        String[] generated={null};
-        LinearLayout rescue=vertical();rescue.setVisibility(View.GONE);layout.addView(rescue);
-        TextView codeView=label("",21);codeView.setTypeface(android.graphics.Typeface.MONOSPACE);rescue.addView(codeView);
-        CheckBox recorded=new CheckBox(this);recorded.setText("J’ai noté mon code de secours");rescue.addView(recorded);
-        if(export){
-            manual.addView(button("Générer un code de secours",()->{
-                hideKeyboard();pass.setText("");confirm.setText("");
-                generated[0]=BackupPassword.generate();
-                codeView.setText(generated[0]);recorded.setChecked(false);
-                manual.setVisibility(View.GONE);rescue.setVisibility(View.VISIBLE);
-            }));
-            rescue.addView(button("Copier le code",()->{
-                android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                if(clipboard==null||generated[0]==null)return;
-                android.content.ClipData clip=android.content.ClipData.newPlainText("Code de secours Calepin",generated[0]);
-                android.os.PersistableBundle sensitive=new android.os.PersistableBundle();
-                sensitive.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(sensitive);
-                clipboard.setPrimaryClip(clip);toast("Code copié. Conservez-le séparément du fichier CSP.");
-            }));
-            rescue.addView(button("Utiliser mon mot de passe",()->{
-                generated[0]=null;codeView.setText("");recorded.setChecked(false);
-                rescue.setVisibility(View.GONE);manual.setVisibility(View.VISIBLE);
-            }));
-        }
+        pin.setOnCheckedChangeListener((v,numeric)->{
+            int type=numeric?android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                :android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            reveal.setChecked(false);
+            for(EditText entry:new EditText[]{pass,confirm}){
+                entry.setText("");entry.setError(null);entry.setInputType(type);
+                entry.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
+                entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(numeric?4:256)});
+            }
+            pass.setHint(numeric?"PIN de sauvegarde":"Mot de passe de sauvegarde");
+            confirm.setHint(numeric?"Confirmer le PIN":"Confirmer le mot de passe");
+            warning.setVisibility(numeric&&export?View.VISIBLE:View.GONE);
+        });
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle(export?"Sauvegarde chiffrée":"Déchiffrer la sauvegarde").setView(scroll).setNegativeButton("Annuler",null).setPositiveButton(export?"Préparer":"Ouvrir",null).create();
         dlg.setOnShowListener(v->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{
-            String value=generated[0]==null?pass.getText().toString():generated[0];
-            if(generated[0]!=null){
-                if(!recorded.isChecked()){toast("Notez le code et cochez la confirmation avant de continuer.");return;}
-            }else if(!export){
-                if(value.isEmpty()){pass.setError("Mot de passe ou code requis");return;}
-            }else{
-                if(!BackupPassword.longEnough(value)){pass.requestFocus();pass.setError("12 caractères minimum pour la sauvegarde");return;}
-                if(confirm.length()==0){confirm.requestFocus();confirm.setError("Saisissez le même mot de passe une seconde fois");return;}
+            String value=pass.getText().toString();
+            boolean numeric=pin.isChecked();
+            if(numeric&&!BackupPassword.isPin(value)){pass.requestFocus();pass.setError("Saisissez exactement 4 chiffres");return;}
+            if(!numeric&&value.isEmpty()){pass.requestFocus();pass.setError("Mot de passe ou PIN requis");return;}
+            if(export){
+                if(!numeric&&!BackupPassword.longEnough(value)){pass.requestFocus();pass.setError("12 caractères minimum pour la sauvegarde");return;}
                 if(!value.equals(confirm.getText().toString())){
-                    confirm.requestFocus();confirm.setError("Les deux saisies diffèrent. Vérifiez les majuscules et les espaces.");return;
+                    confirm.requestFocus();confirm.setError(numeric?"Les deux PIN doivent être identiques.":"Les deux saisies diffèrent. Vérifiez les majuscules et les espaces.");return;
                 }
             }
-            char[] password=value.toCharArray();pass.setText("");confirm.setText("");generated[0]=null;codeView.setText("");dlg.dismiss();
+            char[] password=value.toCharArray();pass.setText("");confirm.setText("");dlg.dismiss();
             final byte[] plain;
             try{plain=export?portableObject().toString().getBytes(StandardCharsets.UTF_8):null;if(export&&plain.length>notebookQuota()+BackupPolicy.EXTRA_LIMIT+32000)throw new IOException("Taille");}
             catch(Exception|OutOfMemoryError ex){Arrays.fill(password,'\0');toast("Sauvegarde intégrale impossible : données, mémoire ou taille");return;}
@@ -2833,7 +2809,7 @@ public class NativeCalepinActivity extends Activity {
             securityBusy=true;
             new Thread(()->{
                 try{
-                    byte[] result=export?SecureCodec.sealBackup(plain,password):SecureCodec.openBackup(data,password);
+                    byte[] result=export?(numeric?SecureCodec.sealPinBackup(plain,password):SecureCodec.sealBackup(plain,password)):SecureCodec.openBackup(data,password);
                     if(share){
                         final File staged;
                         try{staged=BackupShare.stage(getCacheDir(),result);}finally{Arrays.fill(result,(byte)0);}

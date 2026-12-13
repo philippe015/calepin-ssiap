@@ -75,7 +75,8 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
         downloads()
         click(document(lambda n: n.get("text") == filename or n.get("content-desc") == filename, filename))
         find("Déchiffrer la sauvegarde")
-        fill("Mot de passe de sauvegarde", password)
+        tap("Utiliser un PIN à 4 chiffres")
+        fill("PIN de sauvegarde", password)
         hide_keyboard()
         tap("Ouvrir")
 
@@ -138,16 +139,13 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
 
     backup_menu("Créer une sauvegarde")
     find("Sauvegarde chiffrée")
-    tap("Générer un code de secours", scroll=True)
-    find("J’ai noté mon code de secours")
-    codes=[n.get("text","") for n in nodes() if re.fullmatch(r"[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}",n.get("text",""))]
-    assert len(codes)==1, "Code de secours absent ou ambigu"
-    password=codes[0]
+    tap("Utiliser un PIN à 4 chiffres")
+    password="0372"
+    fill("PIN de sauvegarde", password)
+    fill("Confirmer le PIN", password)
+    hide_keyboard()
     tap("Préparer")
-    find("Sauvegarde chiffrée")
-    tap("J’ai noté mon code de secours")
-    tap("Préparer")
-    print("PASS : code généré sans double saisie, confirmation obligatoire.", flush=True)
+    print("PASS : sauvegarde créée avec un PIN de quatre chiffres, sans code de secours.", flush=True)
     downloads()
     filename = document(lambda n: bool(re.fullmatch(r"calepin-\d{4}-\d{2}-\d{2}_\d{6}\.csp",
                                                       n.get("text",""))), "nom daté du fichier").get("text")

@@ -44,7 +44,15 @@ final class SecureCodec {
         finally{spec.clearPassword();if(key!=null)Arrays.fill(key,(byte)0);}
     }
     static byte[] sealBackup(byte[] plain,char[] pass)throws Exception{
-        if(pass.length<12||plain.length>BACKUP_MAX-64)throw new IllegalArgumentException("Size");
+        if(pass.length<12)throw new IllegalArgumentException("Mot de passe trop court");
+        return seal(plain,pass);
+    }
+    static byte[] sealPinBackup(byte[] plain,char[] pin)throws Exception{
+        if(!BackupPassword.isPin(java.nio.CharBuffer.wrap(pin)))throw new IllegalArgumentException("PIN de quatre chiffres requis");
+        return seal(plain,pin);
+    }
+    private static byte[] seal(byte[] plain,char[] pass)throws Exception{
+        if(plain.length>BACKUP_MAX-64)throw new IllegalArgumentException("Size");
         byte[] salt=random(SALT),iv=random(IV),header=join(BACKUP_MAGIC,salt,iv);
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,derive(pass,salt),new GCMParameterSpec(TAG,iv));
         c.updateAAD(header);return join(header,c.doFinal(plain));

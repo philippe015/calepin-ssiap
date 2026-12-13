@@ -16,6 +16,12 @@ public final class SecureCodecTest {
         rejected(()->SecureCodec.openBackup(c,"incorrect".toCharArray()));
         c[c.length-1]^=1;rejected(()->SecureCodec.openBackup(c,pass));
         rejected(()->SecureCodec.openBackup(new byte[4],pass));
+        char[] pin="0372".toCharArray();
+        byte[] shortBackup=SecureCodec.sealPinBackup(clear,pin);
+        if(!Arrays.equals(clear,SecureCodec.openBackup(shortBackup,pin)))throw new AssertionError("PIN backup");
+        rejected(()->SecureCodec.openBackup(shortBackup,"0373".toCharArray()));
+        rejected(()->SecureCodec.sealPinBackup(clear,"037".toCharArray()));
+        rejected(()->SecureCodec.sealBackup(clear,pin));
         System.out.println("PASS: AES-GCM, IV distinct, sauvegarde, mot de passe incorrect et altération rejetés");
     }
 }
