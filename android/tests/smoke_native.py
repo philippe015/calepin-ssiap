@@ -1,5 +1,6 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
+from comete_scan import check_comete
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
@@ -772,8 +773,9 @@ try:
     tap("Exporter le planning PDF")
     find("Exporter un PDF non chiffré ?")
     tap("Annuler")
-    tap("Fermer planning")
     print("PASS : planning mensuel/annuel, vacation effectuée, congé et confirmation PDF.")
+    check_comete(adb,nodes,tap,find,read_store,DIAG)
+    tap("Fermer planning")
     tap("Sécurité du carnet",scroll=True)
     tap("Activer le chiffrement local")
     find("Chiffrer le carnet ?")

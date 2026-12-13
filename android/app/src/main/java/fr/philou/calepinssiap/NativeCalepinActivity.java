@@ -64,6 +64,10 @@ public class NativeCalepinActivity extends Activity {
     private String pendingPagesTitle;
     private boolean pendingPagesCaptions;
     private String cameraFile,cameraNoteId,pickerNoteId;
+    private static final int PICK_COMETE=29, CAMERA_COMETE=30;
+    private java.time.YearMonth cometeMonth;
+    private boolean cometeAnnual;
+    private android.app.Dialog cometeParent;
     private String provisionalPhotoDraft;
     private static final int PHOTO_NORMAL=0, PHOTO_SCAN=1, PHOTO_OCR=2;
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
@@ -133,6 +137,8 @@ public class NativeCalepinActivity extends Activity {
         try{load();}catch(Exception|OutOfMemoryError e){blocked=true;notes.clear();trash.clear();Log.e("CalepinNative","Storage unreadable",e);}
         showHome();
         if(state!=null&&!blocked){
+            String comete=state.getString("cometeMonth");
+            if(comete!=null){cometeMonth=java.time.YearMonth.parse(comete);cometeAnnual=state.getBoolean("cometeAnnual");}
             cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
             cameraMode=state.getInt("cameraMode",PHOTO_NORMAL);pickerMode=state.getInt("pickerMode",PHOTO_NORMAL);
             provisionalPhotoDraft=state.getString("provisionalPhotoDraft");
@@ -1537,6 +1543,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout modes=horizontal();equal(modes,button(annual?"Vue mensuelle":"Vue annuelle",()->{dialog.dismiss();showPlanning(month,!annual);}));
         equal(modes,button("Paramètres planning",()->planningSettings(dialog,month,annual)));layout.addView(modes);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        area.addView(button("Scanner un planning Comète",()->cometeSource(dialog,month,annual)));
         ArrayList<JSONObject> entries=planningEntries(month,annual);
         area.addView(label(planningTotals(entries,month,annual),15));
         area.addView(label(leaveSummary(month.getYear()),14));
@@ -1598,6 +1605,169 @@ public class NativeCalepinActivity extends Activity {
         for(JSONObject n:notes){JSONObject p=plan(n);if(p!=null&&"Congé".equals(p.optString("kind"))&&PlanningMath.day(p.optString("day")).getYear()==year)days.add(p.optString("day"));}
         int balance=planningPrefs().getInt("leave-base-"+year,-1);
         return "Congés saisis "+year+" : "+days.size()+" jour(s) distinct(s)"+(balance<0?" · solde initial non renseigné":" · solde prévisionnel : "+(balance-days.size())+" jour(s)")+"\nDécompte personnel, sans acquisition automatique ni règles de décompte employeur.";
+    }
+    private void cometeSource(android.app.Dialog parent,java.time.YearMonth month,boolean annual){
+        new AlertDialog.Builder(this).setTitle("Scanner un planning Comète")
+                .setItems(new String[]{"Importer une capture d’écran ou une photo","Photographier le planning","Coller le texte du planning"},(d,i)->{
+                    if(blocked||locked||ocrBusy||cometeMonth!=null)return;
+                    if(i==2){cometeReview(parent,month,annual,"");return;}
+                    cometeMonth=month;cometeAnnual=annual;cometeParent=parent;
+                    try{
+                        if(i==0){
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK_COMETE);
+                        }else{
+                            File dir=new File(getCacheDir(),"camera");
+                            if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cache");
+                            File photo=File.createTempFile("calepin-",".jpg",dir);cameraFile=photo.getName();
+                            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",photo);
+                            Intent picture=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri);
+                            picture.setClipData(android.content.ClipData.newRawUri("Planning Comète",uri));
+                            picture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                            startActivityForResult(picture,CAMERA_COMETE);
+                        }
+                    }catch(Exception error){cometeMonth=null;cometeParent=null;if(i==1)clearCamera();toast("Source indisponible. Essaie d’importer une capture ou de coller le texte.");}
+                }).setNegativeButton("Annuler",null).show();
+    }
+    private void cometeActivityResult(int request,int result,Intent data){
+        final java.time.YearMonth month=cometeMonth;cometeMonth=null;
+        final boolean annual=cometeAnnual;
+        final android.app.Dialog parent=cometeParent;cometeParent=null;
+        final boolean photo=request==CAMERA_COMETE;
+        final File file=photo?pendingCameraFile():null;
+        if(photo&&file!=null)try{
+            revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        }catch(Exception ignored){}
+        if(photo){cameraFile=null;cameraNoteId=null;}
+        final Uri source=photo?(file==null?null:Uri.fromFile(file)):(data==null?null:data.getData());
+        if(result!=RESULT_OK||locked||blocked||month==null||source==null){
+            if(file!=null)file.delete();
+            if(result==RESULT_OK&&!locked&&!blocked)toast("Image indisponible. Recommence le scan.");
+            return;
+        }
+        ocrBusy=true;
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setTitle("Lecture du planning Comète");progress.setMessage("Reconnaissance sur le téléphone…");progress.setCancelable(false);progress.show();
+        if(privacyEnabled()&&progress.getWindow()!=null)progress.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        OcrEngine.Result finish=(recognized,error)->handler.post(()->{
+            ocrBusy=false;
+            if(isFinishing()||isDestroyed())return;
+            progress.dismiss();
+            if(locked||blocked)return;
+            if(error!=null)toast("Image illisible. Essaie une capture plus nette ou colle le texte.");
+            cometeReview(parent,month,annual,error==null?recognized:"");
+        });
+        new Thread(()->{
+            String image;
+            try{image=PhotoTools.encode(this,source,false);}
+            catch(Exception|OutOfMemoryError error){finish.done("",new IOException("Image illisible"));return;}
+            finally{if(file!=null)file.delete();}
+            OcrEngine.read(image,finish);
+        },"calepin-comete-read").start();
+    }
+    private void cometeDialog(android.app.Dialog dialog,LinearLayout layout){
+        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setLayout(-1,-1);
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+    private void cometeReview(android.app.Dialog parent,java.time.YearMonth month,boolean annual,String recognized){
+        if(blocked||locked||isFinishing()||isDestroyed())return;
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        professionalHeading(layout,"Planning Comète · texte à vérifier");
+        layout.addView(label("Le mois sert aux lignes sans date complète. Vérifie-le sur l’original. Aucune donnée n’est envoyée à Comète.",14));
+        final java.time.YearMonth[] period={month};
+        Button periodButton=button("Mois du document : "+planMonth(month),()->{});layout.addView(periodButton);
+        periodButton.setOnClickListener(v->new android.app.DatePickerDialog(this,(picker,y,m,d)->{
+            if(y>=1900&&y<=2100){period[0]=java.time.YearMonth.of(y,m+1);periodButton.setText("Mois du document : "+planMonth(period[0]));}
+        },period[0].getYear(),period[0].getMonthValue()-1,1).show());
+        EditText raw=field("Texte du planning Comète",PhotoTools.cleanOcr(recognized),true);
+        raw.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PhotoTools.OCR_LIMIT)});
+        raw.setGravity(Gravity.TOP|Gravity.START);layout.addView(raw,new LinearLayout.LayoutParams(-1,0,1));
+        layout.addView(label("Exemple : JE 03 07:00–19:00, ou 03/12/2026 07:00–19:00. Les services de nuit se terminent le lendemain. Pour un site, ajoute une ligne « Site : … ».",13));
+        LinearLayout actions=horizontal();equal(actions,button("Annuler le scan",dialog::dismiss));
+        equal(actions,button("Prévisualiser les créneaux",()->{
+            String source=raw.getText().toString();
+            if(source.trim().isEmpty()){toast("Aucun texte reconnu. Colle ou corrige le texte avant de continuer.");return;}
+            hideKeyboard();cometePreview(dialog,parent,period[0],annual,CometePlanning.parse(source,period[0]));
+        }));layout.addView(actions);cometeDialog(dialog,layout);
+    }
+    private String cometeConflict(CometePlanning.Entry entry,JSONObject existing){
+        JSONObject p=plan(existing);
+        if(p==null)return "";
+        String other=p.optString("kind");
+        boolean sameDay=entry.day.toString().equals(p.optString("day"));
+        if(!entry.kind.equals(other))return sameDay&&!"Échéance".equals(other)?"Autre créneau le même jour":"";
+        if(!entry.kind.equals("Vacation"))return sameDay?"Doublon":"";
+        if(entry.day.toString().equals(p.optString("day"))&&entry.start.equals(p.optString("start"))&&entry.end.equals(p.optString("end")))return "Doublon";
+        return PlanningMath.overlap(entry.day,PlanningMath.shift(entry.start,entry.end,entry.pause),
+                PlanningMath.day(p.optString("day")),PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break")))?"Chevauchement":"";
+    }
+    private JSONObject cometeNote(CometePlanning.Entry entry){
+        JSONObject n=blank(),p=new JSONObject();
+        put(p,"day",entry.day.toString());put(p,"kind",entry.kind);
+        if(entry.kind.equals("Vacation")){put(p,"start",entry.start);put(p,"end",entry.end);put(p,"break",entry.pause);put(p,"done",false);}
+        put(n,"planning",p);copyPlanning(n,n);put(n,"title",entry.kind+" · Comète");put(n,"site",entry.site);put(n,"tags","planning, comète");
+        return n;
+    }
+    private void cometePreview(android.app.Dialog review,android.app.Dialog parent,java.time.YearMonth month,boolean annual,CometePlanning.Parsed parsed){
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+        professionalHeading(layout,"Créneaux Comète à vérifier");
+        layout.addView(label("Mois choisi : "+planMonth(month)+" · "+parsed.entries.size()+" créneau(x) détecté(s)",15));
+        layout.addView(label("Compare les dates et heures au planning original. Décoche les lignes à exclure. Les pauses non lues sont à 0 min : modifie-les ici. Rien n’est ajouté sans validation.",13));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout rows=vertical();scroll.addView(rows);
+        if(!parsed.rejected.isEmpty())rows.addView(label("Lignes ignorées (dates ou horaires incertains) : "+String.join(" · ",parsed.rejected)+". Reviens au texte pour les corriger.",14));
+        if(parsed.entries.isEmpty())rows.addView(label("Aucun créneau exploitable. Corrige le texte ou importe une capture plus lisible.",15));
+        ArrayList<CheckBox> selected=new ArrayList<>();
+        ArrayList<EditText> sites=new ArrayList<>(),pauses=new ArrayList<>();
+        ArrayList<JSONObject> seen=new ArrayList<>(notes);
+        for(CometePlanning.Entry entry:parsed.entries){
+            String conflict="";
+            for(JSONObject n:seen){String status=cometeConflict(entry,n);if(!status.isEmpty()){conflict=status;break;}}
+            if(conflict.isEmpty())seen.add(cometeNote(entry));
+            LinearLayout card=professionalPanel();
+            CheckBox pick=new CheckBox(this);pick.setTextColor(fg);pick.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+            String time=entry.start.isEmpty()?"":" · "+entry.start+"–"+entry.end+(entry.end.compareTo(entry.start)<0?" (+1 j)":"");
+            pick.setText(entry.day+" · "+entry.kind+time+(conflict.isEmpty()?"":" · "+conflict));
+            pick.setChecked(conflict.isEmpty());pick.setEnabled(conflict.isEmpty());card.addView(pick);selected.add(pick);
+            EditText site=field("Site / secteur",entry.site,false);site.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});sites.add(site);
+            EditText pause=field("Pause (minutes)","0",false);pause.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);pauses.add(pause);
+            pause.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
+            if(conflict.isEmpty()&&entry.kind.equals("Vacation")){
+                LinearLayout detail=horizontal();equal(detail,site);equal(detail,pause);card.addView(detail);
+            }
+            rows.addView(card);
+        }
+        LinearLayout buttons=horizontal();
+        equal(buttons,button("Corriger le texte",dialog::dismiss));
+        Button save=button("Ajouter au planning",()->{
+            if(locked||blocked)return;
+            ArrayList<JSONObject> add=new ArrayList<>();
+            java.time.LocalDate first=null;
+            for(int i=0;i<selected.size();i++){
+                if(!selected.get(i).isChecked())continue;
+                CometePlanning.Entry e=parsed.entries.get(i);
+                try{
+                    if(e.kind.equals("Vacation")){
+                        int min=Integer.parseInt(pauses.get(i).getText().toString().trim());
+                        PlanningMath.shift(e.start,e.end,min);
+                        e=new CometePlanning.Entry(e.day,e.kind,e.start,e.end,sites.get(i).getText().toString().trim(),min);
+                    }
+                }catch(RuntimeException invalid){toast("Pause invalide : "+e.day);return;}
+                for(JSONObject n:notes)if(!cometeConflict(e,n).isEmpty()){toast("Le planning a changé. Relance la prévisualisation.");return;}
+                add.add(cometeNote(e));
+                if(first==null||e.day.isBefore(first))first=e.day;
+            }
+            if(add.isEmpty()){toast("Aucun créneau sélectionné");return;}
+            int oldSize=notes.size();notes.addAll(add);
+            if(!persist()){notes.subList(oldSize,notes.size()).clear();return;}
+            dialog.dismiss();review.dismiss();if(parent!=null)parent.dismiss();
+            showHome();showPlanning(java.time.YearMonth.from(first),annual);toast(add.size()+" créneau(x) Comète ajouté(s)");
+        });save.setEnabled(!parsed.entries.isEmpty());equal(buttons,save);layout.addView(buttons);cometeDialog(dialog,layout);
     }
     private void planningSettings(android.app.Dialog parent,java.time.YearMonth month,boolean annual){
         LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
@@ -2671,7 +2841,7 @@ public class NativeCalepinActivity extends Activity {
         long now=android.os.SystemClock.elapsedRealtime();
         if(autoLockRequested||now-lastInteraction>=lockDelay()*60000L){
             // Do not discard a recording, unsaved media, external picker, modal dialog or backup.
-            if(hasWindowFocus()&&!securityBusy&&!aiBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null){
+            if(hasWindowFocus()&&!securityBusy&&!aiBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null&&cometeMonth==null){
                 if(!editing||!dirty||saveCurrent(false)){
                     autoLockRequested=false;securityEvent("Verrouillage automatique");recreate();return;
                 }
@@ -3705,6 +3875,7 @@ public class NativeCalepinActivity extends Activity {
         },"calepin-json-read").start();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+        if(request==PICK_COMETE||request==CAMERA_COMETE){cometeActivityResult(request,result,data);return;}
         if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
         if(request==PICK_QCM){
@@ -3785,7 +3956,8 @@ public class NativeCalepinActivity extends Activity {
         else if(request==SAVE_PDF&&data.getData()!=null&&pendingPdf!=null){writePdf(data.getData(),pendingPdf);pendingPdf=null;toast("PDF enregistré");}
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
-    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putString("provisionalPhotoDraft",provisionalPhotoDraft);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}if(cometeMonth!=null){state.putString("cometeMonth",cometeMonth.toString());state.putBoolean("cometeAnnual",cometeAnnual);}
+        state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putString("provisionalPhotoDraft",provisionalPhotoDraft);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
     @Override protected void onDestroy(){if(pendingPlainBackup!=null){Arrays.fill(pendingPlainBackup,(byte)0);pendingPlainBackup=null;}handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
