@@ -137,7 +137,17 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     print("PASS : partage Android ouvert pour une archive chiffrée, annulé sans choisir de compte.", flush=True)
 
     backup_menu("Créer une sauvegarde")
-    prepare_export()
+    find("Sauvegarde chiffrée")
+    tap("Générer un code de secours", scroll=True)
+    find("J’ai noté mon code de secours")
+    codes=[n.get("text","") for n in nodes() if re.fullmatch(r"[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}",n.get("text",""))]
+    assert len(codes)==1, "Code de secours absent ou ambigu"
+    password=codes[0]
+    tap("Préparer")
+    find("Sauvegarde chiffrée")
+    tap("J’ai noté mon code de secours")
+    tap("Préparer")
+    print("PASS : code généré sans double saisie, confirmation obligatoire.", flush=True)
     downloads()
     filename = document(lambda n: bool(re.fullmatch(r"calepin-\d{4}-\d{2}-\d{2}_\d{6}\.csp",
                                                       n.get("text",""))), "nom daté du fichier").get("text")
