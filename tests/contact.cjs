@@ -23,7 +23,8 @@ test("Préserve les blocs de texte et rend le lien de secours disponible",()=>{
  assert.match(html,/45 questions corrigées/);
  assert.match(html,/Note rapide/);
  assert.match(html,/Backup Pro sans code/);
- assert.match(html,/non chiffrés/);
+ assert.match(html,/les nouveaux fichiers JSON ne sont pas chiffrés\./);
+ assert.match(html,/Toute personne qui y a accès peut les lire\./);
  assert.match(html,/Google Drive/);
  assert.match(html,/data-apk href="https:\/\/github\.com\/philippe015\/calepin-ssiap\/releases\/download\/android-v1\.0\.0-rc5/);
 });
