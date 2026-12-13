@@ -1,6 +1,5 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
-from comete_scan import check_comete
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
 PKG="fr.philou.calepinssiap"
 def adb(*args):
@@ -233,6 +232,16 @@ try:
     tap("Annuler")
     find("Calepin SSIAP",scroll="up")
     print("PASS : raccourcis Scanner et OCR sur l’accueil.")
+    if os.environ.get("CALEPIN_RC9_FOCUSED") == "1":
+        assert os.environ.get("CALEPIN_DISPOSABLE_EMULATOR") == "1"
+        find("Assistant SSIAP Intelligence",scroll=True)
+        assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
+        tap("Cockpit Professional",scroll=True)
+        find("Calepin — Mes notes",scroll=True)
+        assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
+        tap("Fermer cockpit")
+        print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        raise SystemExit(0)
     tap("Thème : Automatique",scroll="up")
     tap("Sombre")
     find("Thème : Sombre",scroll="up")
@@ -752,30 +761,6 @@ try:
     find("FormationTerrainTest",scroll=True)
     find("Calepin SSIAP",scroll="up")
     print("PASS : mode formation, marqueurs rapides, sauvegarde sans quitter et classement dans le Calepin.")
-    tap("Planning Pro",scroll=True)
-    find("Planning Pro")
-    find("Aucun événement de planning.",scroll=True)
-    tap("Fermer planning")
-    tap("Planning Pro",scroll=True)
-    tap("+ Vacation",scroll=True)
-    find("Planning · Vacation")
-    tap("Service effectué",scroll=True)
-    tap("Enregistrer planning")
-    find("Vacations : 1 · 12 h 00 planifiées")
-    assert any("Heures effectuées : 12 h 00" in (n.get("text") or "") for n in nodes()), "Total heures incorrect"
-    tap("Vue annuelle")
-    find("Vacations : 1 · 12 h 00 planifiées")
-    tap("Vue mensuelle")
-    tap("+ Congé",scroll=True)
-    find("Planning · Congé")
-    tap("Enregistrer planning")
-    assert any("Congés saisis" in (n.get("text") or "") and "1 jour(s) distinct(s)" in (n.get("text") or "") for n in nodes()), "Décompte congés incorrect"
-    tap("Exporter le planning PDF")
-    find("Exporter un PDF non chiffré ?")
-    tap("Annuler")
-    print("PASS : planning mensuel/annuel, vacation effectuée, congé et confirmation PDF.")
-    check_comete(adb,nodes,tap,find,read_store,DIAG)
-    tap("Fermer planning")
     tap("Sécurité du carnet",scroll=True)
     tap("Activer le chiffrement local")
     find("Chiffrer le carnet ?")

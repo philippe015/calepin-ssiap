@@ -146,9 +146,9 @@ Révisions espacées des 411 QCM, favoris, suivi individuel, objectif quotidien 
 
 Journal personnel horodaté, rondes et interventions, recherche, filtres, signature graphique, export PDF. Score QCM détaillé en direct et résultats d’examen. Ne remplace pas la main courante officielle.
 
-## Planning Pro v0.5.3
+## Retrait de Planning Pro en 1.0.0 RC9
 
-Planning personnel mensuel/annuel, vacations, heures nettes estimées, congés, repos et échéances, export PDF, transfert volontaire au calendrier Android. Calculs indicatifs, non destinés à la paie. Main courante et 411 QCM conservés.
+Le module et son import Comète ne font plus partie de l’application Android. Les vacations enregistrées restent consultables dans le calendrier et dans les notes, et sont conservées dans les sauvegardes.
 
 ## Encyclopédie SSIAP v0.5.3
 

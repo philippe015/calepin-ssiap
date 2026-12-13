@@ -80,6 +80,9 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     note = dict(id="json-test-note", title="Note JSON test", content="Exercice extincteurs",
                 createdAt=1797091200000, updatedAt=1797091200000, images=[image],
                 photoMeta=[dict(caption="Etiquette bleue", addedAt=1797091200000)])
+    today = adb("shell", "date", "+%Y-%m-%d").strip()
+    note.update(planning=dict(kind="Vacation", day=today, start="07:00", end="19:00", **{"break": 15}, done=True),
+                agendaDate=today, agendaTime="07:00", agendaType="Service")
     history = '[{"date":"12/12/2026","correct":9,"total":10,"grade":"18,0/20"}]'
     prefs = '<map><boolean name="answer-sounds" value="false"/><int name="sessions-1" value="1"/>' \
             '<string name="last-1">18,0/20</string><string name="history-bundled-1">' + history + '</string></map>'
@@ -138,7 +141,7 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     find("Calepin SSIAP", scroll="up")
     restored = read_store(lambda rows: any(n["id"] == note["id"] for n in rows))
     restored_note = next(n for n in restored if n["id"] == note["id"])
-    for key in ("title", "content", "images"):
+    for key in ("title", "content", "images", "planning", "agendaDate", "agendaTime", "agendaType"):
         assert restored_note[key] == note[key], key
     assert restored_note["photoMeta"][0]["caption"] == "Etiquette bleue"
     restored_prefs = ET.fromstring(adb("exec-out", "run-as", pkg, "cat", "shared_prefs/qcm-academy.xml"))
@@ -149,5 +152,11 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     tap("Reprendre la dernière note", scroll="up")
     tap("Photos du cours · 1", scroll=True)
     find("Photo 1 · Etiquette bleue", scroll=True)
+    adb("shell", "am", "force-stop", pkg)
+    launch()
+    tap("Calendrier / Agenda", scroll=True)
+    tap("Événement Note JSON test", scroll=True)
+    find(f"Vacation · {today} · 07:00–19:00 · 11 h 45 net · Effectuée · Historique", scroll=True)
+    print("PASS : ancienne vacation préservée dans la sauvegarde, restaurée et consultable dans l’Agenda.", flush=True)
     reset()
     print("PASS : JSON exporté puis restauré sans code après effacement sur émulateur jetable : note, PNG, légende, historique et sons désactivés.", flush=True)

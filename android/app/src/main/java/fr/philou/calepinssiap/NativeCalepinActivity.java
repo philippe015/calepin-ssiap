@@ -64,10 +64,6 @@ public class NativeCalepinActivity extends Activity {
     private String pendingPagesTitle;
     private boolean pendingPagesCaptions;
     private String cameraFile,cameraNoteId,pickerNoteId;
-    private static final int PICK_COMETE=29, CAMERA_COMETE=30, PICK_COMETE_PDF=31;
-    private java.time.YearMonth cometeMonth;
-    private boolean cometeAnnual;
-    private android.app.Dialog cometeParent;
     private String provisionalPhotoDraft;
     private static final int PHOTO_NORMAL=0, PHOTO_SCAN=1, PHOTO_OCR=2;
     private int cameraMode=PHOTO_NORMAL,pickerMode=PHOTO_NORMAL;
@@ -137,8 +133,6 @@ public class NativeCalepinActivity extends Activity {
         try{load();}catch(Exception|OutOfMemoryError e){blocked=true;notes.clear();trash.clear();Log.e("CalepinNative","Storage unreadable",e);}
         showHome();
         if(state!=null&&!blocked){
-            String comete=state.getString("cometeMonth");
-            if(comete!=null){cometeMonth=java.time.YearMonth.parse(comete);cometeAnnual=state.getBoolean("cometeAnnual");}
             cameraFile=state.getString("cameraFile");cameraNoteId=state.getString("cameraNoteId");pickerNoteId=state.getString("pickerNoteId");
             cameraMode=state.getInt("cameraMode",PHOTO_NORMAL);pickerMode=state.getInt("pickerMode",PHOTO_NORMAL);
             provisionalPhotoDraft=state.getString("provisionalPhotoDraft");
@@ -335,7 +329,6 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Examen SSIAP Expert",this::openExpertExam));
         body.addView(button("SSIAP 2 — Oral Academy",this::openOralAcademy));
         homeSection("03 / ACTIVITÉ PROFESSIONNELLE");
-        body.addView(button("Planning Pro",this::openPlanning));
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
         homeSection("04 / CARNET PERSONNEL");
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
@@ -493,7 +486,7 @@ public class NativeCalepinActivity extends Activity {
         p=professionalPanel();professionalHeading(p,"TERRAIN · carnet personnel");
         int active=0,follow=0;for(JSONObject n:notes)if(!n.optBoolean("archived")){active++;if(Arrays.asList("todo","doing").contains(n.optString("followup")))follow++;}
         p.addView(label(active+" note(s) actives · "+follow+" à suivre",15));
-        professionalLink(p,d,"Calepin — Mes notes",()->jumpHome("04 / CARNET PERSONNEL"));professionalLink(p,d,"Planning Pro",this::openPlanning);a.addView(p);
+        professionalLink(p,d,"Calepin — Mes notes",()->jumpHome("04 / CARNET PERSONNEL"));a.addView(p);
         p=professionalPanel();professionalHeading(p,"SÉCURITÉ · sauvegardes");
         long last=getPreferences(0).getLong("lastPlainBackup",0);
         p.addView(label("Dernière sauvegarde JSON : "+(last>0?date(last):"Aucune"),15));
@@ -1109,8 +1102,8 @@ public class NativeCalepinActivity extends Activity {
             awake.setOnCheckedChangeListener((v,checked)->{formationAwake=checked;root.setKeepScreenOn(checked);});course.addView(awake);
             body.addView(content,courseInsertIndex);body.addView(course,courseInsertIndex+1);body.addView(quick,courseInsertIndex+2);body.addView(tasks,courseInsertIndex+3);
         }
-        agendaButton=button(agendaText(n),()->{if(plan(current)!=null)toast("Modifiez la date depuis Planning Pro");else editAgenda();});body.addView(agendaButton);
-        if(plan(n)!=null)body.addView(label(planningSummary(n)+" · Modifier les horaires dans Planning Pro",13));
+        agendaButton=button(agendaText(n),()->{if(plan(current)!=null)toast("Horaires historiques conservés en lecture seule");else editAgenda();});body.addView(agendaButton);
+        if(plan(n)!=null)body.addView(label(planningSummary(n)+" · Historique",13));
         folderButton=button(folderLabel(n),this::editFolder);body.addView(folderButton);
         body.addView(button("Suggérer un dossier",this::suggestNotebookFolder));
         body.addView(label("Catégorie",14));category=spinner(CATEGORIES,index(CATEGORIES,n.optString("category")),"Catégorie");body.addView(category);
@@ -1339,7 +1332,7 @@ public class NativeCalepinActivity extends Activity {
         if(p!=null&&"Vacation".equals(p.optString("kind"))){
             PlanningMath.Shift shift=PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break"));
             for(JSONObject active:notes){JSONObject other=plan(active);if(other==null||!"Vacation".equals(other.optString("kind")))continue;
-                if(PlanningMath.overlap(PlanningMath.day(p.optString("day")),shift,PlanningMath.day(other.optString("day")),PlanningMath.shift(other.optString("start"),other.optString("end"),other.optInt("break")))){toast("Vacation en chevauchement : modifiez d’abord le planning actif");return false;}
+                if(PlanningMath.overlap(PlanningMath.day(p.optString("day")),shift,PlanningMath.day(other.optString("day")),PlanningMath.shift(other.optString("start"),other.optString("end"),other.optInt("break")))){toast("Une vacation existante chevauche déjà cet horaire");return false;}
             }
         }
         JSONObject restored=copy(n);restored.remove("deletedAt");put(restored,"updatedAt",System.currentTimeMillis());int index=trash.indexOf(n);trash.remove(index);notes.add(restored);
@@ -1493,6 +1486,7 @@ public class NativeCalepinActivity extends Activity {
         }
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
+    // Preserve legacy vacation metadata for Agenda, the notebook and backups.
     private static final String[] PLAN_KINDS={"Vacation","Congé","Repos","Échéance"};
     private JSONObject plan(JSONObject note){
         JSONObject p=note.optJSONObject("planning");if(p==null)return null;
@@ -1519,347 +1513,6 @@ public class NativeCalepinActivity extends Activity {
             detail+=" · "+p.optString("start")+"–"+p.optString("end")+(shift.overnight?" (+1 j)":"")+" · "+PlanningMath.hours(shift.net)+" net · "+(p.optBoolean("done")?"Effectuée":"Prévue");
         }
         return detail;
-    }
-    private ArrayList<JSONObject> planningEntries(java.time.YearMonth month,boolean annual){
-        ArrayList<JSONObject> list=new ArrayList<>();
-        for(JSONObject n:notes){JSONObject p=plan(n);if(p==null)continue;java.time.LocalDate day=PlanningMath.day(p.optString("day"));
-            if(day.getYear()==month.getYear()&&(annual||day.getMonthValue()==month.getMonthValue()))list.add(n);
-        }
-        list.sort(Comparator.comparing((JSONObject n)->plan(n).optString("day")).thenComparing(n->plan(n).optString("start")).thenComparing(n->n.optString("title")));
-        return list;
-    }
-    private android.content.SharedPreferences planningPrefs(){return getSharedPreferences("planning-pro",MODE_PRIVATE);}
-    private String planMonth(java.time.YearMonth month){return month.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy",Locale.FRANCE));}
-    private void openPlanning(){showPlanning(java.time.YearMonth.now(),false);}
-    private void showPlanning(java.time.YearMonth month,boolean annual){
-        if(blocked||locked){toast("Carnet indisponible");return;}hideKeyboard();
-        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
-        TextView heading=label("Planning Pro",23);heading.setTextColor(accent);layout.addView(heading);
-        LinearLayout nav=horizontal();
-        equal(nav,button("‹",()->{java.time.YearMonth next=annual?month.minusYears(1):month.minusMonths(1);if(next.getYear()>=1900){dialog.dismiss();showPlanning(next,annual);}}));
-        equal(nav,button(annual?String.valueOf(month.getYear()):planMonth(month),()->{dialog.dismiss();showPlanning(java.time.YearMonth.now(),annual);}));
-        equal(nav,button("›",()->{java.time.YearMonth next=annual?month.plusYears(1):month.plusMonths(1);if(next.getYear()<=2100){dialog.dismiss();showPlanning(next,annual);}}));layout.addView(nav);
-        LinearLayout modes=horizontal();equal(modes,button(annual?"Vue mensuelle":"Vue annuelle",()->{dialog.dismiss();showPlanning(month,!annual);}));
-        equal(modes,button("Paramètres planning",()->planningSettings(dialog,month,annual)));layout.addView(modes);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
-        area.addView(button("Scanner un planning Comète",()->cometeSource(dialog,month,annual)));
-        ArrayList<JSONObject> entries=planningEntries(month,annual);
-        area.addView(label(planningTotals(entries,month,annual),15));
-        area.addView(label(leaveSummary(month.getYear()),14));
-        LinearLayout add=horizontal();equal(add,button("+ Vacation",()->editPlanning(null,"Vacation",month,annual,dialog)));equal(add,button("+ Congé",()->editPlanning(null,"Congé",month,annual,dialog)));area.addView(add);
-        LinearLayout add2=horizontal();equal(add2,button("+ Repos",()->editPlanning(null,"Repos",month,annual,dialog)));equal(add2,button("+ Échéance",()->editPlanning(null,"Échéance",month,annual,dialog)));area.addView(add2);
-        // Calendar cells contain entry types, not only colors, for accessibility.
-        if(!annual){
-            LinearLayout cal=vertical();
-            LinearLayout names=horizontal();for(String name:new String[]{"L","M","M","J","V","S","D"}){TextView v=label(name,12);v.setGravity(android.view.Gravity.CENTER);equal(names,v);}cal.addView(names);
-            int offset=month.atDay(1).getDayOfWeek().getValue()-1;
-            for(int week=0;week<6;week++){
-                LinearLayout line=horizontal();boolean any=false;
-                for(int col=0;col<7;col++){int day=week*7+col-offset+1;
-                    if(day<1||day>month.lengthOfMonth()){equal(line,new View(this));continue;}
-                    any=true;String date=month.atDay(day).toString();StringBuilder marks=new StringBuilder();
-                    for(JSONObject note:entries){JSONObject e=plan(note);if(!date.equals(e.optString("day")))continue;String kind=e.optString("kind"),mark=kind.equals("Vacation")?"V":kind.equals("Congé")?"C":kind.equals("Repos")?"R":"É";if(marks.indexOf(mark)<0)marks.append(mark);}
-                    TextView cell=label(day+(marks.length()>0?"\n"+marks:""),12);cell.setGravity(android.view.Gravity.CENTER);cell.setMinHeight(dp(38));if(marks.length()>0)sectionStyle(cell);
-                    cell.setContentDescription(date+(marks.length()>0?" · "+marks:""));
-                    final java.time.LocalDate selected=month.atDay(day);
-                    cell.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(displayDay(selected)).setItems(PLAN_KINDS,(a,i)->editPlanning(null,PLAN_KINDS[i],month,annual,dialog,selected)).setNegativeButton("Annuler",null).show());
-                    equal(line,cell);
-                }
-                if(any)cal.addView(line);
-            }
-            area.addView(cal);area.addView(label("V : vacation · C : congé · R : repos · É : échéance",12));
-        }else{
-            for(int i=1;i<=12;i++){java.time.YearMonth m=java.time.YearMonth.of(month.getYear(),i);int count=planningEntries(m,false).size();area.addView(button(planMonth(m)+" · "+count+" événement(s)",()->{dialog.dismiss();showPlanning(m,false);}));}
-        }
-        java.time.LocalDate now=java.time.LocalDate.now();
-        int due=0;for(JSONObject n:notes){JSONObject e=plan(n);if(e==null||!"Échéance".equals(e.optString("kind")))continue;java.time.LocalDate day=PlanningMath.day(e.optString("day"));if(!day.isBefore(now)&&!day.isAfter(now.plusDays(30)))due++;}
-        area.addView(label("Échéances dans les 30 prochains jours : "+due,14));
-        if(entries.isEmpty())area.addView(label("Aucun événement de planning.",14));
-        for(JSONObject n:entries){
-            String detail=planningSummary(n);area.addView(button(n.optString("title")+"\n"+detail,()->editPlanning(n,plan(n).optString("kind"),month,annual,dialog)));
-        }
-        LinearLayout bottom=horizontal();equal(bottom,button("Exporter le planning PDF",()->{
-            if(entries.isEmpty()){toast("Aucun événement à exporter");return;}
-            new AlertDialog.Builder(this).setTitle("Exporter un PDF non chiffré ?").setMessage("Planning personnel et estimations, sans valeur de bulletin de paie.").setNegativeButton("Annuler",null).setPositiveButton("Exporter",(a,i)->{
-                JSONObject report=blank();put(report,"title","Planning personnel · "+(annual?month.getYear():planMonth(month)));StringBuilder text=new StringBuilder(planningTotals(entries,month,annual)).append("\n").append(leaveSummary(month.getYear())).append("\n\n");
-                for(JSONObject n:entries)text.append(planningSummary(n)).append("\n").append(n.optString("title")).append(" · ").append(n.optString("site")).append("\n").append(n.optString("content")).append("\n\n");
-                put(report,"content",text.toString());pendingPdf=report;dialog.dismiss();createFile(SAVE_PDF,"application/pdf","planning-"+(annual?month.getYear():month.toString())+".pdf");
-            }).show();
-        }));equal(bottom,button("Fermer planning",dialog::dismiss));layout.addView(bottom);
-        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
-    }
-    private String planningTotals(ArrayList<JSONObject> entries,java.time.YearMonth month,boolean annual){
-        long planned=0,done=0,night=0;int shifts=0,completed=0;
-        for(JSONObject n:entries){JSONObject p=plan(n);if(!"Vacation".equals(p.optString("kind")))continue;
-            PlanningMath.Shift shift=PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break"));shifts++;planned+=shift.net;
-            if(p.optBoolean("done")){completed++;done+=shift.net;night+=shift.night;}
-        }
-        String text="Vacations : "+shifts+" · "+PlanningMath.hours(planned)+" planifiées\nHeures effectuées : "+PlanningMath.hours(done)+" · "+completed+" vacation(s)\nNuit effectuée brute (21h–6h) : "+PlanningMath.hours(night);
-        int target=planningPrefs().getInt("target-minutes",0);
-        if(!annual&&target>0)text+="\nDépassement de l’objectif mensuel : "+PlanningMath.hours(Math.max(0,done-target));
-        return text+"\nEstimations : horaires locaux, pauses déduites du total net ; nuit brute sans ventilation des pauses. Vacation rattachée à sa date de début.";
-    }
-    private String leaveSummary(int year){
-        Set<String> days=new HashSet<>();
-        for(JSONObject n:notes){JSONObject p=plan(n);if(p!=null&&"Congé".equals(p.optString("kind"))&&PlanningMath.day(p.optString("day")).getYear()==year)days.add(p.optString("day"));}
-        int balance=planningPrefs().getInt("leave-base-"+year,-1);
-        return "Congés saisis "+year+" : "+days.size()+" jour(s) distinct(s)"+(balance<0?" · solde initial non renseigné":" · solde prévisionnel : "+(balance-days.size())+" jour(s)")+"\nDécompte personnel, sans acquisition automatique ni règles de décompte employeur.";
-    }
-    private void cometeSource(android.app.Dialog parent,java.time.YearMonth month,boolean annual){
-        new AlertDialog.Builder(this).setTitle("Scanner un planning Comète")
-                .setItems(new String[]{"Importer un document PDF","Importer une capture d’écran ou une photo","Photographier le planning","Coller le texte du planning"},(d,i)->{
-                    if(blocked||locked||ocrBusy||cometeMonth!=null)return;
-                    if(i==3){cometeReview(parent,month,annual,"");return;}
-                    cometeMonth=month;cometeAnnual=annual;cometeParent=parent;
-                    try{
-                        if(i==0||i==1){
-                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                    .setType(i==0?"application/pdf":"image/*"),i==0?PICK_COMETE_PDF:PICK_COMETE);
-                        }else{
-                            File dir=new File(getCacheDir(),"camera");
-                            if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cache");
-                            File photo=File.createTempFile("calepin-",".jpg",dir);cameraFile=photo.getName();
-                            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",photo);
-                            Intent picture=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri);
-                            picture.setClipData(android.content.ClipData.newRawUri("Planning Comète",uri));
-                            picture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                            startActivityForResult(picture,CAMERA_COMETE);
-                        }
-                    }catch(Exception error){cometeMonth=null;cometeParent=null;if(i==2)clearCamera();toast("Source indisponible. Essaie un PDF, une capture ou du texte.");}
-                }).setNegativeButton("Annuler",null).show();
-    }
-    private void cometeActivityResult(int request,int result,Intent data){
-        final java.time.YearMonth month=cometeMonth;cometeMonth=null;
-        final boolean annual=cometeAnnual;
-        final android.app.Dialog parent=cometeParent;cometeParent=null;
-        final boolean photo=request==CAMERA_COMETE,pdf=request==PICK_COMETE_PDF;
-        final File file=photo?pendingCameraFile():null;
-        if(photo&&file!=null)try{
-            revokeUriPermission(androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        }catch(Exception ignored){}
-        if(photo){cameraFile=null;cameraNoteId=null;}
-        final Uri source=photo?(file==null?null:Uri.fromFile(file)):(data==null?null:data.getData());
-        if(result!=RESULT_OK||locked||blocked||month==null||source==null){
-            if(file!=null)file.delete();
-            if(result==RESULT_OK&&!locked&&!blocked)toast("Document indisponible. Recommence le scan.");
-            return;
-        }
-        ocrBusy=true;
-        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
-        progress.setTitle("Lecture du planning Comète");progress.setMessage("Reconnaissance sur le téléphone…");progress.setCancelable(false);progress.show();
-        if(privacyEnabled()&&progress.getWindow()!=null)progress.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        OcrEngine.Result finish=(recognized,error)->handler.post(()->{
-            ocrBusy=false;
-            if(isFinishing()||isDestroyed())return;
-            progress.dismiss();
-            if(locked||blocked)return;
-            if(error!=null){
-                String message=pdf?(error instanceof IOException?error.getMessage():"PDF illisible ou protégé. Essaie une capture ou colle le texte."):
-                        "Image illisible. Essaie une capture plus nette ou colle le texte.";
-                toast(message);
-            }
-            cometeReview(parent,month,annual,error==null?recognized:"");
-        });
-        new Thread(()->{
-            if(pdf){
-                try{finish.done(CometePdfReader.read(this,source),null);}
-                catch(Exception error){finish.done("",error);}
-                catch(OutOfMemoryError error){finish.done("",new IOException("PDF trop complexe. Essaie un document plus court."));}
-                return;
-            }
-            String image;
-            try{image=PhotoTools.encode(this,source,false);}
-            catch(Exception|OutOfMemoryError error){finish.done("",new IOException("Image illisible"));return;}
-            finally{if(file!=null)file.delete();}
-            OcrEngine.read(image,finish);
-        },"calepin-comete-read").start();
-    }
-    private void cometeDialog(android.app.Dialog dialog,LinearLayout layout){
-        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null){
-            dialog.getWindow().setLayout(-1,-1);
-            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-            if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        }
-    }
-    private void cometeReview(android.app.Dialog parent,java.time.YearMonth month,boolean annual,String recognized){
-        if(blocked||locked||isFinishing()||isDestroyed())return;
-        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
-        professionalHeading(layout,"Planning Comète · texte à vérifier");
-        layout.addView(label("Le mois sert aux lignes sans date complète. Vérifie-le sur l’original. Aucune donnée n’est envoyée à Comète.",14));
-        final java.time.YearMonth[] period={month};
-        Button periodButton=button("Mois du document : "+planMonth(month),()->{});layout.addView(periodButton);
-        periodButton.setOnClickListener(v->new android.app.DatePickerDialog(this,(picker,y,m,d)->{
-            if(y>=1900&&y<=2100){period[0]=java.time.YearMonth.of(y,m+1);periodButton.setText("Mois du document : "+planMonth(period[0]));}
-        },period[0].getYear(),period[0].getMonthValue()-1,1).show());
-        EditText raw=field("Texte du planning Comète",PhotoTools.cleanOcr(recognized),true);
-        raw.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PhotoTools.OCR_LIMIT)});
-        raw.setGravity(Gravity.TOP|Gravity.START);layout.addView(raw,new LinearLayout.LayoutParams(-1,0,1));
-        layout.addView(label("Exemple : JE 03 07:00–19:00, ou 03/12/2026 07:00–19:00. Les services de nuit se terminent le lendemain. Pour un site, ajoute une ligne « Site : … ».",13));
-        LinearLayout actions=horizontal();equal(actions,button("Annuler le scan",dialog::dismiss));
-        equal(actions,button("Prévisualiser les créneaux",()->{
-            String source=raw.getText().toString();
-            if(source.trim().isEmpty()){toast("Aucun texte reconnu. Colle ou corrige le texte avant de continuer.");return;}
-            hideKeyboard();cometePreview(dialog,parent,period[0],annual,CometePlanning.parse(source,period[0]));
-        }));layout.addView(actions);cometeDialog(dialog,layout);
-    }
-    private String cometeConflict(CometePlanning.Entry entry,JSONObject existing){
-        JSONObject p=plan(existing);
-        if(p==null)return "";
-        String other=p.optString("kind");
-        boolean sameDay=entry.day.toString().equals(p.optString("day"));
-        if(!entry.kind.equals(other))return sameDay&&!"Échéance".equals(other)?"Autre créneau le même jour":"";
-        if(!entry.kind.equals("Vacation"))return sameDay?"Doublon":"";
-        if(entry.day.toString().equals(p.optString("day"))&&entry.start.equals(p.optString("start"))&&entry.end.equals(p.optString("end")))return "Doublon";
-        return PlanningMath.overlap(entry.day,PlanningMath.shift(entry.start,entry.end,entry.pause),
-                PlanningMath.day(p.optString("day")),PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break")))?"Chevauchement":"";
-    }
-    private JSONObject cometeNote(CometePlanning.Entry entry){
-        JSONObject n=blank(),p=new JSONObject();
-        put(p,"day",entry.day.toString());put(p,"kind",entry.kind);
-        if(entry.kind.equals("Vacation")){put(p,"start",entry.start);put(p,"end",entry.end);put(p,"break",entry.pause);put(p,"done",false);}
-        put(n,"planning",p);copyPlanning(n,n);put(n,"title",entry.kind+" · Comète");put(n,"site",entry.site);put(n,"tags","planning, comète");
-        return n;
-    }
-    private void cometePreview(android.app.Dialog review,android.app.Dialog parent,java.time.YearMonth month,boolean annual,CometePlanning.Parsed parsed){
-        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(8),dp(12),dp(8));
-        professionalHeading(layout,"Créneaux Comète à vérifier");
-        layout.addView(label("Mois choisi : "+planMonth(month)+" · "+parsed.entries.size()+" créneau(x) détecté(s)",15));
-        layout.addView(label("Compare les dates et heures au planning original. Décoche les lignes à exclure. Les pauses non lues sont à 0 min : modifie-les ici. Rien n’est ajouté sans validation.",13));
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout rows=vertical();scroll.addView(rows);
-        if(!parsed.rejected.isEmpty())rows.addView(label("Lignes ignorées (dates ou horaires incertains) : "+String.join(" · ",parsed.rejected)+". Reviens au texte pour les corriger.",14));
-        if(parsed.entries.isEmpty())rows.addView(label("Aucun créneau exploitable. Corrige le texte ou importe une capture plus lisible.",15));
-        ArrayList<CheckBox> selected=new ArrayList<>();
-        ArrayList<EditText> sites=new ArrayList<>(),pauses=new ArrayList<>();
-        ArrayList<JSONObject> seen=new ArrayList<>(notes);
-        for(CometePlanning.Entry entry:parsed.entries){
-            String conflict="";
-            for(JSONObject n:seen){String status=cometeConflict(entry,n);if(!status.isEmpty()){conflict=status;break;}}
-            if(conflict.isEmpty())seen.add(cometeNote(entry));
-            LinearLayout card=professionalPanel();
-            CheckBox pick=new CheckBox(this);pick.setTextColor(fg);pick.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
-            String time=entry.start.isEmpty()?"":" · "+entry.start+"–"+entry.end+(entry.end.compareTo(entry.start)<0?" (+1 j)":"");
-            pick.setText(entry.day+" · "+entry.kind+time+(conflict.isEmpty()?"":" · "+conflict));
-            pick.setChecked(conflict.isEmpty());pick.setEnabled(conflict.isEmpty());card.addView(pick);selected.add(pick);
-            EditText site=field("Site / secteur",entry.site,false);site.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});sites.add(site);
-            EditText pause=field("Pause (minutes)","0",false);pause.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);pauses.add(pause);
-            pause.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
-            if(conflict.isEmpty()&&entry.kind.equals("Vacation")){
-                LinearLayout detail=horizontal();equal(detail,site);equal(detail,pause);card.addView(detail);
-            }
-            rows.addView(card);
-        }
-        LinearLayout buttons=horizontal();
-        equal(buttons,button("Corriger le texte",dialog::dismiss));
-        Button save=button("Ajouter au planning",()->{
-            if(locked||blocked)return;
-            ArrayList<JSONObject> add=new ArrayList<>();
-            java.time.LocalDate first=null;
-            for(int i=0;i<selected.size();i++){
-                if(!selected.get(i).isChecked())continue;
-                CometePlanning.Entry e=parsed.entries.get(i);
-                try{
-                    if(e.kind.equals("Vacation")){
-                        int min=Integer.parseInt(pauses.get(i).getText().toString().trim());
-                        PlanningMath.shift(e.start,e.end,min);
-                        e=new CometePlanning.Entry(e.day,e.kind,e.start,e.end,sites.get(i).getText().toString().trim(),min);
-                    }
-                }catch(RuntimeException invalid){toast("Pause invalide : "+e.day);return;}
-                for(JSONObject n:notes)if(!cometeConflict(e,n).isEmpty()){toast("Le planning a changé. Relance la prévisualisation.");return;}
-                add.add(cometeNote(e));
-                if(first==null||e.day.isBefore(first))first=e.day;
-            }
-            if(add.isEmpty()){toast("Aucun créneau sélectionné");return;}
-            int oldSize=notes.size();notes.addAll(add);
-            if(!persist()){notes.subList(oldSize,notes.size()).clear();return;}
-            dialog.dismiss();review.dismiss();if(parent!=null)parent.dismiss();
-            showHome();showPlanning(java.time.YearMonth.from(first),annual);toast(add.size()+" créneau(x) Comète ajouté(s)");
-        });save.setEnabled(!parsed.entries.isEmpty());equal(buttons,save);layout.addView(buttons);cometeDialog(dialog,layout);
-    }
-    private void planningSettings(android.app.Dialog parent,java.time.YearMonth month,boolean annual){
-        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
-        int target=planningPrefs().getInt("target-minutes",0),base=planningPrefs().getInt("leave-base-"+month.getYear(),-1);
-        form.addView(label("Objectif mensuel personnel (heures, 0 = désactivé)",14));
-        EditText hours=field("Objectif heures",target==0?"0":String.format(Locale.FRANCE,"%.2f",target/60.0),false);hours.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);form.addView(hours);
-        form.addView(label("Solde initial de congés au 1er janvier "+month.getYear()+" (jours entiers, vide = inconnu)",14));
-        EditText leave=field("Solde initial",base<0?"":String.valueOf(base),false);leave.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);form.addView(leave);
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Paramètres planning").setView(form).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",null).create();
-        dlg.setOnShowListener(x->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            try{double h=Double.parseDouble(hours.getText().toString().replace(',','.'));String raw=leave.getText().toString().trim();int l=raw.isEmpty()?-1:Integer.parseInt(raw);if(!Double.isFinite(h)||h<0||h>744||l< -1||l>366)throw new IllegalArgumentException();
-                if(!planningPrefs().edit().putInt("target-minutes",(int)Math.round(h*60)).putInt("leave-base-"+month.getYear(),l).commit()){toast("Paramètres non enregistrés");return;}
-                dlg.dismiss();parent.dismiss();showPlanning(month,annual);
-            }catch(Exception e){toast("Valeurs invalides");}
-        }));dlg.show();
-    }
-    private void editPlanning(JSONObject existing,String kind,java.time.YearMonth month,boolean annual,android.app.Dialog parent){
-        java.time.LocalDate now=java.time.LocalDate.now();editPlanning(existing,kind,month,annual,parent,java.time.YearMonth.from(now).equals(month)?now:month.atDay(1));
-    }
-    private void editPlanning(JSONObject existing,String kind,java.time.YearMonth month,boolean annual,android.app.Dialog parent,java.time.LocalDate initial){
-        if(blocked||locked)return;
-        JSONObject old=existing==null?null:plan(existing);
-        final java.time.LocalDate[] day={old==null?initial:PlanningMath.day(old.optString("day"))};
-        LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
-        ScrollView scroll=new ScrollView(this);scroll.addView(form);
-        Button dateButton=button("Date : "+day[0],()->{});form.addView(dateButton);
-        dateButton.setOnClickListener(v->{android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(a,y,m,d)->{if(y>=1900&&y<=2100){day[0]=java.time.LocalDate.of(y,m+1,d);dateButton.setText("Date : "+day[0]);}},day[0].getYear(),day[0].getMonthValue()-1,day[0].getDayOfMonth());picker.show();});
-        String defaultTitle=kind.equals("Échéance")?"":kind;
-        EditText title=field("Libellé / carte pro / recyclage",existing==null?defaultTitle:existing.optString("title"),false);form.addView(title);
-        EditText site=field("Site / secteur",existing==null?"":existing.optString("site"),false);form.addView(site);
-        final String[] times={old==null?"08:00":old.optString("start","08:00"),old==null?"20:00":old.optString("end","20:00")};
-        EditText pause=field("Pause (minutes)",old==null?"0":String.valueOf(old.optInt("break")),false);pause.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        CheckBox done=new CheckBox(this);done.setText("Service effectué");done.setTextColor(fg);done.setChecked(old!=null&&old.optBoolean("done"));
-        if("Vacation".equals(kind)){
-            for(int j=0;j<2;j++){final int index=j;String prefix=j==0?"Début : ":"Fin : ";Button clock=button(prefix+times[j],()->{});form.addView(clock);clock.setOnClickListener(v->{java.time.LocalTime tm=java.time.LocalTime.parse(times[index]);new android.app.TimePickerDialog(this,(a,h,m)->{times[index]=String.format(Locale.ROOT,"%02d:%02d",h,m);clock.setText(prefix+times[index]);},tm.getHour(),tm.getMinute(),true).show();});}
-            form.addView(label("Une fin antérieure au début correspond au lendemain.",12));form.addView(pause);form.addView(done);
-        }
-        EditText memo=field("Observations",existing==null?"":existing.optString("content"),true);form.addView(memo);
-        if(existing!=null){
-            form.addView(button("Ouvrir dans le calendrier Android",()->calendarPlanning(existing)));
-            form.addView(button("Supprimer du planning",()->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("La note et ses pièces jointes seront placées dans la corbeille.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(a,i)->{
-                if(trashNote(existing.optString("id"))){parent.dismiss();showHome();showPlanning(month,annual);}
-            }).show()));
-        }
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Planning · "+kind).setView(scroll).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer planning",null).create();
-        dlg.setOnShowListener(x->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            String name=title.getText().toString().trim();if(name.isEmpty()||name.length()>200){toast("Libellé obligatoire (200 caractères maximum)");return;}
-            try{
-                JSONObject data=new JSONObject();put(data,"kind",kind);put(data,"day",day[0].toString());
-                if("Vacation".equals(kind)){
-                    int minutes=Integer.parseInt(pause.getText().toString().trim());PlanningMath.Shift shift=PlanningMath.shift(times[0],times[1],minutes);
-                    for(JSONObject n:notes){if(existing!=null&&existing.optString("id").equals(n.optString("id")))continue;JSONObject e=plan(n);if(e==null||!"Vacation".equals(e.optString("kind")))continue;
-                        PlanningMath.Shift other=PlanningMath.shift(e.optString("start"),e.optString("end"),e.optInt("break"));
-                        if(PlanningMath.overlap(day[0],shift,PlanningMath.day(e.optString("day")),other)){toast("Vacation en chevauchement avec un service existant");return;}
-                    }
-                    put(data,"start",times[0]);put(data,"end",times[1]);put(data,"break",minutes);put(data,"done",done.isChecked());
-                }
-                JSONObject n=existing==null?blank():copy(existing);put(n,"planning",data);copyPlanning(n,n);put(n,"title",name);put(n,"site",site.getText().toString());put(n,"content",memo.getText().toString());put(n,"updatedAt",System.currentTimeMillis());
-                if(existing==null){put(n,"category","Général");put(n,"tags","planning");}
-                if(replaceNote(n)){dlg.dismiss();parent.dismiss();showHome();showPlanning(java.time.YearMonth.from(day[0]),annual);toast("Planning enregistré");}
-            }catch(Exception e){toast("Horaires ou pause invalides");}
-        }));dlg.show();
-        if(existing!=null){
-            // Close the edit dialog before deleting its entry, preventing stale callbacks.
-            for(int i=0;i<form.getChildCount();i++){View v=form.getChildAt(i);if(v instanceof Button&&"Supprimer du planning".contentEquals(((Button)v).getText()))v.setOnClickListener(a->new AlertDialog.Builder(this).setTitle("Supprimer cet événement et sa note ?").setMessage("La note et ses pièces jointes seront placées dans la corbeille.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(b,c)->{
-                if(trashNote(existing.optString("id"))){dlg.dismiss();parent.dismiss();showHome();showPlanning(month,annual);}
-            }).show());}
-        }
-    }
-    private void calendarPlanning(JSONObject n){
-        JSONObject p=plan(n);if(p==null)return;
-        new AlertDialog.Builder(this).setTitle("Ajouter au calendrier Android ?").setMessage("Le libellé et le site seront transmis à l’application calendrier sélectionnée. Choisissez et enregistrez vous-même le rappel souhaité.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(a,i)->{
-            try{
-                java.time.LocalDate day=PlanningMath.day(p.optString("day"));java.time.ZoneId zone=java.time.ZoneId.systemDefault();
-                Intent intent=new Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI).putExtra(android.provider.CalendarContract.Events.TITLE,n.optString("title")).putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION,n.optString("site"));
-                long begin,end;
-                if("Vacation".equals(p.optString("kind"))){PlanningMath.Shift shift=PlanningMath.shift(p.optString("start"),p.optString("end"),p.optInt("break"));begin=day.atStartOfDay().plusMinutes(shift.start).atZone(zone).toInstant().toEpochMilli();end=day.atStartOfDay().plusMinutes(shift.end).atZone(zone).toInstant().toEpochMilli();}
-                else{begin=day.atTime(9,0).atZone(zone).toInstant().toEpochMilli();end=begin+3600000L;}
-                intent.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,begin).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,end);startActivity(intent);
-            }catch(Exception e){toast("Aucune application calendrier compatible");}
-        }).show();
     }
     private static final String[] JOURNAL_TYPES={"Prise de service","Fin de service","Ronde","Anomalie","Intervention","Consigne","Relève"};
     // Preserve legacy event metadata and signatures on ordinary notes and CSP imports.
@@ -2852,7 +2505,7 @@ public class NativeCalepinActivity extends Activity {
         long now=android.os.SystemClock.elapsedRealtime();
         if(autoLockRequested||now-lastInteraction>=lockDelay()*60000L){
             // Do not discard a recording, unsaved media, external picker, modal dialog or backup.
-            if(hasWindowFocus()&&!securityBusy&&!aiBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null&&cometeMonth==null){
+            if(hasWindowFocus()&&!securityBusy&&!aiBusy&&!ocrBusy&&!transcriptionBusy&&recorder==null&&pendingClip==null&&cameraFile==null&&pickerNoteId==null){
                 if(!editing||!dirty||saveCurrent(false)){
                     autoLockRequested=false;securityEvent("Verrouillage automatique");recreate();return;
                 }
@@ -3886,7 +3539,6 @@ public class NativeCalepinActivity extends Activity {
         },"calepin-json-read").start();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
-        if(request==PICK_COMETE||request==PICK_COMETE_PDF||request==CAMERA_COMETE){cometeActivityResult(request,result,data);return;}
         if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
         if(request==PICK_QCM){
@@ -3967,7 +3619,7 @@ public class NativeCalepinActivity extends Activity {
         else if(request==SAVE_PDF&&data.getData()!=null&&pendingPdf!=null){writePdf(data.getData(),pendingPdf);pendingPdf=null;toast("PDF enregistré");}
     }catch(Exception e){toast("Opération impossible : fichier invalide ou inaccessible");}}
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
-    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}if(cometeMonth!=null){state.putString("cometeMonth",cometeMonth.toString());state.putBoolean("cometeAnnual",cometeAnnual);}
+    @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}
         state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putString("provisionalPhotoDraft",provisionalPhotoDraft);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
     @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
     @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}

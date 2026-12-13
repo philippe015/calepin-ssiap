@@ -135,9 +135,9 @@ Les diagnostics de l’exécution 47407454114 démontrent que l’éditeur étai
 
 Accueil > Main courante personnelle : création d’événements horodatés (prise et fin de service, ronde, anomalie, intervention, consigne, relève), modèles de saisie, site et auteur via la note, recherche texte, filtre date/type, compteurs des événements filtrés. Les événements sont des notes modifiables intégrées au stockage et aux sauvegardes existantes, y compris le chiffrement si activé. Signature graphique personnelle séparée sur la note, export individuel PDF incluant la signature et les pièces jointes existantes. Export PDF groupé textuel des événements filtrés, sans images ni signatures graphiques. Horodatage provenant de l’horloge du téléphone, non certifié ; aucune garantie d’inaltérabilité, aucun remplacement du registre officiel de l’employeur. Exports PDF non chiffrés. Les notes ordinaires antérieures ne sont pas automatiquement converties en événements de main courante. Les 411 QCM et Smart Learning sont conservés. Nouveau score en cours de révision et après correction : bonnes réponses, erreurs, questions passées/temps expiré, note sur 20 sur les réponses déjà évaluées (questions passées incluses au dénominateur), pourcentage et progression. Avant la première réponse, note non définie ; en examen blanc seul l’avancement est visible jusqu’au résultat final. Tests Android : création/filtrage de ronde, confirmation export, score exact et masquage en examen. Signature et ouverture du PDF de journal sur téléphone à valider.
 
-## Planning Pro v0.4.5
+## Anciennes vacations
 
-Accueil > Planning Pro : vues mensuelle et annuelle, cellules datées, vacations (début/fin, pause, effectuée ou prévue), congés, repos, échéances (libellé libre, par exemple carte professionnelle, recyclage SSIAP/SST), modification, suppression confirmée, compteurs, échéances à 30 jours et export PDF textuel. Heures calculées en temps nominal local, vacations de nuit traversant minuit rattachées à leur date de début ; chevauchements refusés à la saisie. Tranche de nuit indicative 21h–6h brute, pauses non ventilées. Dépassement d’un objectif mensuel personnel facultatif : ce n’est pas un calcul d’heures supplémentaires légales/conventionnelles. Congés : un jour par date distincte saisie, solde initial annuel renseigné manuellement, sans calcul de droits/acquisition/ouvrables/ouvrés. Les paramètres locaux (objectif, solde initial) sont en préférences séparées, non incluses dans les sauvegardes du carnet. Les entrées de planning sont des notes enrichies et intégrées aux sauvegardes JSON/CSP et chiffrement du carnet si activé ; les horaires se modifient depuis Planning Pro. La duplication d’une note de planning ne duplique pas la vacation. Calendrier Android : transfert explicite du libellé, site et horaire vers une application compatible ; l’utilisateur doit enregistrer l’événement et configurer le rappel. Pas de notifications autonomes, calcul de paie, validation juridique, import automatique OCR de planning ni extraction de dates de diplômes. OCR existant utilisable pour consulter une photo et saisir manuellement. Test JVM des horaires, pauses, nuit, minuit et chevauchements. Test Android création vacation/congé, vues et confirmation PDF ; export réel et calendrier externe à valider sur téléphone.
+Planning Pro et son scanner Comète sont retirés en RC9. Les horaires historiques restent consultables dans Calendrier / Agenda et dans les notes, sans modification des horaires. Les sauvegardes JSON conservent ces données. Le scanner de documents et l’OCR du carnet ne changent pas.
 
 ## Encyclopédie SSIAP v0.4.6
 
@@ -266,15 +266,3 @@ SSIAP 1 : les 24 séquences de l’annexe II restent inchangées en ordre et dur
 ## v0.7.9 — Atlas Technique Expert
 
 60 nouvelles fiches (10 par thème existant), soit 300 fiches techniques, 150 compléments Knowledge/Atlas Expert et 490 ressources indexées. Les 240 identifiants précédents sont conservés, de même que les favoris. Dix schémas natifs supplémentaires : exutoire, ouvrant de façade, chaîne du désenfumage mécanique, traversée, isolement, surveillance sprinkler, aspiration, repérage des compartiments IGH, PC et suivi d’anomalie. Total 30 schémas ; plusieurs accessibles depuis les fiches concernées. Les schémas sont fonctionnels, non dimensionnés, sans procédures de commande réelles. Les références Légifrance (ERP, IGH, annexes II/III SSIAP) et INRS sont des pistes d’approfondissement consultées le 09/12/2026, pas une validation article par article. Les QCM, 40 mémos, 88 cartes, glossaire 32 entrées et CSP sont inchangés. Tests de recherche, unicité, correspondance de cours et affichage d’une nouvelle fiche illustrée.
-
-### Importer un planning Comète au format PDF
-
-Dans **Planning Pro → Scanner un planning Comète → Importer un document PDF**,
-ouvre le planning depuis Fichiers. Le document est reconnu sur le téléphone,
-jusqu’à 12 pages et 24 Mo, sans connexion à un compte Comète. Les photos et
-captures restent disponibles. Les PDF protégés par mot de passe ne sont pas pris en charge.
-
-Confirme le mois si les dates sont abrégées, puis vérifie les dates, horaires
-et pauses à l’écran. Appuie sur **Ajouter au planning** pour enregistrer les
-vacations cochées. Les doublons et les chevauchements ne sont pas réimportés ;
-aucune vacation existante n’est supprimée.

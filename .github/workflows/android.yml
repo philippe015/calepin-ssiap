@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc8 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc9 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc8]
+    branches: [android-v1.0.0-rc9]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc8' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc9' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -119,9 +119,8 @@ jobs:
       - name: Tester les calculs du planning
         run: |
           mkdir -p /tmp/calepin-planning
-          javac -encoding UTF-8 -d /tmp/calepin-planning android/app/src/main/java/fr/philou/calepinssiap/PlanningMath.java android/tests/PlanningMathTest.java android/app/src/main/java/fr/philou/calepinssiap/CometePlanning.java android/tests/CometePlanningTest.java
+          javac -encoding UTF-8 -d /tmp/calepin-planning android/app/src/main/java/fr/philou/calepinssiap/PlanningMath.java android/tests/PlanningMathTest.java
           java -cp /tmp/calepin-planning fr.philou.calepinssiap.PlanningMathTest
-          java -cp /tmp/calepin-planning fr.philou.calepinssiap.CometePlanningTest
       - name: Tester la répétition espacée
         run: |
           mkdir -p /tmp/calepin-learning
@@ -206,12 +205,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc9-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc9-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc8-APK
+          name: Calepin-SSIAP-1.0.0-rc9-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -222,20 +221,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc8-APK
+          name: Calepin-SSIAP-1.0.0-rc9-APK
           path: dist
       - name: Activer KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Préparer un extrait de parole synthétique française
-        run: |
-          if ! command -v espeak-ng >/dev/null; then sudo apt-get update && sudo apt-get install -y espeak-ng; fi
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
-          mkdir -p android-test-diagnostics
-          espeak-ng -v fr -s 135 -w /tmp/calepin-voice.wav 'bonjour la sécurité incendie bonjour la formation sécurité incendie'
-          ffmpeg -y -loglevel error -i /tmp/calepin-voice.wav -ac 1 -ar 22050 -c:a aac -b:a 32k android-test-diagnostics/voice-fixture.m4a
       - name: Démarrage réel de l’APK sur Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -244,10 +236,10 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc8-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc9-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
-            CALEPIN_DISPOSABLE_EMULATOR=1 python3 -u android/tests/smoke_native.py
+            CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
       - name: Enregistrer les diagnostics du test Android
         if: always()
         uses: actions/upload-artifact@v4
@@ -258,14 +250,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc8'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc9'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc8-APK
+          name: Calepin-SSIAP-1.0.0-rc9-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -273,8 +265,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc8 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc9 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc8 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc8" --notes "APK debug de test (Android 8+). Planning Pro lit maintenant les documents PDF Comète jusqu’à 12 pages, ainsi que les captures et photos, avec OCR local et prévisualisation. Les vacations sont ajoutées après validation ; les doublons et les chevauchements sont bloqués. Aucun compte Comète requis. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
+            gh release create android-v1.0.0-rc9 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc9" --notes "APK debug de test (Android 8+). Planning Pro et le scanner Comète sont retirés de l’application. Le calendrier, les notes, le scanner de documents et l’OCR sont conservés. Les anciennes vacations restent consultables dans l’Agenda et conservées dans les sauvegardes. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
           fi
