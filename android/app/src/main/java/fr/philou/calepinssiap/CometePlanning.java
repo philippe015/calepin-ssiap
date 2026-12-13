@@ -14,9 +14,9 @@ final class CometePlanning {
     private static final Pattern ISO=Pattern.compile("^"+DAY+"(?<year>20\\d{2}|19\\d{2}|2100)-(?<month>\\d{2})-(?<day>\\d{2})(?![\\w/:])\\s*",Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMERIC=Pattern.compile("^"+DAY+"(?<day>\\d{1,2})[/.](?<month>\\d{1,2})(?:[/.](?<year>\\d{4}|\\d{2}))?(?![\\w/.:])\\s*",Pattern.CASE_INSENSITIVE);
     private static final Pattern SHORT=Pattern.compile("^(?<weekday>"+DAYS+")\\.?\\s+(?<day>\\d{1,2})(?![\\w/.:])\\s*",Pattern.CASE_INSENSITIVE);
-    private static final String TIME="([01]?\\d|2[0-3])\\s*[:hH]\\s*([0-5]\\d)";
-    private static final Pattern HOURS=Pattern.compile("(?<![\\d:])"+TIME+"\\s*(?:[-–—]|[àÀ]|AU)\\s*"+TIME+"(?![\\d:])",Pattern.CASE_INSENSITIVE);
-    private static final Pattern CLOCK=Pattern.compile("(?<![\\d:])"+TIME+"(?![\\d:])");
+    private static final String TIME="([01]?[0-9]|2[0-3]) *[:hH] *([0-5][0-9])";
+    private static final Pattern HOURS=Pattern.compile(TIME+" *(?:-|–|—|à|À|[aA][uU]) *"+TIME);
+    private static final Pattern CLOCK=Pattern.compile(TIME);
     private static final Pattern OFF=Pattern.compile("(?i)^(?:[|:;,·\\-–—]\\s*)?(?:(?:jour de )?cong[ée]s?(?: pay[ée]s?)?(?:\\s*\\(CP\\))?|CP|Repos)$");
     private static final Pattern SITE=Pattern.compile("(?i)^site\\s*:\\s*(.{1,120})$");
     private static final Pattern ROW_START=Pattern.compile("(?i)^(?:(?:"+DAYS+")\\.?\\s+\\d{1,2}|\\d{1,4}[/.-]\\d{1,2})");
@@ -57,7 +57,7 @@ final class CometePlanning {
             }else if(row!=null&&row.lines.size()<8){
                 // Keep a small block so a detached header/footer can't supply a date.
                 row.lines.add(line);
-            }else if(CLOCK.matcher(line).find()&&out.rejected.size()<40){
+            }else if(hasClock(line)&&out.rejected.size()<40){
                 out.rejected.add("Horaires sans date lisible");
             }
         }
@@ -85,9 +85,10 @@ final class CometePlanning {
         for(String line:row.lines){
             Matcher label=SITE.matcher(line.replaceFirst("^[|:;,·\\-–—]+\\s*",""));
             if(label.matches()){site=label.group(1).trim();continue;}
-            Matcher clocks=CLOCK.matcher(line);while(clocks.find())clockCount++;
+            Matcher clocks=CLOCK.matcher(line);while(clocks.find())if(timeBoundary(line,clocks))clockCount++;
             Matcher times=HOURS.matcher(line);
             while(times.find()){
+                if(!timeBoundary(line,times))continue;
                 ranges++;
                 if(ranges==1){start=time(times,1);end=time(times,3);}
             }
@@ -107,6 +108,17 @@ final class CometePlanning {
     private static void reject(Parsed out,Row row){
         if(out.rejected.size()<40)out.rejected.add(row.dateText.substring(0,Math.min(row.dateText.length(),32)));
     }
+
+    private static boolean hasClock(String line){
+        Matcher clocks=CLOCK.matcher(line);
+        while(clocks.find())if(timeBoundary(line,clocks))return true;
+        return false;
+    }
+    private static boolean timeBoundary(String line,Matcher match){
+        return (match.start()==0||!clockChar(line.charAt(match.start()-1)))
+                &&(match.end()==line.length()||!clockChar(line.charAt(match.end())));
+    }
+    private static boolean clockChar(char c){return c==':'||(c>='0'&&c<='9');}
 
     private static String time(Matcher m,int i){
         return String.format(Locale.ROOT,"%02d:%s",Integer.parseInt(m.group(i)),m.group(i+1));
