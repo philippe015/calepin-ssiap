@@ -122,6 +122,7 @@ public class NativeCalepinActivity extends Activity {
         applyPrivacy();
         store=new AtomicFile(new File(getFilesDir(),"calepin-native.json"));
         AudioTools.cleanCache(getCacheDir());
+        BackupShare.clean(getCacheDir());
         profile=getPreferences(0).getString("profile","Moi");
         startupState=state;
         if(getPreferences(0).getBoolean("appLock",false)){locked=true;showLocked();return;}
@@ -2737,9 +2738,18 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroller=new ScrollView(this);scroller.addView(actions);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Backup Pro").setView(scroller).setNegativeButton("Fermer",null).create();
         actions.addView(button("Créer une sauvegarde",()->{dialog.dismiss();passwordDialog(true,null);}));
+        actions.addView(button("Exporter vers Google Drive",()->{dialog.dismiss();backupDrive();}));
         actions.addView(button("Vérifier une sauvegarde CSP",()->{dialog.dismiss();pick(VERIFY_SECURE,"*/*");}));
         actions.addView(button("Restaurer une sauvegarde",()->{dialog.dismiss();pick(PICK_SECURE,"*/*");}));
         dialog.show();
+    }
+    private void backupDrive(){
+        if(blocked||locked)return;
+        new AlertDialog.Builder(this).setTitle("Sauvegarde sur Google Drive")
+            .setMessage("La sauvegarde .csp est chiffrée avant l’envoi. Choisissez Drive dans le sélecteur Android si disponible. Sinon utilisez Partager et sélectionnez Drive. Si Drive est absent, ouvrez l’application Drive, connectez-vous, ou importez-y manuellement votre fichier CSP. Calepin ne se connecte pas à votre compte et ne vérifie pas la fin de l’envoi : contrôlez le fichier dans Drive.")
+            .setPositiveButton("Choisir dans Fichiers",(d,i)->passwordDialog(true,null))
+            .setNeutralButton("Partager vers Drive",(d,i)->passwordDialog(true,null,false,true))
+            .setNegativeButton("Annuler",null).show();
     }
     private EditText passwordField(String hint){
         EditText e=field(hint,"",false);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -2748,7 +2758,8 @@ public class NativeCalepinActivity extends Activity {
         return e;
     }
     private void passwordDialog(boolean export,byte[] data){passwordDialog(export,data,false);}
-    private void passwordDialog(boolean export,byte[] data,boolean verify){
+    private void passwordDialog(boolean export,byte[] data,boolean verify){passwordDialog(export,data,verify,false);}
+    private void passwordDialog(boolean export,byte[] data,boolean verify,boolean share){
         LinearLayout layout=vertical();layout.setPadding(dp(16),dp(8),dp(16),dp(12));
         layout.addView(label(export?"Choisissez une phrase secrète de 12 caractères minimum. Sans elle, la sauvegarde est irrécupérable.":"Saisissez le mot de passe de la sauvegarde.",14));
         EditText pass=passwordField("Mot de passe de sauvegarde");layout.addView(pass);
@@ -2767,12 +2778,23 @@ public class NativeCalepinActivity extends Activity {
             new Thread(()->{
                 try{
                     byte[] result=export?SecureCodec.sealBackup(plain,password):SecureCodec.openBackup(data,password);
+                    if(share){
+                        final File staged;
+                        try{staged=BackupShare.stage(getCacheDir(),result);}finally{Arrays.fill(result,(byte)0);}
+                        runOnUiThread(()->{securityBusy=false;
+                            if(isFinishing()||isDestroyed()||locked){staged.delete();return;}
+                            progress.dismiss();
+                            try{startActivity(BackupShare.chooser(this,staged));}
+                            catch(RuntimeException e){staged.delete();toast("Partage indisponible : enregistrez le fichier puis importez-le dans Drive.");}
+                        });
+                        return;
+                    }
                     runOnUiThread(()->{securityBusy=false;if(isFinishing()||isDestroyed()){Arrays.fill(result,(byte)0);return;}progress.dismiss();
-                        try{if(export){pendingSecure=result;createFile(SAVE_SECURE,"application/octet-stream","calepin-"+new SimpleDateFormat("yyyy-MM-dd_HHmmss",Locale.ROOT).format(new Date())+".csp");}
+                        try{if(export){pendingSecure=result;createFile(SAVE_SECURE,BackupShare.MIME,BackupShare.filename());}
                         else{try{JSONObject root=new JSONObject(new String(result,StandardCharsets.UTF_8));if(verify)verifyBackup(root);else importObject(root,true);}finally{Arrays.fill(result,(byte)0);}}}
                         catch(Exception|OutOfMemoryError e){toast("Sauvegarde invalide ou inaccessible");}
                     });
-                }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{securityBusy=false;if(!isFinishing()&&!isDestroyed()){progress.dismiss();securityEvent("Échec de lecture CSP");toast("Échec : mot de passe, fichier invalide ou mémoire insuffisante");}});}
+                }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{securityBusy=false;if(!isFinishing()&&!isDestroyed()){progress.dismiss();securityEvent(export?"Échec de préparation CSP":"Échec de lecture CSP");toast(share?"Impossible de préparer le partage : mémoire, stockage ou cache plein. Essayez l’enregistrement dans Fichiers.":"Échec : mot de passe, fichier invalide ou mémoire insuffisante");}});}
                 finally{java.util.Arrays.fill(password,'\0');if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}
             },"calepin-secure-backup").start();
         }));dlg.show();
@@ -3661,6 +3683,48 @@ public class NativeCalepinActivity extends Activity {
             doc.writeTo(out);
         }finally{doc.close();}
     }
+    private void writeSecureDocument(Uri uri,byte[] bytes){
+        securityBusy=true;
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setMessage("Enregistrement de la sauvegarde…");progress.setCancelable(false);progress.show();
+        new Thread(()->{
+            boolean written=false;
+            try{
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                    if(out==null)throw new IOException("Destination indisponible");
+                    out.write(bytes);out.flush();
+                }
+                written=true;
+            }catch(Exception|OutOfMemoryError ignored){}
+            finally{Arrays.fill(bytes,(byte)0);}
+            final boolean ok=written;
+            runOnUiThread(()->{securityBusy=false;if(isFinishing()||isDestroyed())return;progress.dismiss();
+                if(ok){
+                    getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();securityEvent("Sauvegarde CSP écrite");
+                    toast("Sauvegarde écrite. Sur Drive, vérifiez la fin de l’envoi.");
+                }else toast("Échec d’écriture : vérifiez l’espace, le compte ou la connexion, puis réessayez.");
+            });
+        },"calepin-csp-write").start();
+    }
+    private void readSecureDocument(Uri uri,boolean verify){
+        securityBusy=true;
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setMessage("Lecture de la sauvegarde…");progress.setCancelable(false);progress.show();
+        new Thread(()->{
+            byte[] read=null;
+            try{
+                read=readBounded(getContentResolver().openInputStream(uri),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);
+                if(!SecureCodec.startsWith(read,SecureCodec.BACKUP_MAGIC)){Arrays.fill(read,(byte)0);read=null;}
+            }catch(Exception|OutOfMemoryError ignored){}
+            final byte[] bytes=read;
+            runOnUiThread(()->{securityBusy=false;
+                if(isFinishing()||isDestroyed()||locked){if(bytes!=null)Arrays.fill(bytes,(byte)0);return;}
+                progress.dismiss();
+                if(bytes!=null)passwordDialog(false,bytes,verify);
+                else toast("Sauvegarde illisible : vérifiez la connexion et sélectionnez un fichier CSP valide.");
+            });
+        },"calepin-csp-read").start();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==PICK_AI_MODEL){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAiModel(data.getData());return;}
         if(request==AUTH){authPending=false;if(locked&&result==RESULT_OK)initializeNotebook();return;}
@@ -3705,17 +3769,15 @@ public class NativeCalepinActivity extends Activity {
         if(locked)return;
         if(request==SAVE_SECURE){
             byte[] bytes=pendingSecure;pendingSecure=null;
-            try{
-                if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){
-                    try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();}
-                    getPreferences(0).edit().putLong("lastBackup",System.currentTimeMillis()).apply();securityEvent("Sauvegarde CSP écrite");
-                    toast("Sauvegarde chiffrée enregistrée");
-                }
-            }catch(Exception e){toast("Échec de l’écriture");}
-            finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null)writeSecureDocument(data.getData(),bytes);
+            else if(bytes!=null)Arrays.fill(bytes,(byte)0);
+            else if(result==RESULT_OK)toast("Enregistrement interrompu : recréez la sauvegarde.");
             return;
         }
-        if(request==PICK_SECURE||request==VERIFY_SECURE){if(result==RESULT_OK&&data!=null&&data.getData()!=null)try{byte[] bytes=readBounded(getContentResolver().openInputStream(data.getData()),notebookQuota()+BackupPolicy.EXTRA_LIMIT+65536);if(!SecureCodec.startsWith(bytes,SecureCodec.BACKUP_MAGIC))throw new IOException("Format");passwordDialog(false,bytes,request==VERIFY_SECURE);}catch(Exception|OutOfMemoryError e){toast("Sauvegarde chiffrée invalide ou trop volumineuse");}return;}
+        if(request==PICK_SECURE||request==VERIFY_SECURE){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null)readSecureDocument(data.getData(),request==VERIFY_SECURE);
+            return;
+        }
         if(request==CAMERA){
             int mode=cameraMode,index=-1;
             try{

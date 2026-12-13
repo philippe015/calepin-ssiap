@@ -12,6 +12,9 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.camera" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/camera_paths"/>
         </provider>
+        <provider android:name=".BackupShareProvider" android:authorities="${applicationId}.backupshare" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/backup_share_paths"/>
+        </provider>
         <activity android:name=".MainActivity" android:exported="false"/>
         <activity android:name=".NativeCalepinActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
             <intent-filter>

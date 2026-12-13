@@ -107,12 +107,37 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     find("Photos du cours · 1")
     adb("shell", "am", "force-stop", pkg)
     launch()
+    def prepare_export():
+        find("Sauvegarde chiffrée")
+        fill("Mot de passe de sauvegarde", password)
+        fill("Confirmer le mot de passe", password)
+        hide_keyboard()
+        tap("Préparer")
+
+    # Share only encrypted data; no Drive account or transfer is needed in CI.
+    backup_menu("Exporter vers Google Drive")
+    find("Sauvegarde sur Google Drive")
+    tap("Partager vers Drive")
+    prepare_export()
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        focus = [l.lower() for l in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus" in l]
+        if any("chooser" in l or "intentresolver" in l for l in focus):
+            break
+        time.sleep(.5)
+    else:
+        raise RuntimeError("Le sélecteur Android de partage ne s’est pas ouvert")
+    staged = adb("shell","run-as",pkg,"ls","cache/backup-share").splitlines()
+    assert len(staged) == 1 and staged[0].endswith(".csp"), staged
+    sealed = subprocess.check_output(["adb","exec-out","run-as",pkg,"cat",
+                                      "cache/backup-share/"+staged[0]], timeout=10)
+    assert sealed.startswith(b"CSP\x01") and len(sealed)>48 and note["content"].encode() not in sealed
+    adb("shell","input","keyevent","4")
+    find("Calepin SSIAP", scroll="up")
+    print("PASS : partage Android ouvert pour une archive chiffrée, annulé sans choisir de compte.", flush=True)
+
     backup_menu("Créer une sauvegarde")
-    find("Sauvegarde chiffrée")
-    fill("Mot de passe de sauvegarde", password)
-    fill("Confirmer le mot de passe", password)
-    hide_keyboard()
-    tap("Préparer")
+    prepare_export()
     downloads()
     filename = document(lambda n: bool(re.fullmatch(r"calepin-\d{4}-\d{2}-\d{2}_\d{6}\.csp",
                                                       n.get("text",""))), "nom daté du fichier").get("text")

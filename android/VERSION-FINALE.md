@@ -11,3 +11,7 @@ La branche candidate reste distincte du site public et de la dernière version v
 5. Mettre le site à jour uniquement après validation. Vérifier que le lien principal, le lien de secours et le numéro affiché pointent tous vers l’APK stable effectivement publié.
 
 Les archives CSP créées par la candidate ne sont pas lisibles dans les versions antérieures : conserver séparément l’archive d’origine.
+
+## Après la RC2
+
+La RC2 utilise Android versionCode 81. Avant de publier le premier APK stable, intégrer les améliorations de la RC2 à la branche de signature et choisir un versionCode supérieur. La RC2 de test ne change pas la procédure de migration entre deux APK signés avec des clés différentes.
