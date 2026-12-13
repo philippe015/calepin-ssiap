@@ -54,8 +54,13 @@ jobs:
             -keyalg RSA -keysize 3072 -validity 30 -dname 'CN=Calepin CI jetable'
           export CALEPIN_CERT_SHA256="$(LC_ALL=C keytool -list -v -keystore "$CALEPIN_KEYSTORE" -storepass:env CALEPIN_STORE_PASSWORD -alias "$CALEPIN_KEY_ALIAS" | awk '/^[[:space:]]+SHA256:/ {print $2}')"
           export CALEPIN_MAVEN_REPOSITORY=mirror
-          (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)
+          fi
+          test -x "$SDKMANAGER"
+          (set +o pipefail; yes | "$SDKMANAGER" --licenses >/dev/null)
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
           bash android/tools/build-signed.sh
           cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/calepin-install.apk"
           grep -F "versionName '1.0.0'" android/app/build.gradle
