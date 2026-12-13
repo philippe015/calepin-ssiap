@@ -1,0 +1,83 @@
+name: Calepin - validation de signature Android
+"on":
+  push:
+    branches: [android-v1.0.0-signature]
+permissions:
+  contents: read
+jobs:
+  signed-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Préparer interface hors connexion
+        run: |
+          node android/prepare-assets.cjs
+          npx --yes tailwindcss@3.4.17 -c android/tailwind.config.cjs -i android/tailwind.css -o android/app/src/main/assets/calepin.css --minify
+          node --check android/native.js
+          test -s android/app/src/main/assets/calepin.css
+          ! grep -q 'cdn.tailwindcss.com' android/app/src/main/assets/index.html
+      - name: Intégrer le modèle Vosk français
+        run: |
+          mkdir -p android/app/src/main/assets
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 'https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip' -o android/app/src/main/assets/vosk-model-small-fr-0.22.zip
+          unzip -tq android/app/src/main/assets/vosk-model-small-fr-0.22.zip
+          unzip -Z1 android/app/src/main/assets/vosk-model-small-fr-0.22.zip | grep -Fx 'vosk-model-small-fr-0.22/am/final.mdl'
+      - name: Valider la banque QCM embarquée
+        run: python3 android/tests/validate_qcm_bank.py android/app/src/main/assets/banque-qcm-ssiap.json
+      - name: Construire deux APK release avec une clé jetable
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export CALEPIN_KEYSTORE="$(mktemp -d)/calepin-fixture.p12"
+          trap 'rm -f -- "$CALEPIN_KEYSTORE"' EXIT
+          export CALEPIN_STORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$CALEPIN_STORE_PASSWORD"
+          export CALEPIN_KEY_PASSWORD="$CALEPIN_STORE_PASSWORD"
+          export CALEPIN_KEY_ALIAS=calepin-ci-jetable
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$CALEPIN_KEYSTORE" \
+            -storepass:env CALEPIN_STORE_PASSWORD -alias "$CALEPIN_KEY_ALIAS" \
+            -keyalg RSA -keysize 3072 -validity 30 -dname 'CN=Calepin CI jetable'
+          export CALEPIN_CERT_SHA256="$(LC_ALL=C keytool -list -v -keystore "$CALEPIN_KEYSTORE" -storepass:env CALEPIN_STORE_PASSWORD -alias "$CALEPIN_KEY_ALIAS" | awk '/^[[:space:]]+SHA256:/ {print $2}')"
+          export CALEPIN_MAVEN_REPOSITORY=mirror
+          (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          bash android/tools/build-signed.sh
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/calepin-install.apk"
+          grep -F "versionName '1.0.0'" android/app/build.gradle
+          grep -F 'versionCode 81' android/app/build.gradle
+          sed -i "s/versionCode 81/versionCode 82/;s/versionName '1.0.0'/versionName '1.0.1-signature-test'/" android/app/build.gradle
+          bash android/tools/build-signed.sh
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/calepin-update.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/calepin-install.apk" | grep "^package: .*versionCode='81'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/calepin-update.apk" | grep "^package: .*versionCode='82'"
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Installer puis mettre à jour sans effacer les données
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb shell svc wifi disable
+            adb shell svc data disable
+            python3 -u android/tests/smoke_signed_update.py "$RUNNER_TEMP/calepin-install.apk" "$RUNNER_TEMP/calepin-update.apk"
