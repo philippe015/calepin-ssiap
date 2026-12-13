@@ -53,7 +53,8 @@ public class NativeCalepinActivity extends Activity {
     private JSONObject current;
     private LinearLayout root,body,list,tasks;
     private EditText title,content,site,tags,search;
-    private Spinner category,followup,viewFilter,catFilter;
+    private Spinner category,followup,catFilter;
+    private final Button[] noteViews=new Button[VIEWS.length];
     private CheckBox pinned;
     private TextView status,photoCount;
     private String pendingExport;
@@ -332,19 +333,37 @@ public class NativeCalepinActivity extends Activity {
         body.addView(button("Assistant SSIAP Intelligence",()->openTutor("","")));
         homeSection("04 / CARNET PERSONNEL");
         TextView section=label("Mes notes",19);section.setTextColor(accent);body.addView(section);
-        body.addView(label("Calepin unique : notes personnelles, consignes, observations, formations et comptes rendus. Retrouvez aussi vos anciennes notes de main courante ici.",14));
-        body.addView(button("Créer une note dans le Calepin",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));
-        body.addView(button("Formation sur site — prise de notes",this::startFormationNote));
         search=field("Rechercher une note",query,false);body.addView(search);
-        body.addView(button("Filtres et dossiers du Calepin",this::showNotebookFilters));
-        body.addView(button("Réinitialiser la recherche",()->{noteFolderFilter="";noteMediaFilter=0;noteSort=0;query="";search.setText("");viewFilter.setSelection(0);catFilter.setSelection(0);viewIndex=0;categoryIndex=0;renderList();}));
-        viewFilter=spinner(VIEWS,viewIndex,"Vue du carnet");body.addView(viewFilter);
+        for(int row=0;row<VIEWS.length;row+=2){
+            LinearLayout shortcuts=horizontal();
+            for(int i=row;i<Math.min(row+2,VIEWS.length);i++){
+                final int view=i;
+                noteViews[i]=button(VIEWS[i],()->{
+                    viewIndex=view;hideKeyboard();renderList();
+                });
+                equal(shortcuts,noteViews[i]);
+            }
+            body.addView(shortcuts);
+        }
+        LinearLayout filters=horizontal();
+        equal(filters,button("Filtres et dossiers du Calepin",this::showNotebookFilters));
+        equal(filters,button("Réinitialiser la recherche",()->{
+            noteFolderFilter="";noteMediaFilter=0;noteSort=0;viewIndex=0;categoryIndex=0;
+            search.setText("");catFilter.setSelection(0);hideKeyboard();renderList();
+        }));
+        body.addView(filters);
         String[] cs=new String[CATEGORIES.length+1];cs[0]="Toutes les catégories";System.arraycopy(CATEGORIES,0,cs,1,CATEGORIES.length);
         catFilter=spinner(cs,categoryIndex,"Filtrer par catégorie");body.addView(catFilter);
         status=label("",14);status.setTextColor(muted);sectionStyle(status);status.setPadding(dp(12),dp(10),dp(12),dp(10));body.addView(status);list=vertical();body.addView(list);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){query=s.toString();handler.removeCallbacks(refreshNotes);handler.postDelayed(refreshNotes,160);}public void afterTextChanged(Editable e){}});
-        selection(viewFilter,()->{viewIndex=viewFilter.getSelectedItemPosition();renderList();});
-        selection(catFilter,()->{categoryIndex=catFilter.getSelectedItemPosition();renderList();});renderList();
+        LinearLayout create=horizontal();
+        equal(create,button("Créer une note dans le Calepin",()->{if(!blocked)showEditor(blank());else toast("Stockage indisponible");}));
+        equal(create,button("Formation sur site — prise de notes",this::startFormationNote));
+        body.addView(create,body.indexOfChild(list));
+        selection(catFilter,()->{
+            categoryIndex=Math.max(0,catFilter.getSelectedItemPosition());renderList();
+        });
+        renderList();
         styleHomeActions();
         addHomeNavigation();
         body.setFocusableInTouchMode(true);body.requestFocus();
@@ -989,6 +1008,11 @@ public class NativeCalepinActivity extends Activity {
     private boolean noteHasInk(JSONObject n){JSONArray ink=n.optJSONArray("ink"),sig=n.optJSONArray("journalSignature");return (ink!=null&&ink.length()>0)||(sig!=null&&sig.length()>0);}
     private void renderList(){
         list.removeAllViews();int active=0,follow=0,favs=0,shown=0;
+        for(int i=0;i<noteViews.length;i++){
+            Button b=noteViews[i];
+            b.setSelected(i==viewIndex);
+            styleHomeButton(b,i==viewIndex,false);
+        }
         final String normalizedQuery=NotebookSearch.normalize(query);
         ArrayList<JSONObject> sorted=new ArrayList<>(notes);
         sorted.sort((a,b)->{
@@ -1014,8 +1038,14 @@ public class NativeCalepinActivity extends Activity {
             Button item=button((flag?"★ ":"")+t+"\n"+desc+(preview.isEmpty()?"":"\n"+preview),()->showEditor(copy(n)));
             item.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));list.addView(item);shown++;
         }
-        status.setText(active+" note(s) · "+follow+" à suivre · "+favs+" favori(s)"+(normalizedQuery.isEmpty()&&noteFolderFilter.isEmpty()&&noteMediaFilter==0&&noteSort==0?"":"\n"+shown+" résultat(s) · "+(noteFolderFilter.isEmpty()?"Tous les dossiers":noteFolderFilter.equals("\u0001")?"Non classées":noteFolderFilter)+" · "+NOTE_MEDIA[noteMediaFilter]));
-        if(shown==0)list.addView(label("Aucune note",16));
+        status.setText(VIEWS[viewIndex]+" : "+shown+" note(s) affichée(s)\n"
+                +active+" active(s) · "+follow+" à suivre · "+favs+" favori(s)"
+                +(noteFolderFilter.isEmpty()?"":" · "+(noteFolderFilter.equals("\u0001")?"Non classées":noteFolderFilter))
+                +(noteMediaFilter==0?"":" · "+NOTE_MEDIA[noteMediaFilter]));
+        if(shown==0)list.addView(label(
+                !normalizedQuery.isEmpty()||categoryIndex>0||!noteFolderFilter.isEmpty()||noteMediaFilter!=0
+                ?"Aucune note ne correspond à la recherche ou aux filtres."
+                :new String[]{"Aucune note active.","Aucune note à suivre.","Aucune note favorite.","Aucune note archivée."}[viewIndex],16));
     }
     private void startQuickNote(){
         if(blocked||locked){toast("Stockage indisponible");return;}
