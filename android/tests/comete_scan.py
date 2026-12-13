@@ -9,8 +9,14 @@ def check_comete(adb, nodes, tap, find, read_store, diag):
     image = diag / "comete-test-planning.png"
     subprocess.run(["java", "-Djava.awt.headless=true", "android/tests/CometeFixture.java", str(image)],
                    check=True, timeout=40)
-    destination = "/sdcard/Download/comete-test-planning.png"
+    destination = "/storage/emulated/0/Download/comete-test-planning.png"
     adb("push", str(image), destination)
+    # adb push does not register the image with the Android document providers.
+    indexed = adb("shell", "content", "call", "--uri", "content://media",
+                  "--method", "scan_file", "--arg", destination)
+    if "content://media/" not in indexed:
+        raise RuntimeError("Capture de test non indexée par MediaStore : " + indexed)
+    print("Capture Comète indexée par MediaStore.",flush=True)
 
     def docs(predicate, title, seconds=30):
         until = time.monotonic() + seconds
@@ -24,7 +30,9 @@ def check_comete(adb, nodes, tap, find, read_store, diag):
             except (ET.ParseError, subprocess.CalledProcessError):
                 pass
             time.sleep(.4)
-        raise RuntimeError("Import Comète : " + title + " ; " + repr([n.attrib for n in visible])[:3500])
+        details = [(n.get("resource-id"), n.get("text"), n.get("content-desc"))
+                   for n in visible if n.get("text") or n.get("content-desc") or n.get("clickable")=="true"]
+        raise RuntimeError("Import Comète : " + title + " ; " + repr(details)[:3500])
 
     def click(node):
         a,b,c,d = map(int,re.findall(r"\d+",node.get("bounds", "")))
@@ -45,7 +53,15 @@ def check_comete(adb, nodes, tap, find, read_store, diag):
             click(docs(lambda n: n.get("text","").lower() in names and
                        n.get("resource-id","").rsplit("/",1)[-1] in ("title","root_title"), "emplacement Téléchargements"))
             already=None
-        click(already if already is not None and pictured(already) else docs(pictured,"capture synthétique"))
+        if already is None or not pictured(already):
+            try:
+                already=docs(pictured,"capture synthétique",8)
+            except RuntimeError:
+                click(docs(lambda n: n.get("resource-id","").endswith(":id/option_menu_list")
+                           or n.get("content-desc","").lower() in ("list view","vue liste","afficher sous forme de liste"),
+                           "basculer le dossier en vue liste",5))
+                already=docs(pictured,"capture synthétique en vue liste")
+        click(already)
         find("Planning Comète · texte à vérifier",timeout=55)
         tap("Prévisualiser les créneaux")
         find("Créneaux Comète à vérifier")
