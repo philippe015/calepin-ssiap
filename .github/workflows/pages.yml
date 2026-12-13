@@ -24,8 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Test public contact form
-        run: node --test tests/contact.cjs
+      - name: Test public contact form and Android download selection
+        run: node --test tests/contact.cjs tests/releases.cjs
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

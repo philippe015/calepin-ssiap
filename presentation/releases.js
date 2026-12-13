@@ -2,28 +2,35 @@
 // Include prereleases: /releases/latest excludes the Android debug previews.
 const API="https://api.github.com/repos/philippe015/calepin-ssiap/releases?per_page=30";
 const BASE="https://github.com/philippe015/calepin-ssiap";
-const status=document.getElementById("release-status");
-const FALLBACK=[0,9,8];
-function compareVersion(a,b){return a[0]-b[0]||a[1]-b[1]||a[2]-b[2];}
+const FALLBACK=[1,0,0,5];
+// A final version sorts after all RCs of the same major/minor/patch.
+function compareVersion(a,b){return a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3];}
 function selectRelease(list){
   if(!Array.isArray(list)) return null;
   const valid=[];
   for(const release of list){
     if(!release||release.draft||typeof release.tag_name!=="string")continue;
-    const match=/^android-v(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name);
+    const match=/^android-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc([1-9]\d*))?$/.exec(release.tag_name);
     if(!match||!Array.isArray(release.assets))continue;
-    const version=match.slice(1).join(".");
+    const parts=match.slice(1,4).map(Number);
+    if(parts.some(n=>!Number.isSafeInteger(n)))continue;
+    const rc=match[4]===undefined?Number.MAX_SAFE_INTEGER:Number(match[4]);
+    if(!Number.isSafeInteger(rc)||match[4]!==undefined&&rc>=Number.MAX_SAFE_INTEGER)continue;
+    parts.push(rc);
+    const version=match.slice(1,4).join(".")+(match[4]===undefined?"":"-rc"+match[4]);
     const file="Calepin-SSIAP-"+version+"-debug.apk";
     const prefix=BASE+"/releases/download/"+release.tag_name+"/";
     const apk=release.assets.find(a=>a&&a.name===file&&a.browser_download_url===prefix+file&&Number.isFinite(a.size)&&a.size>0);
     if(!apk)continue;
     const checksum=release.assets.find(a=>a&&a.name==="SHA256SUMS.txt"&&a.browser_download_url===prefix+"SHA256SUMS.txt");
-    valid.push({version,parts:match.slice(1).map(Number),apk:apk.browser_download_url,size:apk.size,release:BASE+"/releases/tag/"+release.tag_name,sha:checksum?checksum.browser_download_url:null});
+    valid.push({version,parts,apk:apk.browser_download_url,size:apk.size,release:BASE+"/releases/tag/"+release.tag_name,sha:checksum?checksum.browser_download_url:null});
   }
-  valid.sort((a,b)=>b.parts[0]-a.parts[0]||b.parts[1]-a.parts[1]||b.parts[2]-a.parts[2]);
+  valid.sort((a,b)=>compareVersion(b.parts,a.parts));
   return valid[0]||null;
 }
 async function refresh(){
+  const status=document.getElementById("release-status");
+  if(!status)return;
   try{
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),6000);
@@ -40,6 +47,7 @@ async function refresh(){
     document.querySelectorAll("[data-release]").forEach(el=>el.href=release.release);
     document.querySelectorAll("[data-sha]").forEach(el=>{if(release.sha)el.href=release.sha;else el.hidden=true;});
     status.textContent="Version vérifiée auprès de GitHub : v"+release.version+".";
-  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v0.9.8 reste disponible ; consultez toutes les versions.";}
+  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v1.0.0-rc5 reste disponible ; consultez toutes les versions.";}
 }
-refresh();
+if(typeof module!=="undefined"&&module.exports)module.exports={selectRelease,compareVersion,FALLBACK};
+if(typeof document!=="undefined")refresh();
