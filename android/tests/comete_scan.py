@@ -12,10 +12,14 @@ def check_comete(adb, nodes, tap, find, read_store, diag):
     destination = "/storage/emulated/0/Download/comete-test-planning.png"
     adb("push", str(image), destination)
     # adb push does not register the image with the Android document providers.
-    indexed = adb("shell", "content", "call", "--uri", "content://media",
-                  "--method", "scan_file", "--arg", destination)
-    if "content://media/" not in indexed:
-        raise RuntimeError("Capture de test non indexée par MediaStore : " + indexed)
+    scan = adb("shell", "content", "call", "--uri", "content://media",
+               "--method", "scan_file", "--arg", destination)
+    # Recent Android builds lazily parcel the result URI. Verify the actual
+    # media row rather than assuming the shell prints a literal content URI.
+    rows = adb("shell", "content", "query", "--uri", "content://media/external/images/media",
+               "--projection", "_id:_display_name")
+    if "comete-test-planning.png" not in rows:
+        raise RuntimeError("Capture de test absente de MediaStore : " + scan + " ; " + rows[:800])
     print("Capture Comète indexée par MediaStore.",flush=True)
 
     def docs(predicate, title, seconds=30):
