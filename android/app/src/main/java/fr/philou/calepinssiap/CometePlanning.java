@@ -17,8 +17,8 @@ final class CometePlanning {
     private static final String TIME="([01]?\\d|2[0-3])\\s*[:hH]\\s*([0-5]\\d)";
     private static final Pattern HOURS=Pattern.compile("(?<![\\d:])"+TIME+"\\s*(?:[-–—]|[àÀ]|AU)\\s*"+TIME+"(?![\\d:])",Pattern.CASE_INSENSITIVE);
     private static final Pattern CLOCK=Pattern.compile("(?<![\\d:])"+TIME+"(?![\\d:])");
-    private static final Pattern OFF=Pattern.compile("(?iu)^(?:[|:;,·\\-–—]\\s*)?(?:(?:jour de )?cong[ée]s?(?: pay[ée]s?)?(?:\\s*\\(CP\\))?|CP|Repos)$");
-    private static final Pattern SITE=Pattern.compile("(?iu)^site\\s*:\\s*(.{1,120})$");
+    private static final Pattern OFF=Pattern.compile("(?i)^(?:[|:;,·\\-–—]\\s*)?(?:(?:jour de )?cong[ée]s?(?: pay[ée]s?)?(?:\\s*\\(CP\\))?|CP|Repos)$");
+    private static final Pattern SITE=Pattern.compile("(?i)^site\\s*:\\s*(.{1,120})$");
     private static final Pattern ROW_START=Pattern.compile("(?i)^(?:(?:"+DAYS+")\\.?\\s+\\d{1,2}|\\d{1,4}[/.-]\\d{1,2})");
     private static final String[] WEEK={"LU","MA","ME","JE","VE","SA","DI"};
 
@@ -44,7 +44,7 @@ final class CometePlanning {
     static Parsed parse(String text,YearMonth period){
         Parsed out=new Parsed();
         Row row=null;
-        for(String raw:text.split("\\R")){
+        for(String raw:text.split("\\r\\n|[\\n\\r\\u0085\\u2028\\u2029]")){
             String line=raw.replace('\u00a0',' ').replace('\u202f',' ').trim();
             if(line.isEmpty())continue;
             Matcher m=ISO.matcher(line);
