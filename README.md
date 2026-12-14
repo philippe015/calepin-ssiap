@@ -6,21 +6,24 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc5 — Backup Pro sans code (105,9 Mo)**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc5/Calepin-SSIAP-1.0.0-rc5-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc5) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc5/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc9 — Calepin et révisions (105,8 Mo)**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc9/Calepin-SSIAP-1.0.0-rc9-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc9) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc9/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49100351174).
+Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49159667410).
 
 ## Fonctions intégrées à Android
 
 - 400 fiches techniques, 590 ressources indexées, 50 schémas avec zoom et recherche.
 - 100 cas pratiques fictifs, 50 SSIAP 1 et 50 SSIAP 2, correction, bilan et reprise des erreurs de la session.
 - 412 QCM intégrés (229 SSIAP 1 et 183 SSIAP 2), Oral Academy, examens blancs, 40 séquences de cours, 60 mémos, 150 cartes et glossaire de 200 termes.
-- SSI Pro QCM (15 scénarios, 45 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, planning, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
+- SSI Pro QCM (15 scénarios, 45 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, scanner de documents et OCR, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
 - Assistant IA local facultatif, expérimental, modèle non inclus.
 
 Les fiches, cours et exercices ne sont plus proposés à la consultation dans la présentation Web. Les anciens liens de cette présentation redirigent vers la page de téléchargement. Le carnet Web historique à la racine et les branches Android ne sont pas modifiés par cette refonte.
 
 ## Versions récentes
+
+- [v1.0.0-rc9](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc9) : retrait de Planning Pro et du scanner Comète ; calendrier, notes, scanner de documents et OCR conservés. Anciennes vacations consultables dans l'Agenda et incluses dans les sauvegardes.
+- [v1.0.0-rc6](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc6) : recherche et compteur accessibles dès l'ouverture de Mes notes, vues Carnet actif, À suivre, Favoris et Archives.
 
 - [v1.0.0-rc5](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc5) : export et restauration JSON sans code ; retrait des options PIN, mot de passe et code de secours du menu Backup Pro. Fichiers non chiffrés.
 - [v1.0.0-rc2](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc2) : choix de l'emplacement local ou Google Drive. Les anciens mécanismes de code ont été remplacés en RC5.
@@ -49,9 +52,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC5 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC5 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC9 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC9 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc5 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc9 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
