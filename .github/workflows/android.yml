@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc11 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc12 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc11]
+    branches: [android-v1.0.0-rc12]
   pull_request:
     paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc11' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc12' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -52,6 +52,11 @@ jobs:
         run: |
           javac -encoding UTF-8 -d /tmp/calepin-cards android/app/src/main/java/fr/philou/calepinssiap/NoteCards.java android/tests/NoteCardsTest.java
           java -cp /tmp/calepin-cards fr.philou.calepinssiap.NoteCardsTest
+      - name: Vérifier les illustrations des deux programmes
+        run: |
+          SRC=android/app/src/main/java/fr/philou/calepinssiap
+          javac -encoding UTF-8 -d /tmp/calepin-images "$SRC/SsiapOneProgram.java" "$SRC/SsiapTwoProgram.java" "$SRC/CourseImage.java" android/tests/CourseImageTest.java
+          java -cp /tmp/calepin-images fr.philou.calepinssiap.CourseImageTest
       - name: Tester le diagnostic clavier Android
         run: python3 android/tests/test_ime_visibility.py
       - name: Tester le choix du moteur IA et le manifeste GPU
@@ -209,12 +214,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc11-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc11-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc12-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc12-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc11-APK
+          name: Calepin-SSIAP-1.0.0-rc12-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -225,7 +230,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc11-APK
+          name: Calepin-SSIAP-1.0.0-rc12-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -240,7 +245,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc11-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc12-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -254,14 +259,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc11'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc12'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc11-APK
+          name: Calepin-SSIAP-1.0.0-rc12-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -269,8 +274,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc11 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc12 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc11 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc11" --notes "APK debug de test (Android 8+). Créez des cartes mémo dans vos notes et révisez hors ligne par note, dossier ou chapitre. Affichez votre réponse, évaluez-vous et reprenez les cartes à revoir. Les cartes restent dans le texte de la note. Le bilan est temporaire. SSI Pro QCM de la RC10 : 20 scénarios, 60 questions originales (15 nouvelles), série intelligente de 10 questions ciblant les erreurs, puis les questions non vues, puis les acquis. Série complète de 60 questions, progression et sauvegardes compatibles avec les 45 identifiants précédents. Exercices fictifs non officiels. Planning Pro et le scanner Comète sont retirés de l’application. Le calendrier, les notes, le scanner de documents et l’OCR sont conservés. Les anciennes vacations restent consultables dans l’Agenda et conservées dans les sauvegardes. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
+            gh release create android-v1.0.0-rc12 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc12" --notes "APK debug de test (Android 8+). 40 illustrations réalistes générées par IA, une par séquence de cours SSIAP 1 et 2, avec légende, agrandissement et zoom hors ligne. Les schémas sont conservés. Images pédagogiques fictives, les détails peuvent différer du matériel réel. Créez des cartes mémo dans vos notes et révisez hors ligne par note, dossier ou chapitre. Affichez votre réponse, évaluez-vous et reprenez les cartes à revoir. Les cartes restent dans le texte de la note. Le bilan est temporaire. SSI Pro QCM de la RC10 : 20 scénarios, 60 questions originales (15 nouvelles), série intelligente de 10 questions ciblant les erreurs, puis les questions non vues, puis les acquis. Série complète de 60 questions, progression et sauvegardes compatibles avec les 45 identifiants précédents. Exercices fictifs non officiels. Planning Pro et le scanner Comète sont retirés de l’application. Le calendrier, les notes, le scanner de documents et l’OCR sont conservés. Les anciennes vacations restent consultables dans l’Agenda et conservées dans les sauvegardes. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
           fi

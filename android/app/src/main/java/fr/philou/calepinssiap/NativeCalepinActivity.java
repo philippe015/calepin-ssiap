@@ -690,6 +690,7 @@ public class NativeCalepinActivity extends Activity {
             a.removeAllViews();int done=programDone(level,0),total=programCount(level,0);a.addView(label("Progression personnelle : "+done+"/"+total+" séquences révisées",17));
             ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(total);bar.setProgress(done);a.addView(bar);
             a.addView(label(level==1?"24 séquences · 72 sous-chapitres · 72 questions corrigées":"16 séquences · 16 questions corrigées · accès Oral Academy et simulateurs",15));
+            a.addView(label("Chaque séquence propose une illustration générée par IA. Touchez l’image pour l’agrandir. Les détails peuvent différer du matériel réel.",14));
             a.addView(label(programNotice(level),13));
             for(int i=1;i<=programParts(level).length;i++){final int part=i;a.addView(button("Partie "+part+" — "+programParts(level)[part-1]+"\n"+programTime(programMinutes(level,part))+" · "+programDone(level,part)+"/"+programCount(level,part)+" révisées",()->openProgramPart(level,part,()->{if(d.isShowing())refreshRef[0].run();})));}
             a.addView(button("Examen SSIAP Expert",()->{d.dismiss();openExpertExam();}));
@@ -710,6 +711,65 @@ public class NativeCalepinActivity extends Activity {
         render[0].run();d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,layout);
     }
     private void showSsiapOneLesson(SsiapOneProgram.Lesson lesson,Runnable after){showProgramLesson(1,lesson,after);}
+    private void addCourseImage(LinearLayout page,int level,SsiapOneProgram.Lesson lesson){
+        CourseImage image=CourseImage.forLesson(level,lesson);
+        if(image==null)return;
+        Bitmap bitmap;
+        try(InputStream input=getAssets().open(image.asset)){
+            bitmap=BitmapFactory.decodeStream(input);
+        }catch(IOException e){
+            Log.w("CalepinNative","Illustration indisponible : "+image.asset,e);
+            return;
+        }
+        if(bitmap==null)return;
+        LinearLayout card=professionalPanel();
+        TextView tag=label("ILLUSTRATION IA  ·  SSIAP "+level+"  /  "+lesson.id(),12);
+        tag.setTextColor(accent);
+        card.addView(tag);
+        ImageView preview=new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setMaxHeight(dp(265));
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setImageBitmap(bitmap);
+        preview.setContentDescription("Agrandir l’illustration de la séquence "+lesson.id());
+        Runnable open=()->showCourseImage(bitmap,image,lesson.title);
+        preview.setOnClickListener(v->open.run());
+        card.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+        card.addView(label(image.caption,15));
+        card.addView(button("Agrandir l’image",open));
+        page.addView(card);
+    }
+
+    private void showCourseImage(Bitmap bitmap,CourseImage image,String title){
+        if(!roundAvailable())return;
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();
+        layout.setBackgroundColor(bg);
+        layout.setPadding(dp(10),dp(6),dp(10),dp(6));
+        LinearLayout nav=horizontal();
+        TextView header=label(title,16);
+        header.setMaxLines(2);
+        header.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        equal(nav,header);
+        equal(nav,button("Fermer l’image",dialog::dismiss));
+        layout.addView(nav);
+        PhotoTools.ZoomView zoom=new PhotoTools.ZoomView(this,bitmap);
+        zoom.setContentDescription("Illustration agrandie · "+title);
+        layout.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout controls=horizontal();
+        equal(controls,button("− Zoom",()->zoom.changeZoom(.7f)));
+        equal(controls,button("Recentrer",zoom::reset));
+        equal(controls,button("+ Zoom",()->zoom.changeZoom(1.4f)));
+        layout.addView(controls);
+        ScrollView notes=new ScrollView(this);
+        TextView caption=label(image.caption+"\nIllustration générée par IA. Les détails et marquages peuvent différer du matériel réel.",14);
+        notes.addView(caption);
+        layout.addView(notes,new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().screenHeightDp<480?52:112)));
+        // La vignette du cours utilise toujours ce bitmap après fermeture.
+        dialog.setOnDismissListener(d->zoom.release());
+        finishCollectiveDialog(dialog,layout);
+    }
+
     private void showProgramLesson(int level,SsiapOneProgram.Lesson lesson,Runnable after){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -719,6 +779,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Fermer le cours",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         professionalHeading(a,"Objectif");a.addView(label(lesson.objective,16));
+        addCourseImage(a,level,lesson);
         professionalHeading(a,"Cours de révision");TextView course=label(lesson.course,16);course.setTextIsSelectable(true);a.addView(course);
         a.addView(button("Fiche mémo de la séquence",()->showMemo(level,lesson)));
         if(level==1){a.addView(button("Cours détaillé — 3 sous-chapitres",()->showSsiapOneDetails(lesson)));a.addView(button("Révision complémentaire — 2 questions",()->showSsiapOneExtraQuiz(lesson)));}
@@ -777,6 +838,7 @@ public class NativeCalepinActivity extends Activity {
         professionalHeading(layout,"Mémo "+lesson.id()+" — "+lesson.title);layout.addView(button("Fermer la fiche mémo",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         a.addView(label("Partie "+lesson.part+" · "+lesson.duration()+" au référentiel",14));
+        addCourseImage(a,level,lesson);
         professionalHeading(a,"À retenir");
         StringBuilder report=new StringBuilder("Mémo "+lesson.id()+" — "+lesson.title+"\n\nÀ retenir\n");
         for(String point:m.points){TextView t=label("• "+point,16);t.setTextIsSelectable(true);a.addView(t);report.append("• ").append(point).append("\n");}
@@ -917,6 +979,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         professionalHeading(layout,"Cours détaillé — "+lesson.title);layout.addView(button("Fermer les sous-chapitres",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
+        addCourseImage(a,1,lesson);
         a.addView(label("Objectif : "+lesson.objective,15));professionalHeading(a,"Sommaire des sous-chapitres");
         final TextView[] headings=new TextView[data.titles.length];
         for(int i=0;i<data.titles.length;i++){final int j=i;a.addView(button((i+1)+" — "+data.titles[i],()->{if(headings[j]!=null){int[] parent=new int[2],target=new int[2];a.getLocationOnScreen(parent);headings[j].getLocationOnScreen(target);scroll.smoothScrollTo(0,target[1]-parent[1]);}}));}

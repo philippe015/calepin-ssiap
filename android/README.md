@@ -1,4 +1,12 @@
-# Calepin SSIAP Android v1.0.0-rc11
+# Calepin SSIAP Android v1.0.0-rc12
+
+## Observer les illustrations des cours
+
+Ouvrez **Programme officiel SSIAP 1** ou **Programme officiel SSIAP 2**, choisissez une partie puis une séquence. Chacune des 24 séquences du premier niveau et des 16 séquences du second dispose de sa propre illustration légendée. Vous la retrouvez aussi sur la fiche mémo correspondante et dans les cours détaillés du premier niveau.
+
+Touchez l’image ou **Agrandir l’image**. Écartez deux doigts pour zoomer, faites glisser l’image pour vous déplacer, puis touchez **Recentrer** pour revenir à la vue initiale. **Fermer l’image** vous ramène au cours.
+
+Ces 40 illustrations générées par IA sont intégrées à l’APK et fonctionnent hors ligne. Elles représentent des scènes fictives. Les équipements, les marquages et les tenues peuvent différer de ceux de votre site. Pour les caractéristiques et les procédures, utilisez les documents techniques et les consignes applicables sur place. Les 50 schémas restent disponibles.
 
 ## Réviser ses propres notes hors ligne
 
