@@ -40,7 +40,7 @@ final class BackupPolicy {
             if(key.matches("(attempt|correct)-([0-9]|[1-5][0-9])"))return "int";
         }
         if((group.equals("pc")||group.equals("ssi"))&&key.equals("history"))return "string";
-        if(group.equals("ssi")&&key.matches("qcm-progress-(0[1-9]|[1-3][0-9]|4[0-5])"))return "int";
+        if(group.equals("ssi")&&key.matches("qcm-progress-(0[1-9]|[1-5][0-9]|60)"))return "int";
         if(group.equals("rounds")&&key.equals("state"))return "string";
         if(group.equals("expert")&&key.matches("history-[12]"))return "string";
         return "";

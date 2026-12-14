@@ -1762,11 +1762,13 @@ public class NativeCalepinActivity extends Activity {
         overview.addView(label(weak+" à revoir · "+unseen+" non vue(s)",14));
         ProgressBar coverage=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);coverage.setMax(SsiProQcm.DATA.length);coverage.setProgress(mastered);coverage.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));overview.addView(coverage,new LinearLayout.LayoutParams(-1,dp(8)));
         overview.addView(button("Progression par scénario",this::showSsiQcmProgress));
+        overview.addView(label("Révision intelligente : erreurs en priorité, puis questions non vues et enfin consolidation des acquis.",14));
+        overview.addView(button("Série intelligente — 10 questions",()->{List<SsiProQcm.Question> list=SsiProQcm.smartSeries(ssiQcmProgress(),10,new Random());d.dismiss();showSsiQcmSession(new SsiProQcm.Session(list),false);}));
         Button weakBtn=button("Mes points faibles — "+weak+" questions",()->{List<SsiProQcm.Question> list=SsiProQcm.review(ssiQcmProgress(),1);if(list.isEmpty())return;d.dismiss();showSsiQcmSession(new SsiProQcm.Session(list),false);});weakBtn.setEnabled(weak>0);overview.addView(weakBtn);
         Button fresh=button("Questions non vues — "+unseen,()->{List<SsiProQcm.Question> list=SsiProQcm.review(ssiQcmProgress(),0);if(list.isEmpty())return;Collections.shuffle(list);d.dismiss();showSsiQcmSession(new SsiProQcm.Session(new ArrayList<>(list.subList(0,Math.min(20,list.size())))),false);});fresh.setEnabled(unseen>0);overview.addView(fresh);area.addView(overview);
         area.addView(label("Une ou plusieurs réponses selon la question. Toutes les réponses attendues et aucune réponse fausse : 1 point. Pas de demi-point. Note indicative sur 20.",15));
         CheckBox exam=new CheckBox(this);exam.setText("Mode examen — correction finale");exam.setTextColor(fg);area.addView(exam);
-        for(int n:new int[]{10,20,30,45})area.addView(button("Série aléatoire — "+n+" questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(-1,n,new Random())),e);}));
+        for(int n:new int[]{10,20,30,45,60})area.addView(button("Série aléatoire — "+n+" questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(-1,n,new Random())),e);}));
         area.addView(button("Historique SSI",this::showSsiHistory));
         professionalHeading(area,"Choisir un scénario");
         for(int i=0;i<SsiProQcm.SCENARIOS.length;i++){final int id=i;area.addView(button(SsiProQcm.SCENARIOS[i]+" — 3 questions",()->{boolean e=exam.isChecked();d.dismiss();showSsiQcmSession(new SsiProQcm.Session(SsiProQcm.series(id,3,new Random())),e);}));}
