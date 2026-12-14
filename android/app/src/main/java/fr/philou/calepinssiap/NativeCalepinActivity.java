@@ -732,7 +732,7 @@ public class NativeCalepinActivity extends Activity {
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setImageBitmap(bitmap);
         preview.setContentDescription("Agrandir l’illustration de la séquence "+lesson.id());
-        Runnable open=()->showCourseImage(bitmap,image,lesson.title);
+        Runnable open=()->showIllustration(bitmap,image.caption,lesson.title);
         preview.setOnClickListener(v->open.run());
         card.addView(preview,new LinearLayout.LayoutParams(-1,-2));
         card.addView(label(image.caption,15));
@@ -740,8 +740,8 @@ public class NativeCalepinActivity extends Activity {
         page.addView(card);
     }
 
-    private void showCourseImage(Bitmap bitmap,CourseImage image,String title){
-        if(!roundAvailable())return;
+    private android.app.Dialog showIllustration(Bitmap bitmap,String description,String title){
+        if(!roundAvailable())return null;
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();
         layout.setBackgroundColor(bg);
@@ -762,12 +762,13 @@ public class NativeCalepinActivity extends Activity {
         equal(controls,button("+ Zoom",()->zoom.changeZoom(1.4f)));
         layout.addView(controls);
         ScrollView notes=new ScrollView(this);
-        TextView caption=label(image.caption+"\nIllustration générée par IA. Les détails et marquages peuvent différer du matériel réel.",14);
+        TextView caption=label(description+"\nIllustration générée par IA. Les détails et marquages peuvent différer du matériel réel.",14);
         notes.addView(caption);
         layout.addView(notes,new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().screenHeightDp<480?52:112)));
         // La vignette du cours utilise toujours ce bitmap après fermeture.
         dialog.setOnDismissListener(d->zoom.release());
         finishCollectiveDialog(dialog,layout);
+        return dialog;
     }
 
     private void showProgramLesson(int level,SsiapOneProgram.Lesson lesson,Runnable after){
@@ -2128,11 +2129,16 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Fermer simulateur",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
         area.addView(label("SSIAP 2 · 8 scénarios · 32 décisions · hors connexion",16));
-        area.addView(label("Épreuve pratique : 20 minutes, contexte dégradé et main courante. Ici : entraînement sur écran avec choix de décisions et score indicatif.",14));
+        LinearLayout briefing=professionalPanel();
+        professionalHeading(briefing,"Votre mission au poste central");
+        briefing.addView(label("Suivez les messages, prenez vos décisions et consultez le journal à tout moment. En entraînement, une erreur déclenche une relance radio écrite.",15));
+        briefing.addView(label("Les images générées par IA illustrent le contexte. Fondez vos décisions sur les messages de l’exercice.",14));
+        area.addView(briefing);
         area.addView(label(PcSimulator.NOTICE,13));
         CheckBox exam=new CheckBox(this);exam.setText("Mode examen blanc · 20 min · corrigé final");exam.setTextColor(fg);area.addView(exam);
         area.addView(button("Tirage aléatoire",()->{dialog.dismiss();runPcScenario(PcSimulator.choose(new Random()),exam.isChecked());}));
         area.addView(button("Historique du simulateur",this::showPcHistory));
+        professionalHeading(area,"Choisir une situation");
         for(int i=0;i<PcSimulator.DATA.length;i++){final int id=i;PcSimulator.Scenario e=PcSimulator.DATA[i];area.addView(button(e.site+" — "+e.title,()->{dialog.dismiss();runPcScenario(id,exam.isChecked());}));}
         area.addView(button("Référentiel officiel SSIAP — Légifrance",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PcSimulator.SOURCE)));}catch(Exception e){toast("Navigateur indisponible");}}));
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
@@ -2144,84 +2150,251 @@ public class NativeCalepinActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Historique du simulateur").setMessage(out.length()==0?"Aucun exercice terminé":out.toString()).setPositiveButton("Fermer",null).show();
     }
     private void runPcScenario(int id,boolean exam){
-        if(locked||blocked)return;
-        PcSimulator.Scenario scenario=PcSimulator.DATA[id];
-        android.content.SharedPreferences prefs=getSharedPreferences("ssiap-pc",MODE_PRIVATE);
-        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        TextView heading=label(scenario.title,21);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(label("SIMULATION FICTIVE · "+scenario.site+(exam?" · examen blanc":" · entraînement"),13));
-        TextView progress=label("",15),clock=label("",19);layout.addView(progress);layout.addView(clock);
-        Button quit=button("Quitter l’exercice",()->new AlertDialog.Builder(this).setTitle("Abandonner l’exercice ?").setMessage("Le résultat incomplet ne sera pas enregistré.").setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(d,w)->{dialog.dismiss();openPcSimulator();}).show());layout.addView(quit);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
-        final int total=scenario.steps.length;final int[] cursor={0},correct={0},critical={0};
-        final boolean[] finished={false},answered={false};
-        final String[] choices=new String[total],notes=new String[total],times=new String[total];Arrays.fill(notes,"");
-        final long start=android.os.SystemClock.elapsedRealtime(),deadline=start+PcSimulator.EXAM_SECONDS*1000L;
-        final EditText[] note={null};
-        final Runnable[] render={null},tick={null};
-        final java.util.function.Consumer<Boolean> finish=timeout->{
-            if(finished[0])return;finished[0]=true;
-            if(note[0]!=null&&cursor[0]<total)notes[cursor[0]]=note[0].getText().toString();
-            if(tick[0]!=null)handler.removeCallbacks(tick[0]);
-            int count=0;for(String c:choices)if(c!=null)count++;
-            String result=String.format(Locale.FRANCE,"%d/%d · %.1f/20",correct[0],total,PcSimulator.score(correct[0],total));
-            String verdict=PcSimulator.verdict(critical[0],count,total);
-            String when=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date());
-            StringBuilder log=new StringBuilder("MAIN COURANTE D’ENTRAÎNEMENT — FICTIVE\n"+scenario.site+" · "+scenario.title+"\n"+when+"\n"+(timeout?"Temps écoulé\n":"")+"Résultat indicatif : "+result+"\n"+verdict+" · "+critical[0]+" erreur(s) critique(s)\n");
-            for(int i=0;i<total;i++){
-                if(choices[i]==null&&notes[i].trim().isEmpty())continue;
-                log.append("\n").append(times[i]==null?"Non validé":times[i]).append(" · ").append(scenario.steps[i].signal).append("\nDécision : ").append(choices[i]==null?"Non répondue":choices[i]).append("\n");
-                if(!notes[i].trim().isEmpty())log.append("Note personnelle : ").append(notes[i]).append("\n");
-            }
-            final String report=log.toString();
-            JSONArray history=new JSONArray();try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
-            history.put(when+" · "+scenario.title+" · "+(exam?"Examen blanc":"Entraînement")+" · "+result+" · "+verdict+(timeout?" · temps écoulé":""));
-            prefs.edit().putString("history",history.toString()).apply();
-            progress.setText("Bilan de l’exercice");clock.setText(timeout?"Temps écoulé":"Exercice terminé");area.removeAllViews();scroll.scrollTo(0,0);
-            area.addView(label("Résultat indicatif : "+result,23));area.addView(label(verdict+" · "+critical[0]+" erreur(s) critique(s)",16));
-            area.addView(label("Ce score n’est pas la décision officielle apte/inapte. Un exercice pratique encadré reste nécessaire.",14));
-            area.addView(label("Correction détaillée",20));
-            for(int i=0;i<total;i++){PcSimulator.Step step=scenario.steps[i];String chosen=choices[i];area.addView(label((i+1)+". "+step.signal+"\nVotre décision : "+(chosen==null?"Non répondue":chosen)+"\nDécision attendue : "+step.correct+"\n"+step.feedback+"\n"+step.reference,15));}
-            area.addView(label("Main courante simulée",20));TextView journal=label(report,15);journal.setTextIsSelectable(true);area.addView(journal);
-            area.addView(button("Copier la main courante fictive",()->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Exercice PCS fictif",report));toast("Main courante fictive copiée");}}));
-            area.addView(button("Enregistrer dans mes notes de formation",()->{if(locked||blocked)return;JSONObject n=blank();put(n,"title","Exercice PCS fictif — "+scenario.title);put(n,"category","Formation");put(n,"tags","simulation SSIAP 2 fictive");put(n,"content",report);dialog.dismiss();showEditor(n);}));
-            area.addView(button("Rejouer",()->{dialog.dismiss();runPcScenario(id,exam);}));
-            quit.setText("Retour au simulateur");quit.setOnClickListener(v->{dialog.dismiss();openPcSimulator();});
-        };
-        render[0]=()->{
-            if(finished[0])return;
-            if(cursor[0]>=total){finish.accept(false);return;}
-            answered[0]=false;area.removeAllViews();scroll.scrollTo(0,0);
-            PcSimulator.Step step=scenario.steps[cursor[0]];
-            progress.setText("Incident "+(cursor[0]+1)+"/"+total+(exam?"":" · "+correct[0]+" bonne(s) décision(s)"));
-            area.addView(label(scenario.context,13));TextView signal=label(step.signal,20);signal.setTextColor(accent);area.addView(signal);area.addView(label(step.event,17));
-            area.addView(label("Quelle décision prenez-vous ?",18));
-            LinearLayout options=vertical();area.addView(options);
-            TextView correction=label("",15);
-            EditText entry=field("Main courante : faits, actions et transmissions (facultatif)","",true);entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(600)});note[0]=entry;
-            Button next=button(cursor[0]==total-1?"Terminer l’exercice":"Incident suivant",()->{if(!answered[0]||finished[0])return;notes[cursor[0]]=entry.getText().toString();note[0]=null;cursor[0]++;hideKeyboard();render[0].run();});next.setEnabled(false);
-            for(String choice:step.choices(new Random()))options.addView(button(choice,()->{
-                if(answered[0]||finished[0])return;answered[0]=true;
-                choices[cursor[0]]=choice;long seconds=(android.os.SystemClock.elapsedRealtime()-start)/1000;times[cursor[0]]=String.format(Locale.FRANCE,"T+%02d:%02d",seconds/60,seconds%60);
-                boolean ok=step.accepts(choice);if(ok)correct[0]++;else if(step.critical)critical[0]++;
-                for(int i=0;i<options.getChildCount();i++)options.getChildAt(i).setEnabled(false);
-                correction.setText(exam?"Décision enregistrée.":(ok?"Bonne décision":"Décision à revoir")+"\n"+step.feedback+"\n"+step.reference);next.setEnabled(true);
-            }));
-            area.addView(correction);area.addView(entry);area.addView(next);
-        };
-        tick[0]=()->{
-            if(finished[0]||!dialog.isShowing())return;
-            long now=android.os.SystemClock.elapsedRealtime();
-            long seconds=exam?Math.max(0,(deadline-now+999)/1000):(now-start)/1000;
-            clock.setText((exam?"Temps restant : ":"Temps écoulé : ")+String.format(Locale.FRANCE,"%02d:%02d",seconds/60,seconds%60));
-            if(exam&&now>=deadline){finish.accept(true);return;}handler.postDelayed(tick[0],250);
-        };
-        dialog.setOnDismissListener(d->{if(tick[0]!=null)handler.removeCallbacks(tick[0]);});
-        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
-        render[0].run();tick[0].run();
+        if(roundAvailable())new PcExercise(id,exam,null).open();
     }
+
+    private final class PcExercise {
+        final int id;
+        final PcSimulator.Scenario scenario;
+        final PcTraining.Session session;
+        final android.app.Dialog dialog;
+        final LinearLayout layout=vertical(), area=vertical();
+        final ScrollView scroll=new ScrollView(NativeCalepinActivity.this);
+        final TextView progress=label("",15), clock=label("",15);
+        final ProgressBar bar=new ProgressBar(NativeCalepinActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+        final Button quit=button("Quitter",this::confirmQuit);
+        final Button journal=button("Journal du PC",this::showJournal);
+        final Runnable timer=this::tick;
+        EditText entry;
+        android.app.Dialog overlay;
+
+        PcExercise(int id,boolean exam,int[] subset){
+            this.id=id;
+            scenario=PcSimulator.DATA[id];
+            session=new PcTraining.Session(scenario,exam,subset,now());
+            dialog=new android.app.Dialog(NativeCalepinActivity.this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        }
+        long now(){return android.os.SystemClock.elapsedRealtime();}
+        String mode(){return session.review?"Reprise ciblée":session.exam?"Examen blanc":"Entraînement";}
+        void open(){
+            layout.setBackgroundColor(bg);
+            layout.setPadding(dp(12),dp(6),dp(12),dp(6));
+            LinearLayout status=horizontal();
+            TextView badge=label("PC FICTIF · "+scenario.site,14);badge.setTextColor(accent);
+            equal(status,badge);clock.setGravity(Gravity.END);equal(status,clock);layout.addView(status);
+            layout.addView(progress);
+            bar.setMax(session.total());
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            layout.addView(bar);
+            LinearLayout nav=horizontal();
+            equal(nav,journal);equal(nav,quit);layout.addView(nav);
+            scroll.addView(area);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            dialog.setOnDismissListener(d->{handler.removeCallbacks(timer);closeOverlay();});
+            dialog.setOnKeyListener((d,key,event)->{
+                if(key!=android.view.KeyEvent.KEYCODE_BACK||session.finished)return false;
+                if(event.getAction()==android.view.KeyEvent.ACTION_UP)confirmQuit();
+                return true;
+            });
+            finishCollectiveDialog(dialog,layout);
+            render();tick();
+        }
+        void closeOverlay(){if(overlay!=null){overlay.dismiss();overlay=null;}}
+        void confirmQuit(){
+            if(session.finished)return;
+            overlay=new AlertDialog.Builder(NativeCalepinActivity.this).setTitle("Abandonner l’exercice ?")
+                .setMessage("Le résultat incomplet ne sera pas enregistré.")
+                .setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(d,w)->{
+                    dialog.dismiss();openPcSimulator();
+                }).show();
+        }
+        void saveNote(){
+            if(entry!=null)session.notes[session.index()]=entry.getText().toString();
+        }
+        void showJournal(){
+            saveNote();
+            String log=session.journal();
+            if(log.isEmpty())log="Aucune décision enregistrée.";
+            if(!session.finished){
+                int i=session.index();
+                if(session.choices[i]==null&&session.notes[i].trim().isEmpty())
+                    log+="\n\nEn attente · "+scenario.steps[i].signal+"\n"+scenario.steps[i].event;
+            }
+            overlay=new AlertDialog.Builder(NativeCalepinActivity.this).setTitle("Journal fictif du PC")
+                .setMessage(scenario.title+"\n"+scenario.context+"\n\n"+log).setPositiveButton("Fermer le journal",null).show();
+            if(privacyEnabled()&&overlay.getWindow()!=null)overlay.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        void tick(){
+            if(session.finished||!dialog.isShowing())return;
+            long time=now();
+            long seconds=session.exam?Math.max(0,(session.start+PcSimulator.EXAM_SECONDS*1000L-time+999)/1000):(time-session.start)/1000;
+            clock.setText(String.format(Locale.FRANCE,session.exam?"Reste %02d:%02d":"T+%02d:%02d",seconds/60,seconds%60));
+            if(session.expired(time)){finish(true);return;}
+            handler.postDelayed(timer,500);
+        }
+        void render(){
+            final int i=session.index();
+            PcSimulator.Step step=scenario.steps[i];
+            PcTraining.Scene scene=session.scenes[i];
+            area.removeAllViews();
+            scroll.scrollTo(0,0);
+            progress.setText(mode()+" · Incident "+(session.cursor+1)+"/"+session.total()+(session.exam?"":" · Score "+session.correct+"/"+session.answered()));
+            bar.setProgress(session.answered());
+            area.addView(label(scenario.title,18));
+            area.addView(label(scenario.context,13));
+            if(session.review&&i>0){
+                LinearLayout context=professionalPanel();
+                professionalHeading(context,"Avant cet incident");
+                for(int n=0;n<i;n++)context.addView(label(scenario.steps[n].event,14));
+                area.addView(context);
+            }
+            LinearLayout card=professionalPanel();
+            TextView channel=label("MESSAGE · "+scene.source.toUpperCase(Locale.FRANCE),12);
+            channel.setTextColor(muted);card.addView(channel);
+            professionalHeading(card,step.signal);
+            card.addView(label(step.event,17));
+            addScene(card,scene,step.signal);
+            area.addView(card);
+            LinearLayout actions=vertical();
+            area.addView(actions);
+            professionalHeading(actions,"Quelle décision prenez-vous ?");
+            for(String option:step.choices(new Random())){
+                actions.addView(button(option,()->{
+                    long time=now();
+                    if(session.expired(time)){finish(true);return;}
+                    if(!session.decide(i,option,time))return;
+                    bar.setProgress(session.answered());
+                    if(!session.exam)progress.setText(mode()+" · Incident "+(session.cursor+1)+"/"+session.total()+" · Score "+session.correct+"/"+session.answered());
+                    actions.removeAllViews();
+                    professionalHeading(actions,session.exam?"Décision enregistrée":step.accepts(option)?"Bonne décision":"Décision à revoir");
+                    actions.addView(label("Votre choix · "+option,15));
+                    if(!session.exam){
+                        if(!step.accepts(option))actions.addView(label("Décision attendue · "+step.correct,16));
+                        actions.addView(label(step.feedback,15));
+                    }
+                    if(session.needsRadio(i))radio(actions,i,scene);
+                    else continuation(actions,i);
+                    actions.post(()->scroll.scrollTo(0,actions.getTop()));
+                }));
+            }
+            entry=field("Journal · faits, actions et transmissions (facultatif)","",true);
+            entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(600)});
+            entry.setMinLines(2);entry.setMaxLines(5);
+            area.addView(entry);
+        }
+        void addScene(LinearLayout card,PcTraining.Scene scene,String signal){
+            Bitmap bitmap;
+            try(InputStream input=getAssets().open(scene.asset)){
+                bitmap=BitmapFactory.decodeStream(input);
+            }catch(IOException e){Log.w("CalepinNative","Illustration du PC indisponible",e);return;}
+            if(bitmap==null)return;
+            ImageView image=new ImageView(NativeCalepinActivity.this);
+            image.setImageBitmap(bitmap);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setAdjustViewBounds(true);image.setMaxHeight(dp(190));
+            image.setContentDescription("Agrandir la scène · "+scene.caption);
+            image.setOnClickListener(v->overlay=showIllustration(bitmap,scene.caption,signal));
+            card.addView(image,new LinearLayout.LayoutParams(-1,-2));
+            TextView hint=label("Illustration IA · Toucher pour agrandir",12);
+            hint.setGravity(Gravity.CENTER);hint.setTextColor(muted);card.addView(hint);
+        }
+        void radio(LinearLayout actions,int i,PcTraining.Scene scene){
+            LinearLayout panel=professionalPanel();
+            professionalHeading(panel,"Relance radio simulée");
+            panel.addView(label(scene.question,17));
+            panel.addView(label("Transmettez uniquement ce qui est établi. Le score initial est conservé.",14));
+            TextView feedback=label("",15);
+            java.util.List<String> replies=new ArrayList<>(Arrays.asList(scene.fact,scene.assumption));
+            Collections.shuffle(replies);
+            for(String reply:replies){
+                Button send=button(reply,()->{
+                    if(!session.needsRadio(i))return;
+                    if(!session.transmit(i,reply)){
+                        feedback.setText("Cette affirmation n’est pas établie. Relisez le journal et reformulez.");
+                        return;
+                    }
+                    panel.removeAllViews();
+                    professionalHeading(panel,"Transmission validée");
+                    panel.addView(label(scene.fact,16));
+                    continuation(actions,i);
+                    actions.post(()->scroll.scrollTo(0,actions.getTop()));
+                });
+                panel.addView(send);
+            }
+            panel.addView(feedback,3);
+            actions.addView(panel);
+        }
+        void continuation(LinearLayout actions,int i){
+            boolean last=session.cursor+1==session.total();
+            Button next=button(last?"Terminer l’exercice":"Incident suivant",()->{
+                if(!session.canAdvance(i))return;
+                if(session.expired(now())){finish(true);return;}
+                saveNote();
+                ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(entry.getWindowToken(),0);
+                entry=null;
+                if(last){finish(false);return;}
+                session.cursor++;render();
+            });
+            styleHomeButton(next,true,false);
+            actions.addView(next);
+        }
+        void finish(boolean timeout){
+            if(session.finished)return;
+            session.finished=true;saveNote();entry=null;
+            handler.removeCallbacks(timer);closeOverlay();
+            int total=session.total(),answered=session.answered();
+            int[] missed=session.missed();
+            String result=String.format(Locale.FRANCE,"%d/%d · %.1f/20",session.correct,total,PcSimulator.score(session.correct,total));
+            String verdict=PcSimulator.verdict(session.critical,answered,total);
+            String when=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date());
+            String report="MAIN COURANTE D’ENTRAÎNEMENT — FICTIVE\n"+scenario.site+" · "+scenario.title+"\n"+mode()+" · "+when+"\n"+(timeout?"Temps écoulé\n":"")+"Résultat indicatif : "+result+"\n"+verdict+" · "+session.critical+" erreur(s) critique(s)\n\n"+session.journal();
+            if(!session.review){
+                android.content.SharedPreferences prefs=getSharedPreferences("ssiap-pc",MODE_PRIVATE);
+                JSONArray history=new JSONArray();
+                try{JSONArray old=new JSONArray(prefs.getString("history","[]"));for(int i=Math.max(0,old.length()-49);i<old.length();i++)history.put(old.optString(i));}catch(JSONException ignored){}
+                history.put(when+" · "+scenario.title+" · "+mode()+" · "+result+" · "+verdict+(timeout?" · temps écoulé":""));
+                prefs.edit().putString("history",history.toString()).apply();
+            }
+            progress.setText(mode()+" · Bilan de l’exercice");
+            clock.setText(timeout?"Temps écoulé":"Terminé");
+            bar.setProgress(answered);area.removeAllViews();scroll.scrollTo(0,0);
+            quit.setText("Retour au simulateur");quit.setOnClickListener(v->{dialog.dismiss();openPcSimulator();});
+            area.addView(label("Résultat indicatif : "+result,22));
+            area.addView(label(verdict+" · "+session.critical+" erreur(s) critique(s)",16));
+            area.addView(label(session.review?"Cette reprise ne modifie pas l’historique.":"Ce bilan pédagogique ne vaut pas validation de l’épreuve.",14));
+            if(missed.length>0){
+                Button retry=button("Reprendre les incidents à revoir ("+missed.length+")",()->{
+                    if(!roundAvailable())return;
+                    dialog.dismiss();new PcExercise(id,false,missed).open();
+                });
+                styleHomeButton(retry,true,false);area.addView(retry);
+            }
+            area.addView(button("Rejouer le scénario complet",()->{dialog.dismiss();runPcScenario(id,session.exam);}));
+            professionalHeading(area,"Correction détaillée");
+            for(int i:session.order){
+                PcSimulator.Step step=scenario.steps[i];
+                String chosen=session.choices[i];
+                LinearLayout correction=professionalPanel();
+                professionalHeading(correction,(i+1)+". "+step.signal);
+                correction.addView(label(chosen==null?"Sans réponse":step.accepts(chosen)?"Bonne décision":step.critical?"Erreur critique":"À revoir",16));
+                if(chosen!=null)correction.addView(label("Votre décision · "+chosen,15));
+                if(!step.accepts(chosen))correction.addView(label("Décision attendue · "+step.correct,16));
+                correction.addView(label(step.feedback+"\n"+step.reference,15));
+                if(session.clarified[i])correction.addView(label("Précision radio · "+session.scenes[i].fact,14));
+                area.addView(correction);
+            }
+            professionalHeading(area,"Main courante simulée");
+            TextView log=label(report,15);log.setTextIsSelectable(true);area.addView(log);
+            area.addView(button("Copier la main courante fictive",()->{
+                android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Exercice PCS fictif",report));toast("Main courante fictive copiée");}
+            }));
+            area.addView(button("Enregistrer dans mes notes de formation",()->{
+                if(!roundAvailable())return;
+                JSONObject n=blank();put(n,"title","Exercice PCS fictif — "+scenario.title);put(n,"category","Formation");
+                put(n,"tags","simulation SSIAP 2 fictive");put(n,"content",report);dialog.dismiss();showEditor(n);
+            }));
+        }
+    }
+
     private void openOralAcademy(){
         if(locked||blocked){toast("Carnet indisponible");return;}
         hideKeyboard();

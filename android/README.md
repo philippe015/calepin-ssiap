@@ -1,4 +1,15 @@
-# Calepin SSIAP Android v1.0.0-rc12
+# Calepin SSIAP Android v1.0.0-rc13
+
+## Simulateur PC sécurité incendie
+
+Ouvrez **Simulateur PC sécurité incendie** dans les simulations. Choisissez un des huit scénarios ERP ou IGH ou utilisez le tirage aléatoire. Chaque scénario comporte quatre décisions. Les 32 scènes comprennent 16 images spécifiques au simulateur et 16 illustrations des cours. Touchez une image pour l’agrandir. Fondez vos décisions sur les messages de l’exercice, les images générées par IA sont fictives.
+
+- **Entraînement** — après une erreur, lisez la correction puis répondez à la relance radio écrite en distinguant les faits des suppositions. La précision apportée ne change pas le score initial.
+- **Journal du PC** — retrouvez les messages, vos décisions horodatées et les précisions transmises. Le champ facultatif sous chaque décision accepte 600 caractères.
+- **Examen blanc** — vous disposez de 20 minutes pour la série. Le chronomètre continue pendant le zoom et la consultation du journal. Les corrections apparaissent au bilan.
+- **Bilan** — reprenez les incidents manqués ou sans réponse avec leur contexte. Cette reprise ne modifie pas l’historique. Pour conserver le journal, choisissez l’enregistrement dans les notes de formation.
+
+Support fictif hors ligne, sans appel ni commande d’équipement. Le score reste indicatif. En situation réelle, suivez les consignes applicables sur votre site. [Référentiel SSIAP 2, annexe III, partie 4](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000023142208/2026-09-22).
 
 ## Observer les illustrations des cours
 
