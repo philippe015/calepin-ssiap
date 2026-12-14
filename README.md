@@ -6,9 +6,15 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc11 — Cartes mémo personnelles**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc11/Calepin-SSIAP-1.0.0-rc11-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc11) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc11/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc12 — Cours illustrés**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc12/Calepin-SSIAP-1.0.0-rc12-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc12/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49373299935).
+Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49378911816).
+
+## Cours illustrés hors ligne
+
+Les 24 séquences SSIAP 1 et les 16 séquences SSIAP 2 contiennent chacune une illustration réaliste légendée. Ouvrez un programme, choisissez une partie puis une séquence. Touchez l’image pour l’agrandir et utilisez deux doigts pour zoomer. Les 50 schémas restent disponibles.
+
+Les scènes sont générées par IA. Les détails et marquages peuvent différer du matériel réel.
 
 ## Transformer une note de formation en cartes mémo
 
@@ -28,6 +34,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc12](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) illustre les 40 cours et leurs fiches mémo avec un zoom hors ligne.
 - [v1.0.0-rc11](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc11) ajoute les cartes mémo issues de vos notes et la reprise ciblée hors ligne.
 - [v1.0.0-rc10](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc10) porte SSI Pro QCM à 60 questions et propose une série de dix questions qui privilégie vos erreurs.
 - [v1.0.0-rc9](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc9) : retrait de Planning Pro et du scanner Comète ; calendrier, notes, scanner de documents et OCR conservés. Anciennes vacations consultables dans l'Agenda et incluses dans les sauvegardes.
@@ -60,9 +67,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC11 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC11 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC12 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC12 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc11 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc12 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
