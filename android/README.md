@@ -1,3 +1,25 @@
+# Calepin SSIAP Android v1.0.0-rc11
+
+## Réviser ses propres notes hors ligne
+
+1. Dans **Mes formations**, choisissez un dossier ou un chapitre si besoin, puis **+ Note de cours**. Vous pouvez aussi ouvrir une note existante.
+2. Touchez **+ Carte mémo**, saisissez une question et sa réponse, puis **Ajouter**. Les deux lignes sont ajoutées à la fin de la note. Modifiez-les ou supprimez-les directement dans son texte.
+3. Choisissez **Réviser cette note**. Pour travailler sur plusieurs notes, ouvrez **Mes formations**, éventuellement un dossier ou un chapitre, puis **Réviser mes cartes**. Cette vue comprend les notes actives de catégorie Formation et les notes actives classées dans un dossier.
+4. Répondez de mémoire avant de toucher **Voir la réponse**. Choisissez **Je savais** ou **À revoir**. Le bilan permet de reprendre uniquement les cartes à revoir ou de recommencer la série entière.
+
+Vous pouvez aussi écrire deux lignes consécutives dans la note.
+
+```text
+Question : Où se tient le prochain cours ?
+Réponse : Salle 2
+```
+
+Sous une ligne de type `- [ ] Question : …` ou `- [x] Question : …`, ajoutez une ligne `Réponse : …`. Une question incomplète reste dans la note et ne sera pas présentée. Une paire identique ne passe qu’une fois par série. Si deux notes donnent des réponses différentes, les deux cartes restent disponibles avec leur titre d’origine.
+
+Les réponses sont personnelles. Le bilan disparaît à la fermeture de la série et ne modifie aucun score SSIAP. Les cartes font partie des notes sauvegardées. Les sauvegardes JSON sont lisibles sans code, conservez-les dans un emplacement privé. Avant de remplacer une version de test, vérifiez votre sauvegarde et la compatibilité des signatures.
+
+## Historique du projet
+
 # Calepin SSIAP Android v0.3.3 – Cyberpunk Scanner & Legal
 
 **by Philou Cyberpunk**

@@ -1085,6 +1085,7 @@ public class NativeCalepinActivity extends Activity {
         addDocumentShortcuts();
         LinearLayout documents=horizontal();equal(documents,button("PDF multipage",this::multipage));audioButton=button(audioLabel(n),this::audioMenu);equal(documents,audioButton);body.addView(documents);
         body.addView(button("Documents PDF · "+PdfAttachments.count(n),this::pdfAttachments));
+        if(!formationMode)body.addView(noteCardActions());
         body.addView(button("Outils de rédaction",this::noteWritingTools));
         body.addView(button(formationMode?"Revenir à l’éditeur standard":"Activer le mode formation",()->toggleFormationMode(formationMode)));
         tasks=vertical();body.addView(tasks);renderTasks();
@@ -1097,6 +1098,7 @@ public class NativeCalepinActivity extends Activity {
             LinearLayout r1=horizontal();equal(r1,button("+ Point essentiel",()->insert("À RETENIR : ")));equal(r1,button("+ Question à revoir",()->insert("- [ ] Question : ")));course.addView(r1);
             LinearLayout r2=horizontal();equal(r2,button("+ Exemple terrain",()->insert("EXEMPLE : ")));equal(r2,button("+ Consigne",()->insert("CONSIGNE : ")));course.addView(r2);
             LinearLayout r3=horizontal();equal(r3,button("+ Référence",()->insert("RÉFÉRENCE À VÉRIFIER : ")));equal(r3,button("+ Heure",()->insert("["+date(System.currentTimeMillis())+"] ")));course.addView(r3);
+            course.addView(noteCardActions());
             course.addView(button("Enregistrer sans quitter",()->{if(settleAudio())saveCurrent(true);}));
             CheckBox awake=new CheckBox(this);awake.setText("Garder l’écran allumé pendant cette note");awake.setTextColor(fg);awake.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));awake.setChecked(formationAwake);
             awake.setOnCheckedChangeListener((v,checked)->{formationAwake=checked;root.setKeepScreenOn(checked);});course.addView(awake);
@@ -1289,6 +1291,135 @@ public class NativeCalepinActivity extends Activity {
             cb.setOnCheckedChangeListener((v,checked)->{String[] now=content.getText().toString().split("\n",-1);if(line>=now.length||!TASK.matcher(now[line]).matches())return;now[line]=now[line].replaceFirst("\\[[ xX]\\]",checked?"[x]":"[ ]");int pos=content.getSelectionStart();content.setText(String.join("\n",now));content.setSelection(Math.max(0,Math.min(pos,content.length())));});
         }
     }
+    private LinearLayout noteCardActions(){
+        LinearLayout row=horizontal();
+        equal(row,button("+ Carte mémo",this::createNoteCard));
+        equal(row,button("Réviser cette note",()->{
+            if(!editing||!roundAvailable())return;
+            NoteCards cards=new NoteCards();
+            cards.addNote(title.getText().toString(),content.getText().toString());
+            reviewCards(cards,"Cette note");
+        }));
+        return row;
+    }
+
+    private void createNoteCard(){
+        if(!editing||!roundAvailable())return;
+        String id=current.optString("id");
+        hideKeyboard();
+        LinearLayout form=vertical();
+        form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        form.setBackgroundColor(bg);
+        form.addView(label("La carte sera ajoutée à la fin de la note. Vous pourrez modifier ses deux lignes directement.",14));
+        EditText question=field("Ma question","",false);
+        EditText answer=field("Ma réponse","",true);
+        answer.setMinLines(2);
+        form.addView(question);
+        form.addView(answer);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Nouvelle carte mémo")
+            .setView(scroll).setNegativeButton("Annuler",null).setPositiveButton("Ajouter",null).create();
+        if(privacyEnabled()&&dialog.getWindow()!=null)
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!editing||!roundAvailable()||!id.equals(current.optString("id"))){dialog.dismiss();return;}
+            for(EditText input:new EditText[]{question,answer}){
+                if(NoteCards.line(input.getText().toString()).isEmpty()){
+                    input.setError("Complétez ce champ");
+                    input.requestFocus();
+                    return;
+                }
+            }
+            String pair=NoteCards.format(question.getText().toString(),answer.getText().toString());
+            Editable text=content.getText();
+            String separator=text.length()>0&&text.charAt(text.length()-1)!='\n'?"\n":"";
+            text.append(separator+pair);
+            content.setSelection(text.length());
+            dialog.dismiss();
+            if(saveCurrent(false))toast("Carte enregistrée dans la note");
+        });
+    }
+
+    private void reviewCards(NoteCards cards,String scope){
+        if(!roundAvailable())return;
+        hideKeyboard();
+        if(cards.size()==0){
+            new AlertDialog.Builder(this).setTitle("Aucune carte complète")
+                .setMessage("Dans une note, touchez « + Carte mémo » ou écrivez deux lignes consécutives.\n\nQuestion : Où se tient le cours ?\nRéponse : Salle 2\n\nVous pouvez aussi ajouter une réponse sous une question à revoir.")
+                .setPositiveButton("Fermer",null).show();
+            return;
+        }
+        android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();
+        layout.setBackgroundColor(bg);
+        layout.setPadding(dp(16),dp(12),dp(16),dp(12));
+        LinearLayout nav=horizontal();
+        equal(nav,label("Cartes mémo",21));
+        equal(nav,button("Fermer",dialog::dismiss));
+        layout.addView(nav);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout page=vertical();
+        scroll.addView(page);
+        layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        class Review implements Runnable {
+            NoteCards.Session session=cards.start();
+            public void run(){
+                page.removeAllViews();
+                NoteCards.Card card=session.current();
+                LinearLayout panel=professionalPanel();
+                page.addView(panel);
+                if(card==null){
+                    professionalHeading(panel,"Bilan de la série");
+                    panel.addView(label("Acquises · "+(session.total()-session.toReview())+" / "+session.total(),24));
+                    panel.addView(label("À revoir · "+session.toReview(),18));
+                    if(session.toReview()>0){
+                        Button retry=button("Reprendre les cartes à revoir",()->{session.retry();run();});
+                        styleHomeButton(retry,true,false);
+                        page.addView(retry);
+                    }
+                    page.addView(button("Tout recommencer",()->{session=cards.start();run();}));
+                }else{
+                    professionalHeading(panel,"Carte "+(session.completed()+1)+" / "+session.total());
+                    ProgressBar bar=new ProgressBar(NativeCalepinActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(session.total());
+                    bar.setProgress(session.completed()+1);
+                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+                    panel.addView(bar);
+                    TextView source=label(scope+(card.source.isEmpty()?"":" · "+card.source),13);
+                    source.setTextColor(muted);
+                    panel.addView(source);
+                    panel.addView(label(card.question,23));
+                    if(session.revealed()){
+                        professionalHeading(panel,"Ma réponse");
+                        panel.addView(label(card.answer,19));
+                        LinearLayout actions=horizontal();
+                        equal(actions,button("À revoir",()->{session.rate(false);run();}));
+                        Button known=button("Je savais",()->{session.rate(true);run();});
+                        styleHomeButton(known,true,false);
+                        equal(actions,known);
+                        page.addView(actions);
+                    }else{
+                        Button reveal=button("Voir la réponse",()->{session.reveal();run();});
+                        styleHomeButton(reveal,true,false);
+                        page.addView(reveal);
+                    }
+                }
+                TextView hint=label("Autoévaluation personnelle · Le bilan disparaît à la fermeture.",13);
+                hint.setTextColor(muted);
+                page.addView(hint);
+                scroll.scrollTo(0,0);
+            }
+        }
+        new Review().run();
+        dialog.setContentView(layout);
+        if(privacyEnabled()&&dialog.getWindow()!=null)
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+
     private void noteWritingTools(){
         if(!editing||locked||blocked)return;
         new AlertDialog.Builder(this).setTitle("Outils de rédaction").setItems(new String[]{"Titre de section","Liste à puces","Séparateur","Points essentiels","Questions à revoir"},(d,i)->{
@@ -1466,6 +1597,12 @@ public class NativeCalepinActivity extends Activity {
         ArrayList<JSONObject> matches=new ArrayList<>();
         for(JSONObject n:notes)if(isFormation(n)&&(folder==null||folder.equals(FolderTools.folder(n)))&&(chapter==null||chapter.equals(FolderTools.chapter(n))))matches.add(n);
         matches.sort((x,y)->Long.compare(y.optLong("updatedAt"),x.optLong("updatedAt")));
+        entries.addView(button("Réviser mes cartes",()->{
+            if(!roundAvailable())return;
+            NoteCards cards=new NoteCards();
+            for(JSONObject note:matches)cards.addNote(note.optString("title"),note.optString("content"));
+            reviewCards(cards,chapter!=null?chapter:folder!=null?folder:"Mes formations");
+        }));
         if(folder==null){
             entries.addView(label("Dossiers de formation",18));
             for(String name:availableFolders()){
