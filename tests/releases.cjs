@@ -11,19 +11,50 @@ test("RC numériques, versions finales et changement de version",()=>{
  assert.equal(selectRelease(["1.0.0","1.0.0-rc99"].map(v=>release(v))).version,"1.0.0");
  assert.equal(selectRelease(["1.0.0","1.0.1-rc1"].map(v=>release(v))).version,"1.0.1-rc1");
  assert.ok(compareVersion(selectRelease([release("1.0.0-rc4")]).parts,FALLBACK)<0);
- assert.equal(compareVersion(selectRelease([release("1.0.0-rc9")]).parts,FALLBACK),0);
+ assert.equal(compareVersion(selectRelease([release("1.0.0-rc11")]).parts,FALLBACK),0);
 });
 test("Ignore les brouillons, archives incomplètes et liens non conformes",()=>{
  const bad=release("1.0.0-rc11");bad.assets[0].browser_download_url="https://example.com/fake.apk";
  assert.equal(selectRelease([release("1.0.0-rc12",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
  assert.equal(selectRelease([release("1.0.0-beta1")]),null);
 });
-test("Référence RC9 cohérente sur les trois liens et la somme de contrôle",()=>{
+test("Référence RC11 cohérente sur les trois liens et la somme de contrôle",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- const expected=selectRelease([release("1.0.0-rc9")]);
+ const expected=selectRelease([release("1.0.0-rc11")]);
  assert.equal((html.match(/data-apk href="/g)||[]).length,3);
  for(const m of html.matchAll(/data-apk href="([^"]+)"/g))assert.equal(m[1],expected.apk);
  assert.ok(html.includes('data-release href="'+expected.release+'"'));
  assert.ok(html.includes('data-sha href="'+expected.sha+'"'));
- assert.ok(html.includes("v1.0.0-rc9"));
+ const versions=Array.from(html.matchAll(/data-version>([^<]+)</g),m=>m[1]);
+ assert.deepEqual(versions,["v"+expected.version,"v"+expected.version]);
+ const readme=fs.readFileSync(path.join(__dirname,"../README.md"),"utf8");
+ for(const link of [expected.apk,expected.release,expected.sha]) assert.ok(readme.includes(link));
+});
+
+test("Les liens gardent la RC11 hors ligne et changent ensemble pour une nouvelle version",async()=>{
+ const vm=require("node:vm");
+ const script=fs.readFileSync(path.join(__dirname,"../presentation/releases.js"),"utf8");
+ const ref=selectRelease([release("1.0.0-rc11")]);
+ for(const version of [null,"1.0.0-rc10","1.0.0-rc12"]){
+   const links={
+     "[data-apk]":Array.from({length:3},()=>({href:ref.apk})),
+     "[data-release]":[{href:ref.release}],
+     "[data-sha]":[{href:ref.sha}],
+     "[data-version]":[{textContent:"v"+ref.version}],
+     "[data-size]":[{}]
+   };
+   const status={};
+   const document={getElementById:()=>status,querySelectorAll:selector=>links[selector]};
+   const fetch=async()=>{
+     if(!version)throw Error("hors ligne");
+     return {ok:true,json:async()=>[release(version)]};
+   };
+   await vm.runInNewContext(script,{document,fetch,AbortController,setTimeout,clearTimeout});
+   const expected=version==="1.0.0-rc12"?selectRelease([release(version)]):ref;
+   for(const link of links["[data-apk]"])assert.equal(link.href,expected.apk);
+   assert.equal(links["[data-version]"][0].textContent,"v"+expected.version);
+   assert.equal(links["[data-release]"][0].href,expected.release);
+   assert.equal(links["[data-sha]"][0].href,expected.sha);
+   assert.ok(status.textContent.includes(expected.version));
+ }
 });
