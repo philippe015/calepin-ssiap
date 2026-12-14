@@ -6,9 +6,17 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc12 — Cours illustrés**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc12/Calepin-SSIAP-1.0.0-rc12-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc12/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc13 — Simulateur PC illustré**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc13/Calepin-SSIAP-1.0.0-rc13-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc13) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc13/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49378911816).
+Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49386141961).
+
+## Simulateur PC sécurité incendie
+
+Choisissez l’un des huit scénarios ERP ou IGH. Chaque incident associe un message à une scène illustrée que vous pouvez agrandir. Consultez le **Journal du PC** pour relire les faits, vos décisions et vos notes.
+
+En entraînement, une erreur déclenche une relance radio écrite. Choisissez entre deux formulations pour distinguer les faits des suppositions. Le premier choix reste comptabilisé. En examen blanc, le corrigé apparaît au bilan après quatre décisions ou à la fin des vingt minutes. Vous pouvez ensuite reprendre les incidents manqués sans modifier l’historique.
+
+Les 32 scènes comprennent 16 images inédites et 16 illustrations des cours. Elles sont générées par IA. Cet exercice fictif fonctionne hors ligne, sans contacter les secours ni commander d’équipement.
 
 ## Cours illustrés hors ligne
 
@@ -34,6 +42,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc13](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc13) ajoute les scènes du simulateur PC, les relances radio, le journal et la reprise ciblée.
 - [v1.0.0-rc12](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) illustre les 40 cours et leurs fiches mémo avec un zoom hors ligne.
 - [v1.0.0-rc11](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc11) ajoute les cartes mémo issues de vos notes et la reprise ciblée hors ligne.
 - [v1.0.0-rc10](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc10) porte SSI Pro QCM à 60 questions et propose une série de dix questions qui privilégie vos erreurs.
@@ -67,9 +76,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC12 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC12 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC13 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC13 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc12 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc13 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
