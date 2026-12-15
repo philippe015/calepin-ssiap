@@ -3205,6 +3205,39 @@ public class NativeCalepinActivity extends Activity {
             bar.setMax(max);bar.setProgress(count);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
             content.addView(bar,new LinearLayout.LayoutParams(-1,dp(10)));
         }
+        boolean advanced;
+        String slot(ApsTraining.Mode mode){return "session."+mode.name();}
+        void save(android.content.SharedPreferences.Editor edit,ApsTraining.Session session){
+            if(session.mode==null)return;
+            String key=slot(session.mode);
+            if(session.answered==session.items.size())edit.remove(key);
+            else edit.putString(key,session.snapshot());
+        }
+        Button modeButton(ApsTraining.Mode mode){
+            ApsTraining.Session saved=mode.restore(prefs.getString(slot(mode),null));
+            String title=saved==null?mode.label:"Reprendre · "+mode.label+"\n"+saved.answered+" / "+saved.items.size();
+            return button(title,()->{
+                if(!roundAvailable())return;
+                ApsTraining.Session next=saved;
+                if(next==null){
+                    next=new ApsTraining.Session(mode.draw(),mode);
+                    android.content.SharedPreferences.Editor edit=prefs.edit();
+                    save(edit,next);edit.apply();
+                }
+                question(next,this::home);
+            });
+        }
+        void restart(){
+            page("Recommencer","Retour APS",this::home);
+            text("Choisis la série à effacer. Les cours révisés, les erreurs à revoir et le dernier bilan sont conservés.",16);
+            for(ApsTraining.Mode mode:ApsTraining.Mode.values()){
+                if(!prefs.contains(slot(mode)))continue;
+                link(mode.label,()->new android.app.AlertDialog.Builder(NativeCalepinActivity.this)
+                    .setTitle(mode.label).setMessage("Effacer cette série en cours ?")
+                    .setNegativeButton("Annuler",null)
+                    .setPositiveButton("Effacer",(d,i)->{prefs.edit().remove(slot(mode)).apply();home();}).show());
+            }
+        }
         void home(){
             page("Formation sûreté","Fermer APS",dialog::dismiss);
             List<ApsTraining.Item> errors=new ArrayList<>();
@@ -3214,19 +3247,26 @@ public class NativeCalepinActivity extends Activity {
             int read=0;
             for(ApsTraining.Lesson l:ApsTraining.LESSONS)if(prefs.getBoolean("read."+l.id,false))read++;
             professionalHeading(content,"AGENT DE PRÉVENTION ET DE SÉCURITÉ");
-            text("12 cours illustrés · 12 cas pratiques · 36 QCM",16);
+            text("24 cours illustrés · 24 cas pratiques · 72 QCM",16);
             text("Entraînement hors ligne en France · Non certifiant",13);
             progress(read,ApsTraining.LESSONS.length);
-            text(read+" / 12 cours révisés  ·  "+errors.size()+" erreur(s) à revoir",15);
+            text(read+" / 24 cours révisés  ·  "+errors.size()+" erreur(s) à revoir",15);
             if(prefs.contains("last"))text("Dernier bilan · "+prefs.getString("last",""),14);
             LinearLayout modes=horizontal();
-            equal(modes,button("12 cas pratiques",()->start(ApsTraining.series(null,true),this::home)));
-            equal(modes,button("QCM · 36 questions",()->start(ApsTraining.series(null,false),this::home)));
+            equal(modes,modeButton(ApsTraining.Mode.CASES));
+            equal(modes,modeButton(ApsTraining.Mode.QUIZ));
             content.addView(modes);
+            content.addView(modeButton(ApsTraining.Mode.EXPRESS));
             if(!errors.isEmpty())link("Reprendre mes erreurs · "+errors.size(),()->start(errors,this::home));
-            professionalHeading(content,"Parcours de formation");
-            int n=0;
-            for(ApsTraining.Lesson l:ApsTraining.LESSONS){
+            professionalHeading(content,advanced?"Situations professionnelles":"Fondamentaux");
+            LinearLayout groups=horizontal();
+            Button first=button("Cours 01 à 12",()->{advanced=false;home();});
+            Button second=button("Cours 13 à 24",()->{advanced=true;home();});
+            first.setEnabled(advanced);second.setEnabled(!advanced);
+            equal(groups,first);equal(groups,second);content.addView(groups);
+            int n=advanced?12:0;
+            while(n<(advanced?ApsTraining.LESSONS.length:12)){
+                ApsTraining.Lesson l=ApsTraining.LESSONS[n];
                 String state=prefs.getBoolean("read."+l.id,false)?"Révisé":"Cours";
                 Button tile=button(number(++n)+" · "+l.title+"\n"+state+"   /   Cas + 3 questions",()->lesson(l,this::home,false));
                 tile.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tile.setTextSize(15);
@@ -3236,6 +3276,10 @@ public class NativeCalepinActivity extends Activity {
                     icon.setBounds(0,0,dp(90),dp(60));tile.setCompoundDrawablesRelative(icon,null,null,null);tile.setCompoundDrawablePadding(dp(12));
                 }
                 content.addView(tile);
+            }
+            link(advanced?"Voir les fondamentaux":"Voir les situations professionnelles",()->{advanced=!advanced;home();});
+            for(ApsTraining.Mode mode:ApsTraining.Mode.values())if(prefs.contains(slot(mode))){
+                link("Effacer une série en cours",this::restart);break;
             }
             link("Aide-mémoire juridique",NativeCalepinActivity.this::legalGuide);
             text(ApsTraining.NOTICE+" Progression et erreurs conservées sur cet appareil. Les liens externes nécessitent Internet.",13);
@@ -3278,6 +3322,7 @@ public class NativeCalepinActivity extends Activity {
             page(item.practical?"Cas pratique APS":"QCM sûreté","Quitter la série",previous);
             progress(index,total);
             text("Question "+(index+1)+" / "+total+"   ·   Score "+session.score()+" / "+index,15);
+            if(session.mode!=null)text("Reprise automatique à la prochaine question sans réponse",13);
             if(item.practical)photo(item.lesson,false);
             professionalHeading(content,q.prompt);
             for(String choice:q.choices())link(choice,()->{
@@ -3286,7 +3331,7 @@ public class NativeCalepinActivity extends Activity {
                 android.content.SharedPreferences.Editor change=prefs.edit();
                 if(correct)change.remove("miss."+item.key);else change.putBoolean("miss."+item.key,true);
                 if(session.answered==total)change.putString("last",grade(session));
-                change.apply();
+                save(change,session);change.apply();
                 page("Correction APS","Quitter la série",previous);
                 progress(session.answered,total);
                 professionalHeading(content,correct?"Bonne réponse":"Réponse à revoir");

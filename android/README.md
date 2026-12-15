@@ -1,10 +1,12 @@
-# Calepin SSIAP Android v1.0.0-rc20
+# Calepin SSIAP Android v1.0.0-rc21
 
 ## Formation sûreté · Agent de sécurité
 
-Accès depuis les ressources de l’accueil ou le cockpit. Les 12 chapitres associent une illustration IA agrandissable, des explications, un exemple, un mémo et des sources. Les thèmes abordent la carte professionnelle, la déontologie, la relève, les accès, les bagages, les palpations, les rondes, la vidéo, les conflits, la flagrance, l’assistance et les écrits.
+Depuis l’accueil ou le cockpit, ouvrir **Formation sûreté · Agent de sécurité**. Les cours 01 à 12 couvrent les fondamentaux. Les cours 13 à 24 abordent les clés, la radio, les appels inhabituels, la préservation des lieux, les livraisons, le guidage des secours, les files, l’accueil accessible, la coactivité, les risques chimiques, l’incendie et le soutien après incident. Six scènes IA inédites complètent six illustrations reprises du simulateur PC et de Terrain Academy. Voir le [référentiel APS, annexe III](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000052207265).
 
-Chaque chapitre propose un cas pratique et trois questions à réponse unique. Les deux séries complètes comptent respectivement 12 cas et 36 questions. Les réponses sont mélangées, la correction est immédiate et le bilan donne une note sur 20. Une erreur reste à revoir jusqu’à une bonne réponse. Les cours cochés, les erreurs et le dernier bilan sont conservés localement hors du fichier Backup Pro. Une série interrompue ne reprend pas au même numéro.
+Chaque cours comporte une image agrandissable, un exemple, un mémo, des références, un cas et trois questions à réponse unique. Les trois séries du menu proposent 24 cas, 72 questions ou 10 questions sur 10 thèmes différents. La correction est immédiate et le bilan donne une note sur 20.
+
+Quitter une série du menu enregistre sa progression. Choisir **Reprendre** pour retrouver la première question sans réponse et le score. Les trois séries restent indépendantes. Pour repartir à zéro, choisir **Effacer une série en cours** sous la liste des cours. Les exercices d’un seul chapitre et la reprise des erreurs ne suspendent aucune série et ne se sauvegardent pas en cours de route. Une erreur reste à revoir jusqu’à une bonne réponse. Les cours cochés, les erreurs, les séries et le dernier bilan sont conservés localement hors du fichier Backup Pro.
 
 Support de révision non certifiant en France, daté du 15 décembre 2026. Les illustrations sont fictives. Les contenus sont hors connexion. Les liens vers les sources exigent Internet, notamment [le code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/), [le CSI L. 613-2](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054725427) et [la CNIL](https://www.cnil.fr/fr/definition/minimisation).
 

@@ -27,6 +27,14 @@ final class ApsTraining {
         MIN=new Source("CNIL · Minimisation des données","https://www.cnil.fr/fr/definition/minimisation"),
         VIDEO=new Source("CNIL · Qui peut consulter les images ?","https://www.cnil.fr/fr/cnil-direct/question/1589?visiteur=pro"),
         ALONE=new Source("INRS · Travail isolé (PDF)","https://www.inrs.fr/dam/inrs/CataloguePapier/TS/TI-TS875page46.pdf"),
+        PROGRAM=new Source("Référentiel APS · Annexe III","https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000052207265"),
+        COACT=new Source("INRS · Entreprises extérieures","https://www.inrs.fr/risques/entreprises-exterieures/mesures-prevention-prealables-intervention.html"),
+        QUAI=new Source("INRS · Protocole de sécurité","https://www.inrs.fr/risques/entreprises-exterieures/protocole-securite.html"),
+        DUERP=new Source("INRS · Document unique","https://www.inrs.fr/demarche/document-unique/ce-qu-il-faut-retenir.html"),
+        FIRST=new Source("INRS · Alerte et secours","https://www.inrs.fr/demarche/organisation-secours/alerte-signalisation-moyens-secours.html"),
+        FIRE=new Source("INRS · Consignes et évacuation","https://www.inrs.fr/risques/incendie-lieu-travail/evacuation-intervention-consignes-securite.html"),
+        CHEM=new Source("INRS · Étiquetage des produits","https://www.inrs.fr/risques/classification-etiquetage-produits-chimiques/comprendre-systemes-etiquetage-produits-chimiques.html"),
+        SUPPORT=new Source("INRS · Prévention des violences externes","https://www.inrs.fr/risques/agressions-violences-externes/prevention.html"),
         CODE=new Source("CSI · Code de déontologie","https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/");
     static final class Question {
         final String prompt,correct,other,third,why;
@@ -48,7 +56,13 @@ final class ApsTraining {
             this.id=id;this.title=title;this.caption=caption;this.course=course;
             this.example=example;this.memo=memo;this.sources=sources;this.scenario=scenario;this.quiz=quiz;
         }
-        String asset(){return "surete/"+id+".webp";}
+        String asset(){
+            switch(id){
+                case "cles":case "quai":case "concert":case "bidons":return "terrain/"+id+".webp";
+                case "passage":case "issue":return "pcs/"+id+".webp";
+                default:return "surete/"+id+".webp";
+            }
+        }
         String asText(){
             StringBuilder s=new StringBuilder(title+"\n\n"+course+"\n\nExemple\n"+example+"\n\nÀ retenir\n"+memo+"\n\n"+NOTICE);
             for(Source link:sources)s.append("\n").append(link.label).append("\n").append(link.url);
@@ -166,7 +180,115 @@ final class ApsTraining {
             q("À 18 h 12, le PC reçoit une demande de vérification. À 18 h 20, aucune réponse n’est arrivée. Quelle phrase écrire ?","18 h 12, vérification demandée. À 18 h 20, retour en attente.","18 h 12, anomalie résolue.","18 h 20, l’équipe a refusé d’intervenir.","Une absence de réponse ne prouve ni une résolution ni un refus. La chronologie conserve les deux heures."),
             q("Comment introduire un fait rapporté par un témoin ?","Selon la déclaration du témoin…","Je certifie avoir vu…","Il est évident que…","Attribuer la source évite de transformer un témoignage en observation personnelle."),
             q("Quelle information rend un message radio exploitable ?","Le lieu précis et la demande attendue","Une appréciation personnelle sur le visiteur","L’historique privé de son dossier","Un message bref contient les éléments nécessaires au destinataire."),
-            q("Une erreur d’horaire est découverte après rédaction. Que privilégier ?","Une rectification traçable selon la procédure","Une modification discrète sans explication","La suppression complète du rapport","Une correction datée préserve l’historique et permet de comprendre le changement."))
+            q("Une erreur d’horaire est découverte après rédaction. Que privilégier ?","Une rectification traçable selon la procédure","Une modification discrète sans explication","La suppression complète du rapport","Une correction datée préserve l’historique et permet de comprendre le changement.")),
+        new Lesson("cles","Clés, prêts et restitution",
+            "Deux trousseaux se ressemblent. Comment vérifier lequel a été rendu ?",
+            "Au poste de contrôle (PC), comparer le repère du trousseau à la demande et à la liste des autorisations. Suivre la consigne de prêt du site. Inscrire le repère, le bénéficiaire habilité et les heures de sortie et de retour dans le registre prévu. Au retour, vérifier le contenu avant de solder le prêt.",
+            "À 18 h, la ligne K4 est encore ouverte. Le prestataire dit avoir rendu ses clés à un collègue. Vérifier la remise avec celui-ci et signaler l’écart au responsable. Transmettre le suivi à la relève.",
+            "Un prêt reste ouvert tant que la restitution n’est pas vérifiée.",new Source[]{PROGRAM,SECRET,MIN},
+            q("Le registre attend le retour du trousseau B. Le prestataire rend un trousseau A et s’en va. Quelle trace laisser ?","Noter le retour réel de A et signaler B en attente","Clôturer B et corriger au prochain inventaire","Remplacer B par A sur la ligne de départ","Le repère permet de reconstituer le prêt. Modifier le départ ferait disparaître l’écart."),
+            q("Le demandeur habituel envoie un remplaçant. Que vérifier avant le prêt ?","Son autorisation pour ce trousseau","Son ancienneté dans la société","Sa connaissance du nom du titulaire","Le remplacement ne transmet pas automatiquement une autorisation personnelle."),
+            q("Quelle donnée suffit pour identifier le matériel rendu ?","Le repère du trousseau prévu au registre","L’adresse personnelle du porteur","La liste de ses déplacements","Le repère relie le matériel au prêt sans collecter de données étrangères à la mission."),
+            q("À la relève, un prêt est en retard. Que transmettre ?","Le repère, les démarches et la suite attendue","La liste de tous les prêts clôturés","Seulement le nombre de clés du site","Le collègue doit savoir ce qui reste à vérifier et qui a déjà été prévenu.")),
+        new Lesson("radio","Radio et collationnement",
+            "Dans un hall fréquenté, quelles informations peuvent attendre un échange confidentiel ?",
+            "Préparer une transmission courte. Appeler le destinataire, s’identifier avec son indicatif, situer le fait et formuler la demande. Collationner consiste à répéter les éléments essentiels reçus pour faire confirmer leur exactitude. En cas de doute, faire préciser la consigne avant de l’exécuter.",
+            "« PC de Hall, ascenseur B indisponible au rez-de-chaussée. Demande un agent pour orienter les visiteurs. » Réponse du PC « Je confirme, ascenseur B au rez-de-chaussée, j’envoie un agent. »",
+            "Dire le lieu, le fait et le besoin. Faire répéter les points ambigus.",new Source[]{PROGRAM,SECRET},
+            q("Tu entends « rejoindre le hall … à 14 h ». Le nom du hall a été couvert par le bruit. Que réponds-tu ?","« Horaire reçu, répétez le nom du hall »","« Reçu, je vais au hall habituel »","« Bien reçu » puis tu attends une relance","Préciser le seul élément manquant évite un déplacement au mauvais endroit."),
+            q("Le PC demande de collationner « accueil nord à 16 h 10 ». Que dire ?","« Je confirme, accueil nord à 16 h 10 »","« Reçu cinq sur cinq »","« Je suis disponible »","Un accusé de réception seul ne vérifie ni le lieu ni l’heure."),
+            q("Quelle formulation décrit un fait observable à la radio ?","« Sept personnes attendent à l’accueil »","« Ils sont sûrement en retard »","« Ce groupe cherche des ennuis »","Un décompte observable aide à évaluer le besoin sans attribuer d’intention."),
+            q("Une information nominative sensible est nécessaire au responsable. Quel canal choisir ?","Le moyen confidentiel autorisé par le site","La fréquence collective en parlant plus bas","Un message sur le groupe personnel des collègues","Baisser la voix ne limite pas les destinataires d’une transmission collective.")),
+        new Lesson("appel","Appel inhabituel au PC",
+            "Un correspondant se dit responsable du site. Que noter avant de transmettre sa demande ?",
+            "Distinguer l’identité annoncée de l’identité vérifiée. Si une demande sort du cadre habituel, ne pas communiquer d’informations internes. Relever l’heure, la demande et les propos utiles. Prévenir le responsable par le circuit connu du site. En cas de danger immédiat, donner priorité à la mise en sécurité et à l’alerte.",
+            "Une personne se présente comme la direction et réclame les horaires d’une salariée. Répondre « Je peux transmettre votre demande au service concerné. » Utiliser l’annuaire interne pour vérifier.",
+            "L’urgence invoquée au téléphone ne prouve aucune habilitation.",new Source[]{SECRET,MIN,NUMBERS},
+            q("Un interlocuteur demande où se trouve un salarié. Il propose son propre numéro pour confirmer son identité. Comment vérifier ?","Joindre le service par les coordonnées internes connues","Rappeler le numéro dicté et confirmer la présence","Donner uniquement l’heure de départ du salarié","Un numéro fourni par le demandeur ne constitue pas une vérification indépendante."),
+            q("Quelle phrase convient à la main courante après un appel non vérifié ?","« À 11 h 05, un homme se présente comme le directeur »","« À 11 h 05, le directeur confirme »","« À 11 h 05, un escroc téléphone »","Rapporter la qualité annoncée évite d’affirmer une identité ou une intention non vérifiée."),
+            q("Un appel signale un danger immédiat pour le public. Que privilégier ?","La protection et l’alerte sans attendre la rédaction","La rédaction complète avant tout signalement","La vérification de l’identité avant toute alerte","La traçabilité complète vient après les mesures urgentes de protection et d’alerte."),
+            q("Quel suivi donner à une demande confidentielle inhabituelle ?","La transmettre au responsable habilité selon la consigne","La diffuser à tous les prestataires","La recopier sur un carnet personnel emporté chez soi","Le circuit prévu limite la diffusion et permet une réponse adaptée.")),
+        new Lesson("indices","Préserver les lieux et rendre compte",
+            "Une enveloppe est au sol. Que peut-on affirmer sans la déplacer ?",
+            "Après un incident, se protéger et faire porter secours en priorité. Depuis une zone sûre, signaler les faits et limiter les passages selon les consignes. Laisser les objets en place. Séparer observations personnelles, déclarations de tiers et actions effectuées. Les constatations d’enquête relèvent des services compétents.",
+            "À 7 h 20, un salarié signale une disparition. À 7 h 23, l’agent voit une enveloppe au sol près de l’accueil. Les deux informations sont datées séparément. Aucun lien entre elles n’est affirmé.",
+            "Préserver les lieux sans retarder les secours. Dater et attribuer chaque information.",new Source[]{PROGRAM,ETHICS,HELP},
+            q("Après un vol signalé, un collègue veut ramasser une enveloppe au sol dans un espace déjà isolé et sans danger apparent. Que proposer ?","La laisser en place et signaler sa position","La déposer au PC pour libérer le passage","L’ouvrir pour chercher le nom du propriétaire","Déplacer ou ouvrir l’objet modifierait les lieux sans nécessité immédiate."),
+            q("Une personne blessée a besoin de secours sur les lieux. Quelle priorité ?","Permettre l’assistance et alerter sans délai","Attendre un relevé complet de la zone","Conserver les lieux inchangés en toutes circonstances","La préservation des lieux ne doit jamais empêcher le secours à une personne."),
+            q("Un témoin évoque un sac bleu que tu n’as pas vu. Comment écrire ?","« Le témoin déclare avoir vu un sac bleu »","« Je constate la présence du sac bleu »","« Le sac bleu appartient à l’auteur »","L’origine du renseignement doit rester identifiable."),
+            q("Un objet a dû être déplacé pour laisser passer les secours. Que consigner ?","Le déplacement, son motif et son heure si connue","Uniquement sa position initiale supposée","Une heure précise estimée et présentée comme certaine","La trace d’une modification nécessaire aide à comprendre l’état des lieux.")),
+        new Lesson("quai","Livraisons et circulation sur les quais",
+            "Des piétons et des poids lourds partagent la cour. Où orienter le conducteur à pied ?",
+            "À l’arrivée d’un transporteur, vérifier le rendez-vous et le point de réception. Expliquer les itinéraires indiqués par le site, les zones d’attente et les consignes du protocole de sécurité applicable au chargement ou au déchargement. Signaler au service logistique toute incompatibilité entre le plan et la situation réelle.",
+            "Le quai annoncé est occupé. Depuis l’accueil, indiquer au chauffeur l’attente prévue et demander au logisticien une nouvelle affectation. Confirmer le numéro du quai avant de le transmettre.",
+            "Une livraison attendue ne vaut pas autorisation de circuler partout.",new Source[]{PROGRAM,QUAI},
+            q("Un chauffeur veut rejoindre le bureau à pied. Le chemin balisé est fermé par des travaux. Quelle réponse ?","L’orienter vers l’attente sûre et demander le parcours validé","Lui dire de suivre le trajet des camions","L’inviter à couper par le quai qui paraît vide","La fermeture modifie le risque de circulation. Un raccourci improvisé peut exposer le piéton aux manœuvres."),
+            q("Quel document concerne spécifiquement les risques d’une opération de chargement ou de déchargement par un transporteur extérieur ?","Le protocole de sécurité","Le bon de livraison","Le registre des visiteurs","Le protocole organise la prévention pour cette opération. Le bon décrit la marchandise."),
+            q("Le chauffeur connaît déjà le site. Quelle information reste utile ?","Les modifications de circulation du jour","Le planning de toute l’équipe du PC","Les coordonnées personnelles des autres chauffeurs","Un usager régulier peut ignorer qu’une zone a changé depuis sa dernière visite."),
+            q("Qui solliciter si le quai attribué est indisponible ?","Le service désigné pour les affectations de quais","Le prochain conducteur dans la file","Le visiteur qui connaît les bâtiments","Le service compétent peut confirmer une affectation compatible avec les opérations en cours.")),
+        new Lesson("plan","Accueillir et guider les secours",
+            "Sur ce plan, comment distinguer l’adresse du site et le lieu où les secours sont attendus ?",
+            "À l’alerte, transmettre l’adresse complète, la commune, l’entrée utilisable, la nature des faits, le nombre de personnes concernées et un moyen de rappel. Répondre aux questions du service d’urgence. Organiser l’accueil selon les consignes, désigner un point de rendez-vous sûr et transmettre tout changement.",
+            "« Site des Tilleuls, 4 rue des Prés à Belleville, entrée visiteurs. Une personne est tombée au premier étage du bâtiment C. Un collègue vous attend au portail visiteurs. » Préciser ensuite l’état observé et les risques connus.",
+            "Indiquer où arriver, qui attend et où se trouve la personne.",new Source[]{FIRST,NUMBERS},
+            q("Les secours sont en route vers un site à trois entrées. Le portail prévu est désormais inaccessible. Quelle priorité ?","Informer les secours et coordonner un accueil à l’entrée utilisable","Changer le rendez-vous dans la main courante uniquement","Envoyer le guide au bâtiment sans informer les secours","Un changement de point d’accueil doit être communiqué aux intervenants et au guide."),
+            q("Pourquoi préciser la commune lors de l’alerte ?","Des rues de même nom existent dans plusieurs communes","Le nom du bâtiment remplace toujours la commune","Le numéro de rappel donne toujours la position exacte","Une adresse complète réduit les ambiguïtés sur le lieu de l’intervention."),
+            q("Qui indique quand mettre fin à l’appel d’urgence ?","L’interlocuteur du service de secours","La personne qui attend au standard","Le premier collègue arrivé au PC","Rester en ligne permet de recevoir les consignes et de compléter les renseignements."),
+            q("Quel renseignement aide le guide à poursuivre l’accueil à l’intérieur ?","Le bâtiment, le niveau et le local concernés","La liste de tous les occupants du site","La date du dernier exercice annuel","L’entrée du site et l’emplacement de la personne sont deux repères différents.")),
+        new Lesson("concert","Événementiel et gestion des files",
+            "Une entrée de concert se prépare. Quels passages doivent rester dégagés ?",
+            "Au briefing, repérer les zones ouvertes au public, les cheminements accessibles et le responsable des flux. Distinguer un billet public d’une accréditation professionnelle, qui peut être limitée dans le temps et l’espace. Surveiller l’évolution de la file et transmettre rapidement tout débordement ou signe de malaise.",
+            "À 19 h 15, la file atteint un croisement piéton. Prévenir la coordination en indiquant le point atteint et le sens de progression. Donner au public une indication courte et cohérente avec les consignes de l’organisateur.",
+            "Observer la file sur toute sa longueur. Signaler la gêne avant que le passage soit bloqué.",new Source[]{PROGRAM,RESPECT,FIRE},
+            q("La file du concert empiète sur une sortie. Quelle action retenir ?","Alerter la coordination et réorienter la file selon le plan prévu","Attendre de connaître le nombre exact de visiteurs","Créer une seconde file devant la même sortie","La sortie doit rester disponible. Le plan prévu évite de déporter la difficulté vers un autre passage."),
+            q("Une accréditation mentionne « presse, jour 1 ». Que vérifier pour le jour 2 ?","La validité du jour et de la zone demandée","La notoriété du média","La couleur du tour de cou uniquement","La validité du titre dépend des droits associés et de la période indiquée."),
+            q("Quel message décrit une évolution utile au responsable des flux ?","« Depuis cinq minutes, la file atteint la traversée piétonne »","« Le public est impatient comme hier »","« Il y a beaucoup de monde quelque part »","Une durée et un repère visible permettent d’évaluer l’évolution de la file."),
+            q("Le public reçoit deux indications contradictoires. Que faire ?","Faire confirmer la direction puis relayer une consigne commune","Continuer à donner les deux itinéraires au hasard","Choisir le chemin le plus court sans vérifier","Des indications cohérentes réduisent les demi-tours et les croisements.")),
+        new Lesson("ecrit","Accueil accessible et handicap",
+            "Un visiteur préfère lire les indications. Comment adapter l’échange ?",
+            "S’adresser à la personne directement. Lui demander comment elle souhaite communiquer et proposer une aide sans l’imposer. Parler face à elle, à un rythme naturel. En environnement bruyant, proposer un endroit plus calme si possible, un plan ou un échange écrit. Vérifier que l’orientation proposée lui convient.",
+            "Le visiteur ne comprend pas l’annonce sonore. Avec son accord, écrire « Rendez-vous à 14 h 30, accueil B, rez-de-chaussée » et montrer le repère B sur le plan. Lui laisser le temps de répondre.",
+            "Demander la préférence, adapter le support, vérifier la compréhension.",new Source[]{RESPECT,PROGRAM,MIN},
+            q("Une visiteuse malentendante accompagnée te demande le lieu d’une réunion. Comment commencer ?","Lui faire face et lui proposer le plan ou l’écrit","Répondre uniquement à son accompagnateur","Répéter plus fort en regardant l’écran","La personne reste l’interlocutrice. Elle peut indiquer le support qui lui est utile."),
+            q("Que demander pour adapter l’accueil ?","« Comment préférez-vous recevoir les indications ? »","« Quel est votre diagnostic exact ? »","« Pourquoi venez-vous sans aide ? »","On recherche le besoin de communication utile à l’accueil, sans collecter de renseignement médical superflu."),
+            q("Une personne décline ton aide pour se déplacer. Comment poursuivre l’accueil ordinaire ?","Respecter son choix et rester disponible","La guider physiquement malgré son refus","Exiger qu’elle revienne accompagnée","Une proposition d’aide respecte le choix et l’autonomie de la personne."),
+            q("Le trajet accessible est temporairement fermé. Que proposer ?","Un autre cheminement accessible confirmé avec l’accueil","Le même trajet sans préciser la fermeture","Un escalier en supposant qu’il conviendra","La solution proposée doit être praticable et correspondre au besoin exprimé.")),
+        new Lesson("passage","Coactivité et prévention des risques",
+            "Une barrière modifie le trajet habituel. Quelles équipes doivent en être informées ?",
+            "La coactivité peut créer un risque à la rencontre de plusieurs activités. Avant l’intervention d’une entreprise extérieure, les entreprises examinent notamment les interférences entre leurs activités. L’agent applique les consignes qui en résultent et signale les changements. Le document unique d’évaluation des risques professionnels (DUERP) recense les risques évalués par l’employeur.",
+            "Une intervention de maintenance dévie les visiteurs vers un passage emprunté par des engins. Signaler le croisement à la coordination, indiquer qui est exposé et demander un itinéraire validé avant de réorienter les visiteurs.",
+            "Décrire l’activité, les personnes exposées et ce qui a changé.",new Source[]{COACT,DUERP},
+            q("La maintenance a déplacé le balisage. L’itinéraire affiché conduit maintenant dans la zone de travaux. Que faire ?","Suspendre cette orientation et faire confirmer un trajet sûr","Continuer à indiquer le trajet imprimé","Déplacer soi-même la barrière pour rétablir le chemin","Le plan affiché ne correspond plus à la réalité. La coordination doit valider la nouvelle circulation."),
+            q("Quel exemple illustre un risque de coactivité ?","Des livreurs traversent une zone où une équipe lave le sol","Une visite est prévue le mois prochain","Un badge arrive à sa date de renouvellement","Le sol rendu glissant par une activité expose les personnes qui en exercent une autre."),
+            q("Que consigne le DUERP ?","Les résultats de l’évaluation des risques professionnels","Les prêts de trousseaux du poste","Les entrées quotidiennes de tous les fournisseurs","L’employeur y transcrit les résultats de son évaluation des risques."),
+            q("À quoi sert l’inspection commune préalable avec une entreprise extérieure ?","À examiner ensemble les lieux et les risques d’interférence","À signer la réception définitive des travaux","À remplacer la formation de chaque intervenant","Les entreprises peuvent ainsi définir les mesures adaptées aux interactions sur le site.")),
+        new Lesson("bidons","Risque chimique sur site industriel",
+            "Les inscriptions ne sont pas visibles sur la photo. Peut-on en déduire le contenu ?",
+            "Le règlement européen CLP encadre la classification, l’étiquetage et l’emballage des substances et mélanges. Sur une étiquette, distinguer l’identification du produit, les indications de danger et les conseils de prudence. Face à une fuite inconnue, rester à distance, s’éloigner du danger et alerter selon le plan du site sans manipuler le récipient.",
+            "Depuis un endroit sûr, indiquer « Local de stockage B, liquide visible au sol près de deux récipients, produit inconnu ». Préciser les personnes éventuellement exposées. Ne pas revenir chercher une étiquette.",
+            "Un aspect ou une couleur ne suffit jamais à identifier un produit.",new Source[]{CHEM,FIRST,PROGRAM},
+            q("Tu aperçois un écoulement sous un bidon sans identification lisible. Que transmettre depuis un point sûr ?","Le lieu, ce que tu vois et les expositions connues, sans supposer le produit","Le nom du produit habituellement stocké comme une certitude","Une estimation après avoir approché le bidon pour sentir le liquide","L’identification incertaine doit être signalée comme telle. S’approcher ou sentir peut exposer l’agent."),
+            q("Sur une étiquette CLP, que décrit une mention de danger ?","La nature du danger associé au produit","Le nom de l’entreprise de surveillance","L’autorisation d’entrer dans le stockage","La mention caractérise un danger. Les conseils de prudence indiquent les précautions recommandées."),
+            q("Que signifie FDS dans le contexte des produits chimiques ?","Fiche de données de sécurité","Feuille de distribution du stock","Fiche de disponibilité du service","La fiche de données de sécurité complète les informations sur les dangers et les mesures de prévention."),
+            q("Le contenant photographié est opaque et fermé. Quelle conclusion tirer du seul cliché ?","Le contenu reste à identifier","Le produit est sans danger","Le récipient est nécessairement vide","Une photo ne prouve ni le contenu ni l’absence de danger.")),
+        new Lesson("issue","Incendie, alarme et alerte",
+            "Des cartons gênent un dégagement. Comment rendre compte de l’anomalie ?",
+            "L’alarme avertit les occupants. L’alerte transmet la demande d’intervention aux secours. Connaître les consignes du site, les cheminements et le rôle attribué à son poste. Signaler sans délai les dégagements encombrés et suivre le rétablissement. En évacuation, tenir compte des personnes qui ont besoin d’une assistance prévue par l’organisation.",
+            "Hors sinistre, à 9 h 10, des cartons réduisent le passage devant la sortie B. Signaler la gêne et demander le dégagement. À 9 h 22, constater que le passage est libre avant de clôturer l’anomalie.",
+            "Distinguer occupants à prévenir, secours à alerter et situation à suivre.",new Source[]{FIRE,FIRST},
+            q("En ronde hors sinistre, un prestataire promet d’enlever des cartons devant une issue dans la matinée. Comment assurer le suivi ?","Signaler la gêne, demander le dégagement immédiat et vérifier le résultat","Clôturer dès la promesse de retrait","Reporter le contrôle à la prochaine visite annuelle","Une promesse ne rétablit pas le passage. Il faut vérifier la levée de l’anomalie."),
+            q("À qui l’alarme incendie s’adresse-t-elle en premier lieu ?","Aux occupants concernés","Uniquement au service de facturation","Uniquement aux secours publics","L’alarme avertit les personnes qui doivent appliquer les consignes du site."),
+            q("L’alarme retentit. Peut-on en déduire que les secours publics ont reçu l’alerte ?","Non, il faut s’assurer que l’alerte prévue est effectuée","Oui, dans tout bâtiment sans exception","Oui, dès que quelqu’un rejoint le point de rassemblement","L’alarme et la transmission de l’alerte ont deux fonctions distinctes."),
+            q("Au rassemblement, une personne manque à l’appel. Quelle information transmettre ?","Son dernier emplacement connu et la source de l’information","Une confirmation de sa sortie sans vérification","Uniquement le nombre de places de stationnement libres","Transmettre ce qui est connu au responsable et aux secours facilite le suivi sans se réexposer.")),
+        new Lesson("soutien","Après un incident et soutien à l’équipe",
+            "Une collègue reste bouleversée après un incident. Comment lui proposer du soutien ?",
+            "Une fois le danger écarté, ne pas laisser seule une personne en difficulté. Écouter sans imposer de récit détaillé. Prévenir l’encadrement, organiser le relais et solliciter l’aide adaptée selon l’état observé. Distinguer l’accompagnement individuel confidentiel du retour d’expérience collectif sur le travail.",
+            "Après une altercation verbale, une collègue tremble. Un responsable organise sa relève et propose un accompagnement. Plus tard, l’équipe examine le problème d’attente à l’accueil et fixe une action de prévention à vérifier.",
+            "Soutenir la personne maintenant. Analyser ensuite les conditions de travail.",new Source[]{SUPPORT,FIRST,SECRET},
+            q("Après une altercation terminée, un collègue très éprouvé n’arrive plus à assurer l’accueil. Que faire ?","Rester avec lui, demander le relais et organiser l’aide adaptée","Lui demander de tenir seul jusqu’à la fin du service","Exiger un récit devant le public avant la relève","La priorité est l’accompagnement immédiat. Le compte rendu peut être organisé après la prise en charge."),
+            q("Quelle phrase facilite une première écoute ?","« Je reste avec toi. De quoi as-tu besoin maintenant ? »","« Ce n’était rien, oublie »","« Tu dois tout raconter au groupe tout de suite »","Une question ouverte laisse la personne exprimer ses besoins sans minimiser son vécu."),
+            q("Quel objectif donner au retour d’expérience collectif ?","Identifier un facteur de risque et suivre une mesure concrète","Désigner publiquement le collègue le plus ému","Lire les informations médicales à toute l’équipe","L’analyse du travail aide à prévenir la répétition sans exposer des informations privées."),
+            q("Quel élément inscrire dans un suivi opérationnel après l’incident ?","L’heure du relais et le responsable prévenu","Un diagnostic supposé sur le collègue","La totalité des confidences personnelles reçues","Le suivi retrace les actions utiles au service en respectant la confidentialité."))
     };
     static final class Item {
         final Lesson lesson;
@@ -188,10 +310,64 @@ final class ApsTraining {
         Collections.shuffle(list);
         return list;
     }
+    enum Mode {
+        CASES("24 cas pratiques"), QUIZ("QCM · 72 questions"), EXPRESS("Série express · 10 questions");
+        final String label;
+        Mode(String label){this.label=label;}
+        List<Item> draw(){
+            List<Item> pool=series(null,this==CASES);
+            if(this!=EXPRESS)return pool;
+            List<Item> sample=new ArrayList<>();
+            Set<String> seen=new HashSet<>();
+            for(Item item:pool){
+                if(seen.add(item.lesson.id))sample.add(item);
+                if(sample.size()==10)break;
+            }
+            return sample;
+        }
+        // Les clés stables permettent de reconstituer une série sans stocker les textes.
+        Session restore(String data){
+            if(data==null||data.isEmpty())return null;
+            String[] entries=data.split(",",-1);
+            Map<String,Item> pool=new HashMap<>();
+            for(Item item:series(null,this==CASES))pool.put(item.key,item);
+            if(entries.length!=(this==EXPRESS?10:pool.size()))return null;
+            Set<String> topics=new HashSet<>();
+            List<Item> order=new ArrayList<>();
+            int answered=0;
+            for(String entry:entries){
+                if(entry.length()<2)return null;
+                Item item=pool.remove(entry.substring(1));
+                if(item==null||(this==EXPRESS&&!topics.add(item.lesson.id)))return null;
+                char flag=entry.charAt(0);
+                if(flag!='?'){
+                    if(answered!=order.size()||(flag!='+'&&flag!='-'))return null;
+                    answered++;
+                }
+                order.add(item);
+            }
+            if(answered==order.size())return null;
+            Session result=new Session(order,this);
+            result.answered=answered;
+            for(int i=0;i<answered;i++)if(entries[i].charAt(0)=='-')result.errors.add(order.get(i));
+            return result;
+        }
+    }
     static final class Session {
         final List<Item> items,errors=new ArrayList<>();
+        final Mode mode;
         int answered;
-        Session(List<Item> items){this.items=new ArrayList<>(items);}
+        Session(List<Item> items){this(items,null);}
+        Session(List<Item> items,Mode mode){this.items=new ArrayList<>(items);this.mode=mode;}
+        String snapshot(){
+            StringBuilder out=new StringBuilder();
+            for(int i=0;i<items.size();i++){
+                if(i>0)out.append(',');
+                Item item=items.get(i);
+                out.append(i>=answered?'?':errors.contains(item)?'-':'+').append(item.key);
+            }
+            return out.toString();
+        }
         boolean submit(Item current,String choice){
             if(answered>=items.size()||items.get(answered)!=current||!Arrays.asList(current.question.correct,current.question.other,current.question.third).contains(choice))return false;
             if(!current.question.correct.equals(choice))errors.add(current);

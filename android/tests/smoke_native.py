@@ -197,7 +197,7 @@ def check_aps():
     def shot(name):
         (DIAG/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
     tap("Formation sûreté · Agent de sécurité",scroll=True)
-    find("12 cours illustrés · 12 cas pratiques · 36 QCM")
+    find("24 cours illustrés · 24 cas pratiques · 72 QCM")
     shot("aps-parcours")
     tap("01 · Métier, carte professionnelle et périmètre",scroll=True)
     find("Cours APS")
@@ -222,11 +222,40 @@ def check_aps():
     tap("Voir le bilan",scroll=True)
     find("1 / 1   ·   20,0 / 20")
     tap("Retour APS")
-    tap("QCM · 36 questions")
-    find("Question 1 / 36   ·   Score 0 / 0")
+    tap("Cours 13 à 24",scroll=True)
+    find("Situations professionnelles")
+    shot("aps-terrain")
+    tap("13 · Clés, prêts et restitution",scroll=True)
+    find("Cours APS")
+    tap("Retour APS")
+    tap("14 · Radio et collationnement",scroll=True)
+    find("Agrandir la scène · Radio et collationnement",scroll=True)
+    shot("aps-radio")
+    tap("Retour APS")
+    tap("QCM · 72 questions",scroll=True)
+    find("Question 1 / 72   ·   Score 0 / 0")
+    choice=next(n.get("text") for n in nodes() if n.get("package")==PKG and
+                n.get("class")=="android.widget.Button" and n.get("clickable")=="true" and
+                n.get("text") and norm(n.get("text"))!=norm("Quitter la série"))
+    tap(choice)
+    tap("Question suivante",scroll=True)
+    def current_question():
+        return [norm(n.get("text")) for n in nodes() if n.get("package")==PKG and
+                n.get("class")=="android.widget.TextView" and n.get("text")]
+    before=current_question()
+    assert any("question 2 / 72" in title for title in before),before
+    tap("Quitter la série")
+    tap("Série express · 10 questions",scroll=True)
+    find("Question 1 / 10   ·   Score 0 / 0")
     tap("Quitter la série")
     tap("Fermer APS")
-    print("PASS : formation sûreté APS hors ligne, zoom, cas, reprise après fermeture et note sur 20.",flush=True)
+    tap("Formation sûreté · Agent de sécurité",scroll=True)
+    shot("aps-reprise")
+    tap("Reprendre · QCM · 72 questions",scroll=True)
+    assert current_question()==before,"Question et score APS après réouverture"
+    tap("Quitter la série")
+    tap("Fermer APS")
+    print("PASS : formation sûreté APS, 24 cours, zoom, cas, série express, reprise du QCM après fermeture et note sur 20.",flush=True)
 
 def check_atlas():
     tap("Encyclopédie SSIAP",scroll=True)
