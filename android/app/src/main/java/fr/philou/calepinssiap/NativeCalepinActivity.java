@@ -1257,6 +1257,13 @@ public class NativeCalepinActivity extends Activity {
         ssiView=view;
         LinearLayout layout=vertical(),bar=horizontal();
         layout.setBackgroundColor(0xff0b121e);
+        if(android.os.Build.VERSION.SDK_INT>=35){
+            layout.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+                return insets;
+            });
+        }
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(12),0,dp(6),0);
         TextView state=label("Ouverture du tableau…",14);
@@ -1271,6 +1278,8 @@ public class NativeCalepinActivity extends Activity {
         view.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         view.setBackgroundColor(0xff0b121e);
         android.webkit.WebSettings settings=view.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString()+" CalepinSSI/17");
+        settings.setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setJavaScriptEnabled(true);
@@ -1297,15 +1306,47 @@ public class NativeCalepinActivity extends Activity {
                 dialog.dismiss();toast("Affichage du SSI interrompu. Rouvrez l’exercice.");return true;
             }
         });
+        final AlertDialog[] radioWindow={null};
         view.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onJsConfirm(android.webkit.WebView v,String url,String message,android.webkit.JsResult result){
+                // Only the bundled simulator can ask to register a fictional report.
+                // The HTML panel stays readable when dismissed or if the host is paused.
+                if(!(base+"index.html").equals(url)||!dialog.isShowing()||isFinishing()||isDestroyed()
+                        ||radioWindow[0]!=null||message==null||message.length()>512){
+                    result.cancel();
+                    return true;
+                }
+                AlertDialog call=new AlertDialog.Builder(NativeCalepinActivity.this,android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Retour radio · 00:15")
+                    .setMessage(message)
+                    .setPositiveButton("Enregistrer",(d,w)->result.confirm())
+                    .setNegativeButton("Détails",(d,w)->result.cancel())
+                    .setOnCancelListener(d->result.cancel())
+                    .create();
+                call.setCanceledOnTouchOutside(false);
+                call.setOnDismissListener(d->radioWindow[0]=null);
+                if(privacyEnabled() && call.getWindow()!=null)
+                    call.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                radioWindow[0]=call;
+                try{
+                    call.show();
+                    Log.i("CalepinNative","SSI_RADIO_VISIBLE");
+                }catch(android.view.WindowManager.BadTokenException e){
+                    radioWindow[0]=null;
+                    result.cancel();
+                }
+                return true;
+            }
             @Override public void onReceivedTitle(android.webkit.WebView v,String title){
                 if(title!=null&&title.startsWith("SSI · ")){
                     state.setText(title);
                     if(title.equals("SSI · VEILLE"))Log.i("CalepinNative","SSI_PANEL_READY");
+                    if(title.equals("SSI · ALARME FEU"))Log.i("CalepinNative","SSI_EXERCISE_STARTED");
                 }
             }
         });
         dialog.setOnDismissListener(d->{
+            if(radioWindow[0]!=null)radioWindow[0].cancel();
             if(ssiView==view){ssiView=null;ssiDialog=null;}
             layout.removeView(view);
             view.destroy();

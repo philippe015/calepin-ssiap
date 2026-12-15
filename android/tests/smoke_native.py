@@ -273,6 +273,61 @@ def check_pc_training():
     tap("Fermer simulateur")
     print("PASS : simulateur PC illustré hors ligne, relance radio, journal, bilan et reprise ciblée.",flush=True)
 
+def test_radio_android():
+    # The test device is pinned to 720 x 1280 at 240 dpi. Obtain all subsequent
+    # targets from the accessibility tree, including the native dialog.
+    def button_named(name):
+        for _ in range(6):
+            try:
+                current=list(nodes())
+            except (subprocess.CalledProcessError,ET.ParseError):
+                time.sleep(.5)
+                continue
+            for n in current:
+                if n.get("package")!=PKG or n.get("enabled")!="true":
+                    continue
+                label=norm(n.get("text") or n.get("content-desc") or "")
+                if not label.startswith(norm(name)):
+                    continue
+                l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
+                if l<r and t<b:
+                    return (l+r)//2,(t+b)//2
+            time.sleep(.5)
+        raise AssertionError("Commande radio absente : "+name)
+    def click_at(point):
+        adb("shell","input","tap",str(point[0]),str(point[1]))
+    def shot(name):
+        (DIAG/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    # A first accessibility connection can expose the WebView shell only.
+    click_at(button_named("Scénarios"))
+    time.sleep(.7)
+    shot("ssi-scenarios")
+    pos=button_named("Vapeur en cuisine")
+    started=time.monotonic()
+    click_at(pos)
+    time.sleep(2)
+    shot("ssi-attente")
+    # No touch or synthetic clock until the automatic call arrives.
+    while time.monotonic()-started<27:
+        log=adb("logcat","-d","-s","CalepinNative:I","AndroidRuntime:E","chromium:E")
+        if "SSI_RADIO_VISIBLE" in log:
+            break
+        time.sleep(.5)
+    elapsed=time.monotonic()-started
+    time.sleep(.7)
+    shot("ssi-radio")
+    assert "SSI_EXERCISE_STARTED" in log and "SSI_RADIO_VISIBLE" in log, log[-1000:]
+    assert 14.5 <= elapsed <= 27.5, elapsed
+    find("Retour radio · 00:15",timeout=10)
+    labels=" ".join(n.get("text","") for n in nodes())
+    assert "DAI 017" in labels and "Absence d’incendie confirmée" in labels,labels[:300]
+    click_at(button_named("Enregistrer"))
+    time.sleep(.7)
+    shot("ssi-enregistre")
+    button_named("Levée de doute")
+    assert "Enregistrée" in (DIAG/"last-window.xml").read_text()
+    print(f"PASS : retour radio Android sans intervention à 00:15 ({elapsed:.1f} s), cuisine, enregistrement et retour au tableau.",flush=True)
+
 try:
     test_ui_selector()
     adb("logcat","-c")
@@ -322,6 +377,7 @@ try:
     capture=subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20)
     assert capture.startswith(b"\x89PNG") and len(capture)>10000
     (DIAG/"ssi-veille.png").write_bytes(capture)
+    test_radio_android()
     adb("shell","input","keyevent","4")
     find("Simulateur SSI",scroll="up")
     print("PASS : tableau SSI chargé depuis les ressources locales en veille hors connexion.",flush=True)

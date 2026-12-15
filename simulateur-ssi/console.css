@@ -74,6 +74,7 @@ footer{text-align:center;line-height:1.7;color:#9daec0;font-size:11px;letter-spa
 h1{font-size:18px;flex:1;margin:0}
 #details{padding:12px;overflow:auto;overscroll-behavior:contain}
 #details button{display:block;width:100%;margin-bottom:8px;line-height:1.3;padding:11px 12px;text-align:left;min-height:48px}
+#details button span{display:inline-block;font-size:12px;letter-spacing:.2px;color:#a6edff;margin-top:6px}
 #details small{display:block;font-weight:400;font-size:14px;color:#cad9e7;margin-top:3px}
 #details p{line-height:1.45;margin:0 0 12px}
 #details b{color:var(--cyan)}

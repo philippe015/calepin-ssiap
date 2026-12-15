@@ -27,7 +27,14 @@ const SSI = (() => {
     office:["ZDA 02 · DAI 028","R+1 / BUREAU 8",2]
   };
   const radioDelay=15;
-  const report="Cuisine · RDC · DAI 017. La vapeur s’est dissipée. Absence d’incendie confirmée.";
+  // Only an explicit negative report in this exercise can unlock the UGA.
+  const reports={
+    steam:{place:"Cuisine · RDC · DAI 017",message:"La vapeur s’est dissipée. Absence d’incendie confirmée.",outcome:"Absence d’incendie confirmée",negative:true},
+    store:{place:"Réserve · RDC · DAI 014",message:"Des flammes sont visibles dans la réserve. Incendie confirmé.",outcome:"Incendie confirmé"},
+    manual:{place:"Hall · R+1 · DM 021",message:"Le témoin signale une odeur de brûlé. L’origine reste inconnue.",outcome:"Vérification non concluante"},
+    double:{place:"Réserve et bureau 8 · RDC et R+1",message:"Fumée visible en réserve. Le second signal au bureau 8 reste à vérifier.",outcome:"Deux zones concernées"},
+    blocked:{place:"Bureau 8 · R+1 · DAI 028",message:"Fumée signalée à proximité du bureau. Le retour de position des volets reste absent.",outcome:"Présence de fumée"}
+  };
   class Panel {
     constructor(id="free"){
       if(!Object.prototype.hasOwnProperty.call(exercises,id)) throw Error("Exercice inconnu");
@@ -40,12 +47,13 @@ const SSI = (() => {
       this.deadline=this.diffusion=null;
       this.uga="idle";
       this.page=0;
-      this.reportState=id==="steam"?"waiting":"none";
+      this.report=reports[id]||null;
+      this.reportState=this.report?"waiting":"none";
       this.note("Exercice · "+exercises[id][0]);
       if(id==="store"||id==="double") this.detect("store");
       if(id==="manual"||id==="steam") this.detect(id);
       if(id==="blocked") this.detect("office");
-      if(this.waiting) this.note("Levée de doute · agent envoyé en cuisine, retour radio prévu à 00:15.");
+      if(this.waiting) this.note("Levée de doute · vérification demandée, retour radio prévu à 00:15.");
       if(id==="mains"){
         this.mains=true;
         this.event("DÉFAUT","EAE · SECTEUR","BATTERIE ACTIVE");
@@ -113,7 +121,7 @@ const SSI = (() => {
         if(!this.ended && this.id==="double" && this.t===12) this.detect("office");
         if(this.waiting && this.t===radioDelay){
           this.reportState="received";
-          this.note("Radio · "+report);
+          this.note("Radio · "+this.report.place+". "+this.report.message);
         }
         this.das.forEach((d,i)=>{
           if(d.due!==this.t) return;
@@ -141,18 +149,18 @@ const SSI = (() => {
     }
     get waiting(){return this.reportState==="waiting"}
     get radioIn(){return this.waiting?radioDelay-this.t:0}
-    get cleared(){return this.reportState==="recorded" && !this.ended}
+    get cleared(){return this.reportState==="recorded" && this.report.negative===true && !this.ended}
     recordReport(){
       if(this.ended || this.reportState!=="received") return false;
       this.reportState="recorded";
-      this.note("PC · levée de doute enregistrée, absence d’incendie confirmée en cuisine.");
+      this.note("PC · levée de doute enregistrée · "+this.report.outcome+".");
       return true;
     }
     acknowledge(){
       if(this.uga!=="restricted") return this.note("Aucune temporisation en cours. La diffusion ne peut pas être interrompue.");
       if(this.waiting) return this.note("Vérification en cours. Retour radio dans "+this.radioIn+" s.");
       if(this.reportState==="received") return this.note("Touchez Levée de doute pour enregistrer le retour radio.");
-      if(!this.cleared) return this.note("Refusé · aucune confirmation d’absence de feu par le formateur.");
+      if(!this.cleared) return this.note("Acquittement refusé dans cet exercice. Le retour ne confirme pas l’absence de feu.");
       this.uga="acknowledged";
       this.deadline=null;
       this.ack=true;
@@ -174,6 +182,6 @@ const SSI = (() => {
     }
     next(){if(this.events.length) this.page=(this.page+1)%this.events.length}
   }
-  return {Panel,exercises,functions,time,report};
+  return {Panel,exercises,functions,time,reports,radioDelay};
 })();
 if(typeof module!=="undefined") module.exports=SSI;

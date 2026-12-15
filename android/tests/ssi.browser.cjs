@@ -32,7 +32,7 @@ function exercise(){
     click("pause");click("speed");if(!$("fit").classList.contains("active"))click("fit");
     check($("speed").textContent==="×5" && $("pause").textContent==="Reprise","horloge");
     check(document.querySelector(".chassis").getBoundingClientRect().bottom<=innerHeight+1,"vue entière");
-    for(const mode of ["tableau","history","trainer","radio"]){
+    for(const mode of ["tableau","history","trainer","radio","display","guide"]){
       click("scenarios");click("ex-steam");
       check($("radioState").textContent.includes("15 s"),"décompte initial");
       click("silence");click("pause");window.step(1000);
@@ -51,8 +51,17 @@ function exercise(){
     }
     click("scenarios");click("ex-steam");click("speed");click("speed");
     window.step(1900);check($("clock").textContent==="00:15"&&$("recordReport"),"passage à vitesse ×10");
-    click("close");click("scenarios");click("ex-store");window.step(1000);
+    click("close");click("scenarios");click("ex-line");window.step(1000);
     check($("radio").hidden && $("cover").hidden,"nettoyage exercice");
+    for(const id of ["store","manual","double","blocked"]){
+      click("scenarios");click("ex-"+id);
+      for(let i=0;i<15;i++)window.step(1000);
+      check(!$("cover").hidden && $("recordReport") && $("clock").textContent==="00:15","radio "+id);
+      click("cover");
+      check(!$("cover").hidden,"maintien du retour");
+      click("recordReport");click("ack");
+      check(!$("ack").classList.contains("ready")&&$("timer").textContent==="T 00:45","verrouillage "+id);
+    }
     document.body.textContent="PASS-SIMULATION "+innerWidth+" × "+innerHeight;
   }catch(e){document.body.textContent="ECHEC-SIMULATION "+e.message}
 }

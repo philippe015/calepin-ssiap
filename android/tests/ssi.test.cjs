@@ -86,7 +86,7 @@ test("Un seul retour radio à 00:15, distinct de la saisie PC et de l’acquitte
   assert.equal(p.log.at(-1).at,"00:19");assert.equal(p.ack,false);
   p.advance(41);p.acknowledge();assert.equal(p.uga,"general");
   p.advance(300);p.finish();p.reset();assert.equal(p.reportState,"none");
-  for(const id of Object.keys(exercises).filter(k=>k!=="steam")){
+  for(const id of ["free","service","mains","line","circuit"]){
     const other=new Panel(id);other.advance(15);
     assert.equal(other.reportState,"none");assert.ok(!other.recordReport()&&!other.cleared);
   }
@@ -94,4 +94,20 @@ test("Un seul retour radio à 00:15, distinct de la saisie PC et de l’acquitte
 test("Une diffusion déjà lancée se poursuit malgré le compte rendu",()=>{
   const p=new Panel("steam");p.evacuate();p.advance(15);
   assert.ok(p.recordReport());p.acknowledge();assert.equal(p.remaining,285);assert.equal(p.uga,"general");
+});
+
+test("Chaque alarme a son propre message sans autorisation de faux acquittement",()=>{
+  for(const [id,point] of Object.entries({steam:"DAI 017",store:"DAI 014",manual:"DM 021",double:"bureau 8",blocked:"volets"})){
+    const p=new Panel(id);
+    assert.ok(p.fire&&p.waiting);
+    p.advance(14);assert.equal(p.radioIn,1);assert.equal(p.recordReport(),false);
+    p.advance(1);assert.equal(p.reportState,"received");assert.equal(p.remaining,45);
+    assert.ok(p.log.some(e=>e.at==="00:15" && e.text.startsWith("Radio ·") && e.text.includes(point)),id);
+    assert.equal(p.recordReport(),true);assert.equal(p.recordReport(),false);
+    p.acknowledge();
+    assert.equal(p.ack,id==="steam");
+    p.advance(45);
+    assert.equal(p.uga,id==="steam"?"acknowledged":"general");
+    assert.equal(p.log.filter(e=>e.text.startsWith("Radio ·")).length,1);
+  }
 });

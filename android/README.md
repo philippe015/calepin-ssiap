@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v1.0.0-rc16
+# Calepin SSIAP Android v1.0.0-rc17
 
 ## Simulateur SSI · catégorie A
 
@@ -8,11 +8,13 @@ Les 23 voyants et commandes de cette façade fictive couvrent la détection (SDI
 
 Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Après le cycle, passez par **Formateur → Valider la fin d’incident** puis **Réarmer**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
 
-### Vapeur en cuisine · retour radio
+### Retour radio automatique à 00:15
 
-Sur le tableau, ouvrez **Scénarios → Vapeur en cuisine**. Le bandeau **Levée de doute** indique le temps restant avant le retour de l’agent. À 00:15 du chronomètre de séance, un message radio s’ouvre et le temps simulé se fige. Touchez **Enregistrer la levée de doute**. Si vous avez fermé la fenêtre, touchez le bandeau pour la rouvrir. L’enregistrement est horodaté et reste distinct de l’acquittement. Pendant la temporisation de cet exercice, la touche **Acquittement processus** de l’UGA s’allume en jaune. Une diffusion déjà lancée ne peut pas être interrompue.
+Dans **Scénarios**, les cinq exercices avec un message automatique portent la mention **Radio à 00:15**. Il s’agit de Détection en réserve, Déclencheur manuel, Deux alarmes successives, Vapeur en cuisine et Retour de position absent. La veille libre, les dérangements et la maintenance restent sans appel automatique.
 
-Le décompte radio continue dans Journal, Formateur et Levée de doute. Les autres menus, la pause manuelle et le passage en arrière-plan suspendent la simulation. À la réception du message, la vitesse revient à ×1. Les vitesses ×5 et ×10 sont pédagogiques. Le SSI ne pilote aucun matériel, ne contacte aucun service et ne remplace ni les consignes du site ni la notice du constructeur.
+À 00:15 du chronomètre de séance, le retour s’affiche et le temps simulé se fige. Sur Android, la fenêtre **Retour radio** propose **Enregistrer** ou **Détails**. Le second choix donne accès au compte rendu dans le tableau. Sur le Web, touchez **Enregistrer la levée de doute**. Le bandeau **Levée de doute** permet de relire le message. L’enregistrement est horodaté et reste distinct de l’acquittement. Seul **Vapeur en cuisine** confirme l’absence de feu. La touche **Acquittement processus** de l’UGA s’allume alors en jaune pendant la temporisation. Une diffusion déjà lancée ne peut pas être interrompue.
+
+Le décompte radio continue dans les menus de lecture. La sélection des scénarios, la pause manuelle et le passage en arrière-plan suspendent la simulation. À la réception du message, la vitesse revient à ×1. Les vitesses ×5 et ×10 sont pédagogiques. Le SSI ne pilote aucun matériel, ne contacte aucun service et ne remplace ni les consignes du site ni la notice du constructeur.
 
 Repères étudiés pour la maquette
 
