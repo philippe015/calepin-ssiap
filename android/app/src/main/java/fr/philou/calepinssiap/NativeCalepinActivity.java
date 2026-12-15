@@ -307,7 +307,7 @@ public class NativeCalepinActivity extends Activity {
         }
         addDocumentShortcuts();
         LinearLayout cockpit=horizontal();equal(cockpit,button("Cockpit Professional",this::openProfessional));equal(cockpit,button("Recherche globale",this::openProfessionalSearch));body.addView(cockpit);
-        LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Calendrier / Agenda",this::openAgenda));body.addView(options);
+        LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Simulateur SSI",this::openSsiPanel));body.addView(options);
         addHomeMetrics();
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
@@ -482,7 +482,7 @@ public class NativeCalepinActivity extends Activity {
         professionalLink(p,d,"Programme officiel SSIAP 1",this::openSsiapOneProgram);professionalLink(p,d,"Programme officiel SSIAP 2",this::openSsiapTwoProgram);professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
         p.addView(label("PC : "+professionalHistory("ssiap-pc","history")+" · SSI : "+professionalHistory("ssiap-ssi-simulator","history")+" · Oral QCM : "+professionalHistory("ssiap-oral-qcm","history"),15));
-        professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"SSI Pro QCM",this::openSsiQcm);a.addView(p);
+        professionalLink(p,d,"SSIAP 2 — Oral Academy",this::openOralAcademy);professionalLink(p,d,"Simulateur SSI",this::openSsiPanel);professionalLink(p,d,"Simulateur PC sécurité incendie",this::openPcSimulator);professionalLink(p,d,"SSI Pro QCM",this::openSsiQcm);a.addView(p);
         p=professionalPanel();professionalHeading(p,"TERRAIN · carnet personnel");
         int active=0,follow=0;for(JSONObject n:notes)if(!n.optBoolean("archived")){active++;if(Arrays.asList("todo","doing").contains(n.optString("followup")))follow++;}
         p.addView(label(active+" note(s) actives · "+follow+" à suivre",15));
@@ -1237,6 +1237,77 @@ public class NativeCalepinActivity extends Activity {
         if(agendaDate(current)!=null)builder.setNeutralButton("Retirer la date",(dialog,which)->{if(editing&&noteId.equals(current.optString("id"))){current.remove("agendaDate");current.remove("agendaTime");current.remove("agendaType");dirty=true;agendaButton.setText(agendaText(current));saveCurrent(false);}});
         builder.show();
     }
+    private android.webkit.WebView ssiView;
+    private android.app.Dialog ssiDialog;
+
+    // Local simulator only. No JavaScript bridge, no file access and no external navigation.
+    private void openSsiPanel(){
+        if(!roundAvailable()||ssiDialog!=null)return;
+        final android.webkit.WebView view;
+        try{view=new android.webkit.WebView(this);}
+        catch(RuntimeException e){toast("Android System WebView indisponible. Vérifiez sa mise à jour.");return;}
+        android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar){
+            @Override public void onBackPressed(){
+                view.evaluateJavascript("typeof panelBack === 'function' && panelBack()",result->{
+                    if(!"true".equals(result)&&isShowing())dismiss();
+                });
+            }
+        };
+        ssiDialog=dialog;
+        ssiView=view;
+        LinearLayout layout=vertical(),bar=horizontal();
+        layout.setBackgroundColor(0xff0b121e);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(12),0,dp(6),0);
+        TextView state=label("Ouverture du tableau…",14);
+        state.setTextColor(0xffa6edff);
+        state.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        bar.addView(state,new LinearLayout.LayoutParams(0,-2,1));
+        bar.addView(button("Fermer le SSI",dialog::dismiss),new LinearLayout.LayoutParams(-2,-2));
+        layout.addView(bar);
+        layout.addView(view,new LinearLayout.LayoutParams(-1,0,1));
+        view.setBackgroundColor(0xff0b121e);
+        android.webkit.WebSettings settings=view.getSettings();
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptEnabled(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setUseWideViewPort(true);
+        settings.setSupportMultipleWindows(false);
+        final String base="https://appassets.androidplatform.net/ssi/";
+        view.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v,android.webkit.WebResourceRequest r){return true;}
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+                String url=r.getUrl().toString();
+                if(url.startsWith(base)){
+                    String name=url.substring(base.length());
+                    String type=name.equals("index.html")?"text/html":name.equals("console.css")?"text/css":
+                        (name.equals("engine.js")||name.equals("panel.js"))?"application/javascript":null;
+                    if(type!=null)try{
+                        return new android.webkit.WebResourceResponse(type,"UTF-8",getAssets().open("ssi/"+name));
+                    }catch(IOException e){Log.e("CalepinNative","Ressource SSI manquante",e);}
+                }
+                return new android.webkit.WebResourceResponse("text/plain","UTF-8",404,"Not found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean onRenderProcessGone(android.webkit.WebView v,android.webkit.RenderProcessGoneDetail detail){
+                dialog.dismiss();toast("Affichage du SSI interrompu. Rouvrez l’exercice.");return true;
+            }
+        });
+        view.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public void onReceivedTitle(android.webkit.WebView v,String title){
+                if(title!=null&&title.startsWith("SSI · "))state.setText(title);
+            }
+        });
+        dialog.setOnDismissListener(d->{
+            if(ssiView==view){ssiView=null;ssiDialog=null;}
+            layout.removeView(view);
+            view.destroy();
+        });
+        finishCollectiveDialog(dialog,layout);
+        view.loadUrl(base+"index.html");
+    }
+
     private void openAgenda(){
         final java.time.LocalDate[] day={java.time.LocalDate.now()};
         final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -3048,12 +3119,12 @@ public class NativeCalepinActivity extends Activity {
         academy.open();
     }
     private void menu(){
-        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage","Backup Pro","Corbeille"};
+        String[] choices={"Sauvegarder toutes les notes JSON","Importer une sauvegarde JSON","Modifier le nom","Thème clair / sombre / auto","Ancien écran WebView (récupération)","À propos · Philou Cyberpunk","Gestion du stockage","Backup Pro","Corbeille","Calendrier / Agenda"};
         new AlertDialog.Builder(this).setTitle("Calepin SSIAP").setItems(choices,(d,i)->{
             switch(i){case 0:backup();break;case 1:pick(PICK_JSON,"*/*");break;case 2:EditText e=field("Nom",profile,false);new AlertDialog.Builder(this).setTitle("Profil").setView(e).setPositiveButton("Valider",(x,y)->{profile=e.getText().toString().trim();if(profile.isEmpty())profile="Moi";getPreferences(0).edit().putString("profile",profile).apply();showHome();}).setNegativeButton("Annuler",null).show();break;
             case 3:themePicker();break;
             case 4:if(encrypted||getPreferences(0).getBoolean("appLock",false)){toast("Ancien carnet désactivé en mode sécurisé");break;}new AlertDialog.Builder(this).setTitle("Ancien carnet").setMessage("L’ancien écran peut encore présenter le défaut WebView. Ses données sont séparées. Exportez son JSON, puis importez-le ici.").setNegativeButton("Annuler",null).setPositiveButton("Ouvrir",(x,y)->startActivity(new Intent(this,MainActivity.class))).show();break;
-            case 5:about();break;case 6:storageDashboard();break;case 7:backupPro();break;case 8:openTrash();break;}
+            case 5:about();break;case 6:storageDashboard();break;case 7:backupPro();break;case 8:openTrash();break;case 9:openAgenda();break;}
         }).show();
     }
     private void pick(int request,String mime){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime),request);}catch(Exception e){toast("Sélecteur indisponible");}}
@@ -4052,7 +4123,7 @@ public class NativeCalepinActivity extends Activity {
     @Override public void onBackPressed(){if(editing)leaveEditor();else super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle state){if(editing){if(dirty)saveCurrent(false);state.putString("editorNoteId",current.optString("id"));}
         state.putString("cameraFile",cameraFile);state.putString("cameraNoteId",cameraNoteId);state.putString("pickerNoteId",pickerNoteId);state.putString("provisionalPhotoDraft",provisionalPhotoDraft);state.putInt("cameraMode",cameraMode);state.putInt("pickerMode",pickerMode);super.onSaveInstanceState(state);}
-    @Override protected void onResume(){super.onResume();long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
-    @Override protected void onPause(){backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
-    @Override protected void onDestroy(){if(pendingPlainBackup!=null){Arrays.fill(pendingPlainBackup,(byte)0);pendingPlainBackup=null;}handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
+    @Override protected void onResume(){super.onResume();if(ssiView!=null){ssiView.onResume();ssiView.evaluateJavascript("window.suspendPanel && suspendPanel(false)",null);}long now=android.os.SystemClock.elapsedRealtime();if(backgroundSince>0&&lockDelay()>0&&now-backgroundSince>=lockDelay()*60000L)autoLockRequested=true;backgroundSince=0;lastInteraction=now;if(academy!=null)academy.resumeFromBackground();scheduleIdle();}
+    @Override protected void onPause(){if(ssiView!=null){ssiView.evaluateJavascript("window.suspendPanel && suspendPanel(true)",null);ssiView.onPause();}backgroundSince=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(idleCheck);if(academy!=null)academy.pauseForBackground();if(recorder!=null)finishRecording();releaseAudioPlayer();if(editing&&dirty)saveCurrent(false);super.onPause();}
+    @Override protected void onDestroy(){if(ssiDialog!=null)ssiDialog.dismiss();if(pendingPlainBackup!=null){Arrays.fill(pendingPlainBackup,(byte)0);pendingPlainBackup=null;}handler.removeCallbacks(refreshNotes);if(expertExam!=null)expertExam.close();if(tutorTts!=null){tutorTts.stop();tutorTts.shutdown();tutorTts=null;}if(tutorDialog!=null)tutorDialog.dismiss();if(academy!=null)academy.close();if(transcriptionCancel!=null)transcriptionCancel.set(true);if(recorder!=null)abortRecording();releaseAudioPlayer();handler.removeCallbacks(autoSave);handler.removeCallbacks(audioTick);handler.removeCallbacks(idleCheck);super.onDestroy();}
 }

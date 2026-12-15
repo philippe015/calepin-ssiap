@@ -1,4 +1,22 @@
-# Calepin SSIAP Android v1.0.0-rc14
+# Calepin SSIAP Android v1.0.0-rc15
+
+## Simulateur SSI · catégorie A
+
+Depuis l’accueil, ouvrez **Simulateur SSI** puis **Scénarios**. Le calendrier reste dans **Menu → Calendrier / Agenda**. Les événements et les sauvegardes sont conservés. Le simulateur PC et SSI Pro QCM restent indépendants.
+
+Les 23 voyants et commandes de cette façade fictive couvrent la détection (SDI et ECS), la gestion de l’alarme (UGA), la mise en sécurité (CMSI, US et UCMC) et les alimentations. Touchez l’afficheur pour lire les zones, l’état des quatre fonctions et les événements. **Vue** ajuste le tableau entier à l’écran. Le son local est facultatif. **Guide** présente les sigles et la logique du site école.
+
+Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Dans le cas vapeur, le formateur virtuel autorise l’acquittement après 15 s et avant la diffusion. Après le cycle, passez par **Formateur → Valider la fin d’incident** puis **Réarmer**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
+
+Les menus et le passage en arrière-plan suspendent la simulation. Les vitesses ×5 et ×10 sont pédagogiques. Le SSI ne pilote aucun matériel, ne contacte aucun service et ne remplace ni les consignes du site ni la notice du constructeur.
+
+Repères étudiés pour la maquette
+
+- [Article MS 66, règlement de sécurité des ERP](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000020317742)
+- [Notice Finsécur AVISO LCD, signification des voyants](https://www.finsecur.com/wp-content/uploads/2018/05/doc_exploitation_simplifiee-01-CMSRE-NT003-revA1-AvisoLCD-TRE-ECS-CMSI-17-05-2017.pdf)
+- [Notice KARA 8, commandes de l’UGA et du CMSI](https://www.finsecur.com/PDF/CMSI_Kara8_typeB/doc_installation_01-CMSMC-NT001_RevA25-Kara8-UP-typeB_22-06-2022.pdf#page=13)
+
+La source commune est dans `simulateur-ssi/`. La préparation des ressources copie les quatre fichiers dans l’APK. Le tableau s’exécute dans une WebView à jour sans pont JavaScript vers le carnet. L’accès aux fichiers et aux fournisseurs de contenu est coupé. Les requêtes sont limitées aux quatre ressources locales. Vérification du moteur avec `node --test android/tests/ssi.test.cjs` puis, après préparation, de la façade avec `node android/tests/ssi.browser.cjs` (Chrome installé).
 
 ## Terrain Academy · 140 cas illustrés
 
@@ -92,7 +110,7 @@ Les anciens tests cherchaient les libellés exacts, alors que les boutons des di
 
 ## Calendrier / Agenda v0.2.6
 
-Sur l’accueil, ouvrir Calendrier / Agenda. Navigation mensuelle (lundi à dimanche), retour à aujourd’hui, nombre d’événements par jour. Sélectionner une date, puis créer un événement : il devient une note de cours modifiable avec photos, manuscrit et texte. Dans l’éditeur, Planifier dans l’agenda permet de modifier la date (1900–2100), choisir une heure ou journée entière et le type (formation, examen, rendez-vous, service, personnel, autre), ou retirer la date sans supprimer la note. Les notes créées le jour sélectionné apparaissent aussi dans une section séparée. Les archives sont exclues du calendrier. Le PDF et le JSON incluent la planification ; l’ancien stockage reste compatible. Agenda local uniquement, pas de notifications, synchronisation externe ou répétitions à ce stade. Le test Android vérifie la création, la persistance et la réouverture d’un événement.
+Sur l’accueil, ouvrir Menu puis Calendrier / Agenda. Navigation mensuelle (lundi à dimanche), retour à aujourd’hui, nombre d’événements par jour. Sélectionner une date, puis créer un événement : il devient une note de cours modifiable avec photos, manuscrit et texte. Dans l’éditeur, Planifier dans l’agenda permet de modifier la date (1900–2100), choisir une heure ou journée entière et le type (formation, examen, rendez-vous, service, personnel, autre), ou retirer la date sans supprimer la note. Les notes créées le jour sélectionné apparaissent aussi dans une section séparée. Les archives sont exclues du calendrier. Le PDF et le JSON incluent la planification ; l’ancien stockage reste compatible. Agenda local uniquement, pas de notifications, synchronisation externe ou répétitions à ce stade. Le test Android vérifie la création, la persistance et la réouverture d’un événement.
 
 ## Jours fériés nationaux v0.2.7
 

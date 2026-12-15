@@ -12,3 +12,8 @@ html=html.replace('</body>','<script src="native.js"></script></body>');
 html=html.replace('v9.1 SSIAP · Carnet de poche','Android v0.5.3 · Carnet de poche');
 fs.writeFileSync(path.join(dest,'index.html'),html);
 fs.copyFileSync(path.join(__dirname,'native.js'),path.join(dest,'native.js'));
+// Bundle the same self-contained panel as the public demonstration.
+fs.mkdirSync(path.join(dest,'ssi'),{recursive:true});
+for(const file of ['index.html','console.css','engine.js','panel.js']){
+    fs.copyFileSync(path.join(root,'simulateur-ssi',file),path.join(dest,'ssi',file));
+}

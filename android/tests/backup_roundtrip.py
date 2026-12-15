@@ -154,6 +154,7 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     find("Photo 1 · Etiquette bleue", scroll=True)
     adb("shell", "am", "force-stop", pkg)
     launch()
+    tap("Menu", scroll="up")
     tap("Calendrier / Agenda", scroll=True)
     tap("Événement Note JSON test", scroll=True)
     find(f"Vacation · {today} · 07:00–19:00 · 11 h 45 net · Effectuée · Historique", scroll=True)
