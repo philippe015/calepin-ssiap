@@ -15,7 +15,7 @@ public final class ProfessionalSearchTest {
         check(!sheets.isEmpty()&&sheets.size()<=5);
         for(ProfessionalSearch.Hit hit:sheets)check(hit.kind.equals("Fiche"));
         check(ProfessionalSearch.search("zzzznonexistent","Tous",30).isEmpty());
-        check(CollectiveAgreement.ENTRIES.length==50);
+        check(CollectiveAgreement.ENTRIES.length==70);
         List<ProfessionalSearch.Hit> ccn=ProfessionalSearch.search("coefficients minimaux SSIAP","Convention",30);
         check(!ccn.isEmpty()&&ccn.get(0).title.startsWith("Coefficients minimaux SSIAP"));
         check(!ProfessionalSearch.search("anciennete","Convention",30).isEmpty());

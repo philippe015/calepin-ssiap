@@ -500,6 +500,7 @@ public class NativeCalepinActivity extends Activity {
     private void collectiveSource(String url){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
     }
+    private android.content.SharedPreferences collectiveBookmarks(){return getSharedPreferences("ccn-bookmarks",MODE_PRIVATE);}
     private void showCollectiveEntry(CollectiveAgreement.Entry entry){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -507,6 +508,14 @@ public class NativeCalepinActivity extends Activity {
         professionalHeading(layout,entry.title);layout.addView(button("Fermer la fiche convention",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         a.addView(label(entry.theme+" · "+entry.code,14));
+        CheckBox saved=new CheckBox(this);saved.setText("Favori convention");saved.setTextColor(fg);
+        saved.setChecked(collectiveBookmarks().getBoolean(entry.title,false));
+        saved.setOnCheckedChangeListener((v,on)->{
+            android.content.SharedPreferences.Editor edit=collectiveBookmarks().edit();
+            if(on)edit.putBoolean(entry.title,true);else edit.remove(entry.title);
+            edit.apply();
+        });
+        a.addView(saved);
         TextView summary=label(entry.summary,17);summary.setTextIsSelectable(true);a.addView(summary);
         a.addView(label(CollectiveAgreement.CHECKED,13));a.addView(label(CollectiveAgreement.NOTICE,13));
         a.addView(button("Consulter la source officielle",()->collectiveSource(entry.url)));
@@ -522,6 +531,62 @@ public class NativeCalepinActivity extends Activity {
     }
     private String collectiveMoney(java.math.BigDecimal n){return java.text.NumberFormat.getCurrencyInstance(Locale.FRANCE).format(n);}
     private java.math.BigDecimal collectiveValue(EditText e,String max){return CollectivePay.value(e.getText().toString(),new java.math.BigDecimal(max));}
+    private Button collectiveTime(int[] times,int i,String name){
+        Button b=button("",()->{});
+        Runnable show=()->b.setText(name+" · "+CollectivePay.Shift.duration(times[i]));
+        show.run();
+        b.setOnClickListener(v->new android.app.TimePickerDialog(this,(picker,h,m)->{
+            times[i]=60*h+m;show.run();
+        },times[i]/60,times[i]%60,true).show());
+        return b;
+    }
+    private void openCollectiveShift(){
+        if(!roundAvailable())return;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        professionalHeading(layout,"Ma vacation · Nuit et dimanche");
+        layout.addView(button("Fermer la vacation",d::dismiss));
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout box=vertical();scroll.addView(box);
+        box.addView(label("Une plage continue de travail effectif. Si la fin précède le début, elle tombe le lendemain. En cas de coupure, comptez chaque plage séparément. Hors changement d’heure.",15));
+        box.addView(label("Jour de début",14));
+        Spinner day=spinner(new String[]{"Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"},5,"Jour de départ");
+        box.addView(day);
+        int[] times={20*60,8*60};
+        LinearLayout period=horizontal();
+        equal(period,collectiveTime(times,0,"Début"));equal(period,collectiveTime(times,1,"Fin"));box.addView(period);
+        String[] jobs=new String[CollectivePay.ROWS.length];
+        for(int i=0;i<jobs.length;i++)jobs[i]=CollectivePay.ROWS[i].label();
+        box.addView(label("Grille du 1er janvier 2026 · Régime général hors aéroportuaire",14));
+        Spinner job=spinner(jobs,2,"Coefficient de la vacation");box.addView(job);
+        LinearLayout output=vertical();
+        Runnable run=()->{
+            output.removeAllViews();
+            try{
+                CollectivePay.Shift s=new CollectivePay.Shift(Math.max(0,day.getSelectedItemPosition()),times[0],times[1]);
+                java.math.BigDecimal min=CollectivePay.ROWS[Math.max(0,job.getSelectedItemPosition())].amount(2026);
+                java.math.BigDecimal night=s.premium(min,s.night),sun=s.premium(min,s.sunday);
+                professionalHeading(output,"Durée · "+CollectivePay.Shift.duration(s.worked)+(times[1]<times[0]?" · Fin le lendemain":""));
+                output.addView(label("Nuit · "+CollectivePay.Shift.duration(s.night)+" · "+collectiveMoney(night),16));
+                output.addView(label("Dimanche · "+CollectivePay.Shift.duration(s.sunday)+" · "+collectiveMoney(sun),16));
+                output.addView(label("Dont "+CollectivePay.Shift.duration(s.both)+" en commun",15));
+                professionalHeading(output,"Majorations estimées · "+collectiveMoney(night.add(sun)));
+                if(s.worked>720)output.addView(label("Plus de 12 h saisies. Vérifiez la durée effective, les pauses et les limites applicables.",15));
+                output.addView(label("Chaque ligne représente 10 % du minimum horaire ("+collectiveMoney(min)+" / 151,67 h) pour les heures concernées. Les heures communes ouvrent deux calculs distincts. Base, jours fériés, heures supplémentaires et paniers exclus. Vérifiez vos accords.",14));
+            }catch(IllegalArgumentException e){output.addView(label(e.getMessage(),16));}
+        };
+        box.addView(output);
+        selection(day,run);selection(job,run);run.run();
+        for(int i=0;i<period.getChildCount();i++)((Button)period.getChildAt(i)).addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){run.run();}
+            public void afterTextChanged(Editable s){}
+        });
+        box.addView(button("Source · Travail du dimanche",()->collectiveSource(CollectiveAgreement.SUNDAY)));
+        box.addView(button("Source · Travail de nuit",()->collectiveSource(CollectiveAgreement.NIGHT)));
+        box.addView(button("Grille 2026 sur Légifrance",()->collectiveSource(CollectivePay.SOURCE)));
+        finishCollectiveDialog(d,layout);
+    }
     private void openCollectivePay(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -546,17 +611,19 @@ public class NativeCalepinActivity extends Activity {
         EditText base=collectiveNumber(a,"Salaire de base brut mensuel (vide = grille)","");
         a.addView(label("Taux d’ancienneté applicable à confirmer",14));final int[] rates={0,2,5,8,10,12};Spinner senior=spinner(new String[]{"0 %","2 %","5 %","8 %","10 %","12 %"},0,"Taux ancienneté");a.addView(senior);
         EditText night=collectiveNumber(a,"Heures de nuit éligibles (21 h – 6 h)","0");
+        EditText sunday=collectiveNumber(a,"Heures du dimanche éligibles (0 h – 24 h)","0");
+        a.addView(label("Incluez les heures communes dans chacune des deux lignes. Saisissez les fractions en décimal, par exemple 7,50 pour 7 h 30.",14));
         EditText extra=collectiveNumber(a,"Heures supplémentaires déjà décomptées","0");
         EditText rate=collectiveNumber(a,"Majoration de ces heures en % (à vérifier)","25");
-        EditText other=collectiveNumber(a,"Autres primes brutes saisies (dont dimanche si applicable)","0");
+        EditText other=collectiveNumber(a,"Autres primes brutes saisies (hors nuit et dimanche)","0");
         EditText meals=collectiveNumber(a,"Nombre de paniers éligibles (annexe IV)","0");
         TextView result=label("Renseignez vos hypothèses puis calculez.",16);result.setTextIsSelectable(true);
         a.addView(button("Calculer la simulation",()->{
             try{
                 int y=year.getSelectedItemPosition()==0?2026:2025;CollectivePay.Row row=CollectivePay.ROWS[Math.max(0,job.getSelectedItemPosition())];
                 java.math.BigDecimal b=base.getText().toString().trim().isEmpty()?row.amount(y):collectiveValue(base,"50000");
-                CollectivePay.Result v=CollectivePay.calculate(row,y,b,rates[Math.max(0,senior.getSelectedItemPosition())],collectiveValue(night,"250"),collectiveValue(extra,"150"),collectiveValue(rate,"100"),collectiveValue(other,"50000"),collectiveValue(meals,"31"));
-                result.setText("Estimation brute : "+collectiveMoney(v.gross)+"\nBase : "+collectiveMoney(v.base)+"\nAncienneté : "+collectiveMoney(v.seniority)+"\nNuit (10 % du minimum horaire) : "+collectiveMoney(v.night)+"\nHeures supplémentaires (base mensuelle / 151,67 + taux saisi) : "+collectiveMoney(v.extra)+"\nAutres primes brutes : "+collectiveMoney(v.other)+"\nPaniers séparés du brut simulé : "+collectiveMoney(v.meal)+"\n"+(b.compareTo(row.amount(y))<0?"Attention : base saisie inférieure à la grille sélectionnée.\n":"")+"Le résultat n’est pas une fiche de paie ; assiette, cumul, repos et cotisations à vérifier.");
+                CollectivePay.Result v=CollectivePay.calculate(row,y,b,rates[Math.max(0,senior.getSelectedItemPosition())],collectiveValue(night,"250"),collectiveValue(sunday,"120"),collectiveValue(extra,"150"),collectiveValue(rate,"100"),collectiveValue(other,"50000"),collectiveValue(meals,"31"));
+                result.setText("Estimation brute : "+collectiveMoney(v.gross)+"\nBase : "+collectiveMoney(v.base)+"\nAncienneté : "+collectiveMoney(v.seniority)+"\nNuit (10 % du minimum horaire) : "+collectiveMoney(v.night)+"\nDimanche (10 % du minimum horaire) : "+collectiveMoney(v.sunday)+"\nHeures supplémentaires (base mensuelle / 151,67 + taux saisi) : "+collectiveMoney(v.extra)+"\nAutres primes brutes : "+collectiveMoney(v.other)+"\nPaniers séparés du brut simulé : "+collectiveMoney(v.meal)+"\n"+(b.compareTo(row.amount(y))<0?"Attention : base saisie inférieure à la grille sélectionnée.\n":"")+"Le résultat n’est pas une fiche de paie ; assiette, cumul, repos et cotisations à vérifier.");
                 hideKeyboard();
             }catch(Exception e){result.setText("Saisie invalide : vérifiez les nombres, le taux et la catégorie (pas de prime d’ancienneté conventionnelle pour les cadres).");}
         }));
@@ -576,7 +643,20 @@ public class NativeCalepinActivity extends Activity {
             java.math.BigDecimal balance=CollectivePay.leave(w,m,t);
             result.setText("Solde estimé : "+balance.stripTrailingZeros().toPlainString()+" jour(s) ouvrable(s)\nAcquisition calculée : "+balance.add(t).stripTrailingZeros().toPlainString()+" jour(s)\nVérifier les périodes assimilées, l’arrondi de fin de période, les reports et le bulletin de paie.");hideKeyboard();
         }catch(Exception e){result.setText("Saisie invalide : les deux périodes ne doivent pas dépasser 12 mois au total.");}}));
-        a.addView(result);a.addView(button("Source officielle — congés payés",()->collectiveSource(CollectiveAgreement.LEAVE)));finishCollectiveDialog(d,layout);
+        a.addView(result);
+        professionalHeading(a,"Solde N-1 du bulletin");
+        a.addView(label("Utilisez une seule unité, jours ouvrables ou ouvrés. Le solde indiqué sur la paie tient déjà compte des jours imputés. Ne les retirez pas une deuxième fois.",14));
+        EditText initial=collectiveNumber(a,"Solde N-1 encore disponible",""),planned=collectiveNumber(a,"Jours N-1 prévus et non déduits","0");
+        TextView remainder=label("",16);remainder.setTextIsSelectable(true);
+        a.addView(button("Vérifier mon solde N-1",()->{
+            try{
+                java.math.BigDecimal left=CollectivePay.outstanding(collectiveValue(initial,"365"),collectiveValue(planned,"365"));
+                remainder.setText((left.signum()<0?"Dépassement du solde N-1 · ":"Reste à planifier sur N-1 · ")+left.abs().stripTrailingZeros().toPlainString()+" jour(s)\nVérifiez la date limite et la validation des demandes avec votre employeur.");
+                hideKeyboard();
+            }catch(IllegalArgumentException error){remainder.setText("Renseignez deux nombres positifs ou nuls, en jours.");}
+        }));
+        a.addView(remainder);
+        a.addView(button("Source officielle — congés payés",()->collectiveSource(CollectiveAgreement.LEAVE)));finishCollectiveDialog(d,layout);
     }
     private android.app.Dialog collectiveQuestionDialog,collectiveLibraryDialog;
     private void openCollectiveQuestions(){
@@ -628,7 +708,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Rechercher la réponse",ask));
         layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         professionalHeading(area,"Exemples de questions");
-        for(String q:new String[]{"Quel est le coefficient d’un SSIAP 2 ?","Comment calculer la prime d’ancienneté ?","Quelles sont les règles du travail de nuit ?","Ai-je droit à une prime de panier ?","Quels sont mes droits aux congés payés ?","Quelles sont les règles des heures supplémentaires ?","Mon employeur peut-il modifier mon planning ?","Que se passe-t-il si mon prestataire change ?","Puis-je travailler douze heures ?"}){
+        for(String q:new String[]{"Quel est le coefficient d’un SSIAP 2 ?","Je travaille le dimanche de nuit, les primes se cumulent-elles ?","Combien de paniers pour une vacation de 12h ?","Comment poser mes CP N-1 ?","Que prévoit l’article 7.07 ?","Quelle prime d’étalement pour mes congés ?","Comment calculer la prime d’ancienneté ?","Quelles sont les règles du travail de nuit ?","Ai-je droit à une prime de panier ?","Quels sont mes droits aux congés payés ?","Quelles sont les règles des heures supplémentaires ?","Mon employeur peut-il modifier mon planning ?","Que se passe-t-il si mon prestataire change ?","Puis-je travailler douze heures ?"}){
             area.addView(button(q,()->{input.setText(q);ask.run();}));
         }
         area.addView(label(CollectiveAgreement.NOTICE,13));
@@ -638,34 +718,65 @@ public class NativeCalepinActivity extends Activity {
     private void openCollectiveAgreement(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        collectiveLibraryDialog=d;d.setOnDismissListener(x->{if(collectiveLibraryDialog==d)collectiveLibraryDialog=null;});
+        collectiveLibraryDialog=d;
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        professionalHeading(layout,"Convention collective – IDCC 1351");
-        layout.addView(label("Prévention et sécurité · brochure 3196 · 15 février 1985",15));
-        layout.addView(button("Fermer convention",d::dismiss));
-        layout.addView(button("Poser une question sur la convention",this::openCollectiveQuestions));
-        LinearLayout tools=horizontal();equal(tools,button("Grilles et simulateur",this::openCollectivePay));equal(tools,button("Calcul congés",this::openCollectiveLeave));layout.addView(tools);
-        layout.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
-        layout.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
-        EditText search=field("Rechercher dans la convention","",false);layout.addView(search);
-        Spinner filter=spinner(CollectiveAgreement.THEMES,0,"Thème convention");layout.addView(filter);
+        LinearLayout header=horizontal();
+        TextView name=label("Convention collective\nIDCC 1351 · Brochure 3196",17);
+        name.setTextColor(accent);header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(button("Fermer convention",d::dismiss));layout.addView(header);
+        EditText search=field("Rechercher dans la convention","",false);
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});
+        layout.addView(search);
+        LinearLayout options=horizontal();
+        Spinner filter=spinner(CollectiveAgreement.THEMES,0,"Thème convention");
+        options.addView(filter,new LinearLayout.LayoutParams(0,-2,1));
+        CheckBox only=new CheckBox(this);only.setText("Favoris");only.setTextColor(fg);
+        options.addView(only);layout.addView(options);
         TextView count=label("",14);layout.addView(count);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
+        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout list=vertical();scroll.addView(list);
+        LinearLayout dashboard=vertical();list.addView(dashboard);
+        dashboard.addView(button("Poser une question sur la convention",this::openCollectiveQuestions));
+        dashboard.addView(button("Ma vacation · Nuit et dimanche",this::openCollectiveShift));
+        LinearLayout tools=horizontal();equal(tools,button("Grilles et simulateur",this::openCollectivePay));equal(tools,button("Calcul congés",this::openCollectiveLeave));dashboard.addView(tools);
+        professionalHeading(dashboard,"Questions fréquentes");
+        for(String[] pair:new String[][]{{"Planning","Congés N-1"},{"Panier 12 h","Jour férié"},{"Fractionnement","Ancienneté"}}){
+            LinearLayout row=horizontal();
+            for(String topic:pair)equal(row,button(topic,()->search.setText(topic)));
+            dashboard.addView(row);
+        }
+        LinearLayout entries=vertical();list.addView(entries);
+        list.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
+        list.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
+        list.addView(label(CollectiveAgreement.CHECKED,13));list.addView(label(CollectiveAgreement.NOTICE,13));
         Runnable refresh=()->{
-            entries.removeAllViews();int found=0;String q=ProfessionalSearch.normalize(search.getText().toString());
+            entries.removeAllViews();int found=0;
+            String q=search.getText().toString().trim();
             int theme=Math.max(0,filter.getSelectedItemPosition());
-            for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){
-                if(theme!=0&&!e.theme.equals(CollectiveAgreement.THEMES[theme]))continue;
-                if(ProfessionalSearch.rank(ProfessionalSearch.normalize(e.title),ProfessionalSearch.normalize(e.code+" "+e.title+" "+e.summary+" "+e.theme+" IDCC 1351"),q)<0&&!q.isEmpty())continue;
-                found++;entries.addView(button(e.title+"\n"+e.code,()->showCollectiveEntry(e)));
+            boolean defaults=q.isEmpty()&&theme==0&&!only.isChecked();
+            dashboard.setVisibility(defaults?View.VISIBLE:View.GONE);
+            if(!defaults)entries.addView(button("Tous les repères",()->{
+                search.setText("");filter.setSelection(0);only.setChecked(false);hideKeyboard();
+            }));
+            for(CollectiveAgreement.Entry e:CollectiveQuestionEngine.search(q,theme)){
+                boolean saved=collectiveBookmarks().getBoolean(e.title,false);
+                if(only.isChecked()&&!saved)continue;
+                found++;
+                entries.addView(button(e.title+"\n"+(saved?"★  ":"")+e.code,()->{hideKeyboard();showCollectiveEntry(e);}));
             }
             count.setText(found+" repère(s) · hors connexion");
-            if(found==0)entries.addView(label("Aucun résultat.",15));
-            entries.addView(label(CollectiveAgreement.CHECKED,13));entries.addView(label(CollectiveAgreement.NOTICE,13));
+            if(found==0)entries.addView(label(only.isChecked()?"Aucun favori pour ces critères. Ouvrez une fiche et cochez « Favori convention ».":"Aucune fiche trouvée. Essayez un mot comme « panier » ou un article comme « 7.07 ».",15));
         };
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-        selection(filter,refresh);refresh.run();
-        layout.setFocusableInTouchMode(true);layout.requestFocus();d.setContentView(layout);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);if(privacyEnabled())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        Runnable reset=()->{refresh.run();scroll.scrollTo(0,0);};
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){reset.run();}public void afterTextChanged(Editable e){}});
+        only.setOnCheckedChangeListener((v,checked)->reset.run());
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->refresh.run();
+        collectiveBookmarks().registerOnSharedPreferenceChangeListener(listener);
+        d.setOnDismissListener(x->{
+            collectiveBookmarks().unregisterOnSharedPreferenceChangeListener(listener);
+            if(collectiveLibraryDialog==d)collectiveLibraryDialog=null;
+        });
+        selection(filter,reset);refresh.run();finishCollectiveDialog(d,layout);
     }
     private android.content.SharedPreferences programPrefs(){return getSharedPreferences("ssiap-library",MODE_PRIVATE);}
     private SsiapOneProgram.Lesson[] programLessons(int level){return level==1?SsiapOneProgram.LESSONS:SsiapTwoProgram.LESSONS;}

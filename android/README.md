@@ -1,4 +1,12 @@
-# Calepin SSIAP Android v1.0.0-rc21
+# Calepin SSIAP Android v1.0.0-rc22
+
+## Convention collective · IDCC 1351
+
+Dans **Convention collective – IDCC 1351**, consultez 70 fiches et leurs sources, filtrez par thème ou cochez **Favori convention**. Les favoris restent sur cet appareil, hors Backup Pro. Les raccourcis donnent accès aux questions fréquentes. Essayez « CP N-1 », « art. 7.07 », « panier 12h » ou « dimanche de nuit ». Les fiches sont des synthèses hors ligne. Les liens officiels nécessitent Internet.
+
+**Ma vacation** décompte à la minute une plage continue de moins de 24 h, éventuellement à cheval sur minuit, hors changement d’heure. Le jour saisi est celui du début. Pour une coupure, séparez les plages effectives. Les majorations indicatives sont calculées séparément, selon les accords [nuit](https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000005853871) et [dimanche](https://www.legifrance.gouv.fr/conv_coll/id/KALITEXT000005680974/?idConteneur=KALICONT000005635405), hors régimes spéciaux. La grille du 1er janvier 2026 sert de base. Vérifiez vos accords et la période concernée.
+
+Dans **Grilles et simulateur**, saisissez séparément les heures de nuit et de dimanche. Dans **Calcul congés**, le solde N-1 et les jours projetés sont saisis dans la même unité, sans déduire deux fois les jours déjà imputés. Ce calcul est indépendant de l’estimation d’acquisition annuelle. Les résultats ne déterminent pas les droits individuels.
 
 ## Formation sûreté · Agent de sécurité
 

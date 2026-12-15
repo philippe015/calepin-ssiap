@@ -16,7 +16,26 @@ final class CollectiveQuestionEngine {
         Rule(String title,String... phrases){this.title=title;this.phrases=phrases;}
     }
     private static final Rule[] RULES={
-        new Rule("Modification du planning et délai de prévenance","planning","changer mon planning","modification du planning","delai de prevenance","prevenir","horaire modifie"),
+        new Rule("Travail le 1er mai","1er mai","premier mai","1 mai"),
+        new Rule("Jour férié travaillé","ferie","feries"),
+        new Rule("Dimanches de repos à temps plein","dimanches libres","dimanche libre","dimanches de repos","dimanche de repos","week end","weekend"),
+        new Rule("Coupure entre deux prises de poste","coupure","coupures","service coupe","vacation coupee","interruption non remuneree"),
+        new Rule("Exceptions au minimum de six heures","astreinte","visite medicale","temps partiel therapeutique","vacation courte","minimum 6 h"),
+        new Rule("Panier et vacation de 12 heures","panier","paniers","prime repas","indemnite repas"),
+        new Rule("Prime d’étalement des vacances","etalement","prime vacances","prime de vacances","prime conges","prime de conges","4 pour cent"),
+        new Rule("Congés payés et fractionnement","fractionnement","fractionner","cinquieme semaine","5e semaine"),
+        new Rule("Rentrée scolaire","rentree","rentree des classes"),
+        new Rule("Enfant malade ou hospitalisé","enfant malade","enfant hospitalise","garde enfant","garde d enfant","enfants malades"),
+        new Rule("Congé légal pour enfant malade","enfant malade","enfant hospitalise","garde enfant","garde d enfant","enfants malades"),
+        new Rule("Ordre des départs en congé","prioritaire","priorites","ordre des departs","meme date","conges simultanes","priorite conges"),
+        new Rule("Solde N-1 et congés non pris","n 1","n1","reliquat","report","solde conges","solde de conges","solde des conges","conges restants","conges non pris","date limite"),
+        new Rule("Dates de congés et modification","dates de conges","deplacer mes conges","modifier mes conges","poser mes conges","annuler mes conges","refus de conges"),
+        new Rule("Jours ouvrables et jours ouvrés","ouvres","ouvrables","ouvrable","ouvre","decompte conges"),
+        new Rule("Coefficients en magasin","magasin","arriere caisse","prevention vols"),
+        new Rule("Coefficients en télésurveillance","telesurveillance","tele surveillance"),
+        new Rule("Incendie industriel et coefficient","industriel","industrielle"),
+        new Rule("Vérifier sa fiche de paie","fiche de paye","fiche de paie","bulletin","erreur de paie","erreur de salaire"),
+        new Rule("Modification du planning et délai de prévenance","planning","changer mon planning","modification du planning","delai de prevenance","horaire modifie","changement horaire","changer mes horaires","modifier mes horaires","changement d horaires"),
         new Rule("Ajustement ponctuel du service","planning","delai de prevenance","ajustement ponctuel","heures ajoutees","service supplementaire","refuser une vacation"),
         new Rule("Réduction du délai avec consentement","delai de prevenance","consentement","planning","accord du salarie"),
         new Rule("Communication du planning initial","planning initial","remise du planning","communication du planning"),
@@ -52,13 +71,42 @@ final class CollectiveQuestionEngine {
         new Rule("Durée et renouvellement","periode d essai","periode essai","renouvellement essai","essai"),
         new Rule("Calcul de l’ancienneté","anciennete","reprise anciennete"),
         new Rule("Préavis de licenciement","preavis","licenciement"),
-        new Rule("Arrêt maladie pendant l’essai","arret maladie","maladie pendant","malade pendant","arret de travail")
+        new Rule("Arrêt maladie pendant l’essai","maladie pendant l essai","malade pendant l essai")
     };
     private static final Set<String> STOP=new HashSet<>(Arrays.asList(
         "a","au","aux","de","du","des","d","l","le","la","les","un","une","et","ou","en","sur","pour","par","dans","avec","sans","que","qu","qui","quel","quelle","quels","quelles","quoi","est","sont","ce","c","ces","mon","ma","mes","moi","je","j","me","il","elle","on","nous","vous","ai","as","ont","peut","puis","dois","doit","combien","comment","quand","avoir","droit","droits","suis","etre","faire","convention","collective","idcc","1351","securite","prevention","branche","salarié","salarie","employeur","entreprise","travail","travaille","ans","annees","an","bonjour","merci","svp","stp","savoir","dit","dis"));
     private static boolean phrase(String text,String p){return (" "+text+" ").contains(" "+p+" ");}
     private static CollectiveAgreement.Entry findTitle(String title){
         for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES)if(e.title.equals(title))return e;return null;
+    }
+    private static String aliases(String q){
+        return q.replace("s s i a p","ssiap").replaceAll("ssiap([123])","ssiap $1")
+            .replaceAll("\\b(\\d{1,2})h(?:00)?\\b","$1 h")
+            .replaceAll("\\b(cp|c p)\\b","conges payes")
+            .replaceAll("\\b(coef|coeff)(?:icient)?(\\d{3})?\\b","coefficient $2")
+            .replaceAll("\\b(am|exploitation)(\\d{3})\\b","$1 $2")
+            .replaceAll("\\b(planing|plannings|plannning|planin)\\b","planning")
+            .replaceAll("\\b(vac|vacs|vaction)\\b","vacation")
+            .replaceAll("\\b(ancienete|anciente)\\b","anciennete")
+            .replaceAll("\\b(hs|heures supp)\\b","heures sup")
+            .replaceAll("\\bart ","article ").replaceAll(" +"," ").trim();
+    }
+    static List<CollectiveAgreement.Entry> search(String raw,int theme){
+        String q=aliases(ProfessionalSearch.normalize(raw));
+        List<CollectiveAgreement.Entry> matches=new ArrayList<>();
+        List<CollectiveAgreement.Entry> answers=q.length()<2?Collections.emptyList():answer(q).entries;
+        Map<CollectiveAgreement.Entry,Integer> scores=new HashMap<>();
+        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){
+            if(theme>0&&!e.theme.equals(CollectiveAgreement.THEMES[theme]))continue;
+            if(q.isEmpty()){matches.add(e);continue;}
+            String title=ProfessionalSearch.normalize(e.title);
+            int rank=ProfessionalSearch.rank(title,ProfessionalSearch.normalize(e.code+" "+e.title+" "+e.summary+" "+e.theme+" IDCC 1351"),q);
+            int pos=answers.indexOf(e);
+            if(pos>=0)rank=Math.max(rank,900-pos);
+            if(rank>=0){matches.add(e);scores.put(e,rank);}
+        }
+        if(!q.isEmpty())matches.sort((a,b)->Integer.compare(scores.get(b),scores.get(a)));
+        return matches;
     }
     static Result answer(String raw){
         String q=ProfessionalSearch.normalize(raw);
@@ -73,16 +121,42 @@ final class CollectiveQuestionEngine {
         }
         // Specific compound topics precede generic terms, and generic hits are
         // omitted when a more useful specific rule already covers that topic.
-        String alias=q.replace("s s i a p","ssiap").replaceAll("ssiap([123])","ssiap $1").replace("planning change","planning modifie");
+        String alias=aliases(q);
+        Matcher sub=Pattern.compile("\\b(?:article )?([679]) (\\d{2})( bis)?\\b").matcher(alias);
+        while(sub.find()){
+            String code=sub.group(1)+" "+sub.group(2);
+            for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES)
+                if(phrase(ProfessionalSearch.normalize(e.code),code))hits.add(e);
+        }
+        if(phrase(alias,"l3141 5 1")||phrase(alias,"l 3141 5 1"))hits.add(findTitle("Congés acquis pendant maladie non professionnelle"));
+        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){
+            String code=ProfessionalSearch.normalize(e.code);
+            if(code.startsWith("art l")&&alias.replace(" ","").contains(code.substring(4).replace(" ","")))hits.add(e);
+        }
+        boolean sunday=alias.matches(".*\\b(dimanches?|dominical)\\b.*");
+        boolean night=alias.matches(".*\\b(nuits?|nocturnes?)\\b.*");
+        boolean leave=phrase(alias,"conge")||phrase(alias,"conges");
+        boolean trial=phrase(alias,"essai");
+        if(sunday&&night)hits.add(findTitle("Cumul nuit et dimanche"));
+        if(sunday&&phrase(alias,"repos"))hits.add(findTitle("Dimanches de repos à temps plein"));
+        if(night&&phrase(alias,"repos"))hits.add(findTitle("Repos compensateur de nuit"));
+        if(leave&&alias.matches(".*\\b(priorite|prioritaire|conjoint|conjointe|simultanes|couple|pacs)\\b.*"))hits.add(findTitle("Ordre des départs en congé"));
+        if(leave&&alias.matches(".*\\b(annuler|annulation|changer|modification|modifie|modifier|imposer|refuser|refuse|decaler|poser|dates|deplacer)\\b.*"))hits.add(findTitle("Dates de congés et modification"));
+        if(!leave&&!trial&&(phrase(alias,"arret maladie")||phrase(alias,"arret de travail")))hits.add(findTitle("Prévenir le poste en cas d’arrêt maladie"));
+        if(alias.matches(".*\\b(vacation|vacations)\\b.*\\b([1-5]) (h|heures)\\b.*"))hits.add(findTitle("Durée minimale de période de travail"));
+        if(alias.matches(".*\\b(am|exploitation|maitrise) [1-8][0-9]{2}\\b.*"))hits.add(findTitle("Salaire minimum et coefficient"));
         boolean seniorityPrime=phrase(alias,"anciennete")&&phrase(alias,"prime");
         boolean seniorityLeave=phrase(alias,"anciennete")&&(phrase(alias,"conges")||phrase(alias,"conge"));
         boolean illness=phrase(alias,"maladie")&&(phrase(alias,"essai")||phrase(alias,"periode d essai"));
         boolean leaveIllness=(phrase(alias,"conges")||phrase(alias,"conge"))&&(phrase(alias,"maladie")||phrase(alias,"arret maladie"));
+        if(leaveIllness&&(phrase(alias,"report")||phrase(alias,"reporter")))hits.add(findTitle("Report des congés en cas de maladie"));
         if(leaveIllness)hits.add(findTitle("Congés acquis pendant maladie non professionnelle"));
         if(seniorityPrime)hits.add(findTitle("Prime d’ancienneté"));
         if(seniorityLeave)hits.add(findTitle("Congés supplémentaires"));
         if(illness)hits.add(findTitle("Arrêt maladie pendant l’essai"));
         for(Rule rule:RULES){
+            if(!illness&&rule.title.equals("Arrêt maladie pendant l’essai"))continue;
+            if(!leaveIllness&&rule.title.equals("Report des congés en cas de maladie")&&!phrase(alias,"maladie"))continue;
             if((leaveIllness&&rule.title.equals("Arrêt maladie pendant l’essai"))||(seniorityPrime&&(rule.title.equals("Primes et indemnités")||rule.title.equals("Calcul de l’ancienneté")))
                 ||(seniorityLeave&&(rule.title.equals("Congés payés et fractionnement")||rule.title.equals("Calcul de l’ancienneté")))
                 ||(illness&&rule.title.equals("Durée et renouvellement")))continue;
@@ -90,7 +164,7 @@ final class CollectiveQuestionEngine {
                 CollectiveAgreement.Entry e=findTitle(rule.title);if(e!=null)hits.add(e);break;
             }
         }
-        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){String code=ProfessionalSearch.normalize(e.code);if(q.equals(code)||q.equals("article "+code.replace("ccn art ","")))hits.add(e);}
+        for(CollectiveAgreement.Entry e:CollectiveAgreement.ENTRIES){String code=ProfessionalSearch.normalize(e.code);if(q.equals(code)||alias.equals("article "+code.replace("ccn art ","")))hits.add(e);}
         hits.remove(null);
         // Fallback: only exact title/code match or multiple significant title
         // words, never random matches against an entire long summary.

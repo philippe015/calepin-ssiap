@@ -31,6 +31,34 @@ public final class CollectiveQuestionEngineTest {
         check(has("Quel salaire SSIAP2 ?","Coefficients minimaux SSIAP 1, 2 et 3"));
         check(has("Quel salaire SSIAP2 ?","Salaire minimum et coefficient"));
         check(CollectiveQuestionEngine.document(CollectiveQuestionEngine.answer("pause")).contains("[Code du travail]"));
+        String[][] examples={
+            {"dimanche de nuit","Cumul nuit et dimanche"},
+            {"combien de paniers pour 12h","Panier et vacation de 12 heures"},
+            {"planning 7.07","Modification du planning et délai de prévenance"},
+            {"J’ai encore des CP N-1","Solde N-1 et congés non pris"},
+            {"enfant malade","Enfant malade ou hospitalisé"},
+            {"prime etalement","Prime d’étalement des vacances"},
+            {"Travailler le 1er mai","Travail le 1er mai"},
+            {"un jour férié","Jour férié travaillé"},
+            {"est-ce que mon chef peut modifier mes CP ?","Dates de congés et modification"},
+            {"mon planing","Modification du planning et délai de prévenance"},
+            {"coef140","Salaire minimum et coefficient"},
+            {"am150","Salaire minimum et coefficient"},
+            {"art. 9.05","Jour férié travaillé"},
+            {"arrêt maladie","Prévenir le poste en cas d’arrêt maladie"},
+            {"opérateur de télé surveillance","Coefficients en télésurveillance"}
+        };
+        for(String[] pair:examples){
+            if(!CollectiveQuestionEngine.search(pair[0],0).get(0).title.equals(pair[1]))throw new AssertionError(pair[0]);
+            check(has(pair[0],pair[1]));
+        }
+        check(!has("arrêt maladie","Arrêt maladie pendant l’essai"));
+        check(CollectiveQuestionEngine.search("",0).size()==70);
+        check(CollectiveQuestionEngine.search("art 7.07",0).size()==3);
+        check(CollectiveQuestionEngine.search("panier",2).isEmpty());
+        check(CollectiveQuestionEngine.search("zzzz",0).isEmpty());
+        check(CollectiveQuestionEngine.search("dimanche nuit",0).size()>=3);
+        check(CollectiveQuestionEngine.search("fractionnement",5).get(0).title.equals("Congés payés et fractionnement"));
         System.out.println("PASS: moteur convention, questions françaises, multi-thèmes, sources et abstention");
     }
 }

@@ -24,19 +24,49 @@ final class CollectivePay {
     static BigDecimal money(BigDecimal x){return x.setScale(2,RoundingMode.HALF_UP);}
     static BigDecimal value(String s,BigDecimal max){BigDecimal n=new BigDecimal(s.trim().replace(',','.'));if(n.signum()<0||n.compareTo(max)>0||n.scale()>2)throw new IllegalArgumentException("Valeur hors limites");return n;}
     static final class Result {
-        final BigDecimal base,seniority,night,extra,other,gross,meal,mealCount;
-        Result(BigDecimal base,BigDecimal seniority,BigDecimal night,BigDecimal extra,BigDecimal other,BigDecimal gross,BigDecimal meal,BigDecimal mealCount){this.base=base;this.seniority=seniority;this.night=night;this.extra=extra;this.other=other;this.gross=gross;this.meal=meal;this.mealCount=mealCount;}
+        final BigDecimal base,seniority,night,sunday,extra,other,gross,meal,mealCount;
+        Result(BigDecimal base,BigDecimal seniority,BigDecimal night,BigDecimal sunday,BigDecimal extra,BigDecimal other,BigDecimal gross,BigDecimal meal,BigDecimal mealCount){this.base=base;this.seniority=seniority;this.night=night;this.sunday=sunday;this.extra=extra;this.other=other;this.gross=gross;this.meal=meal;this.mealCount=mealCount;}
     }
-    static Result calculate(Row row,int year,BigDecimal base,int seniorityRate,BigDecimal nightHours,BigDecimal extraHours,BigDecimal extraRate,BigDecimal other,BigDecimal meals){
+    static Result calculate(Row row,int year,BigDecimal base,int seniorityRate,BigDecimal nightHours,BigDecimal sundayHours,BigDecimal extraHours,BigDecimal extraRate,BigDecimal other,BigDecimal meals){
         if(!Arrays.asList(0,2,5,8,10,12).contains(seniorityRate)||("Cadre".equals(row.category)&&seniorityRate!=0))throw new IllegalArgumentException("Ancienneté");
-        if(base.signum()<=0||nightHours.signum()<0||nightHours.compareTo(new BigDecimal("250"))>0||extraHours.signum()<0||extraHours.compareTo(new BigDecimal("150"))>0||extraRate.compareTo(new BigDecimal("10"))<0||extraRate.compareTo(new BigDecimal("100"))>0||other.signum()<0||meals.signum()<0||meals.compareTo(new BigDecimal("31"))>0||meals.stripTrailingZeros().scale()>0)throw new IllegalArgumentException("Saisie invalide");
+        if(sundayHours.signum()<0||sundayHours.compareTo(new BigDecimal("120"))>0||base.signum()<=0||nightHours.signum()<0||nightHours.compareTo(new BigDecimal("250"))>0||extraHours.signum()<0||extraHours.compareTo(new BigDecimal("150"))>0||extraRate.compareTo(new BigDecimal("10"))<0||extraRate.compareTo(new BigDecimal("100"))>0||other.signum()<0||meals.signum()<0||meals.compareTo(new BigDecimal("31"))>0||meals.stripTrailingZeros().scale()>0)throw new IllegalArgumentException("Saisie invalide");
         BigDecimal minimum=row.amount(year),hundred=new BigDecimal("100"),hours=new BigDecimal("151.67");
         BigDecimal senior=money(minimum.multiply(BigDecimal.valueOf(seniorityRate)).divide(hundred));
         BigDecimal night=money(minimum.multiply(nightHours).multiply(new BigDecimal("0.10")).divide(hours,10,RoundingMode.HALF_UP));
+        BigDecimal sunday=money(minimum.multiply(sundayHours).multiply(new BigDecimal("0.10")).divide(hours,10,RoundingMode.HALF_UP));
         BigDecimal extra=money(base.multiply(extraHours).multiply(BigDecimal.ONE.add(extraRate.divide(hundred))).divide(hours,10,RoundingMode.HALF_UP));
-        BigDecimal gross=money(base.add(senior).add(night).add(extra).add(other));
+        BigDecimal gross=money(base.add(senior).add(night).add(sunday).add(extra).add(other));
         BigDecimal meal=money(meals.multiply(new BigDecimal(year==2026?"4.48":"4.36")));
-        return new Result(money(base),senior,night,extra,money(other),gross,meal,meals);
+        return new Result(money(base),senior,night,sunday,extra,money(other),gross,meal,meals);
+    }
+    /** Plage continue, jour 0 = lundi. Comptage à la minute, hors changement d’heure. */
+    static final class Shift {
+        final int worked,night,sunday,both;
+        Shift(int day,int start,int end){
+            if(day<0||day>6||start<0||start>=1440||end<0||end>=1440||start==end)
+                throw new IllegalArgumentException("Vérifiez le jour et les heures de début et de fin.");
+            worked=(end-start+1440)%1440;
+            int n=0,d=0,b=0;
+            for(int m=start;m<start+worked;m++){
+                int time=m%1440;
+                boolean late=time>=21*60||time<6*60;
+                boolean sun=(day+m/1440)%7==6;
+                if(late)n++;
+                if(sun)d++;
+                if(late&&sun)b++;
+            }
+            night=n;sunday=d;both=b;
+        }
+        static String duration(int minutes){
+            return String.format(Locale.FRANCE,"%d h %02d",minutes/60,minutes%60);
+        }
+        BigDecimal premium(BigDecimal min,int minutes){
+            return money(min.multiply(BigDecimal.valueOf(minutes)).divide(new BigDecimal("151.67").multiply(BigDecimal.valueOf(60*10)),12,RoundingMode.HALF_UP));
+        }
+    }
+    static BigDecimal outstanding(BigDecimal balance,BigDecimal planned){
+        if(balance.signum()<0||planned.signum()<0)throw new IllegalArgumentException("Solde négatif");
+        return balance.subtract(planned);
     }
     static BigDecimal leave(BigDecimal workedMonths,BigDecimal illnessMonths,BigDecimal alreadyTaken){
         if(workedMonths.signum()<0||illnessMonths.signum()<0||workedMonths.add(illnessMonths).compareTo(new BigDecimal("12"))>0||alreadyTaken.signum()<0)throw new IllegalArgumentException("Périodes invalides");
