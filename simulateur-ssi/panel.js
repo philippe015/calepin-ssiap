@@ -40,9 +40,9 @@
     if($("radio").hidden)return;
     put("radioState",p.waiting?(paused?"En pause":"Radio dans "+p.radioIn+" s"):
       p.reportState==="received"?"Retour reçu · Lire":p.ack?"Processus acquitté":
-      p.uga==="restricted"?"Enregistrée · Voir UGA":"Enregistrée");
+      p.cleared && p.uga==="restricted"?"Enregistrée · Voir UGA":"Retour enregistré");
     if(!$("radioLive").hidden)put("radioLive",paused?"Horloge en pause · Fermez puis touchez Reprise.":
-      "Agent en cuisine · Retour radio dans "+p.radioIn+" s");
+      "Vérification · Retour radio dans "+p.radioIn+" s");
   }
   function render(){
     const p=panel, e=p.events[p.page], now=performance.now();
@@ -107,7 +107,7 @@
     const result=fn();render();
     if(result) notify(result);
   }
-  function openSheet(title,live=false){
+  function openSheet(title,live=true){
     $("radioLive").hidden=!(live&&panel.waiting);
     renderRadio();
     if($("cover").hidden) previousFocus=document.activeElement;
@@ -145,27 +145,30 @@
     window.scrollTo(0,0);
   }
   function scenarios(){
-    openSheet("Scénarios");
-    info("Nouvel exercice","Chaque choix remplace la séance et son journal. Le temps simulé s’arrête dans les menus.");
+    openSheet("Scénarios",false);
+    info("Nouvel exercice","Choisir un scénario redémarre la séance. La sélection suspend le chrono.");
     Object.entries(SSI.exercises).forEach(([id,[label,detail]])=>{
-      item(label,detail,()=>begin(id)).id="ex-"+id;
+      const button=item(label,detail,()=>begin(id));
+      button.id="ex-"+id;
+      if(SSI.reports[id]) button.append(el("span","Radio à 00:15"));
     });
   }
   function radio(){
     if(panel.reportState==="none" || panel.ended)return;
     openSheet(panel.waiting?"Levée de doute":"Retour radio · 00:15",true);
     if(panel.waiting){
-      info("RDC · Cuisine","L’agent vérifie le point DAI 017. Le compte rendu s’ouvrira automatiquement à 00:15.");
+      info(SSI.exercises[panel.id][0],"L’agent vérifie la situation. Le compte rendu s’ouvrira à 00:15.");
       return;
     }
-    info("Agent au PC",SSI.report);
-    const canAck=panel.uga==="restricted";
-    info("Exercice en pause",canAck?
+    info("Agent au PC",panel.report.place+". "+panel.report.message);
+    const canAck=panel.uga==="restricted" && panel.report.negative===true;
+    info("Exercice en pause",panel.uga==="restricted" && !canAck?
+      "L’absence d’incendie n’est pas confirmée. L’acquittement du processus reste bloqué dans cet exercice.":canAck?
       "Après enregistrement, touchez Acquittement processus dans l’UGA pendant la temporisation.":
       panel.ack?"Processus déjà acquitté. Ouvrez Formateur pour terminer l’exercice.":
       "La diffusion générale a déjà été lancée. L’enregistrement ne l’interrompt pas.");
     if(panel.reportState==="received"){
-      const save=item("Enregistrer la levée de doute","Absence d’incendie confirmée",()=>{
+      const save=item("Enregistrer la levée de doute",panel.report.outcome,()=>{
         if(!panel.recordReport()) return;
         closeSheet();render();
         if(canAck){
@@ -179,12 +182,12 @@
     }else info("PC","Levée de doute enregistrée dans le journal.");
   }
   function journal(){
-    openSheet(panel.waiting?"Journal":"Journal · "+SSI.time(panel.t),true);
+    openSheet(panel.waiting?"Journal":"Journal · "+SSI.time(panel.t));
     info("Séance en cours",panel.waiting?"Le retour radio s’affichera ici à 00:15.":"Les événements les plus récents apparaissent en premier. Horloge suspendue.");
     panel.log.slice().reverse().forEach(e=>info(e.at,e.text));
   }
   function trainer(){
-    openSheet("Formateur",true);
+    openSheet("Formateur");
     info(SSI.exercises[panel.id][0],SSI.exercises[panel.id][1]);
     info("Compte rendu",panel.ended?"Fin validée. Le réarmement simulé est autorisé.":
       panel.waiting?"Levée de doute en cours. Le retour radio s’ouvrira ici.":
@@ -221,11 +224,11 @@
     info("Cadre","Site école fictif avec personnel qualifié. Les corrélations, durées et voyants sont propres à cette maquette. En situation réelle, appliquez les consignes du site et la notice du matériel. Aucune liaison réelle ni appel.");
     info("SDI · détection","L’équipement de contrôle et de signalisation (ECS) affiche les points et les zones. DAI désigne un détecteur automatique, DM un déclencheur manuel. ZDA et ZDM distinguent leurs zones. Arrêt signal sonore coupe seulement le bip du tableau.");
     info("UGA · gestion de l’alarme","Une alarme feu lance ici une alarme restreinte (T, 60 s). Le bouton rouge lance immédiatement la diffusion générale simulée (AG, 5 min) dans la zone ZA 01, les deux niveaux. La veille restreinte reste éteinte. Son actif ne reproduit que le bip local.");
-    info("Levée de doute","Dans Vapeur en cuisine, suivez le décompte radio. À 00:15, enregistrez le retour de l’agent. Si vous avez fermé la fenêtre, touchez Levée de doute. Pendant la temporisation T, touchez ensuite Acquittement processus dans l’UGA. Le feu reste mémorisé. Une diffusion en cours ne peut pas être interrompue.");
+    info("Levée de doute","Choisissez un scénario marqué Radio à 00:15. À la réception du message, enregistrez le retour. Le bandeau Levée de doute permet de le relire. Seul Vapeur en cuisine confirme l’absence de feu et autorise ensuite Acquittement processus dans l’UGA pendant T. Une diffusion en cours ne peut pas être interrompue.");
     info("CMSI · mise en sécurité","L’unité de commande manuelle centralisée (UCMC) pilote le compartimentage (ZC) et le désenfumage (ZF). Sur cette maquette, un DAI commande les deux fonctions de son niveau. Un DM sollicite seulement l’UGA.");
     info("US · unité de signalisation","Rouge clignotant, position de sécurité non confirmée. Rouge fixe, retour de sécurité reçu. Jaune fixe, défaut de liaison. Bilan affiche en vert les fonctions en attente sans défaut. Les essais de lampes durent 3 s.");
     info("Énergie","EAE et AES représentent les alimentations de la détection et de la mise en sécurité. La maquette regroupe leur signalisation. Essayez Coupure du secteur.");
-    info("Fin d’exercice","Le bouton ×1 accélère le temps. Après le cycle, ouvrez Formateur et validez la fin d’incident avant Réarmer. Le journal reste disponible jusqu’à la prochaine séance. Les menus suspendent le temps, sauf pendant le décompte radio dans Journal, Formateur et Levée de doute.");
+    info("Fin d’exercice","Le bouton ×1 accélère le temps. Après le cycle, ouvrez Formateur et validez la fin d’incident avant Réarmer. Le journal reste disponible jusqu’à la prochaine séance. Le décompte radio continue dans les menus de lecture. Pause, la sélection d’un scénario et le passage en arrière-plan le suspendent.");
   }
   function beep(){
     if(!audio||audio.state!=="running")return;
@@ -264,13 +267,26 @@
   $("lampTest").onclick=()=>{testUntil=performance.now()+3000;render();notify("Essai des voyants · 3 s")};
   $("balance").onclick=()=>{balanceUntil=performance.now()+5000;render()};
   $("close").onclick=closeSheet;
-  $("cover").onclick=e=>{if(e.target===$("cover"))closeSheet()};
+  $("cover").onclick=e=>{
+    // A tap meant for the panel just as the report arrives must not dismiss it.
+    if(e.target===$("cover") && !$("recordReport"))closeSheet();
+  };
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("cover").hidden)closeSheet()});
   window.addEventListener("resize",fitPanel);
   let background=false;
   window.suspendPanel=hidden=>{background=hidden;last=performance.now()};
   document.addEventListener("visibilitychange",()=>{last=performance.now()});
   window.panelBack=()=>{if($("cover").hidden)return false;closeSheet();return true};
+  function incomingRadio(){
+    // Keep an on-page copy even if the native confirmation cannot be displayed.
+    radio();
+    if(navigator.userAgent.includes("CalepinSSI/17")){
+      const message=panel.report.place+"\n\n"+panel.report.message+
+        "\n\nExercice en pause. Enregistrer la levée de doute dans le journal ?";
+      if(window.confirm(message)) $("recordReport").click();
+      last=performance.now();
+    }
+  }
   function tick(){
     const now=performance.now(), elapsed=now-last;
     last=now;
@@ -278,7 +294,7 @@
     if(testUntil && now>=testUntil){testUntil=0;changed=true}
     if(balanceUntil && now>=balanceUntil){balanceUntil=0;changed=true}
     if(!background&&!document.hidden&&!paused&&($("cover").hidden||!$("radioLive").hidden)){
-      remainder+=Math.min(elapsed,3000)*speed;
+      remainder+=Math.min(elapsed,panel.waiting?15000:3000)*speed;
       const seconds=Math.floor(remainder/1000);
       if(seconds){
         // Stop exactly at the incoming call even if a fast tick spans 00:15.
@@ -286,7 +302,7 @@
           panel.advance(panel.radioIn);
           remainder=0;
           speed=1;
-          render();radio();
+          render();incomingRadio();
           return;
         }
         panel.advance(seconds);remainder-=seconds*1000;changed=true;
