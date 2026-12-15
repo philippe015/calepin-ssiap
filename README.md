@@ -6,9 +6,9 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc17 — Retour radio SSI**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc17/Calepin-SSIAP-1.0.0-rc17-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc17) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc17/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc18 — Formateur SSI**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc18/Calepin-SSIAP-1.0.0-rc18-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc18/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49512903847).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49551223532).
 
 ## Simulateur SSI
 
@@ -17,6 +17,8 @@ Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de com
 Ouvrez **Scénarios** et choisissez une des cinq situations marquées **Radio à 00:15**. L’afficheur présente le décompte puis l’exercice se met en pause pour lire le retour de l’agent. Sur Android, touchez **Enregistrer** dans la fenêtre ou **Détails** pour lire le message sur le tableau. Sur le Web, touchez **Enregistrer la levée de doute**. Le bandeau **Levée de doute** permet de relire le message.
 
 Les cinq retours radio concernent la réserve, le déclencheur manuel, la double alarme, la cuisine et le défaut de retour de position. Seul **Vapeur en cuisine** confirme l’absence de feu et met en évidence la touche **Acquittement processus** de l’UGA pendant la temporisation. En veille libre, en maintenance et lors des simples dérangements, il n’y a pas de retour radio.
+
+**Fin d’exercice.** Le formateur s’ouvre automatiquement à la fin de la diffusion ou après l’acquittement en cuisine, une fois les mouvements terminés. Dans **Détection en réserve**, une diffusion lancée à 00:19 se termine à 05:19. Le chrono se suspend pendant la lecture. Touchez **Valider la fin d’incident** puis **Réarmer**. Si vous avez fermé la fenêtre, ouvrez **Formateur** ou le rappel dans le **Journal**. Le journal conserve les événements après le retour en veille.
 
 Sur l’accueil Android, **Simulateur SSI** remplace le raccourci de l’agenda. Retrouvez vos événements dans **Menu → Calendrier / Agenda**. Les deux simulateurs sont complémentaires. Le SSI permet de manipuler un tableau, et le simulateur PC propose des décisions avec des échanges radio écrits.
 
@@ -62,6 +64,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc18](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) ouvre le formateur en fin de cycle et rappelle la validation dans le journal.
 - [v1.0.0-rc17](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc17) ajoute la fenêtre Android et quatre autres retours radio dans les exercices d’alarme.
 - [v1.0.0-rc16](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc16) corrige le retour radio à 00:15 dans « Vapeur en cuisine ».
 - [v1.0.0-rc15](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc15) ajoute un simulateur SSI de catégorie A et déplace l’agenda dans le menu.
@@ -100,9 +103,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC17 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC17 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC18 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC18 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc17 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc18 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
