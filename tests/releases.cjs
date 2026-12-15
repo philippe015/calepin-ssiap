@@ -11,16 +11,16 @@ test("RC numériques, versions finales et changement de version",()=>{
  assert.equal(selectRelease(["1.0.0","1.0.0-rc99"].map(v=>release(v))).version,"1.0.0");
  assert.equal(selectRelease(["1.0.0","1.0.1-rc1"].map(v=>release(v))).version,"1.0.1-rc1");
  assert.ok(compareVersion(selectRelease([release("1.0.0-rc4")]).parts,FALLBACK)<0);
- assert.equal(compareVersion(selectRelease([release("1.0.0-rc23")]).parts,FALLBACK),0);
+ assert.equal(compareVersion(selectRelease([release("1.0.0-rc24")]).parts,FALLBACK),0);
 });
 test("Ignore les brouillons, archives incomplètes et liens non conformes",()=>{
- const bad=release("1.0.0-rc23");bad.assets[0].browser_download_url="https://example.com/fake.apk";
- assert.equal(selectRelease([release("1.0.0-rc24",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
+ const bad=release("1.0.0-rc24");bad.assets[0].browser_download_url="https://example.com/fake.apk";
+ assert.equal(selectRelease([release("1.0.0-rc25",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
  assert.equal(selectRelease([release("1.0.0-beta1")]),null);
 });
-test("Référence RC23 cohérente sur les trois liens et la somme de contrôle",()=>{
+test("Référence RC24 cohérente sur les trois liens et la somme de contrôle",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- const expected=selectRelease([release("1.0.0-rc23")]);
+ const expected=selectRelease([release("1.0.0-rc24")]);
  assert.equal((html.match(/data-apk href="/g)||[]).length,3);
  for(const m of html.matchAll(/data-apk href="([^"]+)"/g))assert.equal(m[1],expected.apk);
  assert.ok(html.includes('data-release href="'+expected.release+'"'));
@@ -31,11 +31,11 @@ test("Référence RC23 cohérente sur les trois liens et la somme de contrôle",
  for(const link of [expected.apk,expected.release,expected.sha]) assert.ok(readme.includes(link));
 });
 
-test("Les liens gardent la RC23 hors ligne et changent ensemble pour une nouvelle version",async()=>{
+test("Les liens gardent la RC24 hors ligne et changent ensemble pour une nouvelle version",async()=>{
  const vm=require("node:vm");
  const script=fs.readFileSync(path.join(__dirname,"../presentation/releases.js"),"utf8");
- const ref=selectRelease([release("1.0.0-rc23")]);
- for(const version of [null,"1.0.0-rc10","1.0.0-rc24"]){
+ const ref=selectRelease([release("1.0.0-rc24")]);
+ for(const version of [null,"1.0.0-rc10","1.0.0-rc25"]){
    const links={
      "[data-apk]":Array.from({length:3},()=>({href:ref.apk})),
      "[data-release]":[{href:ref.release}],
@@ -50,7 +50,7 @@ test("Les liens gardent la RC23 hors ligne et changent ensemble pour une nouvell
      return {ok:true,json:async()=>[release(version)]};
    };
    await vm.runInNewContext(script,{document,fetch,AbortController,setTimeout,clearTimeout});
-   const expected=version==="1.0.0-rc24"?selectRelease([release(version)]):ref;
+   const expected=version==="1.0.0-rc25"?selectRelease([release(version)]):ref;
    for(const link of links["[data-apk]"])assert.equal(link.href,expected.apk);
    assert.equal(links["[data-version]"][0].textContent,"v"+expected.version);
    assert.equal(links["[data-release]"][0].href,expected.release);
@@ -266,5 +266,5 @@ test("Aide juridique · fiches, références, exemples, modèles et filtres",()=
    assert.ok(["www.legifrance.gouv.fr","www.cnil.fr","www.service-public.gouv.fr","cnaps.interieur.gouv.fr","eur-lex.europa.eu"].includes(u.hostname));
   }
  }
- for(const [q,key] of [["cpp73","apprehension"],["art. 73","apprehension"],["L. 1152-1","moral"],["R.612-17","carte"],["fouille sac","bagage"],["prud'hommes","prudhommes"],["alcootest","alcool"],["salaire impayé","salaire"]]) assert.equal(legalSearch(cards,q)[0]?.key,key,q);
+ for(const [q,key] of [["droit de retrait L4131-1","retrait"],["carte R612-17","carte"],["Que faire si mon salaire n’est pas payé ?","salaire"],["cpp73","apprehension"],["art. 73","apprehension"],["L. 1152-1","moral"],["R.612-17","carte"],["fouille sac","bagage"],["prud'hommes","prudhommes"],["alcootest","alcool"],["salaire impayé","salaire"]]) assert.equal(legalSearch(cards,q)[0]?.key,key,q);
 });

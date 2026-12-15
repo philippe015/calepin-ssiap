@@ -3,8 +3,9 @@ function legalNorm(value) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}+/gu,"").replace(/[^a-z0-9]+/g," ").trim();
 }
 function legalSearch(cards,query,theme="",models=false) {
-  const q=legalNorm(query).replace(/\b(art|article|du|de|des|le|la|les|d|un|une|mon|ma|mes|je|j|au|aux|a|en|sur|est|ce|que|qu|qui|comment|pour|puis|peut|on|faire|si)\b/g," ").replace(/ +/g," ").trim();
+  const q=legalNorm(query).replace(/\b(art|article|du|de|des|le|la|les|d|un|une|mon|ma|mes|je|j|au|aux|a|en|sur|est|ce|que|qu|qui|comment|pour|puis|peut|on|faire|si|n|pas|ne|ai|ete)\b/g," ").replace(/ +/g," ").trim();
   const ref=q.replaceAll(" ","");
+  const digits=q.replace(/[^0-9]/g,"");
   const buckets=[[],[],[],[]];
   for(const c of cards) {
     if((theme && theme!==c.topic) || (models && !c.model)) continue;
@@ -12,7 +13,7 @@ function legalSearch(cards,query,theme="",models=false) {
     if(legalNorm(c.title)===legalNorm(query) || legalNorm(c.title).replaceAll(" ","").includes(ref)) buckets[0].push(c);
     else if(legalNorm(c.words).includes(q)) buckets[1].push(c);
     else if(full.replaceAll(" ","").includes(ref)) buckets[2].push(c);
-    else if(!/\d/.test(q) && q.split(" ").every(word=>full.includes(word))) buckets[3].push(c);
+    else if((!digits || full.replaceAll(" ","").includes(digits)) && q.split(" ").every(word=>full.includes(word))) buckets[3].push(c);
   }
   return buckets.flat();
 }

@@ -6,15 +6,15 @@ Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS 
 
 ## Télécharger
 
-[**APK v1.0.0-rc23 — Aide juridique pour les agents de sécurité**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc23/Calepin-SSIAP-1.0.0-rc23-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc23) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc23/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc24 — Aide juridique pour les agents de sécurité**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49625393018).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49629788740).
 
-**RC20, RC21 ou RC22 installée ?** La signature de la RC23 est différente. Gardez votre installation pour conserver vos données. Backup Pro ne reprend pas les résultats APS, les favoris de la convention et ceux de l’aide juridique.
+**RC20, RC21, RC22 ou RC23 installée ?** La signature de la RC24 est différente. Gardez votre installation pour conserver vos données. Backup Pro ne reprend pas les résultats APS, les favoris de la convention et ceux de l’aide juridique.
 
 ## [Aide juridique en ligne](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html)
 
-Les 30 fiches couvrent les interventions, la mission APS, les droits au travail, les données personnelles et les recours. Chaque fiche associe un cas pratique à des démarches et des sources officielles. Essayez « CPP 73 », « carte pro » ou « salaire impayé ». Les [huit modèles](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html#modeles) sont à personnaliser après copie. Aucun envoi automatique. Ces repères généraux ne remplacent pas un avis individuel.
+Les 30 fiches couvrent les interventions, la mission APS, les droits au travail, les données personnelles et les recours. Chaque fiche associe un cas pratique à des démarches et des sources officielles. Collez un titre complet ou essayez « CPP 73 », « carte pro » ou « salaire impayé ». Les [huit modèles](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html#modeles) sont à personnaliser après copie. Aucun envoi automatique. Ces repères généraux ne remplacent pas un avis individuel.
 
 Dans l’application Android, ouvrez **Aide-mémoire juridique** pour consulter les fiches hors connexion et marquer vos favoris. Les liens officiels nécessitent Internet.
 
@@ -98,6 +98,7 @@ Le site propose également des activités sans installation, dont les cas APS, l
 
 ## Versions récentes
 
+- [v1.0.0-rc24](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) corrige la recherche par titre et permet de combiner référence et mots-clés.
 - [v1.0.0-rc23](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc23) ajoute 15 fiches juridiques, 30 exemples, 8 modèles de courriers, les filtres et les favoris.
 - [v1.0.0-rc22](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc22) complète la convention collective avec 20 nouvelles fiches, la recherche par article et les calculs de vacation et solde N-1.
 - [v1.0.0-rc21](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc21) double le parcours APS et ajoute la série express et la reprise des séries.
@@ -142,9 +143,9 @@ Le site propose également des activités sans installation, dont les cas APS, l
 
 ## Précautions
 
-La RC23 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC23 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC24 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc23 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc24 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
