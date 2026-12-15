@@ -6,9 +6,19 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc14 — Terrain Academy illustré**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc14/Calepin-SSIAP-1.0.0-rc14-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc14) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc14/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc15 — Simulateur SSI**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc15/Calepin-SSIAP-1.0.0-rc15-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc15) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc15/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49488344616).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49501472328).
+
+## Simulateur SSI
+
+[**Ouvrir le tableau interactif dans le navigateur**](https://philippe015.github.io/calepin-ssiap/simulateur-ssi/)
+
+Sur l’accueil Android, **Simulateur SSI** remplace le raccourci de l’agenda. Retrouvez vos événements dans **Menu → Calendrier / Agenda**. Les deux simulateurs sont complémentaires. Le SSI permet de manipuler un tableau, et le simulateur PC propose des décisions avec des échanges radio écrits.
+
+La façade fictive de catégorie A réunit l’ECS du SDI, l’UGA, les commandes et les voyants du CMSI et les alimentations. Sélectionnez **Scénarios → Deux alarmes successives**, puis touchez l’afficheur vert pour examiner les deux points. **Vue** ajuste le tableau entier à l’écran. Retrouvez les commandes et les durées propres aux exercices dans **Guide**.
+
+Les dix exercices fonctionnent hors connexion dans l’APK avec Android System WebView à jour. Le son est facultatif. Le journal disparaît à la fermeture ou lors d’un changement de scénario. Aucun équipement n’est relié à la simulation. Les consignes du site et la notice du matériel priment.
 
 ## Terrain Academy · 140 cas illustrés
 
@@ -48,6 +58,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc15](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc15) ajoute un simulateur SSI de catégorie A et déplace l’agenda dans le menu.
 - [v1.0.0-rc14](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc14) illustre Terrain Academy et ajoute 40 cas pratiques en 20 duos.
 - [v1.0.0-rc13](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc13) ajoute les scènes du simulateur PC, les relances radio, le journal et la reprise ciblée.
 - [v1.0.0-rc12](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) illustre les 40 cours et leurs fiches mémo avec un zoom hors ligne.
@@ -83,9 +94,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC14 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC14 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC15 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC15 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc14 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc15 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
