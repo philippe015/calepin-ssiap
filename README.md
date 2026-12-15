@@ -6,9 +6,17 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc19 — Encyclopédie illustrée**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc19/Calepin-SSIAP-1.0.0-rc19-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc19) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc19/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc20 — Formation sûreté APS**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc20/Calepin-SSIAP-1.0.0-rc20-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc20) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc20/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49557959703).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49566733065).
+
+## Formation sûreté · Agent de sécurité
+
+Depuis l’accueil ou le Cockpit Professional, ouvrez **Formation sûreté · Agent de sécurité**. Les 12 chapitres couvrent les titres professionnels, l’accueil, la relève, les accès, les bagages, les palpations, les rondes, les images et données personnelles, la désescalade, la flagrance, l’assistance et les rapports. Chaque cours comporte une illustration fictive agrandissable, un exemple, un mémo et des liens vers les références.
+
+Révisez un chapitre ou lancez une série de **12 cas pratiques** ou **36 questions à réponse unique**. Le module affiche une correction immédiate et une note sur 20. Les cours cochés, le dernier bilan et les erreurs à revoir restent sur l’appareil, hors sauvegarde Backup Pro. Les séries interrompues ne reprennent pas automatiquement.
+
+Support de révision non certifiant pour la France. Les exercices fonctionnent sans réseau. Les références externes, notamment le [code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/) et la [CNIL](https://www.cnil.fr/fr/definition/minimisation), nécessitent une connexion.
 
 ## Encyclopédie SSIAP illustrée
 
@@ -70,6 +78,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc20](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc20) ajoute la formation sûreté APS et ses 48 exercices corrigés.
 - [v1.0.0-rc19](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc19) illustre les 400 fiches et ajoute 103 exercices d’observation ainsi qu’un quiz ERP en images.
 - [v1.0.0-rc18](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) ouvre le formateur en fin de cycle et rappelle la validation dans le journal.
 - [v1.0.0-rc17](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc17) ajoute la fenêtre Android et quatre autres retours radio dans les exercices d’alarme.
@@ -110,9 +119,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC19 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC19 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC20 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC20 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc19 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc20 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
