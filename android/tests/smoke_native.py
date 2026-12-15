@@ -131,6 +131,10 @@ def launch():
             if "Crash Android" in str(e) or attempt==2:
                 raise
             print("Accueil non visible : nouvelle activation",flush=True)
+            focus=adb("shell","dumpsys","window")
+            if "Application Not Responding: com.google.android.apps.nexuslauncher" in focus:
+                # The stock launcher, not Calepin, sometimes hangs during AVD boot.
+                adb("shell","am","force-stop","com.google.android.apps.nexuslauncher")
             adb("shell","input","keyevent","224")
             adb("shell","wm","dismiss-keyguard")
             adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
@@ -304,7 +308,16 @@ try:
     print("PASS : accueil et À propos concordent avec la version Android "+version,flush=True)
     tap("Simulateur SSI",scroll=True)
     find("SSI · VEILLE")
-    tap("Fermer le SSI")
+    # Use the same accessibility tree for state and action, without reattaching
+    # UiAutomator to the WebView while its clock is updating.
+    tree=ET.parse(DIAG/"last-window.xml")
+    close=next(n for n in tree.iter("node") if n.get("package")==PKG and matches_ui_node(n,norm("Fermer le SSI")))
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",close.get("bounds")))
+    assert x2>x1 and y2>y1 and close.get("enabled")=="true"
+    print("PASS : écran du SSI et commande de fermeture visibles.",flush=True)
+    (DIAG/"ssi-veille.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+    find("Simulateur SSI",scroll="up")
     print("PASS : tableau SSI chargé depuis les ressources locales en veille hors connexion.",flush=True)
     tap("Scanner document",scroll="up")
     find("Prendre une photo")

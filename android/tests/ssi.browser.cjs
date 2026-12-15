@@ -38,6 +38,12 @@ function exercise(){
 const mime={"index.html":"text/html","console.css":"text/css","panel.js":"application/javascript","engine.js":"application/javascript"};
 const server=http.createServer((req,res)=>{
   const name=req.url.slice(1);
+  if(name==="mobile.html"){
+    // Desktop headless Chrome clamps the outer window to at least 500 px.
+    res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});
+    return res.end(`<!doctype html><iframe width="360" height="800" src="index.html"></iframe>
+      <script>window.onload=()=>{document.body.textContent=document.querySelector("iframe").contentDocument.body.textContent}</script>`);
+  }
   if(name==="probe.js"){
     res.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});
     return res.end("("+exercise.toString()+")()");
@@ -51,8 +57,8 @@ server.listen(0,"127.0.0.1",async()=>{
   try{
     for(const size of ["360,800","844,430","1280,900"]){
       const {stdout}=await run("google-chrome",["--headless","--disable-gpu","--no-first-run",
-        "--window-size="+size,"--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"],{timeout:30000});
-      if(!stdout.includes("PASS-SIMULATION"))throw Error(size+" "+stdout.slice(-700));
+        "--window-size="+size,"--dump-dom","http://127.0.0.1:"+server.address().port+(size.startsWith("360")?"/mobile.html":"/index.html")],{timeout:30000});
+      if(!stdout.includes("PASS-SIMULATION "+size.split(",")[0]+" ×"))throw Error(size+" "+stdout.slice(-700));
       console.log(stdout.match(/PASS-SIMULATION [^<]+/)[0]);
     }
   }finally{server.close()}
