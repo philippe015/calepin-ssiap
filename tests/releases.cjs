@@ -204,3 +204,46 @@ test("Parcours APS sur le site · score, reprise des erreurs et nouvelle série"
  assert.equal(el("index").textContent,"Cas 1 sur 12");
  assert.equal(el("score").textContent,"Score 0 / 0");
 });
+
+test("IDCC 1351 · fiches distinctes, sources officielles, recherche et filtres",()=>{
+ const {cards,grid}=require("../presentation/convention-data.js");
+ const {searchCCN}=require("../presentation/convention.js");
+ assert.equal(cards.length,70);
+ assert.equal(new Set(cards.map(c=>c.title)).size,70);
+ assert.equal(Object.keys(grid).length,25);
+ for(const c of cards){
+  const u=new URL(c.url);
+  assert.equal(u.protocol,"https:");
+  assert.ok(["www.legifrance.gouv.fr","www.service-public.gouv.fr","code.travail.gouv.fr"].includes(u.hostname));
+  assert.ok(c.body.length>30);
+ }
+ for(const [q,t] of [
+  ["dimanche de nuit","Cumul nuit et dimanche"],["CP N-1","Solde N-1 et congés non pris"],
+  ["panier 12h","Panier et vacation de 12 heures"],["prime etalement","Prime d’étalement des vacances"],
+  ["fractionnement","Congés payés et fractionnement"],["jour ferie","Jour férié travaillé"],
+  ["art. 9.05","Jour férié travaillé"],["L 3121-16","Pause de vingt minutes"],
+  ["conges anciennete","Congés supplémentaires"],["SSIAP2","Coefficients minimaux SSIAP 1, 2 et 3"],
+  ["enfant malade","Enfant malade ou hospitalisé"],["arrêt maladie","Prévenir le poste en cas d’arrêt maladie"]
+ ])assert.equal(searchCCN(cards,q)[0]?.title,t,q);
+ assert.equal(searchCCN(cards,"art 7.07").length,3);
+ assert.equal(searchCCN(cards,"panier","Classification").length,0);
+ assert.equal(searchCCN(cards,"zzzz").length,0);
+});
+
+test("IDCC 1351 · majorations séparées par jour, minutes et soldes N-1",()=>{
+ const {shiftCCN,leaveCCN}=require("../presentation/convention.js");
+ const {grid}=require("../presentation/convention-data.js");
+ const base=grid["Exploitation 140"];
+ assert.deepEqual(shiftCCN(5,"20:00","08:00",base),{duration:720,night:540,sunday:480,common:360,nightCents:1166,sundayCents:1037});
+ assert.equal(shiftCCN(6,"21:15","06:15",base).common,165);
+ assert.equal(shiftCCN(0,"06:00","21:00",base).night,0);
+ assert.equal(shiftCCN(5,"23:59","00:00",base).sunday,0);
+ assert.equal(shiftCCN(2,"23:59","00:00",base).duration,1);
+ assert.equal(shiftCCN(0,"08:00","08:00",base),null);
+ assert.equal(shiftCCN(0,"24:00","08:00",base),null);
+ assert.equal(shiftCCN(1,"","08:00",base),null);
+ assert.equal(leaveCCN("12,5","6"),6.5);
+ assert.equal(leaveCCN("2","4.50"),-2.5);
+ assert.equal(leaveCCN("2.01","2"),0.01);
+ for(const val of ["-1","1.001","", "366","1e2","n/a"])assert.equal(leaveCCN(val,"0"),null);
+});

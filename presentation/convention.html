@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1320">
+<title>Convention collective 1351 · Prévention et sécurité | Calepin SSIAP</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="convention.css">
+<script defer src="convention-data.js"></script>
+<script defer src="convention.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./#convention"><img src="icon.svg" width="34" height="34" alt="">Calepin <b>SSIAP</b></a>
+  <a class="official" href="https://www.legifrance.gouv.fr/conv_coll/id/KALICONT000005635405" target="_blank" rel="noopener noreferrer">Légifrance ↗</a>
+</header>
+<main>
+  <div class="intro">
+    <p class="tag">IDCC 1351 <span>·</span> BROCHURE 3196</p>
+    <h1>Convention collective <em>Prévention et sécurité</em></h1>
+  </div>
+  <nav aria-label="Outils de la convention">
+    <button data-view="fiches" aria-pressed="true">70 fiches</button>
+    <button data-view="vacation" aria-pressed="false">Ma vacation</button>
+    <button data-view="conges" aria-pressed="false">Solde N-1</button>
+  </nav>
+  <noscript>Activez JavaScript pour utiliser la recherche et les calculs. Vous pouvez aussi ouvrir la convention intégrale sur Légifrance.</noscript>
+  <section id="fiches" aria-label="Recherche par thème et article">
+    <div class="filter">
+      <label>Question ou référence<input type="search" id="q" maxlength="250" placeholder="Ex. panier 12h, art. 7.07, CP N-1" autocomplete="off"></label>
+      <label>Thème<select id="theme"><option value="">Tous les thèmes</option></select></label>
+    </div>
+    <div class="topics">
+      <button>Planning</button><button>Panier 12h</button><button>Dimanche de nuit</button>
+      <button>Fractionnement</button><button>Jour férié</button><button>SSIAP 2</button>
+    </div>
+    <div class="meta"><span id="count" role="status"></span><button id="reset">Tout afficher</button></div>
+    <div id="list"></div>
+  </section>
+  <section hidden id="vacation" aria-label="Estimation des majorations">
+    <h2>Majoration de nuit et du dimanche</h2>
+    <p>Indiquez une plage continue de travail effectif. Une fin plus tôt que le début correspond au lendemain. Séparez les plages en cas de coupure. Hors changement d’heure.</p>
+    <div class="times">
+      <label>Jour de départ<select id="day"><option>Lundi</option><option>Mardi</option><option>Mercredi</option><option>Jeudi</option><option>Vendredi</option><option selected>Samedi</option><option>Dimanche</option></select></label>
+      <label>Début<input type="time" id="start" value="20:00" required></label>
+      <label>Fin<input type="time" id="end" value="08:00" required></label>
+    </div>
+    <label>Catégorie et coefficient · Grille au 1er janvier 2026<select id="coef"></select></label>
+    <div id="totals" class="totals" aria-live="polite"></div>
+    <p>Les deux majorations se calculent séparément à 10 % du minimum horaire conventionnel pour les heures concernées. Les heures communes figurent dans chaque ligne. Estimation brute, hors salaire de base, paniers, jours fériés, heures supplémentaires et régimes spéciaux dont la sûreté aéroportuaire.</p>
+    <div class="sources">
+      <a href="https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000005853871">Nuit ↗</a>
+      <a href="https://www.legifrance.gouv.fr/conv_coll/id/KALITEXT000005680974/?idConteneur=KALICONT000005635405">Dimanche ↗</a>
+      <a href="https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000049067305">Grille 2026 ↗</a>
+    </div>
+  </section>
+  <section hidden id="conges" aria-label="Calcul du reliquat de congés">
+    <h2>Combien de jours N-1 me reste-t-il à poser ?</h2>
+    <p>Relevez le solde restant sur votre dernier bulletin et les demandes prévues sur ce même compteur. Utilisez la même unité pour les deux valeurs, en jours ouvrés ou en jours ouvrables.</p>
+    <div class="filter">
+      <label>Solde restant N-1<input id="balance" type="text" inputmode="decimal" placeholder="Ex. 12,5" autocomplete="off"></label>
+      <label>Jours prévus encore à déduire<input id="planned" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+    </div>
+    <div id="left" class="totals" aria-live="polite"></div>
+    <p>Ne soustrayez pas une seconde fois les absences déjà déduites. Vérifiez les dates de prise, la validation des demandes et les possibilités de report auprès de l’employeur.</p>
+    <div class="topics"><button>Solde N-1</button><button>Ordre des départs</button><button>Prime d’étalement</button></div>
+  </section>
+</main>
+<footer>
+  Repères consultés les 7 et 15 décembre 2026 · Vérifiez le champ d’application, votre contrat et les accords applicables à la date des faits. Ce guide ne constitue pas un avis juridique. La recherche et les calculs se font dans votre navigateur.
+  <a href="https://code.travail.gouv.fr/convention-collective/1351-entreprises-de-prevention-et-de-securite">Code du travail numérique ↗</a>
+</footer>
+</body>
+</html>
