@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v1.0.0-rc17
+# Calepin SSIAP Android v1.0.0-rc18
 
 ## Simulateur SSI · catégorie A
 
@@ -6,7 +6,7 @@ Depuis l’accueil, ouvrez **Simulateur SSI** puis **Scénarios**. Le calendrier
 
 Les 23 voyants et commandes de cette façade fictive couvrent la détection (SDI et ECS), la gestion de l’alarme (UGA), la mise en sécurité (CMSI, US et UCMC) et les alimentations. Touchez l’afficheur pour lire les zones, l’état des quatre fonctions et les événements. **Vue** ajuste le tableau entier à l’écran. Le son local est facultatif. **Guide** présente les sigles et la logique du site école.
 
-Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Après le cycle, passez par **Formateur → Valider la fin d’incident** puis **Réarmer**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
+Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Après la diffusion ou l’acquittement en cuisine, dès que les commandes ont fini leur mouvement, **Formateur** s’ouvre et suspend le chrono. Si la fenêtre a été fermée, touchez **Formateur** ou le rappel du **Journal**. Choisissez **Valider la fin d’incident** puis **Réarmer** pour retrouver la veille. Les dérangements sans cycle restent à valider dans **Formateur**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
 
 ### Retour radio automatique à 00:15
 

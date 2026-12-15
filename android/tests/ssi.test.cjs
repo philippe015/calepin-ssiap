@@ -111,3 +111,32 @@ test("Chaque alarme a son propre message sans autorisation de faux acquittement"
     assert.equal(p.log.filter(e=>e.text.startsWith("Radio ·")).length,1);
   }
 });
+
+test("Réserve · la validation devient disponible à 05:19 sans réarmement automatique",()=>{
+  const p=new Panel("store");
+  const at=t=>p.advance(t-p.t);
+  at(8);p.silence();at(15);p.recordReport();at(19);p.evacuate();
+  at(46);p.finish();assert.ok(!p.canFinish&&!p.ended);
+  at(228);p.reset();assert.ok(p.fire);
+  at(309);p.evacuate();at(318);assert.ok(!p.reviewDue);
+  at(319);assert.ok(p.reviewDue&&p.canFinish&&p.fire&&!p.ended);
+  assert.equal(p.log.at(-1).at,"05:19");
+  p.reset();assert.ok(p.fire);
+  p.finish();assert.ok(p.ended&&!p.reviewDue&&!p.canFinish);
+  p.reset();assert.ok(p.completed&&!p.active&&!p.reviewDue);
+  assert.ok(p.log.some(e=>e.text.includes("Incendie confirmé")));
+});
+test("Le formateur attend le dernier mouvement, sans masquer les retours absents",()=>{
+  const p=new Panel("blocked");
+  p.advance(359);p.command(1);p.advance(1);
+  assert.ok(!p.canFinish&&!p.reviewDue);
+  p.advance(5);assert.ok(p.reviewDue);assert.equal(p.das[3].state,"missing");
+  p.evacuate();assert.ok(!p.reviewDue);
+  const steam=new Panel("steam");
+  steam.advance(15);steam.recordReport();assert.ok(!steam.reviewDue);
+  steam.acknowledge();assert.ok(steam.reviewDue);
+  for(const id of ["free","mains","line","circuit","service"]){
+    const q=new Panel(id);assert.ok(!q.reviewDue);
+    assert.equal(q.canFinish,id!=="free");
+  }
+});

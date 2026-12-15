@@ -106,6 +106,9 @@ h1{font-size:18px;flex:1;margin:0}
  #console{padding:4px}
 }
 @media(prefers-reduced-motion:reduce){.led.flash{animation:none;outline:2px dashed #b00;outline-offset:1px}}
+#trainer.ready,#details #finish,.plate button#reset.ready{background:#83f0d2;border-color:#51cfad;color:#062e27}
+#details #finish small{color:#144539}
+#trainer.ready{font-size:13px;line-height:1.15}
 #fit.active{border-color:var(--cyan);color:var(--cyan)}
 #fit,#guide{padding:0 7px}
 body.fit #console{margin-top:0}

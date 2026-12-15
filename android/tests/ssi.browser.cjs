@@ -46,7 +46,8 @@ function exercise(){
       click("close");check($("radioState").textContent.includes("Lire"),"rappel");
       click("radio");click("recordReport");check($("ack").classList.contains("ready"),"UGA éclairée");
       click("ack");check($("timer").textContent==="ACQUITTÉ","acquittement");
-      click("history");check($("details").textContent.includes("levée de doute enregistrée"),"trace");
+      check(!$("cover").hidden && $("finish") && $("details").textContent.includes("Processus acquitté"),"formateur cuisine");
+      click("close");click("history");check($("details").textContent.includes("levée de doute enregistrée"),"trace");
       click("close");
     }
     click("scenarios");click("ex-steam");click("speed");click("speed");
@@ -62,6 +63,32 @@ function exercise(){
       click("recordReport");click("ack");
       check(!$("ack").classList.contains("ready")&&$("timer").textContent==="T 00:45","verrouillage "+id);
     }
+    click("scenarios");click("ex-store");window.step(8000);click("silence");
+    window.step(7000);click("recordReport");window.step(2000);window.step(2000);
+    click("general");click("speed");click("speed");
+    window.step(2700);click("trainer");
+    check(!$("finish") && $("details").textContent.includes("04:33"),"validation prématurée");
+    click("close");
+    for(let i=0;i<9;i++)window.step(3000);
+    window.step(200);
+    check($("clock").textContent==="05:18" && $("cover").hidden,"une seconde avant la fin");
+    window.step(1200);
+    check(!$("cover").hidden && $("heading").textContent==="Formateur · 05:19" && $("finish"),"ouverture automatique en réserve");
+    window.step(2000);
+    check($("clock").textContent==="05:19" && $("details").textContent.includes("Diffusion terminée"),"lecture figée");
+    click("close");window.step(2000);
+    check($("cover").hidden && $("trainer").classList.contains("ready"),"rappel sans doublon");
+    click("reset");check($("fire").classList.contains("on"),"aucun réarmement anticipé");
+    click("history");
+    check($("details").textContent.split("validation de fin d’incident disponible").length===2,"trace unique");
+    $("details").querySelector("button").click();click("finish");
+    check($("reset").classList.contains("ready") && document.title==="SSI · FIN D’INCIDENT","validation manuelle");
+    click("reset");click("history");
+    check(document.title==="SSI · VEILLE" && $("details").textContent.includes("Séance terminée"),"fin de séance");
+    click("close");click("scenarios");click("ex-blocked");window.step(15000);click("recordReport");
+    click("speed");click("speed");
+    for(let i=0;i<12;i++)window.step(3000);
+    check($("heading").textContent==="Formateur · 06:00" && $("details").textContent.includes("Retour de position absent"),"diffusion automatique avec anomalie");
     document.body.textContent="PASS-SIMULATION "+innerWidth+" × "+innerHeight;
   }catch(e){document.body.textContent="ECHEC-SIMULATION "+e.message}
 }

@@ -327,6 +327,17 @@ def test_radio_android():
     button_named("Levée de doute")
     assert "Enregistrée" in (DIAG/"last-window.xml").read_text()
     print(f"PASS : retour radio Android sans intervention à 00:15 ({elapsed:.1f} s), cuisine, enregistrement et retour au tableau.",flush=True)
+    click_at(button_named("Acquittement"))
+    time.sleep(.8)
+    shot("ssi-formateur")
+    validate=button_named("Valider la fin d’incident")
+    assert "Processus acquitté" in (DIAG/"last-window.xml").read_text()
+    click_at(validate)
+    time.sleep(.6)
+    click_at(button_named("Réarmer"))
+    time.sleep(.6)
+    find("SSI · VEILLE",timeout=10)
+    print("PASS : fenêtre Formateur automatique, validation manuelle et retour en veille.",flush=True)
 
 try:
     test_ui_selector()

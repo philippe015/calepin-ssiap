@@ -40,6 +40,7 @@ const SSI = (() => {
       if(!Object.prototype.hasOwnProperty.call(exercises,id)) throw Error("Exercice inconnu");
       this.id=id;
       this.t=0;
+      this.completed=false;
       this.log=[];
       this.events=[];
       this.das=functions.map(()=>({due:null,state:"idle"}));
@@ -72,6 +73,13 @@ const SSI = (() => {
     get fire(){return this.events.some(e=>e.kind==="FEU")}
     get fault(){return this.events.some(e=>e.kind==="DÉFAUT")}
     get active(){return !!this.events.length || this.uga!=="idle" || this.das.some(d=>d.state!=="idle")}
+    get canFinish(){
+      return this.active && !this.ended && this.uga!=="restricted" && this.uga!=="general" &&
+        !this.das.some(d=>d.state==="moving");
+    }
+    get reviewDue(){
+      return (this.uga==="finished" || this.uga==="acknowledged") && this.canFinish;
+    }
     get remaining(){return (this.deadline || this.diffusion || this.t)-this.t}
     note(text){
       this.log.push({at:time(this.t),text});
@@ -168,7 +176,8 @@ const SSI = (() => {
     }
     finish(){
       if(!this.active) return this.note("Tableau déjà en veille.");
-      if(this.uga==="restricted" || this.uga==="general" || this.das.some(d=>d.state==="moving"))
+      if(this.ended) return this.note("Fin déjà validée. Touchez Réarmer.");
+      if(!this.canFinish)
         return this.note("Cycle en cours. Utilisez la vitesse ×10 pour avancer dans l’exercice.");
       this.ended=true;
       return this.note("Formateur · fin d’incident, causes levées et équipements remis en état dans la simulation. Réarmement autorisé.");
@@ -177,7 +186,7 @@ const SSI = (() => {
       if(!this.active) return this.note("Tableau déjà en veille.");
       if(!this.ended) return this.note("Réarmement bloqué. La fin d’incident doit être validée par le formateur.");
       const {t,log}=this;
-      Object.assign(this,new Panel(),{t,log});
+      Object.assign(this,new Panel(),{t,log,completed:true});
       return this.note("Réarmement simulé · retour en veille générale");
     }
     next(){if(this.events.length) this.page=(this.page+1)%this.events.length}
