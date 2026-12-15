@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Aide juridique APS et SSIAP · Calepin SSIAP</title>
+<meta name="description" content="30 fiches pour les agents de sécurité en France. Cas pratiques, démarches et modèles de courriers avec liens vers les textes officiels.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="convention.css">
+<style>
+.intro{padding-bottom:16px}.intro p:last-child{max-width:65ch;margin-bottom:0}
+#guide{border-top:1px solid var(--line);padding:18px 0}
+.case{background:#0b303d;border-left:3px solid var(--cyan);border-radius:6px;padding:13px}
+h3{font-size:1rem;margin:16px 18px 4px;color:var(--cyan)}
+details p{white-space:pre-line}details .letter{border:1px solid #445f77;padding:16px;border-radius:10px;background:#0b1727;white-space:pre-wrap;user-select:all}
+details button{padding:6px 14px;color:var(--cyan);font-weight:650}
+.topics button[aria-pressed=true]{background:var(--cyan);color:#102233}
+details a{margin-right:0;overflow-wrap:anywhere}details{scroll-margin-top:12px}
+summary small{letter-spacing:.02em}.notice{font-size:.9rem;color:var(--muted)}
+</style>
+<script defer src="juridique-data.js"></script>
+<script defer src="juridique.js"></script>
+</head>
+<body>
+<header><a class="brand" href="./">CALEPIN <b>SSIAP</b></a><a class="official" href="convention.html">Convention collective</a></header>
+<main>
+<div class="intro">
+<p class="tag">FRANCE · AGENTS APS ET SSIAP</p>
+<h1>Aide juridique<em>30 cas pratiques et 8 modèles de courrier</em></h1>
+<p>Retrouvez la règle, les démarches possibles et les sources officielles. Saisissez des mots-clés sans noms ni données personnelles.</p>
+</div>
+<section id="guide" aria-label="Rechercher une fiche">
+<div class="filter">
+<label>Article ou mots-clés<input id="query" type="search" maxlength="160" autocomplete="off" placeholder="CPP 73, carte pro, alcoolémie…"></label>
+<label>Thème<select id="theme"></select></label>
+</div>
+<div class="topics">
+<button id="models" aria-pressed="false">Modèles uniquement</button>
+<button data-key="alcool">Alcoolémie</button>
+<button data-key="moral">Harcèlement moral</button>
+<button data-key="salaire">Salaire impayé</button>
+<button data-key="carte">Carte CNAPS</button>
+<button data-key="secours">Urgences</button>
+</div>
+<div class="meta"><span id="count" role="status"></span><button id="reset">Tout afficher</button></div>
+<noscript>Activez JavaScript pour consulter les fiches ou utilisez l’application Android.</noscript>
+<div id="results"></div>
+</section>
+</main>
+<footer><p id="notice"></p>La recherche s’effectue sur cet appareil. Aucun courrier n’est envoyé par le site.
+<a href="./">Retour à Calepin SSIAP · by Philou Cyberpunk</a></footer>
+</body>
+</html>
