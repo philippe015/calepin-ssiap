@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090f1a">
+<title>12 cas pratiques de sûreté APS · Calepin SSIAP</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="aps.css">
+<script defer src="aps-cas.js"></script>
+<script defer src="aps.js"></script>
+</head>
+<body>
+<header>
+  <a href="./#surete">‹ Calepin SSIAP</a>
+  <span>SÛRETÉ · APS</span>
+</header>
+<main>
+  <div class="status"><span id="index"></span><span id="score"></span></div>
+  <progress aria-label="Cas traités" value="0" max="12"></progress>
+  <div class="exercise">
+    <div class="image"><img id="photo" alt=""><span>Illustration IA</span></div>
+    <section>
+      <h1 id="title" tabindex="-1">Cas pratiques de sûreté</h1>
+      <p id="prompt"></p>
+      <div id="choices"></div>
+      <aside id="feedback" hidden>
+        <h2 id="result" tabindex="-1"></h2><p id="reason"></p>
+        <button class="primary" id="next">Cas suivant</button>
+      </aside>
+      <noscript>Activez JavaScript pour accéder aux exercices interactifs.</noscript>
+    </section>
+  </div>
+</main>
+<footer>Exercices fictifs non certifiants · France · Les résultats restent dans cette page jusqu’à sa fermeture ou son actualisation. Ils sont indépendants de l’application Android.</footer>
+</body>
+</html>

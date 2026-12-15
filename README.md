@@ -2,19 +2,24 @@
 
 [**Site de présentation et téléchargement Android**](https://philippe015.github.io/calepin-ssiap/presentation/)
 
-Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation personnelle.
+Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS avec un carnet de notes.
 
 ## Télécharger
 
-[**APK v1.0.0-rc20 — Formation sûreté APS**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc20/Calepin-SSIAP-1.0.0-rc20-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc20) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc20/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc21 — Formation sûreté APS**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc21/Calepin-SSIAP-1.0.0-rc21-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc21) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc21/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49566733065).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49594394228).
+
+**RC20 déjà installée ?** Les signatures des APK de test RC20 et RC21 sont différentes. La mise à jour directe est impossible. Gardez la RC20 pour conserver vos résultats APS, absents de Backup Pro. [Essayez les 12 nouveaux cas sans installer l’APK](https://philippe015.github.io/calepin-ssiap/presentation/aps.html).
 
 ## Formation sûreté · Agent de sécurité
 
-Depuis l’accueil ou le Cockpit Professional, ouvrez **Formation sûreté · Agent de sécurité**. Les 12 chapitres couvrent les titres professionnels, l’accueil, la relève, les accès, les bagages, les palpations, les rondes, les images et données personnelles, la désescalade, la flagrance, l’assistance et les rapports. Chaque cours comporte une illustration fictive agrandissable, un exemple, un mémo et des liens vers les références.
+Depuis l’accueil ou le Cockpit Professional, ouvrez **Formation sûreté · Agent de sécurité**. Les **24 cours illustrés** comportent chacun une scène agrandissable, un exemple, un mémo et des références.
 
-Révisez un chapitre ou lancez une série de **12 cas pratiques** ou **36 questions à réponse unique**. Le module affiche une correction immédiate et une note sur 20. Les cours cochés, le dernier bilan et les erreurs à revoir restent sur l’appareil, hors sauvegarde Backup Pro. Les séries interrompues ne reprennent pas automatiquement.
+- **Cours 01 à 12** — carte professionnelle, déontologie, accueil, relève, accès, bagages, palpations, rondes, vidéo, conflits, flagrance, assistance et rapports.
+- **Cours 13 à 24** — clés, radio, appels inhabituels, préservation des lieux, livraisons, guidage des secours, événementiel, accueil accessible, coactivité, risques chimiques, incendie et soutien à l’équipe.
+
+Révisez un chapitre ou choisissez une série de **24 cas pratiques**, **72 questions** ou **10 questions express sur 10 thèmes différents**. Les réponses sont expliquées et le bilan est noté sur 20. Les trois séries se reprennent indépendamment à la première question sans réponse, avec le score acquis. Les cours cochés, le dernier bilan, les séries et les erreurs restent sur l’appareil, hors sauvegarde Backup Pro.
 
 Support de révision non certifiant pour la France. Les exercices fonctionnent sans réseau. Les références externes, notamment le [code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/) et la [CNIL](https://www.cnil.fr/fr/definition/minimisation), nécessitent une connexion.
 
@@ -78,6 +83,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc21](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc21) double le parcours APS et ajoute la série express et la reprise des séries.
 - [v1.0.0-rc20](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc20) ajoute la formation sûreté APS et ses 48 exercices corrigés.
 - [v1.0.0-rc19](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc19) illustre les 400 fiches et ajoute 103 exercices d’observation ainsi qu’un quiz ERP en images.
 - [v1.0.0-rc18](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) ouvre le formateur en fin de cycle et rappelle la validation dans le journal.
@@ -119,9 +125,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC20 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC20 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC21 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC21 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc20 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc21 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
