@@ -306,17 +306,23 @@ try:
     find("Cyberpunk SSIAP Intelligence · v"+version)
     tap("Fermer")
     print("PASS : accueil et À propos concordent avec la version Android "+version,flush=True)
+    # Wait for the DOM to publish its first fully rendered state without
+    # connecting UiAutomator to the WebView while Chromium starts.
+    adb("logcat","-c")
     tap("Simulateur SSI",scroll=True)
-    find("SSI · VEILLE")
-    # Use the same accessibility tree for state and action, without reattaching
-    # UiAutomator to the WebView while its clock is updating.
-    tree=ET.parse(DIAG/"last-window.xml")
-    close=next(n for n in tree.iter("node") if n.get("package")==PKG and matches_ui_node(n,norm("Fermer le SSI")))
-    x1,y1,x2,y2=map(int,re.findall(r"\d+",close.get("bounds")))
-    assert x2>x1 and y2>y1 and close.get("enabled")=="true"
-    print("PASS : écran du SSI et commande de fermeture visibles.",flush=True)
-    (DIAG/"ssi-veille.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
-    adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+    for _ in range(25):
+        time.sleep(1)
+        log=adb("logcat","-d","-s","CalepinNative:I","AndroidRuntime:E","chromium:E")
+        if "SSI_PANEL_READY" in log:
+            break
+    else:
+        raise AssertionError("Afficheur SSI hors ligne non initialisé : "+log[-1200:])
+    print("PASS : état de veille reçu de la façade SSI.",flush=True)
+    time.sleep(2)
+    capture=subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20)
+    assert capture.startswith(b"\x89PNG") and len(capture)>10000
+    (DIAG/"ssi-veille.png").write_bytes(capture)
+    adb("shell","input","keyevent","4")
     find("Simulateur SSI",scroll="up")
     print("PASS : tableau SSI chargé depuis les ressources locales en veille hors connexion.",flush=True)
     tap("Scanner document",scroll="up")

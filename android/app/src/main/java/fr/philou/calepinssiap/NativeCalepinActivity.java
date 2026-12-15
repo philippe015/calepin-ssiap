@@ -1266,6 +1266,9 @@ public class NativeCalepinActivity extends Activity {
         bar.addView(button("Fermer le SSI",dialog::dismiss),new LinearLayout.LayoutParams(-2,-2));
         layout.addView(bar);
         layout.addView(view,new LinearLayout.LayoutParams(-1,0,1));
+        // The panel consists of simple CSS instruments. Keep its rendering independent
+        // of the GL driver, including on devices with a software display backend.
+        view.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         view.setBackgroundColor(0xff0b121e);
         android.webkit.WebSettings settings=view.getSettings();
         settings.setAllowFileAccess(false);
@@ -1296,7 +1299,10 @@ public class NativeCalepinActivity extends Activity {
         });
         view.setWebChromeClient(new android.webkit.WebChromeClient(){
             @Override public void onReceivedTitle(android.webkit.WebView v,String title){
-                if(title!=null&&title.startsWith("SSI · "))state.setText(title);
+                if(title!=null&&title.startsWith("SSI · ")){
+                    state.setText(title);
+                    if(title.equals("SSI · VEILLE"))Log.i("CalepinNative","SSI_PANEL_READY");
+                }
             }
         });
         dialog.setOnDismissListener(d->{
