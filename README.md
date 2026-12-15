@@ -6,9 +6,15 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc18 — Formateur SSI**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc18/Calepin-SSIAP-1.0.0-rc18-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc18/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc19 — Encyclopédie illustrée**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc19/Calepin-SSIAP-1.0.0-rc19-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc19) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc19/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49551223532).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49557959703).
+
+## Encyclopédie SSIAP illustrée
+
+Les **400 fiches** proposent une vignette, une vue agrandie et une question d’observation. Les fiches proches partagent une même scène. Les **103 illustrations** générées par IA fonctionnent hors connexion et complètent les 50 schémas. Pour essayer, recherchez « hôtelier » dans **Encyclopédie SSIAP**, ouvrez la fiche du type O et touchez **Voir le corrigé visuel**.
+
+**Quiz ERP en images** propose 16 situations à choix unique, une explication après chaque réponse et une reprise des erreurs. Le quiz associe l’image à un contexte écrit. Une vue isolée ne détermine pas le classement réel. [Référence des types d’ERP · Article GN 1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045143487).
 
 ## Simulateur SSI
 
@@ -64,6 +70,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc19](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc19) illustre les 400 fiches et ajoute 103 exercices d’observation ainsi qu’un quiz ERP en images.
 - [v1.0.0-rc18](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc18) ouvre le formateur en fin de cycle et rappelle la validation dans le journal.
 - [v1.0.0-rc17](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc17) ajoute la fenêtre Android et quatre autres retours radio dans les exercices d’alarme.
 - [v1.0.0-rc16](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc16) corrige le retour radio à 00:15 dans « Vapeur en cuisine ».
@@ -103,9 +110,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC18 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC18 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC19 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC19 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc18 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc19 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
