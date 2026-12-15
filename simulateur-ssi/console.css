@@ -111,3 +111,11 @@ body.fit #console{margin-top:0}
 body.fit .chassis{transform-origin:top center}
 body.fit footer{display:none}
 @media(max-width:355px){header{font-size:12px;gap:4px}#scenarios{min-width:auto}.brand{font-size:16px}.brand small{font-size:8px}}
+#radio,#radioLive{border:1px solid #4893ab;background:#112f43;color:#b8f5ff;border-radius:6px;padding:8px 10px;font-size:14px}
+#radio{width:100%;margin:1px 0 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;text-align:left;min-height:44px}
+#radio strong{font-size:13px;text-align:right}
+#radioLive{margin:10px 12px 0;font-weight:700}
+#radio.received,#details #recordReport,.plate button#ack.ready{background:#ffdf88;color:#332300;border-color:#e3a926}
+#details #recordReport small{color:#523a0b}
+#details #recordReport{margin-top:16px;text-align:center;padding:15px 6px}
+@media(max-width:355px){#radio,#radio strong{font-size:12px}}

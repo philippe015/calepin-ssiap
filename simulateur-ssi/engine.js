@@ -12,7 +12,7 @@ const SSI = (() => {
     store: ["Détection en réserve","RDC · Un détecteur signale des fumées."],
     manual: ["Déclencheur manuel","R+1 · Un visiteur donne l’alarme dans le hall."],
     double: ["Deux alarmes successives","Une deuxième zone se signale après 12 s."],
-    steam: ["Vapeur en cuisine","Attendez le compte rendu du formateur à 15 s."],
+    steam: ["Vapeur en cuisine","Un agent vérifie la cuisine. Son retour radio apparaît à 00:15."],
     blocked: ["Retour de position absent","R+1 · Comparez les deux fonctions commandées."],
     mains: ["Coupure du secteur","Vérifiez l’alimentation et le relais sur batterie."],
     line: ["Dérangement de détection","RDC · Repérez le point concerné sur l’ECS."],
@@ -26,6 +26,8 @@ const SSI = (() => {
     steam:["ZDA 01 · DAI 017","RDC / CUISINE",0],
     office:["ZDA 02 · DAI 028","R+1 / BUREAU 8",2]
   };
+  const radioDelay=15;
+  const report="Cuisine · RDC · DAI 017. La vapeur s’est dissipée. Absence d’incendie confirmée.";
   class Panel {
     constructor(id="free"){
       if(!Object.prototype.hasOwnProperty.call(exercises,id)) throw Error("Exercice inconnu");
@@ -38,10 +40,12 @@ const SSI = (() => {
       this.deadline=this.diffusion=null;
       this.uga="idle";
       this.page=0;
+      this.reportState=id==="steam"?"waiting":"none";
       this.note("Exercice · "+exercises[id][0]);
       if(id==="store"||id==="double") this.detect("store");
       if(id==="manual"||id==="steam") this.detect(id);
       if(id==="blocked") this.detect("office");
+      if(this.waiting) this.note("Levée de doute · agent envoyé en cuisine, retour radio prévu à 00:15.");
       if(id==="mains"){
         this.mains=true;
         this.event("DÉFAUT","EAE · SECTEUR","BATTERIE ACTIVE");
@@ -107,8 +111,10 @@ const SSI = (() => {
       while(seconds-->0){
         this.t++;
         if(!this.ended && this.id==="double" && this.t===12) this.detect("office");
-        if(!this.ended && this.id==="steam" && this.t===15)
-          this.note("Formateur · vapeur dissipée, absence d’incendie vérifiée. Acquittement autorisé pour cet exercice.");
+        if(this.waiting && this.t===radioDelay){
+          this.reportState="received";
+          this.note("Radio · "+report);
+        }
         this.das.forEach((d,i)=>{
           if(d.due!==this.t) return;
           d.due=null;
@@ -133,9 +139,19 @@ const SSI = (() => {
       this.buzzer=false;
       return this.note("Bip local arrêté. Les autres fonctions restent actives.");
     }
-    get cleared(){return this.id==="steam" && this.t>=15 && !this.ended}
+    get waiting(){return this.reportState==="waiting"}
+    get radioIn(){return this.waiting?radioDelay-this.t:0}
+    get cleared(){return this.reportState==="recorded" && !this.ended}
+    recordReport(){
+      if(this.ended || this.reportState!=="received") return false;
+      this.reportState="recorded";
+      this.note("PC · levée de doute enregistrée, absence d’incendie confirmée en cuisine.");
+      return true;
+    }
     acknowledge(){
       if(this.uga!=="restricted") return this.note("Aucune temporisation en cours. La diffusion ne peut pas être interrompue.");
+      if(this.waiting) return this.note("Vérification en cours. Retour radio dans "+this.radioIn+" s.");
+      if(this.reportState==="received") return this.note("Touchez Levée de doute pour enregistrer le retour radio.");
       if(!this.cleared) return this.note("Refusé · aucune confirmation d’absence de feu par le formateur.");
       this.uga="acknowledged";
       this.deadline=null;
@@ -158,6 +174,6 @@ const SSI = (() => {
     }
     next(){if(this.events.length) this.page=(this.page+1)%this.events.length}
   }
-  return {Panel,exercises,functions,time};
+  return {Panel,exercises,functions,time,report};
 })();
 if(typeof module!=="undefined") module.exports=SSI;
