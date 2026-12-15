@@ -501,10 +501,22 @@ public class NativeCalepinActivity extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Navigateur indisponible");}
     }
     private android.content.SharedPreferences collectiveBookmarks(){return getSharedPreferences("ccn-bookmarks",MODE_PRIVATE);}
+    private LinearLayout collectivePage(){
+        LinearLayout layout=vertical();
+        layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            layout.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                v.setPadding(dp(12)+edges.left,dp(6)+edges.top,dp(12)+edges.right,dp(6)+edges.bottom);
+                return insets;
+            });
+        }
+        return layout;
+    }
     private void showCollectiveEntry(CollectiveAgreement.Entry entry){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        LinearLayout layout=collectivePage();
         professionalHeading(layout,entry.title);layout.addView(button("Fermer la fiche convention",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         a.addView(label(entry.theme+" · "+entry.code,14));
@@ -543,7 +555,7 @@ public class NativeCalepinActivity extends Activity {
     private void openCollectiveShift(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        LinearLayout layout=collectivePage();
         professionalHeading(layout,"Ma vacation · Nuit et dimanche");
         layout.addView(button("Fermer la vacation",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -590,7 +602,7 @@ public class NativeCalepinActivity extends Activity {
     private void openCollectivePay(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        LinearLayout layout=collectivePage();
         professionalHeading(layout,"Grilles et simulateur de rémunération");
         layout.addView(button("Fermer simulateur de paie",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
@@ -632,7 +644,7 @@ public class NativeCalepinActivity extends Activity {
     private void openCollectiveLeave(){
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        LinearLayout layout=collectivePage();
         professionalHeading(layout,"Estimation des congés payés");layout.addView(button("Fermer calcul congés",d::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=vertical();scroll.addView(a);
         a.addView(label("Estimation en jours ouvrables pour une période de référence de 12 mois. Saisir les mois équivalents déjà reconnus comme travail effectif (y compris les assimilations applicables), sans les compter deux fois. Pas de calcul de report ni de congés supplémentaires.",14));
@@ -664,7 +676,7 @@ public class NativeCalepinActivity extends Activity {
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         collectiveQuestionDialog=d;
         d.setOnDismissListener(x->{if(collectiveQuestionDialog==d)collectiveQuestionDialog=null;if(tutorTts!=null)tutorTts.stop();});
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
+        LinearLayout layout=collectivePage();
         professionalHeading(layout,"Assistant convention collective · IDCC 1351");
         layout.addView(label("Recherche documentaire sans IA · reformulation IA locale facultative · aucune question envoyée sur Internet",13));
         layout.addView(button("Fermer les questions",d::dismiss));
@@ -719,11 +731,12 @@ public class NativeCalepinActivity extends Activity {
         if(!roundAvailable())return;
         android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         collectiveLibraryDialog=d;
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        LinearLayout header=horizontal();
-        TextView name=label("Convention collective\nIDCC 1351 · Brochure 3196",17);
+        LinearLayout layout=collectivePage();
+        LinearLayout header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=label("Convention collective\nIDCC 1351",17);
         name.setTextColor(accent);header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        header.addView(button("Fermer convention",d::dismiss));layout.addView(header);
+        header.addView(button("Fermer convention",d::dismiss),new LinearLayout.LayoutParams(0,-2,0.8f));
+        layout.addView(header,new LinearLayout.LayoutParams(-1,-2));
         EditText search=field("Rechercher dans la convention","",false);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});
         layout.addView(search);
@@ -731,7 +744,7 @@ public class NativeCalepinActivity extends Activity {
         Spinner filter=spinner(CollectiveAgreement.THEMES,0,"Thème convention");
         options.addView(filter,new LinearLayout.LayoutParams(0,-2,1));
         CheckBox only=new CheckBox(this);only.setText("Favoris");only.setTextColor(fg);
-        options.addView(only);layout.addView(options);
+        options.addView(only,new LinearLayout.LayoutParams(-2,-2));layout.addView(options,new LinearLayout.LayoutParams(-1,-2));
         TextView count=label("",14);layout.addView(count);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout list=vertical();scroll.addView(list);
@@ -748,7 +761,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout entries=vertical();list.addView(entries);
         list.addView(button("Convention intégrale sur Légifrance",()->collectiveSource(CollectiveAgreement.OFFICIAL)));
         list.addView(button("Code du travail numérique",()->collectiveSource(CollectiveAgreement.GUIDE)));
-        list.addView(label(CollectiveAgreement.CHECKED,13));list.addView(label(CollectiveAgreement.NOTICE,13));
+        list.addView(label("Brochure 3196 · "+CollectiveAgreement.CHECKED,13));list.addView(label(CollectiveAgreement.NOTICE,13));
         Runnable refresh=()->{
             entries.removeAllViews();int found=0;
             String q=search.getText().toString().trim();
