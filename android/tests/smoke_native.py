@@ -193,6 +193,34 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_legal():
+    def shot(name):
+        (DIAG/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Aide-mémoire juridique",scroll=True)
+    find("30 fiches sur 30 · hors connexion")
+    shot("juridique")
+    tap("Modèles")
+    find("8 fiches sur 30 · hors connexion")
+    tap("Effacer les filtres")
+    tap("Alcoolémie")
+    tap("Contrôle d’alcoolémie au travail",scroll=True)
+    find("Favori juridique")
+    shot("juridique-alcool")
+    tap("Favori juridique")
+    find("Copier le modèle",scroll=True)
+    tap("Retour aux fiches")
+    find("Effacer les filtres")
+    tap("Fermer les fiches")
+    tap("Aide-mémoire juridique",scroll=True)
+    tap("Favoris")
+    find("1 fiche sur 30 · hors connexion")
+    tap("Contrôle d’alcoolémie au travail")
+    tap("Favori juridique")
+    tap("Retour aux fiches")
+    find("0 fiches sur 30 · hors connexion")
+    tap("Fermer les fiches")
+    print("PASS juridique hors connexion, 30 fiches, 8 modèles, recherche et favoris persistants.",flush=True)
+
 def check_convention():
     def shot(name):
         (DIAG/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
@@ -543,6 +571,7 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        check_legal()
         check_convention()
         tap("Mes formations",scroll=True)
         tap("+ Note de cours")
@@ -750,18 +779,18 @@ try:
     # The dashboard metrics and fixed bottom navigation reduce the visible
     # home area. Locate the legal shortcut by scrolling, not by position.
     tap("Aide-mémoire juridique",scroll=True)
-    tap("CPP 53 – Flagrant délit")
+    tap("CPP 53 – Flagrant délit",scroll=True)
     find("Article 53 du Code de procédure pénale",scroll=True)
     tap("Retour aux fiches")
-    tap("CPP 73 – Interpellation")
+    tap("CPP 73 – Interpellation",scroll=True)
     find("Article 73 du Code de procédure pénale",scroll=True)
     tap("Retour aux fiches")
-    tap("CSI R631-10 – Déontologie")
+    tap("CSI R631-10 – Déontologie",scroll=True)
     find("Article R631-10 du Code de la sécurité intérieure",scroll=True)
     tap("Retour aux fiches")
-    tap("CP 223-6 – Assistance à personne")
+    tap("CP 223-6 – Assistance à personne",scroll=True)
     find("Article 223-6 du Code pénal",scroll=True)
-    find("Procédure : protéger, alerter, secourir",scroll=True)
+    find("Protéger, alerter, secourir",scroll=True)
     print("PASS : quatre fiches juridiques accessibles hors connexion.")
     for title,heading in [
         ("CP 122-5 – Légitime défense","Article 122-5 du Code pénal"),

@@ -3489,46 +3489,116 @@ public class NativeCalepinActivity extends Activity {
         }
     }
 
+    private android.content.SharedPreferences legalBookmarks(){
+        return getSharedPreferences("legal-favorites",MODE_PRIVATE);
+    }
     private void legalGuide(){
         hideKeyboard();
-        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        TextView h=label("Aide-mémoire juridique",22);h.setTextColor(accent);layout.addView(h);
-        layout.addView(button("Fermer les fiches",dialog::dismiss));
-        EditText filter=field("Rechercher un article","",false);layout.addView(filter);
-        ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();sc.addView(entries);
-        Runnable refresh=()->{
-            entries.removeAllViews();String q=norm(filter.getText().toString().trim());int count=0;
-            for(int i=0;i<LegalGuide.TITLES.length;i++){
-                if(!norm(LegalGuide.asText(i)).contains(q))continue;
-                final int index=i;entries.addView(button(LegalGuide.TITLES[i],()->{dialog.dismiss();legalSheet(index);}));count++;
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=collectivePage(), header=horizontal();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=label("Aide-mémoire juridique",18);name.setTextColor(accent);
+        header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(button("Fermer les fiches",d::dismiss),new LinearLayout.LayoutParams(0,-2,.8f));
+        layout.addView(header);
+        EditText search=field("Rechercher un article","",false);
+        search.setHint("Article ou mots-clés");
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
+        layout.addView(search);
+        LinearLayout options=horizontal();
+        Spinner theme=spinner(LegalGuide.THEMES,0,"Thème juridique");
+        options.addView(theme,new LinearLayout.LayoutParams(0,-2,1));
+        CheckBox fav=new CheckBox(this),models=new CheckBox(this);
+        fav.setText("Favoris");models.setText("Modèles");
+        for(CheckBox box:new CheckBox[]{fav,models}){
+            box.setTextColor(fg);box.setMinHeight(dp(48));options.addView(box,new LinearLayout.LayoutParams(-2,-2));
+        }
+        layout.addView(options);
+        TextView count=label("",14);layout.addView(count);
+        ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout entries=vertical();sc.addView(entries);
+        Runnable reset=()->{theme.setSelection(0);fav.setChecked(false);models.setChecked(false);search.setText("");};
+        Runnable[] refresh=new Runnable[1];
+        refresh[0]=()->{
+            String query=search.getText().toString().trim();
+            java.util.Set<String> stars=legalBookmarks().getAll().keySet();
+            int group=theme.getSelectedItemPosition();
+            java.util.List<LegalGuide.Card> list=LegalGuide.search(query,group,stars,fav.isChecked(),models.isChecked());
+            entries.removeAllViews();
+            count.setText(list.size()+(list.size()==1?" fiche sur ":" fiches sur ")+LegalGuide.CARDS.length+" · hors connexion");
+            if(query.isEmpty() && group<=0 && !fav.isChecked() && !models.isChecked()){
+                professionalHeading(entries,"Accès rapide");
+                LinearLayout shortcuts=horizontal();
+                equal(shortcuts,button("Alcoolémie",()->search.setText("alcoolémie")));
+                equal(shortcuts,button("Carte pro",()->search.setText("CNAPS")));
+                equal(shortcuts,button("Secours",()->search.setText("223-6")));
+                entries.addView(shortcuts);
+                entries.addView(label("8 modèles de courrier à copier · France",14));
+            }else entries.addView(button("Effacer les filtres",reset));
+            if(list.isEmpty())entries.addView(label(fav.isChecked() && stars.isEmpty()?
+                "Cochez « Favori juridique » dans une fiche pour la retrouver ici.":
+                "Aucune fiche trouvée. Essayez un mot comme salaire ou un article comme CPP 73.",16));
+            for(LegalGuide.Card card:list){
+                entries.addView(button(card.title,()->{
+                    ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
+                    legalSheet(card,()->{if(fav.isChecked())refresh[0].run();});
+                }));
             }
-            if(count==0)entries.addView(label("Aucune fiche correspondante",14));
+            entries.addView(label(LegalGuide.NOTICE,13));
+            sc.scrollTo(0,0);
         };
-        filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-        refresh.run();layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int c,int f){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){refresh[0].run();}
+            public void afterTextChanged(Editable e){}
+        });
+        selection(theme,refresh[0]);fav.setOnCheckedChangeListener((v,on)->refresh[0].run());
+        models.setOnCheckedChangeListener((v,on)->refresh[0].run());
+        refresh[0].run();finishCollectiveDialog(d,layout);
     }
-    private void legalSheet(int index){
-        final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(12),dp(12),dp(8));
-        TextView heading=label(LegalGuide.TITLES[index],22);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(button("Retour aux fiches",()->{dialog.dismiss();legalGuide();}));
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout content=vertical();scroll.addView(content);
-        for(String[] section:LegalGuide.SECTIONS[index]){
-            TextView h=label(section[0],18);h.setTextColor(accent);h.setTypeface(null,android.graphics.Typeface.BOLD);content.addView(h);
+    private void legalCopy(String title,String text){
+        android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(title,text));toast("Texte copié");}
+    }
+    private void legalSheet(LegalGuide.Card card,Runnable changed){
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=collectivePage(),header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);
+        equal(header,button("Retour aux fiches",d::dismiss));
+        CheckBox star=new CheckBox(this);star.setText("Favori juridique");star.setTextColor(fg);
+        star.setChecked(legalBookmarks().getBoolean(card.key,false));
+        star.setOnCheckedChangeListener((v,on)->{
+            android.content.SharedPreferences.Editor edit=legalBookmarks().edit();
+            if(on)edit.putBoolean(card.key,true);else edit.remove(card.key);
+            edit.apply();changed.run();
+        });
+        equal(header,star);layout.addView(header);
+        ScrollView sc=new ScrollView(this);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content=vertical();sc.addView(content);
+        TextView title=label(card.title,21);title.setTextColor(accent);content.addView(title);
+        LinearLayout example=professionalPanel();professionalHeading(example,"Cas pratique · "+card.topic);
+        example.addView(label(card.example,16));content.addView(example);
+        for(String[] section:card.sections){
+            professionalHeading(content,section[0]);
             TextView text=label(section[1],16);text.setTextIsSelectable(true);text.setLineSpacing(dp(3),1);content.addView(text);
         }
+        if(!card.model.isEmpty()){
+            LinearLayout box=professionalPanel();professionalHeading(box,"Modèle à adapter");
+            box.addView(label("Remplacez les passages entre crochets après la copie. Aucun envoi automatique.",14));
+            TextView model=label(card.model,16);model.setTextIsSelectable(true);box.addView(model);
+            box.addView(button("Copier le modèle",()->legalCopy(card.title,card.model)));
+            content.addView(box);
+        }
+        content.addView(button("Copier la fiche",()->legalCopy(card.title,card.asText())));
+        professionalHeading(content,"Sources officielles");
         content.addView(label(LegalGuide.NOTICE,13));
-        content.addView(button("Copier la fiche",()->{
-            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-            if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(LegalGuide.TITLES[index],LegalGuide.asText(index)));toast("Fiche copiée");}
-        }));
-        TextView sources=label(LegalGuide.SOURCES[index],13);sources.setTextIsSelectable(true);content.addView(sources);
-        TextView brand=label("by Philou Cyberpunk",12);brand.setTextColor(signature);brand.setGravity(android.view.Gravity.CENTER);layout.addView(brand);
-        dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        int index=0;
+        for(String url:card.urls){
+            String source=url.contains("legifrance.")?"Légifrance":url.contains("cnil.")?"CNIL":
+                url.contains("cnaps.")?"CNAPS":url.contains("eur-lex.")?"EUR-Lex":"Service Public";
+            content.addView(button((++index)+" · "+source,()->collectiveSource(url)));
+            TextView link=label(url,13);link.setTextIsSelectable(true);content.addView(link);
+        }
+        finishCollectiveDialog(d,layout);
     }
     private void showLocked(){
         shell();body.addView(label("Carnet verrouillé",26));

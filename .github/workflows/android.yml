@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc22 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc23 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc22]
+    branches: [android-v1.0.0-rc23]
   pull_request:
     paths: ['android/**', 'simulateur-ssi/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc22' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc23' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -69,6 +69,11 @@ jobs:
           javac -encoding UTF-8 -d /tmp/calepin-ai android/app/src/main/java/fr/philou/calepinssiap/AiBackendPolicy.java android/tests/AiBackendPolicyTest.java
           java -cp /tmp/calepin-ai fr.philou.calepinssiap.AiBackendPolicyTest
           python3 -c 'import xml.etree.ElementTree as E; a=E.parse("android/app/src/main/AndroidManifest.xml").getroot().find("application"); ns="{http://schemas.android.com/apk/res/android}"; libs={e.get(ns+"name"):e.get(ns+"required") for e in a.findall("uses-native-library")}; assert libs.get("libOpenCL.so")==libs.get("libvndksupport.so")=="false"'
+      - name: Tester les fiches et la recherche juridique
+        run: |
+          mkdir -p /tmp/calepin-legal
+          javac -encoding UTF-8 -d /tmp/calepin-legal android/app/src/main/java/fr/philou/calepinssiap/LegalGuide.java android/tests/LegalGuideTest.java
+          java -cp /tmp/calepin-legal fr.philou.calepinssiap.LegalGuideTest
       - name: Tester les cours et exercices de sûreté APS
         run: |
           mkdir -p /tmp/calepin-aps
@@ -225,12 +230,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc22-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc22-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc23-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc23-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc22-APK
+          name: Calepin-SSIAP-1.0.0-rc23-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -241,7 +246,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc22-APK
+          name: Calepin-SSIAP-1.0.0-rc23-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -258,7 +263,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc22-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc23-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -272,14 +277,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc22'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc23'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc22-APK
+          name: Calepin-SSIAP-1.0.0-rc23-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -287,8 +292,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc22 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc23 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc22 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc22" --notes "APK debug de test (Android 8+ avec WebView à jour). Convention collective IDCC 1351 enrichie. 70 fiches, favoris sur cet appareil, recherche par article, solde N-1 et estimation nuit/dimanche hors changement d’heure. Régime général, grille janvier 2026, résultats indicatifs. APK de test, signature susceptible de changer. Conserver les anciennes installations contenant des données. Les favoris convention et résultats APS ne sont pas inclus dans Backup Pro. Formation APS enrichie, 24 cours illustrés, 24 cas et 72 questions. Série express de 10 questions sur 10 thèmes, reprise automatique des trois séries, correction expliquée et note sur 20. Six nouvelles scènes IA. Révision non certifiante, France. Encyclopédie illustrée hors ligne. Les 400 fiches utilisent 103 scènes pédagogiques avec zoom et corrigé visuel, dont 16 nouvelles illustrations IA. Quiz ERP en images, bilan et reprise des erreurs. Les 50 schémas sont conservés. Le formateur s’ouvre automatiquement à la fin du cycle ou après acquittement en cuisine. Validation puis réarmement manuels, rappel sur le tableau et dans le journal. Retour radio automatique à 00:15 sur cinq scénarios d’alarme avec fenêtre Android et copie accessible sur le tableau. La confirmation d’absence de feu reste propre à Vapeur en cuisine. Simulateur SSI hors ligne sur l’accueil à la place du calendrier. Agenda accessible dans Menu. Tableau pédagogique de catégorie A, SDI, ECS, UGA, CMSI, US, UCMC et alimentation, 23 voyants, 10 exercices et journal. Fonctionnement fictif, sans liaison réelle. Terrain Academy passe à 140 cas illustrés, 70 par niveau. Les 40 nouveaux cas sont regroupés en 20 duos agent et chef d’équipe. Zoom hors ligne, réponses mélangées et reprise des erreurs. Illustrations générées par IA. Simulateur PC illustré hors ligne avec 32 scènes, journal horodaté, relances radio écrites après erreur et reprise ciblée. Examen blanc de 20 min avec bilan final. Aucun contact avec les secours ni commande réelle. 40 illustrations réalistes générées par IA, une par séquence de cours SSIAP 1 et 2, avec légende, agrandissement et zoom hors ligne. Les schémas sont conservés. Images pédagogiques fictives, les détails peuvent différer du matériel réel. Créez des cartes mémo dans vos notes et révisez hors ligne par note, dossier ou chapitre. Affichez votre réponse, évaluez-vous et reprenez les cartes à revoir. Les cartes restent dans le texte de la note. Le bilan est temporaire. SSI Pro QCM de la RC10 : 20 scénarios, 60 questions originales (15 nouvelles), série intelligente de 10 questions ciblant les erreurs, puis les questions non vues, puis les acquis. Série complète de 60 questions, progression et sauvegardes compatibles avec les 45 identifiants précédents. Exercices fictifs non officiels. Planning Pro et le scanner Comète sont retirés de l’application. Le calendrier, les notes, le scanner de documents et l’OCR sont conservés. Les anciennes vacations restent consultables dans l’Agenda et conservées dans les sauvegardes. Dans Backup Pro, les sauvegardes sans code utilisent un fichier JSON lisible par toute personne y ayant accès. Export et restauration des notes, pièces jointes et modules sans code. Les options PIN, mot de passe et code de secours ont été retirées du menu. Les anciens fichiers CSP restent chiffrés et nécessitent une ancienne version compatible et leur code d’origine. Ne pas désinstaller une version contenant des données sans sauvegarde vérifiée."
+            gh release create android-v1.0.0-rc23 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc23" --notes "APK debug de test (Android 8+ avec WebView à jour). Aide-mémoire juridique enrichi. 30 fiches hors connexion, 30 cas pratiques, recherche par article, filtres par thème et favoris, 8 modèles à copier et liens officiels. France, informations générales. La consultation des sources nécessite Internet. Les signatures de test peuvent changer. Conservez votre installation actuelle si elle contient des données. Les favoris juridiques et conventionnels et les résultats APS ne figurent pas dans Backup Pro."
           fi
