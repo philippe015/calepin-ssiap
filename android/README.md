@@ -1,10 +1,10 @@
-# Calepin SSIAP Android v1.0.0-rc23
+# Calepin SSIAP Android v1.0.0-rc24
 
 ## Aide-mémoire juridique
 
 Depuis l’accueil, ouvrez **Aide-mémoire juridique**. Les 30 fiches françaises fonctionnent hors connexion. Chaque fiche présente un cas pratique, des repères et des liens officiels à consulter en ligne. Ces informations générales ne remplacent pas un avis individuel.
 
-Cherchez « CPP 73 », « L. 1152-1 », « alcootest » ou « salaire impayé ». Combinez le thème, les favoris et le filtre **Modèles**. Les huit courriers sont à compléter après copie. Aucun envoi automatique. Les recherches ne sont pas enregistrées par le guide. Les favoris restent sur l’appareil et ne sont pas inclus dans Backup Pro.
+Collez le titre complet d’une fiche ou cherchez « CPP 73 », « L. 1152-1 », « alcootest » ou « salaire impayé ». Combinez le thème, les favoris et le filtre **Modèles**. Les huit courriers sont à compléter après copie. Aucun envoi automatique. Les recherches ne sont pas enregistrées par le guide. Les favoris restent sur l’appareil et ne sont pas inclus dans Backup Pro.
 
 ## Convention collective · IDCC 1351
 

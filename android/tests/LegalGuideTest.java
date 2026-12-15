@@ -14,6 +14,8 @@ public class LegalGuideTest {
     public static void main(String[] args){
         Set<String> ids=new HashSet<>(), fav=Collections.singleton("alcool");
         for(LegalGuide.Card c:LegalGuide.CARDS){
+            first(c.title,c.key);
+            first(c.title.toUpperCase(Locale.FRANCE),c.key);
             check(ids.add(c.key) && !c.example.isEmpty() && c.sections.length>=2 && c.urls.length>0,c.title);
             check(Arrays.asList(LegalGuide.THEMES).contains(c.topic),c.topic);
             for(String url:c.urls){
@@ -28,6 +30,9 @@ public class LegalGuideTest {
         check(LegalGuide.search("",3,fav,true,true).size()==1,"favoris");
         check(LegalGuide.search("",1,fav,true,false).isEmpty(),"thèmes");
         check(LegalGuide.search("zzz",0,fav,false,false).isEmpty(),"sans résultat");
+        first("droit de retrait L4131-1","retrait");
+        first("Que faire si mon salaire n’est pas payé ?","salaire");
+        first("carte R612-17","carte");
         first("CPP 73","apprehension"); first("art. 73","apprehension");
         first("122-5","defense"); first("L. 1152-1","moral"); first("R.612-17","carte");
         first("L 613 - 2","bagage"); first("fouille sac","bagage"); first("CNAPS","carte");

@@ -37,7 +37,11 @@ final class LegalGuide {
             if(keywords.contains(q)) return 1;
             if(compact.contains(ref)) return 2;
             // Keep article numbers together, never match 122 and 5 in unrelated passages.
-            if(q.matches(".*[0-9].*")) return 99;
+            if(q.matches(".*[0-9].*")) {
+                // A reference can precede or follow additional keywords.
+                String digits=q.replaceAll("[^0-9]","");
+                if(!compact.contains(digits)) return 99;
+            }
             for(String part:q.split(" ")) if(!full.contains(part)) return 99;
             return 3;
         }
@@ -48,13 +52,14 @@ final class LegalGuide {
             .replaceAll("\\p{M}+","").replaceAll("[^a-z0-9]+"," ").trim();
     }
     static List<Card> search(String input, int theme, Set<String> favorites, boolean only, boolean models) {
-        String q=normalize(input).replaceAll("\\b(art|article|du|de|des|le|la|les|d|un|une|mon|ma|mes|je|j|au|aux|a|en|sur|est|ce|que|qu|qui|comment|pour|puis|peut|on|faire|si)\\b"," ").replaceAll(" +"," ").trim();
+        String raw=normalize(input);
+        String q=raw.replaceAll("\\b(art|article|du|de|des|le|la|les|d|un|une|mon|ma|mes|je|j|au|aux|a|en|sur|est|ce|que|qu|qui|comment|pour|puis|peut|on|faire|si|n|pas|ne|ai|ete)\\b"," ").replaceAll(" +"," ").trim();
         List<Card> results=new ArrayList<>();
         Map<Card,Integer> ranks=new HashMap<>();
         for(Card card:CARDS) {
             if(theme>0 && !card.topic.equals(THEMES[theme])) continue;
             if(only && !favorites.contains(card.key) || models && card.model.isEmpty()) continue;
-            int rank=card.rank(q);
+            int rank=card.titleIndex.equals(raw) ? -1 : card.rank(q);
             if(rank<99) { results.add(card); ranks.put(card,rank); }
         }
         results.sort(Comparator.comparingInt(ranks::get));
