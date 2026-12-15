@@ -6,11 +6,17 @@ Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS 
 
 ## Télécharger
 
-[**APK v1.0.0-rc22 — Convention collective IDCC 1351**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc22/Calepin-SSIAP-1.0.0-rc22-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc22) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc22/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc23 — Aide juridique pour les agents de sécurité**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc23/Calepin-SSIAP-1.0.0-rc23-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc23) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc23/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49615937201).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49625393018).
 
-**RC20 ou RC21 installée ?** Les certificats des trois APK de test sont différents. Gardez votre installation pour conserver vos données, notamment les résultats APS hors Backup Pro. Vous pouvez essayer [la convention](https://philippe015.github.io/calepin-ssiap/presentation/convention.html) ou les [cas APS](https://philippe015.github.io/calepin-ssiap/presentation/aps.html) sans installer l’APK.
+**RC20, RC21 ou RC22 installée ?** La signature de la RC23 est différente. Gardez votre installation pour conserver vos données. Backup Pro ne reprend pas les résultats APS, les favoris de la convention et ceux de l’aide juridique.
+
+## [Aide juridique en ligne](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html)
+
+Les 30 fiches couvrent les interventions, la mission APS, les droits au travail, les données personnelles et les recours. Chaque fiche associe un cas pratique à des démarches et des sources officielles. Essayez « CPP 73 », « carte pro » ou « salaire impayé ». Les [huit modèles](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html#modeles) sont à personnaliser après copie. Aucun envoi automatique. Ces repères généraux ne remplacent pas un avis individuel.
+
+Dans l’application Android, ouvrez **Aide-mémoire juridique** pour consulter les fiches hors connexion et marquer vos favoris. Les liens officiels nécessitent Internet.
 
 ## Convention collective de la prévention et de la sécurité
 
@@ -88,10 +94,11 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 - SSI Pro QCM (20 scénarios, 60 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, scanner de documents et OCR, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
 - Assistant IA local facultatif, expérimental, modèle non inclus.
 
-Les fiches, cours et exercices ne sont plus proposés à la consultation dans la présentation Web. Les anciens liens de cette présentation redirigent vers la page de téléchargement. Le carnet Web historique à la racine et les branches Android ne sont pas modifiés par cette refonte.
+Le site propose également des activités sans installation, dont les cas APS, la convention collective et l’aide juridique.
 
 ## Versions récentes
 
+- [v1.0.0-rc23](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc23) ajoute 15 fiches juridiques, 30 exemples, 8 modèles de courriers, les filtres et les favoris.
 - [v1.0.0-rc22](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc22) complète la convention collective avec 20 nouvelles fiches, la recherche par article et les calculs de vacation et solde N-1.
 - [v1.0.0-rc21](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc21) double le parcours APS et ajoute la série express et la reprise des séries.
 - [v1.0.0-rc20](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc20) ajoute la formation sûreté APS et ses 48 exercices corrigés.
@@ -135,9 +142,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC22 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC22 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC23 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC23 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc22 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc23 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
