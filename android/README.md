@@ -1,4 +1,10 @@
-# Calepin SSIAP Android v1.0.0-rc18
+# Calepin SSIAP Android v1.0.0-rc19
+
+## Encyclopédie illustrée
+
+Les 400 fiches s’ouvrent avec une vignette et un exercice d’observation. Les 103 scènes générées par IA sont partagées entre fiches proches. Touchez l’image pour l’agrandir, repérez les indices puis utilisez **Voir le corrigé visuel**. Le texte, les 50 schémas, les questions de mémorisation, les favoris et les références sont conservés.
+
+Le **Quiz ERP en images** comporte 16 situations, trois choix par question, un corrigé immédiat et une reprise des erreurs. Le contexte est précisé pour ne pas déduire un classement réel à partir de la seule apparence du bâtiment. Les intitulés s’appuient sur [l’article GN 1 du règlement ERP](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045143487). Les questions et les images sont fictives et non officielles. La consultation de la source externe nécessite une connexion.
 
 ## Simulateur SSI · catégorie A
 

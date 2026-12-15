@@ -1031,7 +1031,7 @@ public class NativeCalepinActivity extends Activity {
             for(ProfessionalSearch.Hit hit:hits){
                 results.addView(button(hit.title+"\n"+hit.kind+" · "+hit.detail,()->{
                     if(!roundAvailable())return;
-                    if(hit.kind.equals("Fiche")){d.dismiss();showLibrarySheet(SsiapLibrary.SHEETS[hit.index],"",0,false,0);}
+                    if(hit.kind.equals("Fiche")){d.dismiss();showLibrarySheet(SsiapLibrary.SHEETS[hit.index],null,null);}
                     else if(hit.kind.equals("Convention"))showCollectiveEntry(CollectiveAgreement.ENTRIES[hit.index]);
                     else if(hit.kind.equals("Cours SSIAP 1"))showSsiapOneLesson(SsiapOneProgram.LESSONS[hit.index],()->{});
                     else if(hit.kind.equals("Cours SSIAP 2"))showProgramLesson(2,SsiapTwoProgram.LESSONS[hit.index],()->{});
@@ -2742,38 +2742,194 @@ public class NativeCalepinActivity extends Activity {
         }
         dialog.setOnDismissListener(d->{handler.removeCallbacks(tick[0]);if(oralSpeechDialog==dialog){oralSpeechDialog=null;if(tutorTts!=null)tutorTts.stop();}});dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private Bitmap atlasImage(LibraryAtlas.Scene scene,int sample){
+        if(scene==null)return null;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=sample;
+        try(InputStream in=getAssets().open(scene.asset)){
+            return BitmapFactory.decodeStream(in,null,options);
+        }catch(IOException e){
+            Log.w("CalepinNative","Illustration indisponible "+scene.asset,e);
+            return null;
+        }
+    }
+
+    private void addAtlasImage(LinearLayout page,Bitmap image,String title,String caption){
+        ImageView view=new ImageView(this);
+        view.setAdjustViewBounds(true);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setMaxHeight(dp(245));
+        view.setImageBitmap(image);
+        view.setContentDescription("Agrandir l’illustration · "+title);
+        Runnable zoom=()->showIllustration(image,caption,title);
+        view.setOnClickListener(v->zoom.run());
+        page.addView(view,new LinearLayout.LayoutParams(-1,-2));
+        page.addView(button("Agrandir l’image",zoom));
+    }
+
+    private void atlasObservation(LinearLayout page,SsiapLibrary.Sheet sheet){
+        LibraryAtlas.Scene scene=LibraryAtlas.forId(sheet.id);
+        Bitmap image=atlasImage(scene,1);
+        if(image==null)return;
+        LinearLayout card=professionalPanel();
+        professionalHeading(card,"Observer la scène · Illustration IA");
+        addAtlasImage(card,image,sheet.title,scene.question);
+        card.addView(label(scene.question,16));
+        TextView answer=label(scene.explanation,16);
+        answer.setTextIsSelectable(true);
+        answer.setVisibility(View.GONE);
+        Button reveal=button("Voir le corrigé visuel",()->{});
+        reveal.setOnClickListener(v->{
+            boolean open=answer.getVisibility()!=View.VISIBLE;
+            answer.setVisibility(open?View.VISIBLE:View.GONE);
+            reveal.setText(open?"Masquer le corrigé visuel":"Voir le corrigé visuel");
+            if(open)answer.post(()->answer.requestRectangleOnScreen(new android.graphics.Rect(0,0,answer.getWidth(),answer.getHeight())));
+        });
+        card.addView(reveal);
+        card.addView(answer);
+        page.addView(card);
+    }
+
+    private void atlasQuiz(List<LibraryAtlas.Scene> questions){
+        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout layout=vertical();
+        layout.setBackgroundColor(bg);
+        layout.setPadding(dp(12),dp(8),dp(12),dp(6));
+        LinearLayout nav=horizontal();
+        TextView progress=label("",15);progress.setTextColor(accent);
+        equal(nav,progress);equal(nav,button("Fermer le quiz",d::dismiss));layout.addView(nav);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout body=vertical();scroll.addView(body);
+        layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        List<LibraryAtlas.Scene> retry=new ArrayList<>();
+        Runnable[] render=new Runnable[1];
+        int[] step={0};
+        render[0]=()->{
+            body.removeAllViews();
+            scroll.scrollTo(0,0);
+            int i=step[0],n=questions.size();
+            int score=i-retry.size();
+            if(i==n){
+                progress.setText("Bilan · "+score+" / "+n);
+                professionalHeading(body,"Reconnaître les types d’ERP");
+                body.addView(label(score+" bonne(s) réponse(s) sur "+n,18));
+                if(!retry.isEmpty()){
+                    body.addView(button("Reprendre mes erreurs",()->{d.dismiss();atlasQuiz(retry);}));
+                    for(LibraryAtlas.Scene s:retry)body.addView(label("Type "+s.code+" · "+s.place,15));
+                }
+                body.addView(button("Nouvelle série de 16",()->{d.dismiss();atlasQuiz(LibraryAtlas.quiz());}));
+                return;
+            }
+            LibraryAtlas.Scene s=questions.get(i);
+            progress.setText("Photo "+(i+1)+" / "+n+"   ·   "+score+" pt");
+            professionalHeading(body,"Quel type d’ERP correspond au scénario ?");
+            Bitmap image=atlasImage(s,1);
+            if(image!=null)addAtlasImage(body,image,"Exercice ERP",s.place);
+            body.addView(label("Scène fictive · "+s.place,16));
+            LinearLayout options=vertical();body.addView(options);
+            for(LibraryAtlas.Scene choice:LibraryAtlas.choices(s)){
+                options.addView(button("Type "+choice.code,()->{
+                    if(step[0]!=i)return;
+                    step[0]++;
+                    boolean correct=s==choice;
+                    if(!correct)retry.add(s);
+                    progress.setText("Photo "+(i+1)+" / "+n+"   ·   "+(step[0]-retry.size())+" pt");
+                    options.removeAllViews();
+                    professionalHeading(options,correct?"Bonne réponse":"À revoir · Votre choix était "+choice.code);
+                    options.addView(label("Type "+s.code+" · "+s.place,18));
+                    options.addView(label(s.explanation,16));
+                    if(!correct)options.addView(label("Dans ce quiz, le type "+choice.code+" correspond à « "+choice.place+" ».",15));
+                    options.addView(button(i+1==n?"Voir le bilan":"Image suivante",render[0]));
+                    options.post(()->scroll.smoothScrollTo(0,options.getTop()));
+                }));
+            }
+            body.addView(label("Illustration IA. La photo seule ne détermine pas le classement réel. Exercice de mémorisation, sans valeur officielle.",13));
+            body.addView(button("Source · Article GN 1",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(LibraryAtlas.GN1)));}
+                catch(Exception e){toast("Navigateur indisponible");}
+            }));
+        };
+        render[0].run();
+        finishCollectiveDialog(d,layout);
+    }
+
     private void openLibrary(){showLibrary("",0,false,0);}
     private void showLibrary(String query,int selectedTheme,boolean onlyFavorites,int selectedLevel){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        TextView heading=label("Encyclopédie SSIAP",23);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(label(SsiapLibrary.SHEETS.length+" fiches techniques · hors connexion",14));
-        layout.addView(label(SsiapLibrary.CHECKED,12));
-        LinearLayout libraryNav=horizontal();
-        equal(libraryNav,button("Fermer encyclopédie",dialog::dismiss));
-        equal(libraryNav,button("50 schémas SSIAP",()->showSsiapDiagrams()));
-        layout.addView(libraryNav);
-        layout.addView(button("Réglementation Expert",this::showSsiapRegulations));
+        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(6),dp(12),dp(6));layout.setBackgroundColor(bg);
+        LinearLayout nav=horizontal();
+        TextView heading=label("Encyclopédie SSIAP",18);heading.setTextColor(accent);
+        equal(nav,heading);equal(nav,button("Fermer encyclopédie",dialog::dismiss));layout.addView(nav);
         EditText search=field("Rechercher une fiche",query,false);layout.addView(search);
-        LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
-        Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);layout.addView(filters);
-        CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);layout.addView(favorites);
-        CheckBox newOnly=new CheckBox(this);newOnly.setText("250 nouvelles fiches Knowledge / Atlas / Ultra Expert");newOnly.setTextColor(fg);layout.addView(newOnly);
         TextView count=label("",13);layout.addView(count);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout entries=vertical();scroll.addView(entries);
-        Runnable refresh=()->{
-            entries.removeAllViews();int found=0;Set<String> saved=libraryFavorites();
-            for(int index=0;index<SsiapLibrary.SHEETS.length;index++){SsiapLibrary.Sheet sheet=SsiapLibrary.SHEETS[index];if(newOnly.isChecked()&&index<KnowledgeExpert.BASE_COUNT)continue;
-                if(!SsiapLibrary.matchesLevel(sheet,level.getSelectedItemPosition())||!SsiapLibrary.matches(sheet,search.getText().toString(),SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))continue;
-                found++;entries.addView(button(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""),()->{String q=search.getText().toString();int th=theme.getSelectedItemPosition();boolean f=favorites.isChecked();dialog.dismiss();showLibrarySheet(sheet,q,th,f,level.getSelectedItemPosition());}));
+        ListView list=new ListView(this);list.setDividerHeight(dp(4));
+        layout.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout tools=vertical();list.addHeaderView(tools,null,false);
+        tools.addView(label(SsiapLibrary.SHEETS.length+" fiches illustrées · hors connexion",15));
+        LinearLayout libraryNav=horizontal();
+        equal(libraryNav,button("Quiz ERP en images",()->atlasQuiz(LibraryAtlas.quiz())));
+        equal(libraryNav,button("50 schémas SSIAP",this::showSsiapDiagrams));
+        tools.addView(libraryNav);
+        tools.addView(button("Réglementation Expert",this::showSsiapRegulations));
+        LinearLayout filters=horizontal();Spinner theme=spinner(SsiapLibrary.THEMES,selectedTheme,"Thème encyclopédie");equal(filters,theme);
+        Spinner level=spinner(new String[]{"Tous niveaux","SSIAP 1","SSIAP 2"},selectedLevel,"Niveau encyclopédie");equal(filters,level);tools.addView(filters);
+        CheckBox favorites=new CheckBox(this);favorites.setText("Mes fiches favorites");favorites.setTextColor(fg);favorites.setChecked(onlyFavorites);tools.addView(favorites);
+        CheckBox newOnly=new CheckBox(this);newOnly.setText("250 nouvelles fiches Knowledge / Atlas / Ultra Expert");newOnly.setTextColor(fg);tools.addView(newOnly);
+        List<SsiapLibrary.Sheet> matches=new ArrayList<>();
+        Set<String> saved=libraryFavorites();
+        android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<>(24);
+        BaseAdapter adapter=new BaseAdapter(){
+            public int getCount(){return matches.size();}
+            public Object getItem(int position){return matches.get(position);}
+            public long getItemId(int position){return position;}
+            public View getView(int position,View recycled,android.view.ViewGroup parent){
+                SsiapLibrary.Sheet sheet=matches.get(position);
+                Button row=recycled instanceof Button?(Button)recycled:button("",()->{});
+                row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                row.setTextSize(15);
+                row.setCompoundDrawablePadding(dp(12));
+                row.setText(sheet.title+"\n"+sheet.level+(saved.contains(sheet.id)?" · Favori":""));
+                LibraryAtlas.Scene scene=LibraryAtlas.forId(sheet.id);
+                android.graphics.drawable.BitmapDrawable thumb=null;
+                if(scene!=null){
+                    Bitmap small=thumbs.get(scene.asset);
+                    if(small==null){small=atlasImage(scene,4);if(small!=null)thumbs.put(scene.asset,small);}
+                    if(small!=null){
+                        thumb=new android.graphics.drawable.BitmapDrawable(getResources(),small);
+                        thumb.setBounds(0,0,dp(78),dp(78)*small.getHeight()/small.getWidth());
+                    }
+                }
+                row.setCompoundDrawablesRelative(thumb,null,null,null);
+                row.setOnClickListener(v->{
+                    hideKeyboard();
+                    showLibrarySheet(sheet,dialog,()->{
+                        saved.clear();saved.addAll(libraryFavorites());
+                        if(favorites.isChecked()&&!saved.contains(sheet.id))matches.remove(sheet);
+                        count.setText(matches.size()+" fiche(s)");
+                        notifyDataSetChanged();
+                    });
+                });
+                return row;
             }
-            count.setText(found+" fiche(s)");if(found==0)entries.addView(label("Aucune fiche correspondante.",15));
+        };
+        list.setAdapter(adapter);
+        Runnable refresh=()->{
+            matches.clear();
+            String text=search.getText().toString();
+            for(int index=0;index<SsiapLibrary.SHEETS.length;index++){
+                SsiapLibrary.Sheet sheet=SsiapLibrary.SHEETS[index];
+                if(newOnly.isChecked()&&index<KnowledgeExpert.BASE_COUNT)continue;
+                if(SsiapLibrary.matchesLevel(sheet,level.getSelectedItemPosition())&&
+                    SsiapLibrary.matches(sheet,text,SsiapLibrary.THEMES[Math.max(0,theme.getSelectedItemPosition())],favorites.isChecked(),saved))matches.add(sheet);
+            }
+            count.setText(matches.isEmpty()?"Aucune fiche correspondante.":matches.size()+" fiche(s)");
+            adapter.notifyDataSetChanged();
+            list.setSelection(text.isEmpty()||matches.isEmpty()?0:1);
         };
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
         selection(theme,refresh);selection(level,refresh);favorites.setOnCheckedChangeListener((v,c)->refresh.run());newOnly.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
-        layout.setFocusableInTouchMode(true);layout.requestFocus();dialog.setContentView(layout);dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+        finishCollectiveDialog(dialog,layout);
     }
     private void appendSsiapDiagram(LinearLayout content,int kind){
         TextView title=label(SsiapDiagrams.TITLES[kind],20);title.setTextColor(accent);content.addView(title);
@@ -2940,15 +3096,17 @@ public class NativeCalepinActivity extends Activity {
         layout.setFocusableInTouchMode(true);layout.requestFocus();render.run();
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
-    private void showLibrarySheet(SsiapLibrary.Sheet sheet,String query,int theme,boolean onlyFavorites,int level){
+    private void showLibrarySheet(SsiapLibrary.Sheet sheet,android.app.Dialog parent,Runnable after){
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setBackgroundColor(bg);layout.setPadding(dp(12),dp(10),dp(12),dp(10));
         TextView heading=label(sheet.title,22);heading.setTextColor(accent);layout.addView(heading);
-        layout.addView(button("Retour encyclopédie",()->{dialog.dismiss();showLibrary(query,theme,onlyFavorites,level);}));
+        layout.addView(button("Retour encyclopédie",()->{dialog.dismiss();if(parent==null)openLibrary();}));
+        if(after!=null)dialog.setOnDismissListener(ignored->after.run());
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=vertical();scroll.addView(content);
         content.addView(label(sheet.level+" · "+sheet.theme,13));
         CheckBox favorite=new CheckBox(this);favorite.setText("Fiche favorite");favorite.setTextColor(fg);favorite.setChecked(libraryFavorites().contains(sheet.id));content.addView(favorite);
         favorite.setOnCheckedChangeListener((v,c)->{Set<String> saved=libraryFavorites();if(c)saved.add(sheet.id);else saved.remove(sheet.id);if(!getSharedPreferences("ssiap-library",MODE_PRIVATE).edit().putStringSet("favorites",saved).commit())toast("Favori non sauvegardé");});
+        atlasObservation(content,sheet);
         TextView description=label(sheet.summary,17);description.setTextIsSelectable(true);content.addView(description);
         TextView retain=label("À retenir",19);retain.setTextColor(accent);content.addView(retain);content.addView(label(sheet.tip,16));
         int diagramKind=SsiapDiagrams.forSheet(sheet.id);if(diagramKind>=0)appendSsiapDiagram(content,diagramKind);
@@ -2969,7 +3127,7 @@ public class NativeCalepinActivity extends Activity {
         content.addView(button("Copier la fiche",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText(sheet.title,sheet.asText()));toast("Fiche copiée");}}));
         content.addView(button("Ajouter à mes notes",()->{
             if(blocked||locked){toast("Carnet indisponible");return;}
-            JSONObject n=blank();put(n,"title",sheet.title);put(n,"category","Formation");put(n,"tags","encyclopédie SSIAP");put(n,"content",sheet.asText());dialog.dismiss();showEditor(n);
+            JSONObject n=blank();put(n,"title",sheet.title);put(n,"category","Formation");put(n,"tags","encyclopédie SSIAP");put(n,"content",sheet.asText());dialog.setOnDismissListener(null);dialog.dismiss();if(parent!=null)parent.dismiss();showEditor(n);
         }));
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }

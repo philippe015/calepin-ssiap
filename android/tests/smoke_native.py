@@ -193,6 +193,37 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_atlas():
+    tap("Encyclopédie SSIAP",scroll=True)
+    find("400 fiches illustrées · hors connexion")
+    tap("Quiz ERP en images")
+    find("Quel type d’ERP correspond au scénario ?")
+    time.sleep(.5)
+    (DIAG/"atlas-quiz.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    # Pick a real visible option, whatever the random order of questions.
+    options=[n.get("text") for n in nodes() if n.get("clickable")=="true" and re.fullmatch("Type [A-Z]{1,3}",n.get("text",""))]
+    assert options,"Choix du quiz ERP absent"
+    tap(options[0])
+    tap("Image suivante",scroll=True)
+    find("Quel type d’ERP correspond au scénario ?")
+    tap("Fermer le quiz")
+    tap("Rechercher une fiche")
+    adb("shell","input","text","hotelier")
+    hide_keyboard()
+    tap("Type O : hébergement hôtelier",scroll=True)
+    find("Observer la scène · Illustration IA")
+    (DIAG/"atlas-hotel.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Agrandir l’image",scroll=True)
+    find("Illustration agrandie · Type O : hébergement hôtelier")
+    tap("+ Zoom")
+    tap("Fermer l’image")
+    tap("Voir le corrigé visuel",scroll=True)
+    find("Masquer le corrigé visuel",scroll=True)
+    tap("Retour encyclopédie")
+    find("hotelier",node_class="android.widget.EditText")
+    tap("Fermer encyclopédie")
+    print("PASS : encyclopédie illustrée, quiz ERP, recherche, zoom, correction et retour filtré hors ligne.",flush=True)
+
 def check_terrain():
     tap("Terrain Academy — cas pratiques",scroll=True)
     find("140 cas illustrés · 70 SSIAP 1 + 70 SSIAP 2 · hors connexion",scroll=True)
@@ -458,6 +489,7 @@ try:
             tap("Fermer la partie")
             tap("Fermer le programme SSIAP "+str(level))
         print("PASS : illustrations SSIAP 1 et 2 hors ligne, agrandissement, zoom et retour au cours.",flush=True)
+        check_atlas()
         check_pc_training()
         check_terrain()
         raise SystemExit(0)
@@ -1137,7 +1169,7 @@ try:
     print("PASS : banque embarquée 412 questions, banque personnelle conservée, niveaux distincts, réponses multiples, barème exact et reprise des erreurs.")
     find("Calepin SSIAP",scroll="up")
     tap("Encyclopédie SSIAP",scroll=True)
-    find("400 fiches techniques · hors connexion")
+    find("400 fiches illustrées · hors connexion")
     tap("50 schémas SSIAP")
     find("Schémas de mémorisation SSIAP")
     find("50 schéma(s) sur 50")
