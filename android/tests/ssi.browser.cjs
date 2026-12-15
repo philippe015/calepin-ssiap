@@ -32,6 +32,27 @@ function exercise(){
     click("pause");click("speed");if(!$("fit").classList.contains("active"))click("fit");
     check($("speed").textContent==="×5" && $("pause").textContent==="Reprise","horloge");
     check(document.querySelector(".chassis").getBoundingClientRect().bottom<=innerHeight+1,"vue entière");
+    for(const mode of ["tableau","history","trainer","radio"]){
+      click("scenarios");click("ex-steam");
+      check($("radioState").textContent.includes("15 s"),"décompte initial");
+      click("silence");click("pause");window.step(1000);
+      check($("clock").textContent==="00:00","pause manuelle");click("pause");
+      if(mode!=="tableau") click(mode);
+      for(let i=0;i<14;i++)window.step(1000);
+      check(!$("recordReport") && $("clock").textContent==="00:14","avant radio "+mode);
+      window.step(1000);
+      check($("heading").textContent==="Retour radio · 00:15" && $("recordReport") && !$("cover").hidden,"radio "+mode);
+      window.step(2000);check($("timer").textContent==="T 00:45","lecture en pause");
+      click("close");check($("radioState").textContent.includes("Lire"),"rappel");
+      click("radio");click("recordReport");check($("ack").classList.contains("ready"),"UGA éclairée");
+      click("ack");check($("timer").textContent==="ACQUITTÉ","acquittement");
+      click("history");check($("details").textContent.includes("levée de doute enregistrée"),"trace");
+      click("close");
+    }
+    click("scenarios");click("ex-steam");click("speed");click("speed");
+    window.step(1900);check($("clock").textContent==="00:15"&&$("recordReport"),"passage à vitesse ×10");
+    click("close");click("scenarios");click("ex-store");window.step(1000);
+    check($("radio").hidden && $("cover").hidden,"nettoyage exercice");
     document.body.textContent="PASS-SIMULATION "+innerWidth+" × "+innerHeight;
   }catch(e){document.body.textContent="ECHEC-SIMULATION "+e.message}
 }
@@ -44,13 +65,19 @@ const server=http.createServer((req,res)=>{
     return res.end(`<!doctype html><iframe width="360" height="800" src="index.html"></iframe>
       <script>window.onload=()=>{document.body.textContent=document.querySelector("iframe").contentDocument.body.textContent}</script>`);
   }
+  if(name==="clock.js"){
+    // Control the browser tick only in the test server, never in the APK.
+    res.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});
+    return res.end(`let ms=0;let interval;performance.now=()=>ms;
+      window.setInterval=f=>{interval=f};window.step=delta=>{ms+=delta;interval()};`);
+  }
   if(name==="probe.js"){
     res.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});
     return res.end("("+exercise.toString()+")()");
   }
   if(!Object.hasOwn(mime,name)){res.writeHead(404);return res.end()}
   let file=fs.readFileSync(path.join(root,name),"utf8");
-  if(name==="index.html")file=file.replace("</head>",'<script defer src="probe.js"></script></head>');
+  if(name==="index.html")file=file.replace('<script defer src="panel.js">','<script defer src="clock.js"></script><script defer src="panel.js">').replace("</head>",'<script defer src="probe.js"></script></head>');
   res.writeHead(200,{"Content-Type":mime[name]+"; charset=utf-8"});res.end(file);
 });
 server.listen(0,"127.0.0.1",async()=>{

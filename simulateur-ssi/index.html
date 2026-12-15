@@ -19,6 +19,7 @@
   <button id="guide">Guide</button>
 </header>
 <div id="status"><span id="exercise">Veille générale</span><strong id="clock">00:00</strong><button id="pause">Pause</button><button id="speed" aria-label="Vitesse de simulation">×1</button></div>
+<button id="radio" hidden><span>Levée de doute</span><strong id="radioState"></strong></button>
 <div class="chassis">
  <section id="ecs">
   <h2>SDI <span>Détection incendie</span><b>ECS</b></h2>
@@ -75,6 +76,7 @@
 <div id="cover" hidden>
  <section role="dialog" aria-modal="true" aria-labelledby="heading" id="sheet">
   <div class="bar"><h1 id="heading"></h1><button id="close">Fermer</button></div>
+  <div id="radioLive" hidden></div>
   <div id="details"></div>
  </section>
 </div>

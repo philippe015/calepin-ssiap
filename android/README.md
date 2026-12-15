@@ -1,4 +1,4 @@
-# Calepin SSIAP Android v1.0.0-rc15
+# Calepin SSIAP Android v1.0.0-rc16
 
 ## Simulateur SSI · catégorie A
 
@@ -6,9 +6,13 @@ Depuis l’accueil, ouvrez **Simulateur SSI** puis **Scénarios**. Le calendrier
 
 Les 23 voyants et commandes de cette façade fictive couvrent la détection (SDI et ECS), la gestion de l’alarme (UGA), la mise en sécurité (CMSI, US et UCMC) et les alimentations. Touchez l’afficheur pour lire les zones, l’état des quatre fonctions et les événements. **Vue** ajuste le tableau entier à l’écran. Le son local est facultatif. **Guide** présente les sigles et la logique du site école.
 
-Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Dans le cas vapeur, le formateur virtuel autorise l’acquittement après 15 s et avant la diffusion. Après le cycle, passez par **Formateur → Valider la fin d’incident** puis **Réarmer**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
+Les dix exercices incluent la veille libre, les détections simple et double, le DM, la vapeur, le retour de position absent, trois dérangements et la maintenance. La maquette prévoit une zone de diffusion, deux niveaux, une temporisation de 60 s puis une diffusion simulée de 5 min. Ces choix et les corrélations entre zones sont propres au scénario. Après le cycle, passez par **Formateur → Valider la fin d’incident** puis **Réarmer**. Le journal est temporaire. Une nouvelle séance ou la fermeture du simulateur l’efface.
 
-Les menus et le passage en arrière-plan suspendent la simulation. Les vitesses ×5 et ×10 sont pédagogiques. Le SSI ne pilote aucun matériel, ne contacte aucun service et ne remplace ni les consignes du site ni la notice du constructeur.
+### Vapeur en cuisine · retour radio
+
+Sur le tableau, ouvrez **Scénarios → Vapeur en cuisine**. Le bandeau **Levée de doute** indique le temps restant avant le retour de l’agent. À 00:15 du chronomètre de séance, un message radio s’ouvre et le temps simulé se fige. Touchez **Enregistrer la levée de doute**. Si vous avez fermé la fenêtre, touchez le bandeau pour la rouvrir. L’enregistrement est horodaté et reste distinct de l’acquittement. Pendant la temporisation de cet exercice, la touche **Acquittement processus** de l’UGA s’allume en jaune. Une diffusion déjà lancée ne peut pas être interrompue.
+
+Le décompte radio continue dans Journal, Formateur et Levée de doute. Les autres menus, la pause manuelle et le passage en arrière-plan suspendent la simulation. À la réception du message, la vitesse revient à ×1. Les vitesses ×5 et ×10 sont pédagogiques. Le SSI ne pilote aucun matériel, ne contacte aucun service et ne remplace ni les consignes du site ni la notice du constructeur.
 
 Repères étudiés pour la maquette
 

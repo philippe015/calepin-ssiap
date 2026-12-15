@@ -32,6 +32,18 @@
     row.append(key);$("rows").append(row);
   });
   const put=(id,text)=>{if($(id).textContent!==text) $(id).textContent=text};
+  function renderRadio(){
+    const p=panel;
+    $("radio").hidden=p.reportState==="none"||p.ended;
+    $("radio").classList.toggle("received",p.reportState==="received");
+    $("ack").classList.toggle("ready",p.cleared && p.uga==="restricted");
+    if($("radio").hidden)return;
+    put("radioState",p.waiting?(paused?"En pause":"Radio dans "+p.radioIn+" s"):
+      p.reportState==="received"?"Retour reçu · Lire":p.ack?"Processus acquitté":
+      p.uga==="restricted"?"Enregistrée · Voir UGA":"Enregistrée");
+    if(!$("radioLive").hidden)put("radioLive",paused?"Horloge en pause · Fermez puis touchez Reprise.":
+      "Agent en cuisine · Retour radio dans "+p.radioIn+" s");
+  }
   function render(){
     const p=panel, e=p.events[p.page], now=performance.now();
     const status=p.ended?"FIN D’INCIDENT":p.fire?"ALARME FEU":p.fault?"DÉRANGEMENT":
@@ -40,6 +52,7 @@
     if(document.title!==title) document.title=title;
     put("exercise",SSI.exercises[p.id][0]);
     put("clock",SSI.time(p.t));
+    renderRadio();
     put("pause",paused?"Reprise":"Pause");
     put("speed","×"+speed);
     put("audio",sound?"Son actif":"Son coupé");
@@ -56,7 +69,7 @@
     put("headline",e?e.kind+" · "+e.at:"ECS 01 / "+status);
     put("source",e?e.zone:p.active?"VOIR CMSI / UGA":"SYSTÈME EN VEILLE");
     put("place",e?e.place:"SITE ÉCOLE · A");
-    put("counter",p.ended?"RÉARMEMENT AUTORISÉ":p.cleared&&!p.ack&&p.deadline!==null?"VAPEUR · VOIR JOURNAL":
+    put("counter",p.ended?"RÉARMEMENT AUTORISÉ":p.reportState==="received"?"RADIO · RETOUR REÇU":
       (e?(p.page+1)+"/"+p.events.length:"0 FEU · 0 DÉF.")+(p.buzzer?" · BIP":""));
     const phase={restricted:"T ",general:"AG ",idle:"VEILLE",acknowledged:"ACQUITTÉ",finished:"FIN AG"};
     put("timer",phase[p.uga]+(p.remaining?SSI.time(p.remaining):""));
@@ -94,7 +107,9 @@
     const result=fn();render();
     if(result) notify(result);
   }
-  function openSheet(title){
+  function openSheet(title,live=false){
+    $("radioLive").hidden=!(live&&panel.waiting);
+    renderRadio();
     if($("cover").hidden) previousFocus=document.activeElement;
     $("notice").hidden=true;
     put("heading",title);
@@ -106,6 +121,7 @@
   }
   function closeSheet(){
     $("cover").hidden=true;
+    $("radioLive").hidden=true;
     $("console").removeAttribute("inert");
     if(previousFocus) previousFocus.focus({preventScroll:true});
     last=performance.now();
@@ -135,20 +151,50 @@
       item(label,detail,()=>begin(id)).id="ex-"+id;
     });
   }
+  function radio(){
+    if(panel.reportState==="none" || panel.ended)return;
+    openSheet(panel.waiting?"Levée de doute":"Retour radio · 00:15",true);
+    if(panel.waiting){
+      info("RDC · Cuisine","L’agent vérifie le point DAI 017. Le compte rendu s’ouvrira automatiquement à 00:15.");
+      return;
+    }
+    info("Agent au PC",SSI.report);
+    const canAck=panel.uga==="restricted";
+    info("Exercice en pause",canAck?
+      "Après enregistrement, touchez Acquittement processus dans l’UGA pendant la temporisation.":
+      panel.ack?"Processus déjà acquitté. Ouvrez Formateur pour terminer l’exercice.":
+      "La diffusion générale a déjà été lancée. L’enregistrement ne l’interrompt pas.");
+    if(panel.reportState==="received"){
+      const save=item("Enregistrer la levée de doute","Absence d’incendie confirmée",()=>{
+        if(!panel.recordReport()) return;
+        closeSheet();render();
+        if(canAck){
+          $("ack").scrollIntoView({block:"center"});
+          $("ack").focus({preventScroll:true});
+        }
+        notify(canAck?"Retour enregistré · "+(paused?"Touchez Reprise.":"Acquittement disponible dans l’UGA."):"Retour radio enregistré dans le journal.");
+      });
+      save.id="recordReport";
+      save.focus({preventScroll:true});
+    }else info("PC","Levée de doute enregistrée dans le journal.");
+  }
   function journal(){
-    openSheet("Journal · "+SSI.time(panel.t));
-    info("Séance en cours","Les événements les plus récents apparaissent en premier. Horloge suspendue.");
+    openSheet(panel.waiting?"Journal":"Journal · "+SSI.time(panel.t),true);
+    info("Séance en cours",panel.waiting?"Le retour radio s’affichera ici à 00:15.":"Les événements les plus récents apparaissent en premier. Horloge suspendue.");
     panel.log.slice().reverse().forEach(e=>info(e.at,e.text));
   }
   function trainer(){
-    openSheet("Formateur");
+    openSheet("Formateur",true);
     info(SSI.exercises[panel.id][0],SSI.exercises[panel.id][1]);
     info("Compte rendu",panel.ended?"Fin validée. Le réarmement simulé est autorisé.":
-      panel.cleared?"Absence de feu vérifiée. Le formateur autorise l’acquittement pendant la temporisation.":
-      panel.id==="steam"?"Vérification en cours. Consultez le journal à 00:15.":
+      panel.waiting?"Levée de doute en cours. Le retour radio s’ouvrira ici.":
+      panel.reportState==="received"?"Retour radio reçu. Touchez Levée de doute pour l’enregistrer.":
+      panel.ack?"Processus acquitté. Vous pouvez valider la fin de l’exercice.":
+      panel.cleared && panel.uga==="restricted"?"Levée de doute enregistrée. Acquittement disponible sur l’UGA.":
       panel.uga==="restricted"?"Aucune levée de doute négative. L’acquittement est verrouillé.":
       panel.uga==="general"?"Diffusion simulée en cours. Vous pouvez accélérer l’exercice.":
       "Vérifiez le journal et les retours des dispositifs actionnés de sécurité (DAS).");
+    if(panel.reportState==="received" && !panel.ended)item("Lire le retour radio",null,radio);
     if(panel.active && !panel.ended)
       item("Valider la fin d’incident","Simule la levée des causes et la remise en état par le formateur après le cycle. Puis utilisez Réarmer.",()=>{
         closeSheet();action(()=>panel.finish());
@@ -175,11 +221,11 @@
     info("Cadre","Site école fictif avec personnel qualifié. Les corrélations, durées et voyants sont propres à cette maquette. En situation réelle, appliquez les consignes du site et la notice du matériel. Aucune liaison réelle ni appel.");
     info("SDI · détection","L’équipement de contrôle et de signalisation (ECS) affiche les points et les zones. DAI désigne un détecteur automatique, DM un déclencheur manuel. ZDA et ZDM distinguent leurs zones. Arrêt signal sonore coupe seulement le bip du tableau.");
     info("UGA · gestion de l’alarme","Une alarme feu lance ici une alarme restreinte (T, 60 s). Le bouton rouge lance immédiatement la diffusion générale simulée (AG, 5 min) dans la zone ZA 01, les deux niveaux. La veille restreinte reste éteinte. Son actif ne reproduit que le bip local.");
-    info("Acquittement processus","Dans l’exercice Vapeur uniquement, la confirmation du formateur à 15 s permet l’acquittement pendant T. L’alarme feu reste mémorisée. Une diffusion en cours ne peut pas être interrompue.");
+    info("Levée de doute","Dans Vapeur en cuisine, suivez le décompte radio. À 00:15, enregistrez le retour de l’agent. Si vous avez fermé la fenêtre, touchez Levée de doute. Pendant la temporisation T, touchez ensuite Acquittement processus dans l’UGA. Le feu reste mémorisé. Une diffusion en cours ne peut pas être interrompue.");
     info("CMSI · mise en sécurité","L’unité de commande manuelle centralisée (UCMC) pilote le compartimentage (ZC) et le désenfumage (ZF). Sur cette maquette, un DAI commande les deux fonctions de son niveau. Un DM sollicite seulement l’UGA.");
     info("US · unité de signalisation","Rouge clignotant, position de sécurité non confirmée. Rouge fixe, retour de sécurité reçu. Jaune fixe, défaut de liaison. Bilan affiche en vert les fonctions en attente sans défaut. Les essais de lampes durent 3 s.");
     info("Énergie","EAE et AES représentent les alimentations de la détection et de la mise en sécurité. La maquette regroupe leur signalisation. Essayez Coupure du secteur.");
-    info("Fin d’exercice","Le bouton ×1 accélère le temps. Après le cycle, ouvrez Formateur et validez la fin d’incident avant Réarmer. Le journal reste disponible jusqu’à la prochaine séance. Les menus suspendent le temps.");
+    info("Fin d’exercice","Le bouton ×1 accélère le temps. Après le cycle, ouvrez Formateur et validez la fin d’incident avant Réarmer. Le journal reste disponible jusqu’à la prochaine séance. Les menus suspendent le temps, sauf pendant le décompte radio dans Journal, Formateur et Levée de doute.");
   }
   function beep(){
     if(!audio||audio.state!=="running")return;
@@ -204,12 +250,16 @@
     $("fit").classList.toggle("active",enabled);$("fit").setAttribute("aria-pressed",String(enabled));
     fitPanel();window.scrollTo(0,0);
   };
+  $("radio").onclick=radio;
   $("scenarios").onclick=scenarios;$("guide").onclick=guide;
   $("display").onclick=details;$("history").onclick=journal;$("trainer").onclick=trainer;
   $("next").onclick=()=>{panel.next();render();if(panel.events.length<2)notify("Aucun autre événement.")};
   $("silence").onclick=()=>action(()=>panel.silence());
   $("general").onclick=()=>action(()=>panel.evacuate());
-  $("ack").onclick=()=>action(()=>panel.acknowledge());
+  $("ack").onclick=()=>{
+    if(panel.reportState==="received"&&panel.uga==="restricted"){radio();return}
+    action(()=>panel.acknowledge());
+  };
   $("reset").onclick=()=>action(()=>panel.reset());
   $("lampTest").onclick=()=>{testUntil=performance.now()+3000;render();notify("Essai des voyants · 3 s")};
   $("balance").onclick=()=>{balanceUntil=performance.now()+5000;render()};
@@ -227,10 +277,18 @@
     let changed=false;
     if(testUntil && now>=testUntil){testUntil=0;changed=true}
     if(balanceUntil && now>=balanceUntil){balanceUntil=0;changed=true}
-    if(!background&&!document.hidden&&!paused&&$("cover").hidden){
+    if(!background&&!document.hidden&&!paused&&($("cover").hidden||!$("radioLive").hidden)){
       remainder+=Math.min(elapsed,3000)*speed;
       const seconds=Math.floor(remainder/1000);
       if(seconds){
+        // Stop exactly at the incoming call even if a fast tick spans 00:15.
+        if(panel.waiting && seconds>=panel.radioIn){
+          panel.advance(panel.radioIn);
+          remainder=0;
+          speed=1;
+          render();radio();
+          return;
+        }
         panel.advance(seconds);remainder-=seconds*1000;changed=true;
       }
       if(panel.buzzer && sound && now>=nextBeep){beep();nextBeep=now+(panel.fire?1250:2600)}

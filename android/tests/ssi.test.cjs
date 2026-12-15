@@ -46,7 +46,8 @@ test("Aucun redémarrage de la temporisation au deuxième point",()=>{
 });
 test("Acquittement encadré dans la fenêtre de l'exercice vapeur",()=>{
   const p=new Panel("steam");p.advance(14);p.acknowledge();assert.ok(!p.ack);
-  p.advance(1);p.acknowledge();p.advance(90);
+  p.advance(1);assert.equal(p.reportState,"received");p.acknowledge();assert.ok(!p.ack);
+  assert.ok(p.recordReport());assert.equal(p.remaining,45);p.acknowledge();p.advance(90);
   assert.ok(p.ack&&p.fire);assert.equal(p.uga,"acknowledged");
   p.reset();assert.ok(p.fire);p.finish();p.reset();assert.ok(!p.fire);
   const late=new Panel("steam");late.advance(60);late.acknowledge();assert.equal(late.uga,"general");
@@ -72,4 +73,25 @@ test("Commandes UCMC indépendantes et journal borné",()=>{
     for(let n=0;n<250;n++)p.command(i);
     assert.equal(p.log.length,200);
   });
+});
+
+test("Un seul retour radio à 00:15, distinct de la saisie PC et de l’acquittement",()=>{
+  const p=new Panel("steam");
+  assert.equal(p.radioIn,15);assert.equal(p.recordReport(),false);
+  p.silence();p.advance(14);assert.equal(p.radioIn,1);p.advance(5);
+  assert.equal(p.reportState,"received");assert.equal(p.uga,"restricted");
+  const calls=p.log.filter(e=>e.text.startsWith("Radio ·"));
+  assert.equal(calls.length,1);assert.equal(calls[0].at,"00:15");
+  assert.equal(p.recordReport(),true);assert.equal(p.recordReport(),false);
+  assert.equal(p.log.at(-1).at,"00:19");assert.equal(p.ack,false);
+  p.advance(41);p.acknowledge();assert.equal(p.uga,"general");
+  p.advance(300);p.finish();p.reset();assert.equal(p.reportState,"none");
+  for(const id of Object.keys(exercises).filter(k=>k!=="steam")){
+    const other=new Panel(id);other.advance(15);
+    assert.equal(other.reportState,"none");assert.ok(!other.recordReport()&&!other.cleared);
+  }
+});
+test("Une diffusion déjà lancée se poursuit malgré le compte rendu",()=>{
+  const p=new Panel("steam");p.evacuate();p.advance(15);
+  assert.ok(p.recordReport());p.acknowledge();assert.equal(p.remaining,285);assert.equal(p.uga,"general");
 });
