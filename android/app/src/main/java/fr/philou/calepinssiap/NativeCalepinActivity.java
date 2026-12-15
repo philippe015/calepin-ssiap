@@ -310,6 +310,7 @@ public class NativeCalepinActivity extends Activity {
         LinearLayout options=horizontal();equal(options,button("Thème : "+themeLabel(),this::themePicker));equal(options,button("Simulateur SSI",this::openSsiPanel));body.addView(options);
         addHomeMetrics();
         homeSection("01 / RESSOURCES ET FORMATION");
+        body.addView(button("Formation sûreté · Agent de sécurité",this::openAps));
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
         body.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));
         body.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
@@ -478,6 +479,7 @@ public class NativeCalepinActivity extends Activity {
         for(SsiapRegulations.Entry entry:SsiapRegulations.ENTRIES){int v=reg.getInt("answer-"+entry.code,0);if(v!=0)evaluated++;if(v==1)good++;}
         p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
+        professionalLink(p,d,"Formation sûreté · Agent de sécurité",this::openAps);
         professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
         professionalLink(p,d,"Programme officiel SSIAP 1",this::openSsiapOneProgram);professionalLink(p,d,"Programme officiel SSIAP 2",this::openSsiapTwoProgram);professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
@@ -3131,6 +3133,193 @@ public class NativeCalepinActivity extends Activity {
         }));
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
+    private void openAps(){
+        if(!roundAvailable())return;
+        hideKeyboard();
+        new ApsUi().open();
+    }
+
+    /** Les résultats APS restent distincts des séries et préférences SSIAP. */
+    private final class ApsUi {
+        final android.content.SharedPreferences prefs=getSharedPreferences("formation-aps",MODE_PRIVATE);
+        final android.app.Dialog dialog=new android.app.Dialog(NativeCalepinActivity.this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        final LinearLayout content=vertical();
+        final ScrollView sc=new ScrollView(NativeCalepinActivity.this);
+        final TextView heading=label("",18);
+        final Button back=button("",()->{});
+        Runnable up;
+        void open(){
+            LinearLayout layout=vertical();layout.setBackgroundColor(bg);
+            layout.setPadding(dp(12),dp(8),dp(12),dp(8));
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                layout.setOnApplyWindowInsetsListener((v,insets)->{
+                    android.graphics.Insets edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                    v.setPadding(dp(12)+edges.left,dp(6)+edges.top,dp(12)+edges.right,dp(6)+edges.bottom);
+                    return insets;
+                });
+            }
+            LinearLayout nav=horizontal();nav.setGravity(Gravity.CENTER_VERTICAL);
+            heading.setTextColor(accent);heading.setTypeface(null,android.graphics.Typeface.BOLD);
+            nav.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+            nav.addView(back,new LinearLayout.LayoutParams(-2,-2));
+            back.setOnClickListener(v->up.run());
+            dialog.setOnKeyListener((d,key,event)->{
+                if(key!=android.view.KeyEvent.KEYCODE_BACK)return false;
+                if(event.getAction()==android.view.KeyEvent.ACTION_UP&&!event.isCanceled())up.run();
+                return true;
+            });
+            layout.addView(nav);sc.addView(content);layout.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+            home();finishCollectiveDialog(dialog,layout);
+        }
+        void page(String name,String backText,Runnable action){
+            heading.setText(name);back.setText(backText);up=action;
+            content.removeAllViews();sc.scrollTo(0,0);
+        }
+        void text(String value,int size){content.addView(label(value,size));}
+        void link(String title,Runnable go){
+            content.addView(button(title,()->{if(roundAvailable())go.run();}));
+        }
+        String number(int n){return String.format(Locale.FRANCE,"%02d",n);}
+        Bitmap picture(ApsTraining.Lesson l,int scale){
+            BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=scale;
+            try(InputStream in=getAssets().open(l.asset())){return BitmapFactory.decodeStream(in,null,options);}
+            catch(IOException e){Log.w("CalepinNative","Illustration APS "+l.id,e);return null;}
+        }
+        void photo(ApsTraining.Lesson l,boolean explain){
+            Bitmap image=picture(l,1);
+            if(image==null)return;
+            ImageView preview=new ImageView(NativeCalepinActivity.this);
+            preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            preview.setMaxHeight(dp(explain?242:170));preview.setImageBitmap(image);
+            preview.setContentDescription("Agrandir la scène · "+l.title);
+            preview.setOnClickListener(v->showIllustration(image,l.caption,l.title));
+            content.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+            TextView caption=label(explain?l.caption+"  ·  Illustration IA, toucher pour agrandir":"Illustration IA · Toucher pour agrandir",13);
+            caption.setTextColor(muted);content.addView(caption);
+        }
+        void path(String title,String body){
+            LinearLayout card=professionalPanel();professionalHeading(card,title);card.addView(label(body,16));content.addView(card);
+        }
+        void progress(int count,int max){
+            ProgressBar bar=new ProgressBar(NativeCalepinActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(max);bar.setProgress(count);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            content.addView(bar,new LinearLayout.LayoutParams(-1,dp(10)));
+        }
+        void home(){
+            page("Formation sûreté","Fermer APS",dialog::dismiss);
+            List<ApsTraining.Item> errors=new ArrayList<>();
+            for(boolean practical:new boolean[]{true,false})
+                for(ApsTraining.Item item:ApsTraining.series(null,practical))
+                    if(prefs.getBoolean("miss."+item.key,false))errors.add(item);
+            int read=0;
+            for(ApsTraining.Lesson l:ApsTraining.LESSONS)if(prefs.getBoolean("read."+l.id,false))read++;
+            professionalHeading(content,"AGENT DE PRÉVENTION ET DE SÉCURITÉ");
+            text("12 cours illustrés · 12 cas pratiques · 36 QCM",16);
+            text("Entraînement hors ligne en France · Non certifiant",13);
+            progress(read,ApsTraining.LESSONS.length);
+            text(read+" / 12 cours révisés  ·  "+errors.size()+" erreur(s) à revoir",15);
+            if(prefs.contains("last"))text("Dernier bilan · "+prefs.getString("last",""),14);
+            LinearLayout modes=horizontal();
+            equal(modes,button("12 cas pratiques",()->start(ApsTraining.series(null,true),this::home)));
+            equal(modes,button("QCM · 36 questions",()->start(ApsTraining.series(null,false),this::home)));
+            content.addView(modes);
+            if(!errors.isEmpty())link("Reprendre mes erreurs · "+errors.size(),()->start(errors,this::home));
+            professionalHeading(content,"Parcours de formation");
+            int n=0;
+            for(ApsTraining.Lesson l:ApsTraining.LESSONS){
+                String state=prefs.getBoolean("read."+l.id,false)?"Révisé":"Cours";
+                Button tile=button(number(++n)+" · "+l.title+"\n"+state+"   /   Cas + 3 questions",()->lesson(l,this::home,false));
+                tile.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tile.setTextSize(15);
+                Bitmap image=picture(l,4);
+                if(image!=null){
+                    android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(getResources(),image);
+                    icon.setBounds(0,0,dp(90),dp(60));tile.setCompoundDrawablesRelative(icon,null,null,null);tile.setCompoundDrawablePadding(dp(12));
+                }
+                content.addView(tile);
+            }
+            link("Aide-mémoire juridique",NativeCalepinActivity.this::legalGuide);
+            text(ApsTraining.NOTICE+" Progression et erreurs conservées sur cet appareil. Les liens externes nécessitent Internet.",13);
+        }
+        void lesson(ApsTraining.Lesson l,Runnable previous,boolean review){
+            page("Cours APS",review?"Retour au bilan":"Retour APS",previous);
+            professionalHeading(content,l.title);
+            photo(l,true);
+            if(!review){
+                LinearLayout buttons=horizontal();
+                equal(buttons,button("Cas pratique",()->start(ApsTraining.series(l,true),()->lesson(l,this::home,false))));
+                equal(buttons,button("QCM · 3 questions",()->start(ApsTraining.series(l,false),()->lesson(l,this::home,false))));
+                content.addView(buttons);
+            }
+            text(l.course,17);path("En situation",l.example);path("À retenir",l.memo);
+            CheckBox read=new CheckBox(NativeCalepinActivity.this);
+            read.setText("Cours révisé");read.setTextColor(fg);read.setChecked(prefs.getBoolean("read."+l.id,false));
+            read.setOnCheckedChangeListener((b,value)->prefs.edit().putBoolean("read."+l.id,value).apply());
+            content.addView(read);
+            link("Ajouter ce cours à mes notes",()->{
+                if(!roundAvailable())return;
+                JSONObject n=blank();put(n,"title","APS · "+l.title);put(n,"category","Formation");
+                put(n,"tags","sûreté APS");put(n,"content",l.asText());dialog.dismiss();showEditor(n);
+            });
+            professionalHeading(content,"Références · Internet");
+            for(ApsTraining.Source source:l.sources)link(source.label,()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(source.url)));}
+                catch(Exception ex){toast("Navigateur indisponible");}
+            });
+            text(ApsTraining.NOTICE,13);
+        }
+        void start(List<ApsTraining.Item> items,Runnable previous){
+            if(!roundAvailable()||items.isEmpty())return;
+            question(new ApsTraining.Session(items),previous);
+        }
+        void question(ApsTraining.Session session,Runnable previous){
+            int index=session.answered,total=session.items.size();
+            ApsTraining.Item item=session.items.get(index);
+            ApsTraining.Question q=item.question;
+            page(item.practical?"Cas pratique APS":"QCM sûreté","Quitter la série",previous);
+            progress(index,total);
+            text("Question "+(index+1)+" / "+total+"   ·   Score "+session.score()+" / "+index,15);
+            if(item.practical)photo(item.lesson,false);
+            professionalHeading(content,q.prompt);
+            for(String choice:q.choices())link(choice,()->{
+                if(!session.submit(item,choice))return;
+                boolean correct=q.correct.equals(choice);
+                android.content.SharedPreferences.Editor change=prefs.edit();
+                if(correct)change.remove("miss."+item.key);else change.putBoolean("miss."+item.key,true);
+                if(session.answered==total)change.putString("last",grade(session));
+                change.apply();
+                page("Correction APS","Quitter la série",previous);
+                progress(session.answered,total);
+                professionalHeading(content,correct?"Bonne réponse":"Réponse à revoir");
+                text(q.prompt,16);
+                if(!correct)text("Ton choix · "+choice,15);
+                path("Réponse attendue",q.correct);
+                text(q.why,16);
+                text("Score "+session.score()+" / "+session.answered,15);
+                link(session.answered==total?"Voir le bilan":"Question suivante",()->{
+                    if(session.answered==total)summary(session,previous);else question(session,previous);
+                });
+            });
+        }
+        String grade(ApsTraining.Session session){
+            return session.score()+" / "+session.answered+"   ·   "+String.format(Locale.FRANCE,"%.1f / 20",session.grade());
+        }
+        void summary(ApsTraining.Session session,Runnable previous){
+            page("Bilan APS","Retour APS",this::home);
+            text(grade(session),23);
+            progress(session.score(),session.answered);
+            if(session.errors.isEmpty()){
+                text("Toutes les réponses de cette série sont correctes.",16);
+            }else{
+                link("Reprendre les erreurs",()->start(session.errors,previous));
+                professionalHeading(content,"Cours à revoir");
+                Set<String> seen=new HashSet<>();
+                for(ApsTraining.Item item:session.errors)if(seen.add(item.lesson.id))
+                    link(item.lesson.title,()->lesson(item.lesson,()->summary(session,previous),true));
+            }
+            link("Retour au parcours",previous);
+        }
+    }
+
     private void legalGuide(){
         hideKeyboard();
         final android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);

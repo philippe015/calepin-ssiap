@@ -1,4 +1,12 @@
-# Calepin SSIAP Android v1.0.0-rc19
+# Calepin SSIAP Android v1.0.0-rc20
+
+## Formation sûreté · Agent de sécurité
+
+Accès depuis les ressources de l’accueil ou le cockpit. Les 12 chapitres associent une illustration IA agrandissable, des explications, un exemple, un mémo et des sources. Les thèmes abordent la carte professionnelle, la déontologie, la relève, les accès, les bagages, les palpations, les rondes, la vidéo, les conflits, la flagrance, l’assistance et les écrits.
+
+Chaque chapitre propose un cas pratique et trois questions à réponse unique. Les deux séries complètes comptent respectivement 12 cas et 36 questions. Les réponses sont mélangées, la correction est immédiate et le bilan donne une note sur 20. Une erreur reste à revoir jusqu’à une bonne réponse. Les cours cochés, les erreurs et le dernier bilan sont conservés localement hors du fichier Backup Pro. Une série interrompue ne reprend pas au même numéro.
+
+Support de révision non certifiant en France, daté du 15 décembre 2026. Les illustrations sont fictives. Les contenus sont hors connexion. Les liens vers les sources exigent Internet, notamment [le code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/), [le CSI L. 613-2](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054725427) et [la CNIL](https://www.cnil.fr/fr/definition/minimisation).
 
 ## Encyclopédie illustrée
 
