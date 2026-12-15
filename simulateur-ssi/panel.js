@@ -1,0 +1,243 @@
+"use strict";
+(() => {
+  const $=id=>document.getElementById(id);
+  const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
+  let panel=new SSI.Panel(), paused=false, speed=1, sound=false, audio, previousFocus;
+  let last=performance.now(), remainder=0, nextBeep=0, balanceUntil=0, testUntil=0, toast;
+  const lamp=(id,on,flash=false)=>{
+    const node=$(id);
+    node.classList.toggle("on",!!on);
+    node.classList.toggle("flash",flash);
+    const state=flash?"clignotant":on?"allumé":"éteint";
+    node.setAttribute("role","img");
+    node.setAttribute("aria-label",node.title+" · "+state);
+  };
+  document.querySelectorAll(".bank i").forEach(i=>i.title=i.parentNode.textContent);
+  SSI.functions.forEach(([code,floor,device,label],i)=>{
+    const row=el("div","");
+    row.className="matrix";
+    const cell=el("div","");cell.className="zone";
+    cell.append(el("b",code+" · "+floor),el("span",label));row.append(cell);
+    ["Sécurité","Défaut","Attente"].forEach((name,j)=>{
+      const light=el("i","");
+      light.className="led "+["red","","green"][j];
+      light.id="led"+i+j;
+      light.title=code+" · "+name;
+      row.append(light);
+    });
+    const key=el("button","Cde "+String(i+1).padStart(2,"0"));
+    key.id="cmd"+i;
+    key.setAttribute("aria-label","Commander "+code+" · "+device+" au "+floor);
+    key.onclick=()=>action(()=>panel.command(i));
+    row.append(key);$("rows").append(row);
+  });
+  const put=(id,text)=>{if($(id).textContent!==text) $(id).textContent=text};
+  function render(){
+    const p=panel, e=p.events[p.page], now=performance.now();
+    const status=p.ended?"FIN D’INCIDENT":p.fire?"ALARME FEU":p.fault?"DÉRANGEMENT":
+      p.uga==="general"?"ÉVACUATION":p.maintenance?"MAINTENANCE":p.active?"COMMANDES":"VEILLE";
+    const title="SSI · "+status;
+    if(document.title!==title) document.title=title;
+    put("exercise",SSI.exercises[p.id][0]);
+    put("clock",SSI.time(p.t));
+    put("pause",paused?"Reprise":"Pause");
+    put("speed","×"+speed);
+    put("audio",sound?"Son actif":"Son coupé");
+    $("audio").setAttribute("aria-pressed",String(sound));
+    $("audio").classList.toggle("active",sound);
+    $("pause").classList.toggle("active",paused);
+    $("speed").classList.toggle("active",speed>1);
+    $("silence").classList.toggle("active",p.buzzer);
+    $("console").classList.toggle("testing",now<testUntil);
+    lamp("power",true);lamp("fire",p.fire);lamp("fault",p.fault);
+    lamp("test",p.maintenance);lamp("off",p.maintenance);
+    lamp("alarm",p.fire);lamp("evac",p.uga==="general");lamp("limited",false);
+    lamp("ac",!p.mains);lamp("powerFault",p.mains);lamp("backup",p.mains);
+    put("headline",e?e.kind+" · "+e.at:"ECS 01 / "+status);
+    put("source",e?e.zone:p.active?"VOIR CMSI / UGA":"SYSTÈME EN VEILLE");
+    put("place",e?e.place:"SITE ÉCOLE · A");
+    put("counter",p.ended?"RÉARMEMENT AUTORISÉ":p.cleared&&!p.ack&&p.deadline!==null?"VAPEUR · VOIR JOURNAL":
+      (e?(p.page+1)+"/"+p.events.length:"0 FEU · 0 DÉF.")+(p.buzzer?" · BIP":""));
+    const phase={restricted:"T ",general:"AG ",idle:"VEILLE",acknowledged:"ACQUITTÉ",finished:"FIN AG"};
+    put("timer",phase[p.uga]+(p.remaining?SSI.time(p.remaining):""));
+    const bilan=now<balanceUntil;
+    p.das.forEach(({state},i)=>{
+      lamp("led"+i+"0",state==="safe",state==="moving"||state==="missing");
+      lamp("led"+i+"1",state==="fault");
+      lamp("led"+i+"2",bilan&&state==="idle");
+      $("cmd"+i).classList.toggle("sent",["safe","moving","missing"].includes(state));
+    });
+    const zones=state=>p.das.map((d,i)=>d.state===state?SSI.functions[i][0]:"").filter(Boolean).join(" / ");
+    put("feedback",bilan?"Bilan · "+p.das.filter(d=>d.state==="idle").length+" sur 4 en attente":
+      zones("missing")?"Retour absent · "+zones("missing"):zones("fault")?"Liaison en défaut · "+zones("fault"):
+      zones("moving")?"En mouvement · "+zones("moving"):zones("safe")?"Sécurité confirmée · "+zones("safe"):
+      "Séc. sécurité · Déf. défaut · Att. attente");
+    fitPanel();
+  }
+  function fitPanel(){
+    const board=document.querySelector(".chassis");
+    if(!document.body.classList.contains("fit")){
+      board.style.transform="";board.style.marginBottom="";return;
+    }
+    const available=window.innerHeight-board.offsetTop-$("history").offsetHeight-24;
+    const k=Math.max(.35,Math.min(1,available/board.offsetHeight));
+    board.style.transform="scale("+k+")";
+    board.style.marginBottom=(board.offsetHeight*(k-1))+"px";
+  }
+  function notify(message){
+    clearTimeout(toast);
+    put("notice",message);$("notice").hidden=false;
+    toast=setTimeout(()=>$("notice").hidden=true,3200);
+  }
+  function action(fn){
+    if(paused){notify("Exercice en pause. Touchez Reprise.");return}
+    const result=fn();render();
+    if(result) notify(result);
+  }
+  function openSheet(title){
+    if($("cover").hidden) previousFocus=document.activeElement;
+    $("notice").hidden=true;
+    put("heading",title);
+    $("details").textContent="";
+    $("console").setAttribute("inert","");
+    $("cover").hidden=false;
+    $("close").focus();
+    $("details").scrollTop=0;
+  }
+  function closeSheet(){
+    $("cover").hidden=true;
+    $("console").removeAttribute("inert");
+    if(previousFocus) previousFocus.focus({preventScroll:true});
+    last=performance.now();
+  }
+  function item(label,detail,run){
+    const button=el("button",label);
+    if(detail)button.append(el("small",detail));
+    button.onclick=run;
+    $("details").append(button);
+    return button;
+  }
+  function info(label,detail){
+    const line=el("p","");
+    line.append(el("b",label+"  "),document.createTextNode(detail));
+    $("details").append(line);
+  }
+  function begin(id){
+    panel=new SSI.Panel(id);
+    paused=false;speed=1;remainder=testUntil=balanceUntil=nextBeep=0;
+    closeSheet();render();
+    window.scrollTo(0,0);
+  }
+  function scenarios(){
+    openSheet("Scénarios");
+    info("Nouvel exercice","Chaque choix remplace la séance et son journal. Le temps simulé s’arrête dans les menus.");
+    Object.entries(SSI.exercises).forEach(([id,[label,detail]])=>{
+      item(label,detail,()=>begin(id)).id="ex-"+id;
+    });
+  }
+  function journal(){
+    openSheet("Journal · "+SSI.time(panel.t));
+    info("Séance en cours","Les événements les plus récents apparaissent en premier. Horloge suspendue.");
+    panel.log.slice().reverse().forEach(e=>info(e.at,e.text));
+  }
+  function trainer(){
+    openSheet("Formateur");
+    info(SSI.exercises[panel.id][0],SSI.exercises[panel.id][1]);
+    info("Compte rendu",panel.ended?"Fin validée. Le réarmement simulé est autorisé.":
+      panel.cleared?"Absence de feu vérifiée. Le formateur autorise l’acquittement pendant la temporisation.":
+      panel.id==="steam"?"Vérification en cours. Consultez le journal à 00:15.":
+      panel.uga==="restricted"?"Aucune levée de doute négative. L’acquittement est verrouillé.":
+      panel.uga==="general"?"Diffusion simulée en cours. Vous pouvez accélérer l’exercice.":
+      "Vérifiez le journal et les retours des dispositifs actionnés de sécurité (DAS).");
+    if(panel.active && !panel.ended)
+      item("Valider la fin d’incident","Simule la levée des causes et la remise en état par le formateur après le cycle. Puis utilisez Réarmer.",()=>{
+        closeSheet();action(()=>panel.finish());
+      }).id="finish";
+    item("Rejouer cet exercice","Repartir à 00:00 avec un nouveau journal.",()=>begin(panel.id));
+    item("Nouvelle séance en veille","Abandonner l’exercice et son journal.",()=>begin("free"));
+  }
+  function details(){
+    openSheet("Lecture du tableau");
+    if(!panel.events.length) info("ECS","Aucun événement de détection.");
+    panel.events.forEach((e,i)=>item(e.at+" · "+e.kind,e.zone+" · "+e.place,()=>{
+      panel.page=i;closeSheet();render();
+    }));
+    info("UGA · ZA 01",({idle:"Veille générale",restricted:"Alarme restreinte",general:"Évacuation générale",finished:"Diffusion terminée",acknowledged:"Processus acquitté"})[panel.uga]);
+    panel.das.forEach(({state},i)=>{
+      const [code,floor,device]=SSI.functions[i];
+      info(code+" · "+floor,device+" — "+({idle:"en attente",moving:"commande en cours",missing:"retour de sécurité absent",safe:"position de sécurité confirmée",fault:"liaison en défaut"})[state]);
+    });
+    info("Alimentation",panel.mains?"Défaut secteur, alimentation sur batterie.":"Secteur présent.");
+  }
+  function guide(){
+    openSheet("Guide du SSI de catégorie A");
+    info("Pour commencer","Choisissez Scénarios, puis Détection en réserve. Touchez l’écran vert pour lire les événements et les positions. Utilisez Vue pour afficher tout le tableau ou pincez pour agrandir.");
+    info("Cadre","Site école fictif avec personnel qualifié. Les corrélations, durées et voyants sont propres à cette maquette. En situation réelle, appliquez les consignes du site et la notice du matériel. Aucune liaison réelle ni appel.");
+    info("SDI · détection","L’équipement de contrôle et de signalisation (ECS) affiche les points et les zones. DAI désigne un détecteur automatique, DM un déclencheur manuel. ZDA et ZDM distinguent leurs zones. Arrêt signal sonore coupe seulement le bip du tableau.");
+    info("UGA · gestion de l’alarme","Une alarme feu lance ici une alarme restreinte (T, 60 s). Le bouton rouge lance immédiatement la diffusion générale simulée (AG, 5 min) dans la zone ZA 01, les deux niveaux. La veille restreinte reste éteinte. Son actif ne reproduit que le bip local.");
+    info("Acquittement processus","Dans l’exercice Vapeur uniquement, la confirmation du formateur à 15 s permet l’acquittement pendant T. L’alarme feu reste mémorisée. Une diffusion en cours ne peut pas être interrompue.");
+    info("CMSI · mise en sécurité","L’unité de commande manuelle centralisée (UCMC) pilote le compartimentage (ZC) et le désenfumage (ZF). Sur cette maquette, un DAI commande les deux fonctions de son niveau. Un DM sollicite seulement l’UGA.");
+    info("US · unité de signalisation","Rouge clignotant, position de sécurité non confirmée. Rouge fixe, retour de sécurité reçu. Jaune fixe, défaut de liaison. Bilan affiche en vert les fonctions en attente sans défaut. Les essais de lampes durent 3 s.");
+    info("Énergie","EAE et AES représentent les alimentations de la détection et de la mise en sécurité. La maquette regroupe leur signalisation. Essayez Coupure du secteur.");
+    info("Fin d’exercice","Le bouton ×1 accélère le temps. Après le cycle, ouvrez Formateur et validez la fin d’incident avant Réarmer. Le journal reste disponible jusqu’à la prochaine séance. Les menus suspendent le temps.");
+  }
+  function beep(){
+    if(!audio||audio.state!=="running")return;
+    const tone=audio.createOscillator(),gain=audio.createGain();
+    tone.frequency.value=panel.fire?870:490;
+    gain.gain.value=.045;
+    tone.connect(gain);gain.connect(audio.destination);
+    gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.17);
+    tone.start();tone.stop(audio.currentTime+.18);
+  }
+  $("audio").onclick=()=>{
+    if(sound){sound=false;render();return}
+    try{
+      if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+      audio.resume().then(()=>{sound=true;beep();render()}).catch(()=>notify("Son indisponible sur cet appareil."));
+    }catch(_){notify("Son indisponible sur cet appareil.")}
+  };
+  $("speed").onclick=()=>{speed=speed===1?5:speed===5?10:1;render()};
+  $("pause").onclick=()=>{paused=!paused;last=performance.now();render()};
+  $("fit").onclick=()=>{
+    const enabled=document.body.classList.toggle("fit");
+    $("fit").classList.toggle("active",enabled);$("fit").setAttribute("aria-pressed",String(enabled));
+    fitPanel();window.scrollTo(0,0);
+  };
+  $("scenarios").onclick=scenarios;$("guide").onclick=guide;
+  $("display").onclick=details;$("history").onclick=journal;$("trainer").onclick=trainer;
+  $("next").onclick=()=>{panel.next();render();if(panel.events.length<2)notify("Aucun autre événement.")};
+  $("silence").onclick=()=>action(()=>panel.silence());
+  $("general").onclick=()=>action(()=>panel.evacuate());
+  $("ack").onclick=()=>action(()=>panel.acknowledge());
+  $("reset").onclick=()=>action(()=>panel.reset());
+  $("lampTest").onclick=()=>{testUntil=performance.now()+3000;render();notify("Essai des voyants · 3 s")};
+  $("balance").onclick=()=>{balanceUntil=performance.now()+5000;render()};
+  $("close").onclick=closeSheet;
+  $("cover").onclick=e=>{if(e.target===$("cover"))closeSheet()};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("cover").hidden)closeSheet()});
+  window.addEventListener("resize",fitPanel);
+  let background=false;
+  window.suspendPanel=hidden=>{background=hidden;last=performance.now()};
+  document.addEventListener("visibilitychange",()=>{last=performance.now()});
+  window.panelBack=()=>{if($("cover").hidden)return false;closeSheet();return true};
+  function tick(){
+    const now=performance.now(), elapsed=now-last;
+    last=now;
+    let changed=false;
+    if(testUntil && now>=testUntil){testUntil=0;changed=true}
+    if(balanceUntil && now>=balanceUntil){balanceUntil=0;changed=true}
+    if(!background&&!document.hidden&&!paused&&$("cover").hidden){
+      remainder+=Math.min(elapsed,3000)*speed;
+      const seconds=Math.floor(remainder/1000);
+      if(seconds){
+        panel.advance(seconds);remainder-=seconds*1000;changed=true;
+      }
+      if(panel.buzzer && sound && now>=nextBeep){beep();nextBeep=now+(panel.fire?1250:2600)}
+    }
+    if(changed) render();
+  }
+  render();
+  if(innerHeight>=575 && $("history").getBoundingClientRect().bottom>innerHeight) $("fit").click();
+  setInterval(tick,120);
+})();
