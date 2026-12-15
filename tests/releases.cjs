@@ -111,3 +111,12 @@ test("Le simulateur SSI du site contient le tableau et les dix exercices",()=>{
  assert.equal(Object.keys(reports).length,5);
  assert.equal(Object.keys(reports).filter(k=>reports[k].negative).join(","),"steam");
 });
+test("Réserve · la fin de diffusion ouvre la validation à 05:19",()=>{
+ const {Panel}=require("../simulateur-ssi/engine.js");
+ const p=new Panel("store");
+ p.advance(15);p.recordReport();p.advance(4);p.evacuate();
+ p.advance(299);assert.equal(p.reviewDue,false);
+ p.advance(1);assert.equal(p.reviewDue,true);assert.equal(p.ended,false);
+ p.finish();assert.equal(p.reviewDue,false);
+ p.reset();assert.equal(p.completed,true);assert.equal(p.active,false);
+});
