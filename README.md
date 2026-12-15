@@ -6,9 +6,15 @@ Application Android indépendante de préparation SSIAP 1 et 2 et d'organisation
 
 ## Télécharger
 
-[**APK v1.0.0-rc13 — Simulateur PC illustré**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc13/Calepin-SSIAP-1.0.0-rc13-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc13) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc13/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**APK v1.0.0-rc14 — Terrain Academy illustré**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc14/Calepin-SSIAP-1.0.0-rc14-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc14) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc14/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49386141961).
+Android 8 ou plus récent. APK de test signé debug. Compilation et tests Android réussis : [validation GitHub](https://github.com/philippe015/calepin-ssiap/actions/runs/49488344616).
+
+## Terrain Academy · 140 cas illustrés
+
+Ouvrez **Terrain Academy — cas pratiques** puis **Cas en duo — 20 situations**. Sélectionnez une scène pour prendre deux décisions, d’abord comme agent SSIAP 1 puis comme chef d’équipe SSIAP 2. Vous pouvez aussi enchaîner les 40 nouveaux cas. Le bilan sépare les résultats des deux niveaux et permet de rejouer les erreurs.
+
+Les 140 cas utilisent 79 illustrations générées par IA, dont 40 nouvelles. Touchez une image pour zoomer et consulter sa légende. Ces scènes fictives fonctionnent hors ligne. Les faits de l’énoncé priment sur les détails de l’image.
 
 ## Simulateur PC sécurité incendie
 
@@ -33,7 +39,7 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 ## Fonctions intégrées à Android
 
 - 400 fiches techniques, 590 ressources indexées, 50 schémas avec zoom et recherche.
-- 100 cas pratiques fictifs, 50 SSIAP 1 et 50 SSIAP 2, correction, bilan et reprise des erreurs de la session.
+- 140 cas pratiques fictifs, 70 SSIAP 1 et 70 SSIAP 2, correction, bilan et reprise des erreurs de la session.
 - 412 QCM intégrés (229 SSIAP 1 et 183 SSIAP 2), Oral Academy, examens blancs, 40 séquences de cours, 60 mémos, 150 cartes et glossaire de 200 termes.
 - SSI Pro QCM (20 scénarios, 60 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, scanner de documents et OCR, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
 - Assistant IA local facultatif, expérimental, modèle non inclus.
@@ -42,6 +48,7 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Versions récentes
 
+- [v1.0.0-rc14](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc14) illustre Terrain Academy et ajoute 40 cas pratiques en 20 duos.
 - [v1.0.0-rc13](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc13) ajoute les scènes du simulateur PC, les relances radio, le journal et la reprise ciblée.
 - [v1.0.0-rc12](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc12) illustre les 40 cours et leurs fiches mémo avec un zoom hors ligne.
 - [v1.0.0-rc11](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc11) ajoute les cartes mémo issues de vos notes et la reprise ciblée hors ligne.
@@ -76,9 +83,9 @@ Les fiches, cours et exercices ne sont plus proposés à la consultation dans la
 
 ## Précautions
 
-La RC13 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC13 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC14 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC14 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc13 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc14 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
