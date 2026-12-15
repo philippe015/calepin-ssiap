@@ -1,4 +1,14 @@
-# Calepin SSIAP Android v1.0.0-rc13
+# Calepin SSIAP Android v1.0.0-rc14
+
+## Terrain Academy · 140 cas illustrés
+
+Dans **Terrain Academy — cas pratiques**, ouvrez **Cas en duo — 20 situations**. Choisissez un thème pour travailler deux cas sur la même scène, d’abord en tant qu’agent SSIAP 1 puis comme chef d’équipe SSIAP 2. **Les 40 nouveaux cas** propose tous les duos dans un ordre aléatoire en conservant les deux rôles consécutifs.
+
+Touchez l’illustration pour la voir en grand, lire sa légende et zoomer. Les scènes générées par IA sont fictives et certaines sont communes à plusieurs questions. Les faits décrits dans l’énoncé priment sur les détails de l’image.
+
+Les séries classiques proposent 10 cas par niveau, 20 cas mixtes, 70 cas intensifs par niveau ou les 140 cas. Les réponses sont mélangées. Le bilan permet de reprendre les erreurs de la session et affiche les résultats par niveau. Tout fonctionne hors connexion.
+
+Ces exercices originaux ne remplacent ni les consignes du site ni une formation encadrée. Repères pédagogiques consultés pour les nouveaux cas  [annexe II SSIAP 1](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983), [annexe III SSIAP 2](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000023142208/2026-09-22) et [INRS, évacuation et consignes](https://www.inrs.fr/risques/incendie-lieu-travail/evacuation-intervention-consignes-securite.html).
 
 ## Simulateur PC sécurité incendie
 
