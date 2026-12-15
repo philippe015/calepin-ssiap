@@ -2,11 +2,11 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {buildContactUrl}=require("../presentation/contact.js");
 test("Préremplissage GitHub et encodage des accents et caractères réservés",()=>{
- const u=new URL(buildContactUrl("Suggestion","Idée SSIAP & zoom","1.0.0-rc21","Bonjour, ajouter un zoom ? Merci !"));
+ const u=new URL(buildContactUrl("Suggestion","Idée SSIAP & zoom","1.0.0-rc22","Bonjour, ajouter un zoom ? Merci !"));
  assert.equal(u.origin,"https://github.com");
  assert.equal(u.pathname,"/philippe015/calepin-ssiap/issues/new");
  assert.equal(u.searchParams.get("title"),"[Suggestion] Idée SSIAP & zoom");
- assert.match(u.searchParams.get("body"),/Version : 1\.0\.0-rc21/);
+ assert.match(u.searchParams.get("body"),/Version : 1\.0\.0-rc22/);
  assert.match(u.searchParams.get("body"),/Bonjour, ajouter un zoom \? Merci !/);
 });
 test("Refuse les champs invalides et les catégories inconnues",()=>{
@@ -31,5 +31,5 @@ test("Préserve les blocs de texte et rend le lien de secours disponible",()=>{
  assert.match(html,/les nouveaux fichiers JSON ne sont pas chiffrés\./);
  assert.match(html,/Toute personne qui y a accès peut les lire\./);
  assert.match(html,/Google Drive/);
- assert.match(html,/data-apk href="https:\/\/github\.com\/philippe015\/calepin-ssiap\/releases\/download\/android-v1\.0\.0-rc21/);
+ assert.match(html,/data-apk href="https:\/\/github\.com\/philippe015\/calepin-ssiap\/releases\/download\/android-v1\.0\.0-rc22/);
 });
