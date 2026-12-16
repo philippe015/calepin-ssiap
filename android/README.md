@@ -1,6 +1,16 @@
-# Calepin SSIAP Android v1.0.0-rc26
+# Calepin SSIAP Android v1.0.0-rc27
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC26** et utilise l’identifiant `fr.philou.calepinssiap.rc26` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC27** et utilise l’identifiant `fr.philou.calepinssiap.rc27` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## Trois ateliers pratiques hors connexion
+
+- **Formation sûreté · Dialogues d’accueil** propose 12 conversations. Choisissez une réplique, puis comparez-la à la réponse commentée.
+- **Simulateur PC sécurité incendie · Journal à reconstituer** propose 12 récits. Touchez les quatre messages dans l’ordre logique. Vous pouvez annuler le dernier ajout avant de valider.
+- **Terrain Academy · Le détail à repérer** propose 16 scènes. Touchez le détail demandé, ajustez le cercle jaune puis validez. Le cadre vert montre la zone attendue. Le bouton **Répondre par texte** propose trois positions.
+
+Choisissez un exercice, une série de cinq ou la série complète. Chaque réponse validée met à jour le dernier résultat de cet exercice, indépendamment des autres rubriques. Les erreurs passent en priorité dans la prochaine série, suivies des exercices inédits. Le bilan sur 20 permet de rejouer uniquement les erreurs de la série. Quitter interrompt la série en cours. Les résultats par exercice sont locaux et ne sont pas inclus dans Backup Pro.
+
+Situations fictives, images générées par IA. Ces exercices portent sur l’observation et la communication.
 
 ## Oral Academy · QCM illustrés
 

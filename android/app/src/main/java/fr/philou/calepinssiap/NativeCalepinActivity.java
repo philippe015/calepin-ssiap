@@ -2311,6 +2311,180 @@ public class NativeCalepinActivity extends Activity {
         meter.setContentDescription("SSIAP "+level+" · "+ok+" réussis sur "+total);
         parent.addView(meter,new LinearLayout.LayoutParams(-1,dp(8)));
     }
+    private Button workshopButton(Workshops.Mode mode){
+        return button(mode.title+" · "+mode.cards().length+" exercices",()->{
+            if(roundAvailable())new WorkshopUi(mode).open();
+        });
+    }
+
+    private final class WorkshopUi {
+        final Workshops.Mode mode;
+        final android.content.SharedPreferences prefs;
+        final android.app.Dialog dialog=new android.app.Dialog(NativeCalepinActivity.this,
+                dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        final ScrollView sc=new ScrollView(NativeCalepinActivity.this);
+        final LinearLayout content=vertical();
+        final TextView status=label("",15);
+        final Button back=button("",this::goBack);
+        final Random rng=new Random();
+        List<Workshops.Card> series;
+        int index,score;
+        boolean answered;
+        WorkshopUi(Workshops.Mode mode){
+            this.mode=mode;
+            prefs=getSharedPreferences("ateliers-"+mode.name(),MODE_PRIVATE);
+        }
+        void open(){
+            LinearLayout root=vertical();
+            root.setBackgroundColor(bg);
+            root.setPadding(dp(12),dp(8),dp(12),dp(8));
+            LinearLayout nav=horizontal();
+            nav.setGravity(Gravity.CENTER_VERTICAL);
+            TextView title=label(mode.title,19);title.setTextColor(accent);
+            nav.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            nav.addView(back,new LinearLayout.LayoutParams(-2,-2));
+            root.addView(nav);root.addView(status);
+            sc.addView(content);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+            dialog.setOnKeyListener((d,key,event)->{
+                if(key!=android.view.KeyEvent.KEYCODE_BACK)return false;
+                if(event.getAction()==android.view.KeyEvent.ACTION_UP&&!event.isCanceled())goBack();
+                return true;
+            });
+            home();finishCollectiveDialog(dialog,root);
+        }
+        void goBack(){if(series==null)dialog.dismiss();else home();}
+        void clear(){content.removeAllViews();sc.scrollTo(0,0);}
+        void home(){
+            series=null;clear();back.setText("Fermer l’atelier");
+            Map<String,?> results=prefs.getAll();
+            int ok=0,bad=0;
+            for(Workshops.Card card:mode.cards()){
+                if(Boolean.TRUE.equals(results.get(card.id)))ok++;
+                if(Boolean.FALSE.equals(results.get(card.id)))bad++;
+            }
+            status.setText("Réussis "+ok+"  ·  À revoir "+bad+"  ·  À découvrir "+(mode.cards().length-ok-bad));
+            content.addView(label(mode.intro,16));
+            Button quick=button("Série de 5 exercices",()->start(Workshops.series(mode,results,false,5,rng)));
+            styleHomeButton(quick,true,false);content.addView(quick);
+            content.addView(label("Priorité aux erreurs puis aux exercices inédits. Chaque réponse validée est mémorisée sur cet appareil.",14));
+            if(bad>0)content.addView(button("Revoir mes erreurs · "+bad,
+                    ()->start(Workshops.series(mode,results,true,mode.cards().length,rng))));
+            content.addView(button("Série complète",()->start(Workshops.series(mode,results,false,mode.cards().length,rng))));
+            professionalHeading(content,"Choisir un exercice");
+            for(Workshops.Card c:mode.cards()){
+                String state=!results.containsKey(c.id)?"À découvrir":Boolean.TRUE.equals(results.get(c.id))?"Réussi":"À revoir";
+                Button tile=button(c.title+"\n"+state,()->start(Collections.singletonList(c)));
+                styleHomeButton(tile,false,true);content.addView(tile);
+            }
+            content.addView(label("Situations fictives · Entraînement non officiel hors connexion. Résultats hors sauvegarde Backup Pro.",13));
+        }
+        void start(List<Workshops.Card> items){
+            if(items.isEmpty()){home();return;}
+            series=items;index=0;score=0;back.setText("Retour atelier");question();
+        }
+        void question(){
+            clear();answered=false;
+            Workshops.Card card=series.get(index);
+            status.setText("Exercice "+(index+1)+" / "+series.size()+(index==0?"":"  ·  Score "+score+" / "+index));
+            professionalHeading(content,card.title);
+            content.addView(label(card.prompt,18));
+            LinearLayout interaction=vertical();
+            List<Integer> order=card.shuffled(rng);
+            if(mode==Workshops.Mode.PC){
+                content.addView(interaction);
+                journal(card,interaction,order,new ArrayList<>());
+            }else if(mode==Workshops.Mode.TERRAIN){
+                Bitmap bitmap=assetImage(card.asset(),1);
+                if(bitmap==null){
+                    content.addView(label("Image indisponible. Cet exercice ne sera pas noté.",16));
+                    content.addView(button("Retour aux exercices",this::home));return;
+                }
+                WorkshopPhoto photo=new WorkshopPhoto(NativeCalepinActivity.this,bitmap,card);
+                content.addView(photo,new LinearLayout.LayoutParams(-1,-2));
+                content.addView(interaction);
+                Button validate=button("Valider ma zone",()->{
+                    if(!photo.hasPoint())return;
+                    photo.reveal();
+                    finishCard(card,interaction,photo.hit(),"Votre repère est le cercle jaune. Le cadre vert indique la zone attendue.");
+                });
+                validate.setEnabled(false);
+                interaction.addView(validate);
+                interaction.addView(label("Illustration IA · Touchez à nouveau pour déplacer le cercle avant de valider.",14));
+                LinearLayout alternatives=vertical();
+                alternatives.setVisibility(View.GONE);
+                Button toggle=button("Répondre par texte",()->alternatives.setVisibility(
+                        alternatives.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+                photo.setOnClickListener(v->{
+                    if(photo.hasPoint())validate.setEnabled(true);
+                    else alternatives.setVisibility(View.VISIBLE);
+                });
+                interaction.addView(toggle);
+                interaction.addView(alternatives);
+                for(int i:order)alternatives.addView(button(card.answers[i],()->{
+                    photo.reveal();finishCard(card,interaction,i==0,"Position choisie · "+card.answers[i]);
+                }));
+            }else{
+                content.addView(interaction);
+                professionalHeading(interaction,"Quelle réponse donner ?");
+                for(int i:order)interaction.addView(button(card.answers[i],()->finishCard(card,interaction,i==0,"Votre réponse · "+card.answers[i])));
+            }
+        }
+        void journal(Workshops.Card card,LinearLayout area,List<Integer> order,List<Integer> chosen){
+            area.removeAllViews();
+            LinearLayout timeline=professionalPanel();
+            professionalHeading(timeline,"Votre journal · "+chosen.size()+" / 4");
+            if(chosen.isEmpty())timeline.addView(label("Touchez le premier message pour commencer.",15));
+            for(int i=0;i<chosen.size();i++)timeline.addView(label((i+1)+". "+card.answers[chosen.get(i)],15));
+            area.addView(timeline);
+            if(!chosen.isEmpty())area.addView(button("Annuler le dernier ajout",()->{
+                chosen.remove(chosen.size()-1);journal(card,area,order,chosen);
+            }));
+            for(int i:order)if(!chosen.contains(i))area.addView(button(card.answers[i],()->{
+                chosen.add(i);journal(card,area,order,chosen);
+            }));
+            if(chosen.size()==4){
+                Button validate=button("Valider le journal",()->{
+                    StringBuilder sequence=new StringBuilder("Votre ordre");
+                    for(int i:chosen)sequence.append("  ·  ").append(i+1);
+                    finishCard(card,area,Workshops.chronological(chosen),sequence.toString());
+                });
+                styleHomeButton(validate,true,false);area.addView(validate);
+            }
+        }
+        void finishCard(Workshops.Card card,LinearLayout area,boolean ok,String choice){
+            if(answered||series==null)return;
+            answered=true;
+            if(ok)score++;
+            prefs.edit().putBoolean(card.id,ok).apply();
+            status.setText("Score "+score+" / "+(index+1)+"  ·  "+(ok?"Réussi":"À revoir"));
+            area.removeAllViews();
+            LinearLayout correction=professionalPanel();
+            professionalHeading(correction,ok?"Exercice réussi":"À revoir ensemble");
+            if(mode==Workshops.Mode.PC){
+                correction.addView(label("Chronologie attendue",16));
+                for(int i=0;i<4;i++)correction.addView(label((i+1)+". "+card.answers[i],15));
+                if(!ok)correction.addView(label(choice,15));
+            }else{
+                if(!ok||mode==Workshops.Mode.TERRAIN)correction.addView(label(choice,15));
+                correction.addView(label(card.answers[0],17));
+            }
+            correction.addView(label(card.why,16));
+            area.addView(correction);
+            Button next=button(index+1==series.size()?"Bilan de l’atelier":"Exercice suivant",()->{
+                if(++index<series.size()){question();return;}
+                clear();status.setText("Série terminée");
+                professionalHeading(content,"Résultat de la série");
+                content.addView(label(String.format(Locale.FRANCE,"%d / %d   ·   %.1f / 20",score,index,20.0*score/index),23));
+                List<Workshops.Card> retry=new ArrayList<>();
+                for(Workshops.Card c:series)if(!prefs.getBoolean(c.id,false))retry.add(c);
+                if(!retry.isEmpty())content.addView(button("Rejouer les erreurs de cette série",()->start(retry)));
+                content.addView(button("Choisir un autre exercice",this::home));
+            });
+            styleHomeButton(next,true,false);area.addView(next);
+            sc.post(()->sc.smoothScrollTo(0,area.getTop()));
+        }
+    }
+
     private void openTerrainAcademy(){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -2319,6 +2493,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Fermer Terrain Academy",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
         area.addView(label("160 cas illustrés · 80 SSIAP 1 + 80 SSIAP 2 · hors connexion",16));
+        area.addView(workshopButton(Workshops.Mode.TERRAIN));
         TerrainAcademy.Progress stats=terrainProgress();
         LinearLayout card=professionalPanel();
         professionalHeading(card,"Ma progression · dernier essai par cas");
@@ -2503,6 +2678,7 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Fermer simulateur",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
         area.addView(label("SSIAP 2 · 8 scénarios · 32 décisions · hors connexion",16));
+        area.addView(workshopButton(Workshops.Mode.PC));
         LinearLayout briefing=professionalPanel();
         professionalHeading(briefing,"Votre mission au poste central");
         briefing.addView(label("Suivez les messages, prenez vos décisions et consultez le journal à tout moment. En entraînement, une erreur déclenche une relance radio écrite.",15));
@@ -3494,6 +3670,7 @@ public class NativeCalepinActivity extends Activity {
             content.addView(modes);
             content.addView(modeButton(ApsTraining.Mode.EXPRESS));
             if(!errors.isEmpty())link("Reprendre mes erreurs · "+errors.size(),()->start(errors,this::home));
+            content.addView(workshopButton(Workshops.Mode.APS));
             professionalHeading(content,advanced?"Situations professionnelles":"Fondamentaux");
             LinearLayout groups=horizontal();
             Button first=button("Cours 01 à 12",()->{advanced=false;home();});

@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc26"
+PKG="fr.philou.calepinssiap.rc27"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -281,6 +281,19 @@ def check_aps():
     tap("Formation sûreté · Agent de sécurité",scroll=True)
     find("24 cours illustrés · 24 cas pratiques · 72 QCM")
     shot("aps-parcours")
+    tap("Dialogues d’accueil · 12 exercices",scroll=True)
+    tap("Un rendez-vous introuvable",scroll=True)
+    tap("Patientez encore un peu, quelqu’un vous appellera sûrement.",scroll=True)
+    find("À revoir ensemble",scroll=True)
+    tap("Bilan de l’atelier",scroll=True)
+    find("0 / 1   ·   0,0 / 20")
+    tap("Rejouer les erreurs de cette série")
+    tap("Je comprends votre attente. Quel service vous attend ? Je vais le contacter.",scroll=True)
+    find("Exercice réussi",scroll=True)
+    tap("Retour atelier")
+    find("Réussis 1  ·  À revoir 0  ·  À découvrir 11")
+    tap("Fermer l’atelier")
+    print("PASS : dialogue APS et reprise de l’erreur.",flush=True)
     tap("01 · Métier, carte professionnelle et périmètre",scroll=True)
     find("Cours APS")
     shot("aps-cours")
@@ -374,6 +387,17 @@ def check_atlas():
 def check_terrain():
     tap("Terrain Academy — cas pratiques",scroll=True)
     find("160 cas illustrés · 80 SSIAP 1 + 80 SSIAP 2 · hors connexion",scroll=True)
+    tap("Le détail à repérer · 16 exercices",scroll=True)
+    tap("Au sol",scroll=True)
+    photo=find("Scène illustrée · Au sol. Les positions sont proposées sous l’image.")
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",photo.get("bounds")))
+    adb("shell","input","tap",str(round(x1+(x2-x1)*.45)),str(round(y1+(y2-y1)*.64)))
+    tap("Valider ma zone",scroll=True)
+    find("Exercice réussi",scroll=True)
+    (DIAG/"terrain-zone.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Retour atelier")
+    tap("Fermer l’atelier")
+    print("PASS : repérage sur image et correction visuelle.",flush=True)
     tap("Cas en duo — 30 situations",scroll=True)
     tap("Relève de nuit",scroll=True)
     find("Deux heures pour un appel",scroll=True)
@@ -444,6 +468,20 @@ def check_terrain():
 def check_pc_training():
     tap("Simulateur PC sécurité incendie",scroll=True)
     find("SSIAP 2 · 8 scénarios · 32 décisions · hors connexion",scroll=True)
+    tap("Journal à reconstituer · 12 exercices",scroll=True)
+    tap("Le plan révisé",scroll=True)
+    tap("Le PC reçoit un plan sans date.",scroll=True)
+    tap("Annuler le dernier ajout",scroll=True)
+    for entry in ["Le PC reçoit un plan sans date.",
+                  "L’agent demande la date du plan au service technique.",
+                  "Le service répond que cette édition date de mars.",
+                  "L’agent inscrit « édition de mars » dans le journal."]:
+        tap(entry,scroll=True)
+    tap("Valider le journal",scroll=True)
+    find("Exercice réussi",scroll=True)
+    tap("Retour atelier")
+    tap("Fermer l’atelier")
+    print("PASS : journal PC, annulation et ordre des messages.",flush=True)
     tap("ERP — Départ de feu dans un commerce",scroll=True)
     find("ALARME FEU · réserve niveau 0",scroll=True)
     tap("Agrandir la scène · Rayonnages de la réserve au niveau 0.",scroll=True)
