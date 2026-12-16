@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc27"
+PKG="fr.philou.calepinssiap.rc28"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -194,6 +194,49 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_expert_images():
+    tap("Examen SSIAP Expert",scroll=True)
+    tap("SSIAP 1")
+    tap("Démarrer l’écrit — 30 questions",scroll=True)
+    tap("Commencer l’examen")
+    find("Question 1/30 · 0 renseignée(s)")
+    find("Illustration IA",scroll=True)
+    (DIAG/"expert-ssiap1.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Agrandir l’image",scroll=True)
+    tap("+ Zoom")
+    tap("Recentrer")
+    tap("Fermer l’image")
+    find("Question 1/30 · 0 renseignée(s)")
+    tap("Question suivante",scroll=True)
+    find("Question 2/30 · 0 renseignée(s)")
+    find("Illustration IA",scroll=True)
+    tap("Question précédente",scroll=True)
+    find("Question 1/30 · 0 renseignée(s)")
+    tap("Rendre la copie")
+    tap("Confirmer le rendu")
+    find("0/30 · 0,0/20")
+    tap("Corrigé illustré",scroll=True)
+    find("Correction 1 / 30  ·  Question 1")
+    find("Illustration IA",scroll=True)
+    tap("Suivante")
+    find("Correction 2 / 30  ·  Question 2")
+    find("Réponse attendue",scroll=True)
+    tap("Précédente")
+    tap("Retour au bilan")
+    tap("Retour Examen Expert")
+    tap("SSIAP 2")
+    tap("Démarrer l’écrit — 40 questions",scroll=True)
+    tap("Commencer l’examen")
+    find("Question 1/40 · 0 renseignée(s)")
+    find("Illustration IA",scroll=True)
+    (DIAG/"expert-ssiap2.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Agrandir l’image",scroll=True)
+    tap("Fermer l’image")
+    tap("Abandonner l’examen")
+    tap("Abandonner")
+    tap("Fermer Examen Expert")
+    print("PASS : Examen Expert illustré SSIAP 1 et 2, zoom, navigation et corrigé hors ligne.",flush=True)
+
 def check_oral_images():
     tap("SSIAP 2 — Oral Academy",scroll=True)
     tap("QCM Oral Academy · 20 questions")
@@ -658,6 +701,7 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        check_expert_images()
         check_oral_images()
         check_legal()
         check_convention()

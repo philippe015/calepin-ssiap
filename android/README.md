@@ -1,6 +1,14 @@
-# Calepin SSIAP Android v1.0.0-rc27
+# Calepin SSIAP Android v1.0.0-rc28
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC27** et utilise l’identifiant `fr.philou.calepinssiap.rc27` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC28** et utilise l’identifiant `fr.philou.calepinssiap.rc28` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## Examen SSIAP Expert illustré
+
+Les 229 questions du SSIAP 1 et les 183 du SSIAP 2 utilisent 71 scènes, dont neuf créées pour cet écrit. Plusieurs questions proches partagent une illustration. Les images IA apportent un contexte et peuvent comporter des imprécisions. Appuyez-vous sur le texte pour répondre.
+
+Ouvrez **Examen SSIAP Expert** puis choisissez le niveau. Les images sont activées par défaut. Décochez **Afficher les illustrations pendant l’écrit** pour travailler en mode texte. Ce réglage reste sur le téléphone. Touchez une image pour l’agrandir. Le temps continue pendant le zoom et la vue se ferme si la durée est écoulée.
+
+Après le rendu, ouvrez **Corrigé illustré** dans le bilan. Les erreurs et questions sans réponse sont affichées en priorité. Décochez le filtre pour parcourir toute la copie. Le corrigé reste disponible même si les scènes étaient masquées pendant l’écrit. Les images ne sont pas incluses dans le bilan texte exportable.
 
 ## Trois ateliers pratiques hors connexion
 

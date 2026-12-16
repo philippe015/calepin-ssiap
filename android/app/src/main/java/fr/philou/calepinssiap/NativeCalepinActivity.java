@@ -870,7 +870,7 @@ public class NativeCalepinActivity extends Activity {
         page.addView(card);
     }
 
-    private android.app.Dialog showIllustration(Bitmap bitmap,String description,String title){
+    android.app.Dialog showIllustration(Bitmap bitmap,String description,String title){
         if(!roundAvailable())return null;
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();
@@ -3157,7 +3157,7 @@ public class NativeCalepinActivity extends Activity {
         return scene==null?null:assetImage(scene.asset,sample);
     }
 
-    private Bitmap assetImage(String asset,int sample){
+    Bitmap assetImage(String asset,int sample){
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inSampleSize=sample;
         try(InputStream in=getAssets().open(asset)){

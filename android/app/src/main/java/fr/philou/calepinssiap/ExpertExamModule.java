@@ -2,6 +2,11 @@ package fr.philou.calepinssiap;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.graphics.Bitmap;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import android.net.Uri;
 import android.view.View;
 import android.widget.*;
@@ -16,6 +21,9 @@ final class ExpertExamModule {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private Dialog screen;
     private AlertDialog overlay;
+    private Dialog zoom,reviewScreen;
+    private JSONObject images;
+    private static final String PICTURES="illustrations";
     private Runnable ticker;
     private int level=2;
     private boolean running;
@@ -35,13 +43,25 @@ final class ExpertExamModule {
         d.setContentView(root);d.show();if(d.getWindow()!=null){d.getWindow().setLayout(-1,-1);if(host.roundPrivacy())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
         return area;
     }
-    void close(){running=false;if(overlay!=null){overlay.dismiss();overlay=null;}if(ticker!=null){handler.removeCallbacks(ticker);ticker=null;}if(screen!=null){screen.dismiss();screen=null;}}
+    private void closeImage(){
+        if(zoom!=null){zoom.dismiss();zoom=null;}
+    }
+    void close(){running=false;closeImage();
+        if(reviewScreen!=null){reviewScreen.dismiss();reviewScreen=null;}
+        if(overlay!=null){overlay.dismiss();overlay=null;}if(ticker!=null){handler.removeCallbacks(ticker);ticker=null;}if(screen!=null){screen.dismiss();screen=null;}}
     private void launch(Runnable action){close();action.run();}
     void open(){
         if(!host.roundAvailable())return;
         LinearLayout a=page("Examen SSIAP Expert",null);
         label(a,"Parcours de préparation · SSIAP 1 et 2 · hors connexion",16);
         label(a,"Entraînement non officiel. Les simulations ne remplacent ni les épreuves réelles, ni le jury.",13);
+        CheckBox illustrated=new CheckBox(host);
+        illustrated.setText("Afficher les illustrations pendant l’écrit");
+        illustrated.setTextColor(host.roundFg());
+        illustrated.setChecked(prefs.getBoolean(PICTURES,true));
+        illustrated.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(PICTURES,checked).apply());
+        a.addView(illustrated);
+        label(a,"Images IA facultatives. Répondez à partir de l’énoncé. Le corrigé illustré reste disponible à la fin de la série.",14);
         RadioGroup levels=new RadioGroup(host);levels.setOrientation(RadioGroup.HORIZONTAL);
         for(int i=1;i<=2;i++){RadioButton b=new RadioButton(host);b.setText("SSIAP "+i);b.setTextColor(host.roundFg());b.setId(View.generateViewId());levels.addView(b);if(i==level)levels.check(b.getId());}
         a.addView(levels);levels.setOnCheckedChangeListener((g,id)->{level=levels.getChildAt(0).getId()==id?1:2;open();});
@@ -87,6 +107,7 @@ final class ExpertExamModule {
         LinearLayout root=col();root.setBackgroundColor(host.roundBg());root.setPadding(dp(12),dp(10),dp(12),dp(10));label(root,"Écrit Expert SSIAP "+n,23);
         TextView clock=text("",20),status=text("",16);root.addView(clock);root.addView(status);
         ScrollView scroll=new ScrollView(host);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=col();scroll.addView(area);
+        final boolean illustrated=prefs.getBoolean(PICTURES,true);
         final ArrayList<Set<Integer>> selections=new ArrayList<>();for(int i=0;i<questions.size();i++)selections.add(new LinkedHashSet<>());
         final int[] cursor={0};final long deadline=SystemClock.elapsedRealtime()+ExpertExamRules.durationMs(n);
         final Runnable[] render={null};
@@ -95,10 +116,12 @@ final class ExpertExamModule {
         btn(root,"Rendre la copie",askFinish);
         btn(root,"Abandonner l’examen",()->overlay=new AlertDialog.Builder(host).setTitle("Abandonner sans enregistrer ?").setNegativeButton("Continuer",null).setPositiveButton("Abandonner",(x,y)->{close();open();}).show());
         render[0]=()->{
-            if(!running)return;area.removeAllViews();scroll.scrollTo(0,0);
+            if(!running)return;closeImage();area.removeAllViews();scroll.scrollTo(0,0);
             final int index=cursor[0];QcmAcademy.Question q=questions.get(index);
             Runnable update=()->{int answered=0;for(Set<Integer> s:selections)if(!s.isEmpty())answered++;status.setText("Question "+(index+1)+"/"+questions.size()+" · "+answered+" renseignée(s)");};update.run();
-            label(area,q.chapter,14);label(area,q.text,21);label(area,"Cochez toutes les réponses exactes. Correction à la fin.",14);
+            label(area,q.chapter,14);label(area,q.text,21);
+            if(illustrated)illustration(area,q,index,true);
+            label(area,"Cochez toutes les réponses exactes. Correction à la fin.",14);
             for(int i=0;i<q.options.size();i++){final int k=i;CheckBox b=new CheckBox(host);b.setText(q.options.get(i));b.setTextColor(host.roundFg());b.setChecked(selections.get(index).contains(i));area.addView(b);
                 b.setOnCheckedChangeListener((v,checked)->{if(!running)return;if(checked)selections.get(index).add(k);else selections.get(index).remove(k);update.run();});}
             if(index>0)btn(area,"Question précédente",()->{cursor[0]--;render[0].run();});
@@ -120,6 +143,7 @@ final class ExpertExamModule {
         String date=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.FRANCE).format(new Date());
         StringBuilder report=new StringBuilder("BILAN D’ENTRAÎNEMENT SSIAP "+n+" — NON OFFICIEL\n"+date+"\n"+grade+"\n"+threshold+"\nNon renseignées : "+blank+"\n"+(expired?"Temps écoulé\n":"")+"\nCompétences par chapitre :\n");
         label(a,grade,25);label(a,threshold,17);label(a,"Non renseignées : "+blank+" · "+(expired?"Temps écoulé":"Copie rendue"),15);
+        btn(a,"Corrigé illustré",()->openReview(qs,choices));
         JSONObject chapterJson=new JSONObject();
         for(Map.Entry<String,int[]> e:stats.entrySet()){int[] c=e.getValue();String line=e.getKey()+" : "+c[0]+"/"+c[1]+" · "+ExpertExamRules.recommendation(c[0],c[1]);report.append(line).append("\n");label(a,line,15);try{JSONObject item=new JSONObject();item.put("correct",c[0]);item.put("total",c[1]);chapterJson.put(e.getKey(),item);}catch(JSONException ignored){}}
         try{JSONArray history=history(n);JSONObject item=new JSONObject();item.put("date",date);item.put("grade",grade);item.put("chapters",chapterJson);history.put(item);while(history.length()>50)history.remove(0);if(!prefs.edit().putString("history-"+n,history.toString()).commit())toast("Historique non sauvegardé");}catch(JSONException e){toast("Historique non sauvegardé");}
@@ -129,5 +153,109 @@ final class ExpertExamModule {
         btn(a,"Voir le plan de révision",()->progress(n));
         label(a,"Corrections des erreurs",19);label(a,review.length()==0?"Aucune erreur.":review.toString(),15);
     }
+    // La clé de la banque reste identique après un tirage ou une navigation arrière.
+    private String assetFor(String id){
+        if(images==null){
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                    host.getAssets().open("expert/index.json"),StandardCharsets.UTF_8))){
+                StringBuilder data=new StringBuilder();
+                String line;
+                while((line=reader.readLine())!=null)data.append(line);
+                images=new JSONObject(data.toString());
+            }catch(IOException|JSONException e){
+                android.util.Log.w("ExpertExam","Index des illustrations indisponible",e);
+                images=new JSONObject();
+            }
+        }
+        return images.optString(id,"");
+    }
+
+    private void illustration(LinearLayout page,QcmAcademy.Question q,int index,boolean timed){
+        String asset=assetFor(q.id);
+        if(asset.isEmpty())return;
+        Bitmap image=host.assetImage(asset,1);
+        if(image==null)return;
+        String title="Question "+(index+1)+" · "+q.chapter;
+        Runnable enlarge=()->{
+            if(!host.roundAvailable()||(timed&&!running))return;
+            closeImage();
+            String note=timed?"Le chronomètre continue.\n":"";
+            zoom=host.showIllustration(image,note+q.text,title);
+        };
+        LinearLayout row=new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0,dp(4),0,dp(4));
+        ImageView preview=new ImageView(host);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setImageBitmap(image);
+        preview.setContentDescription("Agrandir la scène · "+title);
+        preview.setOnClickListener(v->enlarge.run());
+        int height=host.getResources().getConfiguration().screenHeightDp<600?88:132;
+        row.addView(preview,new LinearLayout.LayoutParams(0,dp(height),3));
+        LinearLayout actions=col();
+        TextView tag=text("Illustration IA",13);
+        tag.setTextColor(host.roundAccent());
+        tag.setGravity(android.view.Gravity.CENTER);
+        actions.addView(tag);
+        btn(actions,"Agrandir l’image",enlarge);
+        row.addView(actions,new LinearLayout.LayoutParams(0,-2,2));
+        page.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    // Une seule scène décodée à la fois, sans recalcul du résultat ni nouvel historique.
+    private void openReview(List<QcmAcademy.Question> qs,List<Set<Integer>> choices){
+        if(running||reviewScreen!=null)return;
+        List<Integer> all=new ArrayList<>(),errors=new ArrayList<>();
+        for(int i=0;i<qs.size();i++){
+            all.add(i);
+            if(!ExpertExamRules.correct(qs.get(i).correct,choices.get(i)))errors.add(i);
+        }
+        Dialog d=new Dialog(host,host.roundDark()?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        reviewScreen=d;
+        LinearLayout root=col();
+        root.setPadding(dp(12),dp(8),dp(12),dp(8));root.setBackgroundColor(host.roundBg());
+        btn(root,"Retour au bilan",d::dismiss);
+        CheckBox filter=new CheckBox(host);
+        filter.setText("Mes erreurs et questions sans réponse ("+errors.size()+")");
+        filter.setTextColor(host.roundFg());filter.setChecked(!errors.isEmpty());
+        if(!errors.isEmpty())root.addView(filter);
+        TextView position=text("",16);position.setTextColor(host.roundAccent());root.addView(position);
+        ScrollView scroll=new ScrollView(host);
+        LinearLayout card=col();scroll.addView(card);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=new LinearLayout(host);nav.setOrientation(LinearLayout.HORIZONTAL);root.addView(nav);
+        int[] cursor={0};
+        Button previous=btn(nav,"Précédente",()->{}),next=btn(nav,"Suivante",()->{});
+        previous.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        next.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        Runnable render=()->{
+            closeImage();card.removeAllViews();scroll.scrollTo(0,0);
+            List<Integer> order=filter.isChecked()?errors:all;
+            int index=order.get(cursor[0]);
+            QcmAcademy.Question q=qs.get(index);
+            Set<Integer> selected=choices.get(index);
+            boolean right=ExpertExamRules.correct(q.correct,selected);
+            position.setText("Correction "+(cursor[0]+1)+" / "+order.size()+"  ·  Question "+(index+1));
+            label(card,q.chapter,14);label(card,q.text,19);
+            illustration(card,q,index,false);
+            label(card,selected.isEmpty()?"Sans réponse":right?"Réponse exacte":"Réponse incorrecte",17);
+            if(!selected.isEmpty())label(card,"Votre choix\n"+options(q,selected),16);
+            TextView answer=text("Réponse attendue\n"+options(q,q.correct),17);
+            answer.setTextColor(host.roundAccent());card.addView(answer);
+            label(card,q.source,13);
+            previous.setEnabled(cursor[0]>0);next.setEnabled(cursor[0]+1<order.size());
+        };
+        filter.setOnCheckedChangeListener((v,checked)->{cursor[0]=0;render.run();});
+        previous.setOnClickListener(v->{cursor[0]--;render.run();});
+        next.setOnClickListener(v->{cursor[0]++;render.run();});
+        d.setOnDismissListener(x->{if(reviewScreen==d){closeImage();reviewScreen=null;}});
+        render.run();
+        d.setContentView(root);d.show();
+        if(d.getWindow()!=null){
+            d.getWindow().setLayout(-1,-1);
+            if(host.roundPrivacy())d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+
     private String options(QcmAcademy.Question q,Set<Integer> ids){ArrayList<String> values=new ArrayList<>();for(int i:ids)if(i>=0&&i<q.options.size())values.add(q.options.get(i));return values.isEmpty()?"Non renseignée":String.join(" ; ",values);}
 }
