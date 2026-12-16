@@ -6,17 +6,15 @@ Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS 
 
 ## Télécharger
 
-[**APK v1.0.0-rc24 — Aide juridique pour les agents de sécurité**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**Calepin SSIAP — APK Android v1.0.0-rc24**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
 Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49629788740).
 
 **RC20, RC21, RC22 ou RC23 installée ?** La signature de la RC24 est différente. Gardez votre installation pour conserver vos données. Backup Pro ne reprend pas les résultats APS, les favoris de la convention et ceux de l’aide juridique.
 
-## [Aide juridique en ligne](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html)
+## Outils en ligne
 
-Les 30 fiches couvrent les interventions, la mission APS, les droits au travail, les données personnelles et les recours. Chaque fiche associe un cas pratique à des démarches et des sources officielles. Collez un titre complet ou essayez « CPP 73 », « carte pro » ou « salaire impayé ». Les [huit modèles](https://philippe015.github.io/calepin-ssiap/presentation/juridique.html#modeles) sont à personnaliser après copie. Aucun envoi automatique. Ces repères généraux ne remplacent pas un avis individuel.
-
-Dans l’application Android, ouvrez **Aide-mémoire juridique** pour consulter les fiches hors connexion et marquer vos favoris. Les liens officiels nécessitent Internet.
+[Accéder aux trois outils sans installation](https://philippe015.github.io/calepin-ssiap/presentation/#outils) pour consulter la convention collective, réviser les cas APS ou essayer le simulateur SSI.
 
 ## Convention collective de la prévention et de la sécurité
 
@@ -93,8 +91,6 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 - 412 QCM intégrés (229 SSIAP 1 et 183 SSIAP 2), Oral Academy, examens blancs, 40 séquences de cours, 60 mémos, 150 cartes et glossaire de 200 termes.
 - SSI Pro QCM (20 scénarios, 60 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, scanner de documents et OCR, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
 - Assistant IA local facultatif, expérimental, modèle non inclus.
-
-Le site propose également des activités sans installation, dont les cas APS, la convention collective et l’aide juridique.
 
 ## Versions récentes
 

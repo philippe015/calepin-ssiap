@@ -248,27 +248,6 @@ test("IDCC 1351 · majorations séparées par jour, minutes et soldes N-1",()=>{
  for(const val of ["-1","1.001","", "366","1e2","n/a"])assert.equal(leaveCCN(val,"0"),null);
 });
 
-test("Aide juridique · fiches, références, exemples, modèles et filtres",()=>{
- const {cards,themes}=require("../presentation/juridique-data.js");
- const {legalSearch}=require("../presentation/juridique.js");
- assert.equal(cards.length,30);
- assert.equal(new Set(cards.map(c=>c.key)).size,30);
- assert.equal(legalSearch(cards,"","",true).length,8);
- assert.equal(legalSearch(cards,"","Intervention",true).length,0);
- assert.equal(legalSearch(cards,"alcootest","Recours").length,0);
- for(const c of cards) {
-  assert.ok(c.example.length>30 && c.sections.length>=2 && themes.includes(c.topic));
-  assert.equal(legalSearch(cards,c.title)[0]?.key,c.key);
-  assert.ok(c.urls.length>0);
-  for (const url of c.urls){
-   const u=new URL(url);
-   assert.equal(u.protocol,"https:");
-   assert.ok(["www.legifrance.gouv.fr","www.cnil.fr","www.service-public.gouv.fr","cnaps.interieur.gouv.fr","eur-lex.europa.eu"].includes(u.hostname));
-  }
- }
- for(const [q,key] of [["droit de retrait L4131-1","retrait"],["carte R612-17","carte"],["Que faire si mon salaire n’est pas payé ?","salaire"],["cpp73","apprehension"],["art. 73","apprehension"],["L. 1152-1","moral"],["R.612-17","carte"],["fouille sac","bagage"],["prud'hommes","prudhommes"],["alcootest","alcool"],["salaire impayé","salaire"]]) assert.equal(legalSearch(cards,q)[0]?.key,key,q);
-});
-
 test("Accueil · outils en ligne, ancres et fichiers de présentation",()=>{
  const folder=path.join(__dirname,"../presentation");
  const page=fs.readFileSync(path.join(folder,"index.html"),"utf8");
@@ -280,43 +259,33 @@ test("Accueil · outils en ligne, ancres et fichiers de présentation",()=>{
   else assert.ok(fs.existsSync(path.join(folder,url.split(/[?#]/)[0])),url);
  }
  const shortcuts=page.split('id="outils"')[1].split('</section>')[0];
- for(const url of ["juridique.html","convention.html","aps.html","../simulateur-ssi/"])
+ for(const url of ["convention.html","aps.html","../simulateur-ssi/"])
   assert.ok(shortcuts.includes('href="'+url+'"'));
- const {cards}=require("../presentation/juridique-data.js");
- for(const [,key] of page.matchAll(/href="juridique\.html#([^"]+)"/g))
-  assert.ok(key==="modeles" || cards.some(card=>card.key===key));
+ assert.equal((shortcuts.match(/class="tool /g)||[]).length,3);
 });
 
-test("Accueil · recherche locale par référence et changement des illustrations",()=>{
+test("Site · l’ancien guide renvoie vers les trois outils sans charger de fiches",()=>{
+ const folder=path.join(__dirname,"../presentation");
+ const page=fs.readFileSync(path.join(folder,"index.html"),"utf8");
+ const redirect=fs.readFileSync(path.join(folder,"juridique.html"),"utf8");
+ assert.doesNotMatch(page,/juridique|legal-preview|quick-query/i);
+ assert.match(redirect,/http-equiv="refresh" content="0; url=\.\/#outils"/);
+ assert.doesNotMatch(redirect,/<script|juridique/i);
+ for(const file of ["juridique-data.js","juridique.js","juridique.png","juridique-alcool.png"])
+  assert.equal(fs.existsSync(path.join(folder,file)),false,file);
+});
+
+test("Accueil · changement des illustrations",()=>{
  const vm=require("node:vm");
- const elements={};
  const node=()=>({hidden:true,addEventListener(name,callback){this[name]=callback;}});
  const buttons=[-1,1].map(step=>({...node(),dataset:{step}}));
  const arrows={...node(),querySelectorAll:()=>buttons};
  const scenes=[{hidden:false},node(),node()];
- const results=[];
- for(const id of ["legal-preview","quick-query","quick-results","quick-status"])elements[id]=node();
- Object.assign(elements["quick-results"],{replaceChildren(){results.length=0;},append(item){results.push(item);}});
- const input=elements["quick-query"];
- input.value="";
- const context=vm.createContext({window:node(),document:{
-  getElementById:id=>elements[id],createElement:node,querySelectorAll:()=>scenes,querySelector:()=>arrows
- }});
- for(const source of ["juridique-data.js","juridique.js","accueil.js"])
-  vm.runInContext(fs.readFileSync(path.join(__dirname,"../presentation",source),"utf8"),context);
+ const document={querySelectorAll:()=>scenes,querySelector:()=>arrows};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../presentation/accueil.js"),"utf8"),{document});
  assert.equal(arrows.hidden,false);
  buttons[0].click();
  assert.deepEqual(scenes.map(s=>s.hidden),[true,true,false]);
  buttons[1].click();
  assert.deepEqual(scenes.map(s=>s.hidden),[false,true,true]);
- assert.equal(elements["legal-preview"].hidden,false);
- for(const [query,key] of [["carte R612-17","carte"],["CPP 73","apprehension"],["alcoolémie","alcool"]]){
-  input.value=query;input.input();
-  assert.equal(results[0].href,"juridique.html#"+key);
- }
- input.value="zzzz";input.input();
- assert.equal(results.length,0);
- assert.match(elements["quick-status"].textContent,/Aucune fiche/);
- input.value="";input.input();
- assert.equal(elements["quick-status"].textContent,"");
 });
