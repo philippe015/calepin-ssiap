@@ -259,12 +259,12 @@ test("Accueil · outils en ligne, ancres et fichiers de présentation",()=>{
   else assert.ok(fs.existsSync(path.join(folder,url.split(/[?#]/)[0])),url);
  }
  const shortcuts=page.split('id="outils"')[1].split('</section>')[0];
- for(const url of ["convention.html","aps.html","../simulateur-ssi/"])
+ for(const url of ["convention.html","aps.html","../simulateur-ssi/","terrain.html"])
   assert.ok(shortcuts.includes('href="'+url+'"'));
- assert.equal((shortcuts.match(/class="tool /g)||[]).length,3);
+ assert.equal((shortcuts.match(/class="tool /g)||[]).length,4);
 });
 
-test("Site · l’ancien guide renvoie vers les trois outils sans charger de fiches",()=>{
+test("Site · l’ancien guide renvoie vers les outils sans charger de fiches",()=>{
  const folder=path.join(__dirname,"../presentation");
  const page=fs.readFileSync(path.join(folder,"index.html"),"utf8");
  const redirect=fs.readFileSync(path.join(folder,"juridique.html"),"utf8");
@@ -337,4 +337,86 @@ test("Vidéo · le premier saut de chapitre attend les métadonnées et respecte
  demo.ended=true;
  link.click({});
  assert.equal(demo.currentTime,0);
+});
+
+test("Terrain Academy · 20 duos illustrés et 40 décisions corrigées",()=>{
+ const folder=path.join(__dirname,"../presentation");
+ const scenes=require("../presentation/terrain-cas.js");
+ assert.equal(scenes.length,20);
+ assert.equal(new Set(scenes.map(s=>s.id)).size,20);
+ const prompts=new Set();
+ for(const scene of scenes){
+   assert.match(scene.id,/^[a-z]+$/);
+   assert.ok(scene.name && scene.caption);
+   const photo=fs.readFileSync(path.join(folder,"terrain",scene.id+".webp"));
+   assert.equal(photo.toString("ascii",8,12),"WEBP");
+   assert.equal(scene.questions.length,2);
+   for(const q of scene.questions){
+     assert.ok(q.title && q.prompt && q.why && q.answer);
+     assert.equal(q.others.length,2);
+     assert.equal(new Set([q.answer,...q.others]).size,3);
+     prompts.add(q.prompt);
+   }
+ }
+ assert.equal(prompts.size,40);
+ const page=fs.readFileSync(path.join(folder,"index.html"),"utf8");
+ const demo=page.split('id="video"')[1].split('</section>')[0];
+ assert.match(demo,/href="terrain.html\?scene=linge"/);
+ for(const [,id] of page.matchAll(/href="terrain.html\?scene=([^"]+)"/g)){
+   assert.ok(scenes.some(s=>s.id===id),id);
+ }
+ const activity=fs.readFileSync(path.join(folder,"terrain.html"),"utf8");
+ for (const file of ["terrain.js","terrain-cas.js","terrain.css"]){
+   assert.ok(activity.includes('"'+file+'"'));
+   assert.ok(fs.statSync(path.join(folder,file)).size>0);
+ }
+ assert.doesNotMatch(activity,/juridique/i);
+});
+
+test("Terrain Academy · reprise, score par niveau et révision des seules erreurs",()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(__dirname,"../presentation/terrain.js"),"utf8");
+ const terrainCases=require("../presentation/terrain-cas.js");
+ const store=new Map();
+ const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
+ function open(){
+   const node=()=>({
+     children:[],classList:{toggle(){}},setAttribute(){},focus(){},scrollIntoView(){},
+     append(child){this.children.push(child);},replaceChildren(){this.children=[];},
+     get firstChild(){return this.children[0];},get lastChild(){return this.children.at(-1);},
+     querySelector:node
+   });
+   const nodes={};
+   const document={getElementById:id=>nodes[id]??=node(),createElement:node,querySelectorAll:()=>[]};
+   const window={addEventListener(){},scrollTo(){}};
+   vm.runInNewContext(source,{document,terrainCases,window,URLSearchParams,Image:class{},localStorage,location:{search:""}});
+   return nodes;
+ }
+ let page=open();
+ function respond(valid){
+   const q=terrainCases.flatMap(s=>s.questions).find(q=>q.prompt===page.prompt.textContent);
+   const btn=page.answers.children.find(b=>(b.lastChild.textContent===q.answer)===valid);
+   btn.onclick();
+   btn.onclick();
+   assert.ok(page.answers.children.every(b=>b.disabled));
+   page.next.onclick();
+ }
+ page.short.onclick();
+ respond(false);
+ page=open();
+ assert.equal(page.resume.hidden,false);
+ page.resume.onclick();
+ assert.match(page.role.textContent,/SSIAP 2/);
+ for(let i=1;i<10;i++)respond(true);
+ assert.equal(page.grade.textContent,"18 / 20");
+ assert.deepEqual(page.levels.children.map(c=>c.firstChild.textContent),["4 / 5","5 / 5"]);
+ assert.equal(page.missed.children.length,1);
+ page.retry.onclick();
+ assert.equal(page.progress.max,1);
+ respond(true);
+ assert.equal(page.grade.textContent,"20 / 20");
+ assert.equal(page.retry.hidden,true);
+ page=open();
+ assert.equal(page.review.hidden,true);
+ assert.equal(page.resume.hidden,true);
 });

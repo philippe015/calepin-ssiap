@@ -14,7 +14,7 @@ Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de com
 
 ## Outils en ligne
 
-[Accéder aux trois outils sans installation](https://philippe015.github.io/calepin-ssiap/presentation/#outils) pour consulter la convention collective, réviser les cas APS ou essayer le simulateur SSI.
+[Accéder aux quatre outils sans installation](https://philippe015.github.io/calepin-ssiap/presentation/#outils) pour consulter la convention collective, réviser les cas APS, jouer à Terrain Academy ou essayer le simulateur SSI.
 
 ## Convention collective de la prévention et de la sécurité
 
@@ -59,6 +59,8 @@ La façade fictive de catégorie A réunit l’ECS du SDI, l’UGA, les commande
 Les dix exercices fonctionnent hors connexion dans l’APK avec Android System WebView à jour. Le son est facultatif. Le journal disparaît à la fermeture ou lors d’un changement de scénario. Aucun équipement n’est relié à la simulation. Les consignes du site et la notice du matériel priment.
 
 ## Terrain Academy · 140 cas illustrés
+
+[Essayer les 20 duos en ligne](https://philippe015.github.io/calepin-ssiap/presentation/terrain.html) ou [jouer la scène de l’hôtel présentée dans la vidéo](https://philippe015.github.io/calepin-ssiap/presentation/terrain.html?scene=linge). Ces 40 décisions proviennent de la RC24. Choisissez une scène ou lancez une série de 5 ou 20 scènes. Le navigateur conserve la dernière réponse par question et la série en cours si le stockage local est disponible. Les résultats restent indépendants de l’application Android.
 
 Ouvrez **Terrain Academy — cas pratiques** puis **Cas en duo — 20 situations**. Sélectionnez une scène pour prendre deux décisions, d’abord comme agent SSIAP 1 puis comme chef d’équipe SSIAP 2. Vous pouvez aussi enchaîner les 40 nouveaux cas. Le bilan sépare les résultats des deux niveaux et permet de rejouer les erreurs.
 

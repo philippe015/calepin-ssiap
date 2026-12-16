@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090f1a">
+<title>Terrain Academy · 20 scènes interactives SSIAP 1 et 2 | Calepin SSIAP</title>
+<meta name="description" content="Entraînez-vous sur 20 scènes illustrées de Calepin SSIAP. Prenez une décision comme agent puis comme chef d’équipe et consultez les corrections.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css?v=duos">
+<link rel="stylesheet" href="terrain.css">
+<script defer src="terrain-cas.js"></script>
+<script defer src="terrain.js"></script>
+</head>
+<body>
+<header class="wrap nav">
+  <a href="./" class="brand"><img src="icon.svg" width="40" height="40" alt=""><span>CALEPIN <strong>SSIAP</strong><small>BY PHILOU CYBERPUNK</small></span></a>
+  <a href="./#outils">← Outils en ligne</a>
+</header>
+<main class="wrap">
+<noscript>Activez JavaScript pour jouer ou <a href="./#video">regardez la vidéo</a>.</noscript>
+<section id="catalog" hidden>
+  <div class="intro">
+    <div>
+      <p class="eyebrow">SSIAP 1 &amp; 2 · 20 SCÈNES ILLUSTRÉES</p>
+      <h1 tabindex="-1">Terrain <span class="accent">Academy</span></h1>
+      <p class="lead">Observez la scène. Choisissez une réponse comme agent, puis prenez la suite comme chef d’équipe. Chaque décision est expliquée.</p>
+      <div class="actions">
+        <button id="short" class="button primary">Jouer 5 scènes →</button>
+        <button id="all" class="button secondary">Les 20 scènes</button>
+      </div>
+      <button id="resume" class="text" hidden></button>
+      <p class="fine" id="replace" hidden>Commencer une nouvelle série de 5 ou 20 scènes remplace la série en cours.</p>
+    </div>
+    <a class="featured" href="?scene=linge">
+      <img src="terrain/linge.webp" alt="Chariot de linge devant une double porte">
+      <span><small>VU DANS LA VIDÉO · 2 DÉCISIONS</small>Jouer la scène de l’hôtel →</span>
+    </a>
+  </div>
+  <div class="section-head">
+    <div><h2>Choisir une scène</h2><p id="record"></p></div>
+    <button id="review" class="button secondary" hidden></button>
+  </div>
+  <div id="gallery"></div>
+</section>
+<section id="exercise" hidden>
+  <div class="status"><button class="text menu">← Toutes les scènes</button><span id="score"></span></div>
+  <progress id="progress" aria-label="Décisions prises" value="0" max="2"></progress>
+  <div class="exercise-layout">
+    <figure>
+      <button id="zoom" aria-haspopup="dialog" aria-label="Agrandir l’illustration">
+        <img id="photo" alt=""><span>⤢ Agrandir</span>
+      </button>
+      <figcaption id="location"></figcaption>
+    </figure>
+    <div>
+      <p id="role" class="eyebrow"></p>
+      <h1 id="title" tabindex="-1" aria-describedby="role"></h1>
+      <p id="prompt"></p>
+      <div id="answers"></div>
+      <aside id="feedback" hidden>
+        <h2 id="result" tabindex="-1" aria-describedby="why"></h2>
+        <p id="why"></p>
+        <button class="button primary" id="next"></button>
+      </aside>
+    </div>
+  </div>
+</section>
+<section id="summary" hidden>
+  <button class="text menu">← Toutes les scènes</button>
+  <p class="eyebrow">BILAN DE LA SÉRIE</p>
+  <h1 tabindex="-1" id="grade"></h1>
+  <p id="total"></p>
+  <div id="levels"></div>
+  <div class="actions">
+    <button class="button primary" id="retry">Reprendre mes erreurs</button>
+    <button class="button secondary" id="replay">Rejouer la série</button>
+    <button class="button secondary menu">Choisir une autre scène</button>
+  </div>
+  <div id="missed"></div>
+  <p><a href="./#telecharger">Retrouver les 140 cas sur Android →</a></p>
+</section>
+</main>
+<dialog id="detail" aria-labelledby="caption">
+  <form method="dialog"><button class="text" autofocus>Fermer ✕</button></form>
+  <img alt="" id="large"><p id="caption"></p>
+</dialog>
+<footer class="wrap">
+  <p id="storage">Les résultats restent dans ce navigateur, indépendamment de l’application Android.</p>
+  <p>Exercices fictifs non certifiants · Illustrations générées par IA. En situation réelle, suivez les consignes de votre établissement.</p>
+</footer>
+</body>
+</html>
