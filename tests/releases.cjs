@@ -289,3 +289,52 @@ test("Accueil · changement des illustrations",()=>{
  buttons[1].click();
  assert.deepEqual(scenes.map(s=>s.hidden),[false,true,true]);
 });
+
+test("Vidéo de présentation · lecteur mobile, transcription et MP4 à démarrage rapide",()=>{
+ const folder=path.join(__dirname,"../presentation");
+ const html=fs.readFileSync(path.join(folder,"index.html"),"utf8");
+ const tag=html.match(/<video [^>]*>/)[0];
+ assert.match(tag,/controls playsinline preload="none"/);
+ assert.doesNotMatch(tag,/autoplay/);
+ assert.match(html,/href="#video" data-play-film/);
+ assert.match(html,/Lire la transcription descriptive/);
+ const movie=fs.readFileSync(path.join(folder,"calepin-ssiap.mp4"));
+ assert.equal(movie.toString("ascii",4,8),"ftyp");
+ assert.ok(movie.indexOf("moov")>0 && movie.indexOf("moov")<movie.indexOf("mdat"));
+ assert.ok(movie.includes("avc1") && movie.includes("mp4a"));
+ assert.ok(movie.length<6000000);
+ const poster=fs.readFileSync(path.join(folder,"calepin-apercu.jpg"));
+ assert.equal(poster.readUInt16BE(0),0xffd8);
+});
+
+test("Vidéo · le premier saut de chapitre attend les métadonnées et respecte le choix du visiteur",()=>{
+ const vm=require("node:vm");
+ const folder=path.join(__dirname,"../presentation");
+ const html=fs.readFileSync(path.join(folder,"index.html"),"utf8");
+ const element=()=>({addEventListener(event,cb){this[event]=cb;},setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];}});
+ const buttons=Array.from(html.matchAll(/data-start="([0-9.]+)"/g),m=>({...element(),dataset:{start:m[1]}}));
+ assert.deepEqual(buttons.map(b=>Number(b.dataset.start)),[0,4.8,12,19.2,24,33.6,40.8]);
+ let plays=0;
+ const demo={...element(),readyState:0,currentTime:0,play(){plays++;},getBoundingClientRect(){return {top:10,bottom:280};}};
+ const chapters={hidden:true,querySelectorAll:()=>buttons},link=element();
+ const doc={getElementById:k=>({demo,chapters,"movie-error":{}}[k]),querySelectorAll:()=>[link]};
+ vm.runInNewContext(fs.readFileSync(path.join(folder,"video.js"),"utf8"),{document:doc,window:{innerHeight:650}});
+ assert.equal(plays,0);
+ assert.equal(chapters.hidden,false);
+ buttons[4].click();
+ assert.equal(plays,1);
+ assert.equal(demo.currentTime,0);
+ demo.readyState=1;
+ demo.loadedmetadata();
+ assert.equal(demo.currentTime,24);
+ demo.timeupdate();
+ assert.equal(buttons[4]["aria-current"],"true");
+ buttons[2].click();
+ demo.timeupdate();
+ assert.equal(demo.currentTime,12);
+ assert.equal(buttons[4]["aria-current"],undefined);
+ assert.equal(buttons[2]["aria-current"],"true");
+ demo.ended=true;
+ link.click({});
+ assert.equal(demo.currentTime,0);
+});

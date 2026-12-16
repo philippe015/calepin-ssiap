@@ -254,3 +254,36 @@ details summary{color:var(--cyan);cursor:pointer;min-height:44px;padding:10px 0;
  .section-head span{font-size:.76rem}
  .release-pill{font-size:.75rem}
 }
+
+/* Présentation vidéo */
+.release-pill[data-play-film]{min-height:44px;padding-inline:16px;background:#123543}
+.release-pill[data-play-film]:hover{background:#16495b;text-decoration:none}
+.movie-layout{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(274px,1fr);gap:24px;align-items:center}
+.movie-player{overflow:hidden;border-radius:16px;border:1px solid #39556a;background:#040912}
+.movie-player:only-child,.movie-player:has(+ [hidden]){grid-column:1/-1;width:min(860px,100%);margin-inline:auto}
+.movie video{display:block;width:100%;height:auto;aspect-ratio:16/9;color:var(--text)}
+.movie video:focus-visible{outline:3px solid var(--cyan);outline-offset:-4px}
+.movie video:fullscreen{height:100%;object-fit:contain}
+.chapters h3{font-size:1.1rem;margin:0 0 10px 12px}
+.chapters button{width:100%;min-height:46px;display:flex;gap:14px;align-items:center;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 12px;font:inherit;font-size:.94rem;font-weight:600;text-align:left;cursor:pointer}
+.chapters button span{color:var(--cyan);font-variant-numeric:tabular-nums;font-size:.86rem}
+.chapters button:is(:hover,:focus-visible){background:var(--panel);color:white}
+.chapters button[aria-current=true]{background:#123441;color:white;border-color:#286673}
+.chapters button:focus-visible,.movie-text summary:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.movie-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;margin-top:16px}
+.movie-meta p{max-width:82ch;margin:0}
+.movie-meta a{font-size:.9rem}
+.movie-text{margin-top:12px}
+.movie-text p{max-width:78ch}
+.movie-text strong{color:var(--text)}
+#movie-error{margin-top:12px;color:#ffcf88}
+@media(max-width:880px){
+ .movie-layout{grid-template-columns:minmax(0,1fr);gap:18px}
+ .chapters:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ .chapters h3{grid-column:1/-1;margin:0 0 6px}
+ .chapters button{padding:7px 8px;gap:8px;font-size:.88rem}
+}
+@media(max-width:580px){
+ .chapters:not([hidden]){grid-template-columns:1fr}
+ .chapters button{padding-inline:12px;gap:14px}
+}
