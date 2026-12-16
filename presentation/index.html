@@ -4,62 +4,127 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#090f1a">
-<meta name="description" content="Téléchargez Calepin SSIAP pour Android : préparation SSIAP 1 et 2, 24 cours APS, 412 QCM, 60 questions SSI Pro QCM, 400 fiches, 50 schémas, 140 cas pratiques et prise de notes rapide.">
+<meta name="description" content="Téléchargez Calepin SSIAP sur Android et essayez en ligne les 30 fiches juridiques, la convention IDCC 1351, les cas pratiques APS et le simulateur SSI.">
 <meta property="og:title" content="Calepin SSIAP — Application Android">
-<meta property="og:description" content="Votre compagnon de révision et de terrain. Téléchargez directement l'application Android.">
+<meta property="og:description" content="Préparez le SSIAP 1 et 2 et la formation APS. Essayez les fiches juridiques, les outils de la convention et le simulateur SSI.">
+<meta property="og:image" content="https://philippe015.github.io/calepin-ssiap/presentation/surete/radio.webp">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://philippe015.github.io/calepin-ssiap/presentation/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script defer src="releases.js"></script>
+<link rel="stylesheet" href="style.css?v=rc24">
+<script defer src="releases.js?v=rc24"></script>
 <script defer src="contact.js"></script>
+<script defer src="juridique-data.js"></script>
+<script defer src="juridique.js?v=rc24"></script>
+<script defer src="accueil.js"></script>
 <title>Calepin SSIAP — Télécharger l'application Android | by Philou Cyberpunk</title>
 </head>
 <body class="app-presentation">
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="header"><div class="wrap nav">
 <a href="#accueil" class="brand"><img src="icon.svg" alt="" width="44" height="44"><span>CALEPIN <strong>SSIAP</strong><small>BY PHILOU CYBERPUNK</small></span></a>
-<nav aria-label="Navigation principale"><a href="#fonctionnalites">Fonctionnalités</a><a href="#installation">Installation</a><a href="#contact">Contacter le développeur</a><a class="nav-download button primary" href="#telecharger">Télécharger ↓</a></nav>
+<nav aria-label="Navigation principale"><a href="#nouveautes">Nouveautés</a><a href="#outils">Outils en ligne</a><a href="#fonctionnalites">Fonctionnalités</a><a href="#installation">Installation</a><a href="#contact">Contact</a></nav>
+<a class="nav-download button primary" href="#telecharger"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Télécharger</a>
 </div></header>
 <main id="contenu">
-<section class="hero wrap" id="accueil">
+<section class="hero wrap" id="accueil" aria-labelledby="app-name">
 <div>
-<p class="eyebrow"><span class="dot"></span> APPLICATION ANDROID · VERSION CANDIDATE 1.0</p>
-<h1>Votre SSIAP,<br><span class="accent">dans votre poche.</span></h1>
-<p class="lead">Préparez vos examens SSIAP 1 et 2, révisez la sûreté et retrouvez vos notes de formation dans un même carnet Android. Les cours illustrés et les exercices fonctionnent hors connexion.</p>
-<div class="hero-tags"><span>Android 8+</span><span>Révision hors connexion</span><span>Sans compte obligatoire</span><span>IA locale facultative</span></div>
-<div class="actions"><a class="button primary install-primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk">Télécharger l'application Android ↓</a><a class="button secondary" href="#installation">Comment installer ?</a></div>
-<p class="versionline"><strong data-version>v1.0.0-rc24</strong> · <span data-size>environ 110 Mo</span> · APK de test</p>
-<div class="notice" style="margin-top:16px"><strong>v1.0.0-rc24 · Aide juridique</strong><p>30 cas pratiques et 8 modèles à copier pour les agents de sécurité. <a href="juridique.html">Ouvrir les fiches sans installation</a></p><p><strong>RC20, RC21, RC22 ou RC23 installée ?</strong> Gardez votre application pour conserver vos données. La RC24 a une signature différente. <a href="#installation">Voir la compatibilité</a></p><p>Backup Pro sans code permet d'exporter et de restaurer les données au format JSON. <strong>Confidentialité :</strong> les nouveaux fichiers JSON ne sont pas chiffrés. Toute personne qui y a accès peut les lire. Conservez-les dans un espace privé.</p></div>
-<p class="fine">La version de référence v1.0.0-rc24 a passé les tests sur émulateur Android 15. <a href="https://github.com/philippe015/calepin-ssiap/actions/runs/49629788740">Résultats des tests</a>.</p>
+<a class="release-pill" href="#nouveautes"><span class="dot"></span> Nouveautés RC24 <span>·</span> Aide juridique <svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+<h1 id="app-name">Calepin <span class="accent">SSIAP</span></h1>
+<p class="lead">Révisez le SSIAP 1 et 2, entraînez-vous à la sûreté APS et retrouvez vos notes de terrain. Les cours et les exercices restent accessibles hors connexion sur Android.</p>
+<div class="actions"><a class="button primary install-primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Télécharger l’APK</a><a class="button secondary" href="#outils">Essayer en ligne <svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<p class="versionline"><strong data-version>v1.0.0-rc24</strong> · <span data-size>110,3 Mo</span> · Android 8+ · APK de test</p>
+<div class="upgrade"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3Zm0 6v5m0 3v.1"/></svg><p><strong>RC20 à RC23 déjà installée ?</strong> Gardez-la pour conserver vos données. La signature a changé. <a href="#compatibilite">Vérifier la compatibilité</a></p></div>
 </div>
-<div class="device" role="img" aria-label="Maquette illustrative de l'accueil Android Calepin SSIAP avec 400 fiches, 140 cas et 50 schémas.">
-<div class="device-top"><span>CALEPIN SSIAP</span><span class="dot"></span></div>
-<div class="screen"><p class="eyebrow">CYBERPUNK INTERFACE PRO</p><h2>Calepin SSIAP</h2>
-<div class="app-metrics"><div><strong>400</strong><small>Fiches</small></div><div><strong>140</strong><small>Cas</small></div><div><strong>50</strong><small>Schémas</small></div></div>
-<div class="tiles cockpit-tiles"><div><b>FORMATION</b><span>SSIAP 1 &amp; 2</span><small>Cours et QCM</small></div><div><b>EXAMENS</b><span>Révisions Interface Pro</span><small>412 QCM · suivi par chapitre</small></div><div><b>VISUAL</b><span>Atlas technique</span><small>Zoom jusqu'à 300 %</small></div><div><b>OUTILS PRO</b><span>Note rapide</span><small>Texte, photos et galerie</small></div></div>
-<div class="device-law"><b>SIMULATEUR SSI</b><span>Tableau de catégorie A</span><small>SDI · CMSI · UGA · 10 exercices</small></div>
-<div class="app-nav-demo"><span>Accueil</span><span>Cours</span><span>Examens</span><span>Outils</span><span>Notes</span></div></div>
-<p class="mock-label">Maquette illustrative · non capture d'écran</p></div>
+<div class="preview" role="region" aria-label="Aperçus des formations" aria-roledescription="carrousel">
+<div id="scenes" aria-live="polite" aria-atomic="true">
+<a class="scene" href="#surete"><img width="618" height="410" src="surete/radio.webp" fetchpriority="high" alt="Une agente échange par radio dans un hall"><span><small>01 / 03 · SÛRETÉ APS</small>La transmission radio ↗</span></a>
+<a class="scene" href="#illustrations" hidden><img width="504" height="376" src="cours/ssiap_1_4_6.webp" loading="lazy" alt="Un agent accueille les secours"><span><small>02 / 03 · COURS SSIAP</small>L’accueil des secours ↗</span></a>
+<a class="scene" href="#terrain-academy" hidden><img width="504" height="376" src="terrain/rassemblement.webp" loading="lazy" alt="Un groupe réuni dehors après une évacuation"><span><small>03 / 03 · TERRAIN ACADEMY</small>Le point de rassemblement ↗</span></a>
+</div>
+<div class="arrows" hidden><button data-step="-1" aria-label="Aperçu précédent" aria-controls="scenes"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button><button data-step="1" aria-label="Aperçu suivant" aria-controls="scenes"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button></div>
+</div>
 </section>
-<section class="stats wrap showcase-stats" aria-label="Chiffres clés de la version Android de référence"><div><strong>400</strong><span>Fiches techniques</span></div><div><strong>140</strong><span>Cas pratiques</span></div><div><strong>50</strong><span>Schémas</span></div><div><strong>412</strong><span>QCM intégrés</span></div><div><strong>150</strong><span>Cartes mémoire</span></div><div><strong>60</strong><span>Fiches mémo</span></div></section>
-<section class="section wrap" id="juridique" aria-labelledby="titre-juridique">
-<p class="eyebrow">AIDE JURIDIQUE · FRANCE</p>
-<h2 id="titre-juridique">Un contrôle au travail, une paie à vérifier ?</h2>
-<p class="lead">Partez d’un cas concret. Retrouvez les démarches, les pièces utiles et les sources officielles. Collez un titre complet ou associez un sujet à un article comme « carte R612-17 ».</p>
-<div class="actions"><a class="button primary" href="juridique.html">Ouvrir les 30 fiches</a><a class="button secondary" href="juridique.html#modeles">Voir les 8 modèles</a><a class="button secondary" href="juridique.html#alcool">Contrôle d’alcoolémie</a></div>
-<p>Sur Android, les fiches sont disponibles hors connexion. Cochez « Favori juridique » pour retrouver un sujet. Après copie, adaptez les courriers à votre situation. Rien n’est envoyé automatiquement.</p>
-<p class="fine">Informations générales au 15 décembre 2026. Demandez un avis adapté à votre situation. Les liens officiels nécessitent Internet.</p>
-<div class="actions"><a class="button secondary" href="juridique.png">Voir le menu Android</a><a class="button secondary" href="juridique-alcool.png">Voir un cas pratique Android</a></div>
+<section class="wrap launch" id="outils" aria-labelledby="titre-outils">
+<div class="section-head"><h2 id="titre-outils">Outils en ligne</h2><span>Sans installation</span></div>
+<div class="tools">
+<a href="juridique.html" class="tool legal"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17m-5 1h10M3 7l9-2 9 2M5 7l-3 7h6L5 7m14 0-3 7h6l-3-7M2 14q3 5 6 0m8 0q3 5 6 0"/></svg><span><b>Aide juridique</b><small>30 fiches · 8 modèles</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="convention.html" class="tool book"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15M5 9h4m6 0h4M5 13h3m7 0h3"/></svg><span><b>Convention collective</b><small>IDCC 1351 · 70 fiches</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="aps.html" class="tool shield"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5L12 2Zm-4 9 3 3 5-5"/></svg><span><b>Cas pratiques APS</b><small>12 situations corrigées</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="../simulateur-ssi/" class="tool ssi"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h20v16H2zM5 8h6v5H5zm10 0h.5M18 8h.5M15 12h.5M18 12h.5M5 16h4m4 0h6"/></svg><span><b>Simulateur SSI</b><small>10 scénarios interactifs</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
 </section>
-<section class="section wrap" id="convention" aria-labelledby="titre-convention">
-<p class="eyebrow">CONVENTION COLLECTIVE · IDCC 1351 · BROCHURE 3196</p>
-<h2 id="titre-convention">Une vacation à cheval sur deux jours ?</h2>
-<p class="lead">Pour une plage continue du samedi 20 h au dimanche 8 h, le compteur distingue 9 heures de nuit et 8 heures le dimanche, dont 6 heures communes. Essayez vos propres horaires et votre coefficient.</p>
-<div class="actions"><a class="button primary" href="convention.html">Parcourir les 70 fiches</a><a class="button secondary" href="convention.html#vacation">Calculer une vacation</a><a class="button secondary" href="convention.html#conges">Vérifier le solde N-1</a></div>
-<p>Retrouvez le délai de prévenance, les paniers, les congés, les majorations et la classification avec leurs sources. Dans l’application Android, cochez « Favori convention » pour conserver une fiche sur votre appareil.</p>
-<p class="fine">Estimations indicatives du régime général sur la grille de janvier 2026. Hors changement d’heure. Vérifiez les accords et le régime qui vous concernent.</p>
-<div class="actions"><a href="convention.png" class="button secondary">Voir le menu Android</a><a href="vacation.png" class="button secondary">Voir le décompte Android</a></div>
+<section class="section wrap" id="nouveautes" aria-labelledby="news-title">
+<p class="eyebrow">NOUVEAUTÉS · ANDROID ET WEB</p>
+<h2 id="news-title">Vos questions de terrain</h2>
+<div class="updates">
+<article id="juridique">
+<p class="number">RC24 · AIDE JURIDIQUE</p>
+<h3>Retrouver un article ou un modèle de courrier</h3>
+<p>Les 30 fiches associent un cas pratique, des démarches et des sources officielles. La recherche reconnaît les titres complets et les numéros d’article associés à des mots-clés.</p>
+<div id="legal-preview" hidden>
+<label for="quick-query">Rechercher parmi les 30 fiches</label>
+<div class="searchbox"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 16.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0"/></svg><input id="quick-query" type="search" maxlength="160" placeholder="CPP 73, carte R612-17, salaire…" autocomplete="off"></div>
+<p class="fine" role="status" id="quick-status"></p>
+<div id="quick-results"></div>
+</div>
+<div class="shortcuts"><a href="juridique.html#alcool">Alcoolémie</a><a href="juridique.html#salaire">Salaire impayé</a><a href="juridique.html#carte">Carte CNAPS</a></div>
+<div class="actions"><a class="button primary" href="juridique.html">Les 30 fiches</a><a class="button secondary" href="juridique.html#modeles">Les 8 modèles</a></div>
+<p class="fine">Sur Android, cochez « Favori juridique » pour conserver vos fiches hors connexion. Personnalisez les courriers après copie. Aucun envoi automatique.</p>
+<div class="links"><a href="juridique.png">Menu Android ↗</a><a href="juridique-alcool.png">Exemple de fiche ↗</a></div>
+</article>
+<article id="convention">
+<p class="number">IDCC 1351 · BROCHURE 3196</p>
+<h3>Vérifier ses heures de nuit et du dimanche</h3>
+<p>Pour une vacation continue du samedi à 20 h au dimanche à 8 h, le simulateur distingue les heures qui se chevauchent.</p>
+<div class="shift"><span>Samedi 20 h</span><span>Dimanche 8 h</span>
+<div class="timeline" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="legend"><span><b>9 h</b> de nuit</span><span><b>8 h</b> le dimanche</span><span>dont <b>6 h</b> en commun</span></div></div>
+<div class="actions"><a class="button primary" href="convention.html#vacation">Calculer ma vacation</a><a class="button secondary" href="convention.html#conges">Congés N-1</a></div>
+<p><a href="convention.html">Consulter les 70 fiches de la convention →</a></p>
+<p class="fine">Estimations du régime général sur la grille de janvier 2026, hors changement d’heure. Vérifiez vos accords et la période concernée.</p>
+<div class="links"><a href="convention.png">Menu Android ↗</a><a href="vacation.png">Exemple de décompte ↗</a></div>
+</article>
+</div>
+<p class="fine">France · Informations générales au 15 décembre 2026. Les liens officiels nécessitent Internet. Demandez un avis adapté à votre situation.</p>
+</section>
+<section class="section wrap" id="fonctionnalites"><p class="eyebrow">DANS L’APPLICATION ANDROID</p><h2>Les fonctionnalités du Calepin</h2>
+<p class="lead">Retrouvez vos cours, exercices et notes hors connexion. Vous pouvez aussi <a href="#outils">essayer quatre modules en ligne</a> depuis le navigateur.</p>
+<div class="links modules"><a href="#surete">Formation APS</a><a href="#encyclopedie">Encyclopédie</a><a href="#simulateur-ssi">Tableau SSI</a><a href="#terrain-academy">Terrain Academy</a><a href="#simulateur-pc">Simulateur PC</a><a href="#illustrations">Cours illustrés</a></div>
+<div class="stats wrap showcase-stats" aria-label="Chiffres clés de la version Android de référence"><div><strong>400</strong><span>Fiches techniques</span></div><div><strong>140</strong><span>Cas pratiques</span></div><div><strong>50</strong><span>Schémas</span></div><div><strong>412</strong><span>QCM intégrés</span></div><div><strong>150</strong><span>Cartes mémoire</span></div><div><strong>60</strong><span>Fiches mémo</span></div></div>
+<div class="features app-features">
+<article><span class="number">01 / FORMATION</span><h3>SSIAP 1 et SSIAP 2</h3><p>Programmes SSIAP 1 et 2, 40 séquences, 412 QCM (229 SSIAP 1 et 183 SSIAP 2), examens blancs et Oral Academy. Interface modernisée, suivi par chapitre, révisions ciblées et sons facultatifs lors des corrections immédiates.</p></article>
+<article><span class="number">02 / ENCYCLOPÉDIE</span><h3>400 fiches illustrées</h3><p>610 ressources indexées, recherche globale, favoris, références réglementaires et convention collective IDCC 1351.</p></article>
+<article><span class="number">03 / VISUAL ACADEMY</span><h3>50 schémas interactifs</h3><p>Galerie filtrable, zoom de 100 à 300 %, déplacement du dessin et retour à la taille initiale.</p></article>
+<article><span class="number">04 / TERRAIN ACADEMY</span><h3>140 cas pratiques corrigés</h3><p>Choisissez un duo ou une série de 10 à 140 cas. Retrouvez votre note sur 20, le bilan par niveau et les erreurs à reprendre.</p></article>
+<article><span class="number">05 / MEMORY INTELLIGENCE</span><h3>Mémorisation personnelle</h3><p>60 mémos, 150 cartes, 200 termes du glossaire, répétition espacée et révision ciblée des cartes oubliées. Entraînement au PC avec le simulateur fictif, et SSI Pro QCM : 20 scénarios, 60 questions corrigées, note sur 20 et points faibles mémorisés.</p></article>
+<article><span class="number">06 / OUTILS PROFESSIONNELS</span><h3>Un Calepin unique pour toutes vos notes</h3><p>Accès direct au carnet, Note rapide, boutons Retour et Enregistrer fixes, galerie photo avec légendes et compteur de photos dans la liste. Notes de formation, dossiers, recherche dès l'ouverture de Mes notes, manuscrit, PDF, scanner de documents avec OCR, dictée, agenda et Backup Pro JSON sans code, vers un dossier local ou Google Drive. Assistant IA locale expérimental.</p></article>
+</div>
+<details class="history" id="versions"><summary>Historique des versions Android</summary><div class="features app-features">
+<article><span class="number">v1.0.0-rc24</span><h3>Recherche juridique</h3><p>Les 30 titres complets sont reconnus. Vous pouvez combiner un article et des mots-clés.</p></article>
+<article><span class="number">v1.0.0-rc23</span><h3>Aide juridique</h3><p>30 cas, filtres par thème, favoris et 8 courriers types. <a href="#juridique">Voir les fiches</a></p></article>
+<article><span class="number">v1.0.0-rc22</span><h3>Convention IDCC 1351</h3><p>20 nouvelles fiches, recherche, favoris et calculs de majorations et de congés. <a href="#convention">Voir les outils</a></p></article>
+<article><span class="number">v1.0.0-rc21</span><h3>Révisions APS</h3><p>12 cours supplémentaires, une série express de 10 questions et la reprise des trois séries avec le score.</p></article>
+<article><span class="number">v1.0.0-rc20</span><h3>Formation sûreté APS</h3><p>12 chapitres et 48 exercices corrigés pour réviser la sécurité privée hors ligne.</p></article>
+<article><span class="number">v1.0.0-rc19</span><h3>Encyclopédie en images</h3><p>Vignettes, zoom, exercices d’observation et quiz ERP avec correction immédiate et reprise des erreurs.</p></article>
+<article><span class="number">v1.0.0-rc18</span><h3>Fin d’exercice guidée</h3><p>Le formateur s’ouvre automatiquement en fin de cycle. Le journal indique quand la validation est disponible et conserve les événements après le retour en veille.</p></article>
+<article><span class="number">v1.0.0-rc17</span><h3>Fenêtre radio Android</h3><p>Le message varie selon la situation. Seul le scénario de la cuisine confirme l’absence de feu et permet l’acquittement pendant la temporisation.</p></article>
+<article><span class="number">v1.0.0-rc16</span><h3>Retour radio à 00:15</h3><p>Le décompte de la cuisine reste actif dans le Journal et le menu Formateur. Le compte rendu, son enregistrement et l’acquittement sont horodatés séparément.</p></article>
+<article><span class="number">v1.0.0-rc15</span><h3>Tableau SSI interactif</h3><p>Observez les voyants du SDI et du CMSI, essayez les commandes, puis relisez le journal. Le mode « Vue » ajuste la façade à l’écran.</p></article>
+<article><span class="number">v1.0.0-rc14</span><h3>Terrain Academy en images</h3><p>Retrouvez les 40 nouveaux cas en duos, ou mélangez-les aux 100 exercices précédents. Les choix changent d’ordre à chaque série.</p></article>
+<article><span class="number">v1.0.0-rc13</span><h3>Simulateur PC illustré</h3><p>Après une erreur en entraînement, répondez à une relance radio écrite. En examen blanc, vous disposez de 20 minutes et recevez la correction au bilan. Reprenez ensuite les incidents à revoir.</p></article>
+<article><span class="number">v1.0.0-rc12</span><h3>Cours illustrés</h3><p>Les images accompagnent les cours et les fiches mémo. Une légende attire votre attention sur un détail ou vous invite à réfléchir à la situation.</p></article>
+<article><span class="number">v1.0.0-rc11</span><h3>Cartes mémo personnelles</h3><p>Créez une carte avec « + Carte mémo ». Dans « Mes formations », ouvrez un dossier ou un chapitre puis « Réviser mes cartes ». Les cartes sont enregistrées avec vos notes. Le bilan disparaît à la fermeture de la série.</p></article>
+<article><span class="number">v1.0.0-rc10</span><h3>SSI Pro QCM</h3><p>Choisissez une série de dix questions pour reprendre vos erreurs en priorité, ou parcourez les 60 questions réparties sur 20 scénarios.</p></article>
+<article><span class="number">v1.0.0-rc9</span><h3>Calepin recentré</h3><p>Planning Pro et le scanner Comète sont retirés. Le calendrier, le scanner de documents et l'OCR restent disponibles. Les anciennes vacations restent consultables dans l'Agenda et conservées dans les sauvegardes.</p></article>
+<article><span class="number">v1.0.0-rc6</span><h3>Notes mieux organisées</h3><p>Recherche et compteur dès l'ouverture de Mes notes, avec les vues Carnet actif, À suivre, Favoris et Archives.</p></article>
+<article><span class="number">Depuis v1.0.0-rc5</span><h3>Backup Pro simplifié</h3><p>Export et restauration JSON sans code ; options PIN, mot de passe et code de secours retirées du menu des sauvegardes. Notes, pièces jointes, scores, favoris et progression des modules compatibles inclus, hors résultats APS et favoris juridiques et conventionnels. Les clés et le verrouillage de l'appareil ne sont pas exportés.</p></article>
+<article><span class="number">Depuis v1.0.0-rc2</span><h3>Sauvegarde locale et Google Drive</h3><p>Choisissez un emplacement avec le sélecteur Android. Google Drive dépend du compte et du fournisseur de fichiers disponibles sur le téléphone ; vérifiez que l'envoi est terminé. Il ne s'agit pas d'une synchronisation automatique.</p></article>
+<article><span class="number">v0.9.8 à v1.0.0-rc1</span><h3>Notes et photos</h3><p>Écriture immédiate, reprise de la dernière note, accès rapide depuis l'accueil, commandes fixes et aperçus photo. Annuler une photo ou un import ne laisse plus de brouillon vide.</p></article>
+<article><span class="number">v0.9.7</span><h3>Révisions sonores</h3><p>Sons distincts pour les réponses correctes et incorrectes, option mémorisée. Silence en examen blanc et lorsque le téléphone est en mode silencieux ou Ne pas déranger. Reprise des questions ratées ou passées depuis le bilan.</p></article>
+<article><span class="number">v0.9.6</span><h3>Progression par chapitre</h3><p>Suivi des questions distinctes évaluées et maîtrisées, suggestion de chapitre et séries ciblées de dix questions maximum.</p></article>
+</div></details>
+<div class="actions"><a class="button primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk">Installer Calepin SSIAP ↓</a></div>
 </section>
 <section class="section wrap" id="surete" aria-labelledby="titre-surete">
 <p class="eyebrow">FORMATION SÛRETÉ · AGENT DE PRÉVENTION ET DE SÉCURITÉ</p>
@@ -136,46 +201,11 @@
 <figure><img src="cours/ssiap_2_1_1.webp" width="504" height="376" loading="lazy" alt="Une cheffe d’équipe réunit les agents autour d’un plan"><figcaption><span>SSIAP 2 · 1.1</span>Gestion de l’équipe</figcaption></figure>
 </div>
 </section>
-<section class="section wrap" id="fonctionnalites"><p class="eyebrow">DANS L'APPLICATION ANDROID</p><h2>Un seul espace pour apprendre et travailler.</h2><p class="lead">Les contenus de révision sont intégrés à l'application. Le site présente ses fonctionnalités ; il ne propose plus de bibliothèque de fiches à consulter en ligne.</p>
-<div class="features app-features">
-<article><span class="number">01 / FORMATION</span><h3>SSIAP 1 et SSIAP 2</h3><p>Programmes SSIAP 1 et 2, 40 séquences, 412 QCM (229 SSIAP 1 et 183 SSIAP 2), examens blancs et Oral Academy. Interface modernisée, suivi par chapitre, révisions ciblées et sons facultatifs lors des corrections immédiates.</p></article>
-<article><span class="number">02 / ENCYCLOPÉDIE</span><h3>400 fiches illustrées</h3><p>610 ressources indexées, recherche globale, favoris, références réglementaires et convention collective IDCC 1351.</p></article>
-<article><span class="number">03 / VISUAL ACADEMY</span><h3>50 schémas interactifs</h3><p>Galerie filtrable, zoom de 100 à 300 %, déplacement du dessin et retour à la taille initiale.</p></article>
-<article><span class="number">04 / TERRAIN ACADEMY</span><h3>140 cas pratiques corrigés</h3><p>Choisissez un duo ou une série de 10 à 140 cas. Retrouvez votre note sur 20, le bilan par niveau et les erreurs à reprendre.</p></article>
-<article><span class="number">05 / MEMORY INTELLIGENCE</span><h3>Mémorisation personnelle</h3><p>60 mémos, 150 cartes, 200 termes du glossaire, répétition espacée et révision ciblée des cartes oubliées. Entraînement au PC avec le simulateur fictif, et SSI Pro QCM : 20 scénarios, 60 questions corrigées, note sur 20 et points faibles mémorisés.</p></article>
-<article><span class="number">06 / OUTILS PROFESSIONNELS</span><h3>Un Calepin unique pour toutes vos notes</h3><p>Accès direct au carnet, Note rapide, boutons Retour et Enregistrer fixes, galerie photo avec légendes et compteur de photos dans la liste. Notes de formation, dossiers, recherche dès l'ouverture de Mes notes, manuscrit, PDF, scanner de documents avec OCR, dictée, agenda et Backup Pro JSON sans code, vers un dossier local ou Google Drive. Assistant IA locale expérimental.</p></article>
-</div>
-<div class="panel" style="margin-top:24px;padding:20px"><p class="eyebrow">DERNIÈRES ÉVOLUTIONS ANDROID</p><div class="features app-features">
-<article><span class="number">v1.0.0-rc24</span><h3>Recherche juridique</h3><p>Les 30 titres complets sont reconnus. Vous pouvez combiner un article et des mots-clés.</p></article>
-<article><span class="number">v1.0.0-rc23</span><h3>Aide juridique</h3><p>30 cas, filtres par thème, favoris et 8 courriers types. <a href="#juridique">Voir les fiches</a></p></article>
-<article><span class="number">v1.0.0-rc22</span><h3>Convention IDCC 1351</h3><p>20 nouvelles fiches, recherche, favoris et calculs de majorations et de congés. <a href="#convention">Voir les outils</a></p></article>
-<article><span class="number">v1.0.0-rc21</span><h3>Révisions APS</h3><p>12 cours supplémentaires, une série express de 10 questions et la reprise des trois séries avec le score.</p></article>
-<article><span class="number">v1.0.0-rc20</span><h3>Formation sûreté APS</h3><p>12 chapitres et 48 exercices corrigés pour réviser la sécurité privée hors ligne.</p></article>
-<article><span class="number">v1.0.0-rc19</span><h3>Encyclopédie en images</h3><p>Vignettes, zoom, exercices d’observation et quiz ERP avec correction immédiate et reprise des erreurs.</p></article>
-<article><span class="number">v1.0.0-rc18</span><h3>Fin d’exercice guidée</h3><p>Le formateur s’ouvre automatiquement en fin de cycle. Le journal indique quand la validation est disponible et conserve les événements après le retour en veille.</p></article>
-<article><span class="number">v1.0.0-rc17</span><h3>Fenêtre radio Android</h3><p>Le message varie selon la situation. Seul le scénario de la cuisine confirme l’absence de feu et permet l’acquittement pendant la temporisation.</p></article>
-<article><span class="number">v1.0.0-rc16</span><h3>Retour radio à 00:15</h3><p>Le décompte de la cuisine reste actif dans le Journal et le menu Formateur. Le compte rendu, son enregistrement et l’acquittement sont horodatés séparément.</p></article>
-<article><span class="number">v1.0.0-rc15</span><h3>Tableau SSI interactif</h3><p>Observez les voyants du SDI et du CMSI, essayez les commandes, puis relisez le journal. Le mode « Vue » ajuste la façade à l’écran.</p></article>
-<article><span class="number">v1.0.0-rc14</span><h3>Terrain Academy en images</h3><p>Retrouvez les 40 nouveaux cas en duos, ou mélangez-les aux 100 exercices précédents. Les choix changent d’ordre à chaque série.</p></article>
-<article><span class="number">v1.0.0-rc13</span><h3>Simulateur PC illustré</h3><p>Après une erreur en entraînement, répondez à une relance radio écrite. En examen blanc, vous disposez de 20 minutes et recevez la correction au bilan. Reprenez ensuite les incidents à revoir.</p></article>
-<article><span class="number">v1.0.0-rc12</span><h3>Cours illustrés</h3><p>Les images accompagnent les cours et les fiches mémo. Une légende attire votre attention sur un détail ou vous invite à réfléchir à la situation.</p></article>
-<article><span class="number">v1.0.0-rc11</span><h3>Cartes mémo personnelles</h3><p>Créez une carte avec « + Carte mémo ». Dans « Mes formations », ouvrez un dossier ou un chapitre puis « Réviser mes cartes ». Les cartes sont enregistrées avec vos notes. Le bilan disparaît à la fermeture de la série.</p></article>
-<article><span class="number">v1.0.0-rc10</span><h3>SSI Pro QCM</h3><p>Choisissez une série de dix questions pour reprendre vos erreurs en priorité, ou parcourez les 60 questions réparties sur 20 scénarios.</p></article>
-<article><span class="number">v1.0.0-rc9</span><h3>Calepin recentré</h3><p>Planning Pro et le scanner Comète sont retirés. Le calendrier, le scanner de documents et l'OCR restent disponibles. Les anciennes vacations restent consultables dans l'Agenda et conservées dans les sauvegardes.</p></article>
-<article><span class="number">v1.0.0-rc6</span><h3>Notes mieux organisées</h3><p>Recherche et compteur dès l'ouverture de Mes notes, avec les vues Carnet actif, À suivre, Favoris et Archives.</p></article>
-<article><span class="number">Depuis v1.0.0-rc5</span><h3>Backup Pro simplifié</h3><p>Export et restauration JSON sans code ; options PIN, mot de passe et code de secours retirées du menu des sauvegardes. Notes, pièces jointes, scores, favoris et progression des modules compatibles inclus, hors APS. Les clés et le verrouillage de l'appareil ne sont pas exportés.</p></article>
-<article><span class="number">Depuis v1.0.0-rc2</span><h3>Sauvegarde locale et Google Drive</h3><p>Choisissez un emplacement avec le sélecteur Android. Google Drive dépend du compte et du fournisseur de fichiers disponibles sur le téléphone ; vérifiez que l'envoi est terminé. Il ne s'agit pas d'une synchronisation automatique.</p></article>
-<article><span class="number">v0.9.8 à v1.0.0-rc1</span><h3>Notes et photos</h3><p>Écriture immédiate, reprise de la dernière note, accès rapide depuis l'accueil, commandes fixes et aperçus photo. Annuler une photo ou un import ne laisse plus de brouillon vide.</p></article>
-<article><span class="number">v0.9.7</span><h3>Révisions sonores</h3><p>Sons distincts pour les réponses correctes et incorrectes, option mémorisée. Silence en examen blanc et lorsque le téléphone est en mode silencieux ou Ne pas déranger. Reprise des questions ratées ou passées depuis le bilan.</p></article>
-<article><span class="number">v0.9.6</span><h3>Progression par chapitre</h3><p>Suivi des questions distinctes évaluées et maîtrisées, suggestion de chapitre et séries ciblées de dix questions maximum.</p></article>
-</div></div>
-<div class="actions"><a class="button primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk">Installer Calepin SSIAP ↓</a></div>
-</section>
 <section class="section wrap" id="installation"><p class="eyebrow">INSTALLATION EN 4 ÉTAPES</p><h2>Installez Calepin SSIAP sur Android.</h2>
 <ol class="steps"><li><strong>Télécharger</strong><p>Ouvrez cette page sur votre téléphone Android et téléchargez l'APK depuis GitHub.</p></li><li><strong>Ouvrir l'APK</strong><p>Ouvrez le fichier téléchargé depuis les notifications ou le dossier Téléchargements.</p></li><li><strong>Autoriser si nécessaire</strong><p>Android peut demander d'autoriser cette source à installer des applications. N'autorisez que votre navigateur ou gestionnaire de fichiers pour cet APK GitHub ; vous pouvez retirer cette autorisation après installation.</p></li><li><strong>Démarrer</strong><p>Installez puis ouvrez Calepin SSIAP. Les modules intégrés sont accessibles hors connexion.</p></li></ol>
-<aside class="notice"><strong>Compatibilité des APK de test</strong><p>Les signatures Android des APK RC20, RC21, RC22, RC23 et RC24 sont différentes. La mise à jour directe depuis la RC20 est impossible, tout comme depuis les RC21, RC22 et RC23. Conservez votre installation pour garder vos données. Backup Pro ne transfère ni les résultats APS ni les favoris de la convention et de l’aide juridique. Vous pouvez utiliser l’<a href="juridique.html">aide juridique</a>, la <a href="convention.html">convention</a> et les <a href="aps.html">cas APS</a> dans le navigateur.</p><p>Créez une sauvegarde de vos données, vérifiez-la et conservez-la hors de l'application dans un espace privé. Les nouvelles sauvegardes JSON sont lisibles sans code et non chiffrées. Les anciennes archives CSP chiffrées ne sont pas restaurables directement dans cette version : elles nécessitent une ancienne version compatible et leur code d'origine. Avant de changer de version, conservez une copie vérifiée de vos données et assurez-vous de pouvoir les récupérer.</p><p>Si Android refuse la mise à jour pour incompatibilité de signature, ne désinstallez pas l'ancienne version contenant vos données sans sauvegarde vérifiée. APK de test signé debug, non destiné à un usage en production. Ne désactivez pas les protections de sécurité d'Android.</p></aside>
+<aside class="notice" id="compatibilite"><strong>Compatibilité des APK de test</strong><p>Les signatures Android des APK RC20, RC21, RC22, RC23 et RC24 sont différentes. La mise à jour directe depuis la RC20 est impossible, tout comme depuis les RC21, RC22 et RC23. Conservez votre installation pour garder vos données. Backup Pro ne transfère ni les résultats APS ni les favoris de la convention et de l’aide juridique. Vous pouvez utiliser l’<a href="juridique.html">aide juridique</a>, la <a href="convention.html">convention</a> et les <a href="aps.html">cas APS</a> dans le navigateur.</p><p>Créez une sauvegarde de vos données, vérifiez-la et conservez-la hors de l'application dans un espace privé. Avec Backup Pro sans code, les nouveaux fichiers JSON ne sont pas chiffrés. Toute personne qui y a accès peut les lire. Les anciennes archives CSP chiffrées ne sont pas restaurables directement dans cette version : elles nécessitent une ancienne version compatible et leur code d'origine. Avant de changer de version, conservez une copie vérifiée de vos données et assurez-vous de pouvoir les récupérer.</p><p>Si Android refuse la mise à jour pour incompatibilité de signature, ne désinstallez pas l'ancienne version contenant vos données sans sauvegarde vérifiée. APK de test signé debug, non destiné à un usage en production. Ne désactivez pas les protections de sécurité d'Android.</p></aside>
 </section>
-<section class="section wrap" id="telecharger"><div class="download panel"><div><p class="eyebrow">DERNIÈRE VERSION CANDIDATE ANDROID PUBLIÉE</p><h2>Calepin SSIAP <span class="accent" data-version>v1.0.0-rc24</span></h2><p>Android 8 ou plus récent · <span data-size>environ 110 Mo</span> · APK debug</p><p id="release-status" class="fine" aria-live="polite">La version de référence est la v1.0.0-rc24. Consultez les versions publiées sur GitHub pour les mises à jour.</p><div class="actions"><a class="button primary install-primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk">Télécharger l'APK Android ↓</a></div><div class="links"><a data-release href="https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24">Notes de version</a><a data-sha href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt">Somme SHA-256</a><a href="https://github.com/philippe015/calepin-ssiap/releases">Toutes les versions</a></div></div><div class="download-symbol" aria-hidden="true">↓</div></div>
+<section class="section wrap" id="telecharger"><div class="download panel"><div><p class="eyebrow">DERNIÈRE VERSION CANDIDATE ANDROID PUBLIÉE</p><h2>Calepin SSIAP <span class="accent" data-version>v1.0.0-rc24</span></h2><p>Android 8 ou plus récent · <span data-size>110,3 Mo</span> · APK debug</p><p id="release-status" class="fine" aria-live="polite">La version de référence est la v1.0.0-rc24. Consultez les versions publiées sur GitHub pour les mises à jour.</p><div class="actions"><a class="button primary install-primary" data-apk href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk">Télécharger l'APK Android ↓</a></div><p class="fine">RC24 testée sur émulateur Android 15 · <a href="https://github.com/philippe015/calepin-ssiap/actions/runs/49629788740">Résultats des tests</a> · <a href="#compatibilite">Compatibilité et sauvegardes</a></p><div class="links"><a data-release href="https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24">Notes de version</a><a data-sha href="https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt">Somme SHA-256</a><a href="https://github.com/philippe015/calepin-ssiap/releases">Toutes les versions</a></div></div><div class="download-symbol" aria-hidden="true">↓</div></div>
 <p class="fine app-footnote">Application indépendante de révision et d'organisation personnelle. Elle ne délivre pas de diplôme, ne remplace pas une formation agréée, les consignes de sécurité du site ni les registres officiels. Les références pédagogiques sont à vérifier selon les textes applicables.</p></section>
 <section class="section wrap" id="contact" aria-labelledby="contact-title">
 <p class="eyebrow">CONTACT / BY PHILOU CYBERPUNK</p>

@@ -18,7 +18,7 @@ function legalSearch(cards,query,theme="",models=false) {
   return buckets.flat();
 }
 if(typeof module!=="undefined") module.exports={legalSearch};
-if(typeof document!=="undefined") {
+if(typeof document!=="undefined" && document.getElementById("guide")) {
   const el=id=>document.getElementById(id);
   const {cards,themes,notice}=legalData;
   const query=el("query"),theme=el("theme"),models=el("models"),list=el("results");
