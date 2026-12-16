@@ -13,6 +13,8 @@ for q in questions:
     assert isinstance(q["row"],int) and q["row"]>0
     options=q["options"]; correct=q["correct"]
     assert 2<=len(options)<=7 and all(isinstance(o,str) and o.strip() and len(o)<=1500 for o in options)
+    normalized=[" ".join(unicodedata.normalize("NFKC",o).casefold().split()) for o in options]
+    assert len(set(normalized))==len(options), "Choix répété dans "+q["id"]
     assert 1<=len(correct)<=len(options) and len(set(correct))==len(correct)
     assert all(type(i) is int and 0<=i<len(options) for i in correct)
     key=(q["level"]," ".join(q["question"].strip().lower().split()),tuple(o.strip().lower() for o in options))

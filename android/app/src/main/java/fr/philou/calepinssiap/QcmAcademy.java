@@ -234,7 +234,7 @@ final class QcmAcademy {
         private boolean active(){return !session.isEmpty()&&index<session.size();}
     private String draftKey(){return "draft-"+(usingPersonal?"personal":"bundled")+"-"+level;}
     private String historyKey(){return "history-"+(usingPersonal?"personal":"bundled")+"-"+level;}
-    private String learningKey(){return "learning-v1-"+(usingPersonal?"personal":"bundled")+"-"+level;}
+    private String learningKey(){return QcmTracking.key(usingPersonal,level);}
     private Set<Integer> selections(){Set<Integer> result=new LinkedHashSet<>();for(int i=0;i<boxes.size();i++)if(boxes.get(i).isChecked())result.add(i);return result;}
     private String signature(Question q){
         if(q.fingerprint!=null)return q.fingerprint;
@@ -257,8 +257,10 @@ final class QcmAcademy {
             if(!prefs.edit().putString(draftKey(),state.toString()).commit())toast("Sauvegarde de série impossible");
         }catch(Exception e){android.util.Log.w("CalepinNative","Sauvegarde QCM impossible",e);}
     }
-    private Set<Integer> decodeSelection(JSONArray a,Question q)throws JSONException{
-        Set<Integer> out=new LinkedHashSet<>();for(int i=0;i<a.length();i++){int v=a.getInt(i);if(v<0||v>=q.options.size()||!out.add(v))throw new JSONException("Choix");}return out;
+    private Set<Integer> decodeSelection(JSONArray a,Question q,boolean duplicate)throws JSONException{
+        Set<Integer> out=new LinkedHashSet<>();for(int i=0;i<a.length();i++){int raw=a.getInt(i);
+            int v=QcmTracking.choice(raw,q.options.size(),duplicate);
+            if(v<0||v>=q.options.size()||(!out.add(v)&&!(duplicate&&v==q.options.size()-1)))throw new JSONException("Choix");}return out;
     }
     private void resumeDraft(){
         try{
@@ -267,12 +269,19 @@ final class QcmAcademy {
             if(ids.length()<1||ids.length()>bank.size()||ids.length()!=signatures.length())throw new JSONException("Taille");
             Map<String,Question> byId=new HashMap<>();for(Question q:bank)if(q.level==level)byId.put(q.id,q);
             ArrayList<Question> restored=new ArrayList<>();Set<String> seen=new HashSet<>();
-            for(int i=0;i<ids.length();i++){String id=ids.getString(i);Question q=byId.get(id);if(q==null||!seen.add(id)||!signature(q).equals(signatures.getString(i)))throw new JSONException("Banque modifiée");restored.add(q);}
+            boolean[] duplicate=new boolean[ids.length()];
+            for(int i=0;i<ids.length();i++){
+                String id=ids.getString(i),saved=signatures.getString(i);
+                Question q=byId.get(id);
+                if(q==null||!seen.add(id)||!QcmTracking.compatible(usingPersonal,saved,signature(q)))throw new JSONException("Banque modifiée");
+                duplicate[i]=!signature(q).equals(saved);
+                restored.add(q);
+            }
             int pos=state.getInt("index");
             if(pos<0||pos>=restored.size()||answers.length()<pos||answers.length()>pos+1)throw new JSONException("Position");
             ArrayList<Attempt> done=new ArrayList<>();int points=0;
-            for(int i=0;i<answers.length();i++){JSONObject a=answers.getJSONObject(i);Attempt attempt=new Attempt(restored.get(i),decodeSelection(a.getJSONArray("selected"),restored.get(i)),a.getBoolean("expired"));done.add(attempt);if(attempt.ok)points++;}
-            Set<Integer> picked=decodeSelection(state.getJSONArray("selected"),restored.get(pos));
+            for(int i=0;i<answers.length();i++){JSONObject a=answers.getJSONObject(i);Attempt attempt=new Attempt(restored.get(i),decodeSelection(a.getJSONArray("selected"),restored.get(i),duplicate[i]),a.getBoolean("expired"));done.add(attempt);if(attempt.ok)points++;}
+            Set<Integer> picked=decodeSelection(state.getJSONArray("selected"),restored.get(pos),duplicate[pos]);
             session=restored;attempts=done;score=points;index=pos;sessionId=state.getString("id");
             timed=state.getBoolean("timed");exam=state.getBoolean("exam");intensive=state.optBoolean("intensive");remaining=Math.max(0,Math.min(30000,state.optLong("remaining",30000)));
             answered=attempts.size()==index+1;background=false;deadline=0;
@@ -307,7 +316,22 @@ final class QcmAcademy {
         confirm.setOnDismissListener(d->{if(active()&&dialog!=null)resumeFromBackground();});confirm.show();
     }
     void open(){load();setup();}
-    private Set<String> missed(){return new HashSet<>(prefs.getStringSet("missed-"+level,Collections.emptySet()));}
+    private Set<String> missed(){
+        // RC30 saved the latest verdict per fingerprint even when its shared error list was wrong.
+        JSONObject data=learningData();
+        Set<String> result=new HashSet<>();
+        Set<String> legacy=prefs.getStringSet("missed-"+level,Collections.emptySet());
+        Set<String> elsewhere=new HashSet<>();
+        for(Question q:usingPersonal?bundled:personal)if(q.level==level)elsewhere.add(q.id);
+        for(Question q:bank)if(q.level==level){
+            JSONObject entry=learningEntry(data,q);
+            Boolean correct=entry!=null&&entry.opt("lastCorrect") instanceof Boolean?entry.optBoolean("lastCorrect"):null;
+            // Do not infer mistakes on a replacement import from an unversioned list.
+            boolean safe=!usingPersonal&&!elsewhere.contains(q.id)&&!data.has(q.id);
+            if(QcmTracking.review(correct,legacy.contains(q.id),safe))result.add(q.id);
+        }
+        return result;
+    }
     private ArrayList<Question> pool(String chapter,boolean mistakes){
         ArrayList<Question> p=new ArrayList<>();Set<String> missed=mistakes?missed():Collections.emptySet();
         for(Question q:bank)if(q.level==level&&(chapter==null||chapter.equals(q.chapter))&&(!mistakes||missed.contains(q.id)))p.add(q);
@@ -318,7 +342,7 @@ final class QcmAcademy {
     }
     private JSONObject learningEntry(JSONObject data,Question question){
         JSONObject entry=data.optJSONObject(question.id);
-        return entry!=null&&signature(question).equals(entry.optString("fingerprint"))?entry:null;
+        return entry!=null&&QcmTracking.compatible(usingPersonal,entry.optString("fingerprint"),signature(question))?entry:null;
     }
     private Set<String> favoriteIds(){
         JSONObject data=learningData();Set<String> result=new HashSet<>();
@@ -429,7 +453,7 @@ final class QcmAcademy {
         });
         panel.addView(text("Deux sons en correction immédiate. Examen blanc et questions passées restent silencieux.",13,muted));
         panel.addView(button("Écouter les sons",this::previewSounds));
-        LinearLayout metrics=card();metrics.addView(text("Séries terminées : "+prefs.getInt("sessions-"+level,0)+" · Dernière note : "+prefs.getString("last-"+level,"—"),14,fg));
+        LinearLayout metrics=card();metrics.addView(text("Toutes banques · Séries terminées : "+prefs.getInt("sessions-"+level,0)+" · Dernière note : "+prefs.getString("last-"+level,"—"),14,fg));
         metrics.addView(text("Questions à revoir : "+pool(null,true).size(),14,muted));addSpaced(panel,metrics);
         if(prefs.contains(draftKey()))panel.addView(button("Reprendre la série sauvegardée",this::resumeDraft));
         panel.addView(button("Commencer la série",()->{
@@ -626,7 +650,7 @@ final class QcmAcademy {
         }
         panel.addView(button("Retour aux révisions",this::setup));
     }
-    private void recordResult(int total,String grade,Set<String> missed){
+    private void recordResult(int total,String grade){
         JSONArray history=historyData();JSONObject stats=chapterData();
         for(int i=0;i<history.length();i++)if(sessionId.equals(history.optJSONObject(i).optString("id"))){prefs.edit().remove(draftKey()).commit();return;}
         try{
@@ -639,6 +663,7 @@ final class QcmAcademy {
                 JSONObject entry=learningEntry(learning,a.question);
                 if(entry==null){entry=new JSONObject();entry.put("fingerprint",signature(a.question));}
                 int streak=LearningSchedule.nextStreak(entry.optInt("streak"),a.ok);
+                entry.put("fingerprint",signature(a.question));
                 entry.put("attempts",entry.optInt("attempts")+1);entry.put("correct",entry.optInt("correct")+(a.ok?1:0));
                 entry.put("streak",streak);entry.put("lastCorrect",a.ok);entry.put("due",LearningSchedule.nextDue(now,streak,a.ok));
                 learning.put(a.question.id,entry);
@@ -650,7 +675,7 @@ final class QcmAcademy {
             int today=todayCount()+attempts.size();
             boolean ok=prefs.edit().putString(learningKey(),learning.toString()).putString(learningKey()+"-day",day).putInt(learningKey()+"-today",today)
                 .putString(historyKey(),history.toString()).putString(historyKey()+"-chapters",stats.toString())
-                .putStringSet("missed-"+level,missed).putInt("sessions-"+level,prefs.getInt("sessions-"+level,0)+1).putString("last-"+level,grade).remove(draftKey()).commit();
+                .putInt("sessions-"+level,prefs.getInt("sessions-"+level,0)+1).putString("last-"+level,grade).remove(draftKey()).commit();
             if(!ok)toast("Historique non sauvegardé");
         }catch(Exception e){toast("Historique non sauvegardé");}
     }
@@ -658,8 +683,7 @@ final class QcmAcademy {
         handler.removeCallbacks(tick);
         int total=session.size();
         String grade=String.format(Locale.FRANCE,"%.1f/20",20.0*score/total);
-        Set<String> missed=missed();for(Attempt a:attempts){if(a.ok)missed.remove(a.question.id);else missed.add(a.question.id);}
-        recordResult(total,grade,missed);
+        recordResult(total,grade);
         shell("Résultat SSIAP "+level);
         LinearLayout result=card();TextView gradeView=text("Note : "+grade,32,accent);gradeView.setTypeface(null,android.graphics.Typeface.BOLD);gradeView.setGravity(Gravity.CENTER);result.addView(gradeView);
         TextView correctView=text(score+" / "+total+" bonnes réponses",20,fg);correctView.setGravity(Gravity.CENTER);result.addView(correctView);addSpaced(panel,result);

@@ -6,6 +6,7 @@ import re
 import struct
 import subprocess
 import time
+import tempfile
 import xml.etree.ElementTree as ET
 import zlib
 
@@ -89,7 +90,29 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     adb("shell", "am", "force-stop", pkg)
     adb("shell", "run-as", pkg, "mkdir", "-p", "files", "shared_prefs")
     seed("files/calepin-native.json", json.dumps([note]))
+    prefs=prefs.replace("</map>",'<boolean name="show-pictures" value="false"/></map>')
     seed("shared_prefs/qcm-academy.xml", prefs)
+    signals = {
+        "technical-memos": {"fav/ke-briefing":True,"question/ke-briefing/0":False},
+        "formation-aps": {"read.carte":True,"miss.carte.q0":True,"last":"8 / 10   ·   16,0 / 20"},
+        "terrain-academy-v1": {"Alarme incendie au PC":True,
+                              "series/Transmissions":"v1\nAlarme incendie au PC\t0",
+                              "time/series/Transmissions":1797091200000},
+        "ccn-bookmarks": {"Champ d’application":True},
+        "legal-favorites": {"flagrance":True},
+        "ateliers-APS": {"rdv":True}, "ateliers-PC": {"plan":False},
+        "ateliers-TERRAIN": {"terrain/cable":True},
+        "ssiap-expert-exam": {"illustrations":False}
+    }
+    for store, values in signals.items():
+        doc=ET.Element("map")
+        for key,value in values.items():
+            if isinstance(value,str):
+                ET.SubElement(doc,"string",name=key).text=value
+            else:
+                ET.SubElement(doc,"boolean" if isinstance(value,bool) else "long",
+                              name=key,value=str(value).lower())
+        seed("shared_prefs/"+store+".xml",ET.tostring(doc,encoding="unicode"))
     launch()
     tap("Reprendre la dernière note", scroll="up")
     find("Note personnelle")
@@ -145,7 +168,14 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
         assert restored_note[key] == note[key], key
     assert restored_note["photoMeta"][0]["caption"] == "Etiquette bleue"
     restored_prefs = ET.fromstring(adb("exec-out", "run-as", pkg, "cat", "shared_prefs/qcm-academy.xml"))
-    assert restored_prefs.find("./boolean[@name='answer-sounds']").get("value") == "false"
+    for setting in ("answer-sounds","show-pictures"):
+        assert restored_prefs.find("./boolean[@name='"+setting+"']").get("value")=="false"
+    for store,expected in signals.items():
+        doc=ET.fromstring(adb("exec-out","run-as",pkg,"cat","shared_prefs/"+store+".xml"))
+        restored_values={e.get("name"):e.text if e.tag=="string" else e.get("value") for e in doc}
+        for key,value in expected.items():
+            assert restored_values.get(key)==(value if isinstance(value,str) else str(value).lower()), (store,key,restored_values)
+    print("PASS : export et restauration des huit nouveaux modules et des réglages d’illustration.",flush=True)
     assert restored_prefs.find("./int[@name='sessions-1']").get("value") == "1"
     assert restored_prefs.find("./string[@name='last-1']").text == "18,0/20"
     assert json.loads(restored_prefs.find("./string[@name='history-bundled-1']").text) == json.loads(history)
@@ -161,3 +191,42 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     print("PASS : ancienne vacation préservée dans la sauvegarde, restaurée et consultable dans l’Agenda.", flush=True)
     reset()
     print("PASS : JSON exporté puis restauré sans code après effacement sur émulateur jetable : note, PNG, légende, historique et sons désactivés.", flush=True)
+
+    # Restore a v14 archive with the last of two identical distractors selected.
+    # A different imported question deliberately shares the id of the bundled one.
+    qid="2c9df1e664b939a7"
+    old="jC2Cfs4MXIE+dO6499SDTnWnkaF5NUqesx/aVBjtT5E="
+    draft=dict(id="rc30-draft", index=0, timed=False, exam=False, questions=[qid],
+               signatures=[old], attempts=[], selected=[5])
+    bank={"schema":1,"questions":[dict(id=qid,level=1,chapter="Test",question="Question distincte",
+          options=["Premier","Second"],correct=[0],source="Test",sheet="Test",row=1)]}
+    state={g:{} for g in ("profile","planning","library","qcm","regulation","oral","oralQcm","pc","ssi","rounds","expert")}
+    state.update(schema=3,personalBank=base64.b64encode(json.dumps(bank).encode()).decode())
+    state["qcm"]={"missed-1":[qid],"draft-bundled-1":json.dumps(draft),
+                  "learning-v1-bundled-1":json.dumps({qid:dict(fingerprint=old,attempts=1,lastCorrect=False,favorite=True)})}
+    old_file="rc30.json"
+    with tempfile.NamedTemporaryFile("w",suffix=".json") as fixture:
+        json.dump(dict(type="calepin_full_backup",version=14,count=0,data=[],portable=state),fixture)
+        fixture.flush()
+        adb("push",fixture.name,"/sdcard/Download/"+old_file)
+    adb("shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+        "-d","file:///sdcard/Download/"+old_file)
+    backup_menu("Restaurer une sauvegarde")
+    downloads()
+    click(document(lambda n:n.get("text")==old_file or n.get("content-desc")==old_file,old_file))
+    find("Importer 0 note(s) ?")
+    tap("Choisir les modules")
+    tap("Vérifier la sélection")
+    tap("Restaurer")
+    find("Calepin SSIAP",scroll="up")
+    tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
+    tap("Utiliser ma banque personnelle",scroll=True)
+    find("Questions à revoir : 0",scroll=True)
+    tap("Utiliser la banque intégrée",scroll="up")
+    find("Questions à revoir : 1",scroll=True)
+    tap("Reprendre la série sauvegardée",scroll=True)
+    find("SSIAP 1 · Question 1/1")
+    assert find("Réponse 5",scroll=True).get("checked")=="true"
+    assert find("Question favorite",scroll=True).get("checked")=="true"
+    print("PASS : import RC30 v14, erreurs isolées à identifiant égal, série et favori conservés, doublon réaffecté.",flush=True)
+    reset()

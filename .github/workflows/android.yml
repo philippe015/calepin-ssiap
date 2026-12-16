@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc30 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc31 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc30]
+    branches: [android-v1.0.0-rc31]
   pull_request:
     paths: ['android/**', 'simulateur-ssi/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc30' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc31' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -119,6 +119,9 @@ jobs:
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SsiapOneMemosTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.TechnicalMemosTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SmartLearningTest
+          javac -encoding UTF-8 -cp /tmp/calepin-professional -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/ApsTraining.java android/app/src/main/java/fr/philou/calepinssiap/Workshops.java android/app/src/main/java/fr/philou/calepinssiap/LegalGuide.java android/app/src/main/java/fr/philou/calepinssiap/TerrainAcademy.java android/app/src/main/java/fr/philou/calepinssiap/BackupPolicy.java android/app/src/main/java/fr/philou/calepinssiap/TrainingBackup.java android/app/src/main/java/fr/philou/calepinssiap/QcmTracking.java android/tests/QcmTrackingTest.java android/tests/TrainingBackupTest.java
+          java -cp /tmp/calepin-professional fr.philou.calepinssiap.QcmTrackingTest
+          java -cp /tmp/calepin-professional fr.philou.calepinssiap.TrainingBackupTest
       - name: Tester les questions CCN
         run: |
           javac -encoding UTF-8 -cp /tmp/calepin-professional -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/CollectiveQuestionEngine.java android/tests/CollectiveQuestionEngineTest.java
@@ -236,12 +239,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc31-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc31-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc30-APK
+          name: Calepin-SSIAP-1.0.0-rc31-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -252,7 +255,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc30-APK
+          name: Calepin-SSIAP-1.0.0-rc31-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -269,7 +272,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc31-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -283,14 +286,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc30'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc31'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc30-APK
+          name: Calepin-SSIAP-1.0.0-rc31-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -298,8 +301,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc30 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc31 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc30 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc30" --notes "APK debug de test (Android 8+ avec WebView à jour). Smart Learning Expert propose 20 mémos illustrés avec zoom hors ligne, 20 cas pratiques corrigés et 40 questions expliquées. Recherche, favoris, note sur 20 et reprise des erreurs. Les favoris et résultats des mémos restent locaux, hors Backup Pro. Cette version de test se nomme Calepin SSIAP RC30 et s’installe séparément. Gardez votre ancienne application et ses données. Les deux carnets sont indépendants. Les résultats Terrain Academy, APS et les favoris de la convention et du guide juridique ne sont pas inclus dans Backup Pro."
+            gh release create android-v1.0.0-rc31 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc31" --notes "APK de test Android 8 et versions suivantes. Les erreurs sont suivies par banque, niveau et contenu. Trois choix répétés ont été retirés. Backup Pro v15 inclut les mémos techniques, APS, Terrain Academy, les ateliers, les favoris supplémentaires et les réglages des illustrations. Les anciens JSON restent importables avec leurs données disponibles. Ce JSON est lisible sans mot de passe. Conservez-le dans un dossier privé. RC31 s’installe séparément, gardez votre ancienne application."
           fi

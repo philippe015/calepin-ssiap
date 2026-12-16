@@ -1,6 +1,16 @@
-# Calepin SSIAP Android v1.0.0-rc30
+# Calepin SSIAP Android v1.0.0-rc31
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC30** et utilise l’identifiant `fr.philou.calepinssiap.rc30` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC31** et utilise l’identifiant `fr.philou.calepinssiap.rc31` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## RC31 • Fiabilité des révisions et des transferts
+
+**Revoir mes erreurs** utilise la dernière réponse enregistrée pour la banque, le niveau et la version de la question. Une bonne réponse dans la banque personnelle ne retire plus une erreur de la banque intégrée. Les totaux du tableau de bord restent communs aux deux banques. Si un ancien fichier contient seulement des identifiants ambigus sans résultat individuel, l’application ne devine pas la banque d’origine.
+
+La banque conserve ses 412 questions et ses corrigés. Trois choix identiques en fin de liste ont été fusionnés. Lors de la reprise d’une ancienne série intégrée, une coche placée sur l’un des deux doublons retrouve le choix conservé.
+
+**Pour transférer le carnet**, ouvrez Menu → Backup Pro → Créer une sauvegarde dans l’ancienne application. Dans RC31, ouvrez Menu → Backup Pro → Restaurer une sauvegarde et choisissez les modules. Les modules déjà renseignés sont protégés, sauf la personnalisation si vous la sélectionnez. Une sauvegarde de RC30 ne contient pas les données alors exclues. Gardez cette installation jusqu’à vérification.
+
+Les nouveaux exports JSON v15 incluent les favoris et résultats des mémos techniques, le suivi APS, les séries Terrain Academy, les trois ateliers, les favoris du guide juridique et de la convention et les réglages des illustrations en révision et en examen. Le JSON est **non chiffré**. Conservez-le dans un emplacement privé. Le verrouillage, les clés, le modèle IA et les fichiers temporaires restent sur l’appareil. Les anciennes versions ne savent pas restaurer un export v15.
 
 ## Mémos techniques illustrés
 
@@ -10,7 +20,7 @@ Ouvrez **Smart Learning Expert → 20 mémos techniques complémentaires**. Les 
 2. Touchez la scène pour l’agrandir. Lisez le principe, la méthode et le piège à éviter. Proposez votre solution au cas pratique avant de révéler le corrigé. Testez ensuite votre réponse à la question orale.
 3. Lancez les deux questions de la fiche ou le QCM de la sélection, jusqu’à 40 questions à choix unique. Chaque réponse est expliquée. Le bilan affiche une note sur 20. **Revoir mes erreurs** reprend uniquement les dernières réponses fausses de la sélection.
 
-Les vingt images générées par IA et les exercices fonctionnent hors ligne. Les liens externes nécessitent Internet. Les scènes sont fictives et certains détails du matériel peuvent être imprécis. Ces exercices d’entraînement ne constituent pas une banque officielle. Les favoris et la dernière réponse par question sont propres à cette installation et exclus de Backup Pro. La progression des cartes de répétition espacée reste indépendante.
+Les vingt images générées par IA et les exercices fonctionnent hors ligne. Les liens externes nécessitent Internet. Les scènes sont fictives et certains détails du matériel peuvent être imprécis. Ces exercices d’entraînement ne constituent pas une banque officielle. Backup Pro inclut les favoris et le dernier résultat par question. La progression des cartes de répétition espacée reste indépendante.
 
 ## Révisions SSIAP 1 / SSIAP 2 illustrées
 
@@ -34,7 +44,7 @@ Après le rendu, ouvrez **Corrigé illustré** dans le bilan. Les erreurs et que
 - **Simulateur PC sécurité incendie · Journal à reconstituer** propose 12 récits. Touchez les quatre messages dans l’ordre logique. Vous pouvez annuler le dernier ajout avant de valider.
 - **Terrain Academy · Le détail à repérer** propose 16 scènes. Touchez le détail demandé, ajustez le cercle jaune puis validez. Le cadre vert montre la zone attendue. Le bouton **Répondre par texte** propose trois positions.
 
-Choisissez un exercice, une série de cinq ou la série complète. Chaque réponse validée met à jour le dernier résultat de cet exercice, indépendamment des autres rubriques. Les erreurs passent en priorité dans la prochaine série, suivies des exercices inédits. Le bilan sur 20 permet de rejouer uniquement les erreurs de la série. Quitter interrompt la série en cours. Les résultats par exercice sont locaux et ne sont pas inclus dans Backup Pro.
+Choisissez un exercice, une série de cinq ou la série complète. Chaque réponse validée met à jour le dernier résultat de cet exercice, indépendamment des autres rubriques. Les erreurs passent en priorité dans la prochaine série, suivies des exercices inédits. Le bilan sur 20 permet de rejouer uniquement les erreurs de la série. Quitter interrompt la série en cours. Backup Pro inclut les résultats par exercice.
 
 Situations fictives, images générées par IA. Ces exercices portent sur l’observation et la communication.
 
@@ -48,11 +58,11 @@ Touchez l’image pour l’agrandir, puis utilisez **+ Zoom**, **Recentrer** ou 
 
 Depuis l’accueil, ouvrez **Aide-mémoire juridique**. Les 30 fiches françaises fonctionnent hors connexion. Chaque fiche présente un cas pratique, des repères et des liens officiels à consulter en ligne. Ces informations générales ne remplacent pas un avis individuel.
 
-Collez le titre complet d’une fiche ou cherchez « CPP 73 », « L. 1152-1 », « alcootest » ou « salaire impayé ». Combinez le thème, les favoris et le filtre **Modèles**. Les huit courriers sont à compléter après copie. Aucun envoi automatique. Les recherches ne sont pas enregistrées par le guide. Les favoris restent sur l’appareil et ne sont pas inclus dans Backup Pro.
+Collez le titre complet d’une fiche ou cherchez « CPP 73 », « L. 1152-1 », « alcootest » ou « salaire impayé ». Combinez le thème, les favoris et le filtre **Modèles**. Les huit courriers sont à compléter après copie. Aucun envoi automatique. Les recherches ne sont pas enregistrées par le guide. Backup Pro inclut les favoris.
 
 ## Convention collective · IDCC 1351
 
-Dans **Convention collective – IDCC 1351**, consultez 70 fiches et leurs sources, filtrez par thème ou cochez **Favori convention**. Les favoris restent sur cet appareil, hors Backup Pro. Les raccourcis donnent accès aux questions fréquentes. Essayez « CP N-1 », « art. 7.07 », « panier 12h » ou « dimanche de nuit ». Les fiches sont des synthèses hors ligne. Les liens officiels nécessitent Internet.
+Dans **Convention collective – IDCC 1351**, consultez 70 fiches et leurs sources, filtrez par thème ou cochez **Favori convention**. Backup Pro inclut les favoris. Les raccourcis donnent accès aux questions fréquentes. Essayez « CP N-1 », « art. 7.07 », « panier 12h » ou « dimanche de nuit ». Les fiches sont des synthèses hors ligne. Les liens officiels nécessitent Internet.
 
 **Ma vacation** décompte à la minute une plage continue de moins de 24 h, éventuellement à cheval sur minuit, hors changement d’heure. Le jour saisi est celui du début. Pour une coupure, séparez les plages effectives. Les majorations indicatives sont calculées séparément, selon les accords [nuit](https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000005853871) et [dimanche](https://www.legifrance.gouv.fr/conv_coll/id/KALITEXT000005680974/?idConteneur=KALICONT000005635405), hors régimes spéciaux. La grille du 1er janvier 2026 sert de base. Vérifiez vos accords et la période concernée.
 
@@ -64,7 +74,7 @@ Depuis l’accueil ou le cockpit, ouvrir **Formation sûreté · Agent de sécur
 
 Chaque cours comporte une image agrandissable, un exemple, un mémo, des références, un cas et trois questions à réponse unique. Les trois séries du menu proposent 24 cas, 72 questions ou 10 questions sur 10 thèmes différents. La correction est immédiate et le bilan donne une note sur 20.
 
-Quitter une série du menu enregistre sa progression. Choisir **Reprendre** pour retrouver la première question sans réponse et le score. Les trois séries restent indépendantes. Pour repartir à zéro, choisir **Effacer une série en cours** sous la liste des cours. Les exercices d’un seul chapitre et la reprise des erreurs ne suspendent aucune série et ne se sauvegardent pas en cours de route. Une erreur reste à revoir jusqu’à une bonne réponse. Les cours cochés, les erreurs, les séries et le dernier bilan sont conservés localement hors du fichier Backup Pro.
+Quitter une série du menu enregistre sa progression. Choisir **Reprendre** pour retrouver la première question sans réponse et le score. Les trois séries restent indépendantes. Pour repartir à zéro, choisir **Effacer une série en cours** sous la liste des cours. Les exercices d’un seul chapitre et la reprise des erreurs ne suspendent aucune série et ne se sauvegardent pas en cours de route. Une erreur reste à revoir jusqu’à une bonne réponse. Les cours cochés, les erreurs, les séries et le dernier bilan sont inclus dans Backup Pro.
 
 Support de révision non certifiant en France, daté du 15 décembre 2026. Les illustrations sont fictives. Les contenus sont hors connexion. Les liens vers les sources exigent Internet, notamment [le code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/), [le CSI L. 613-2](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054725427) et [la CNIL](https://www.cnil.fr/fr/definition/minimisation).
 
@@ -104,7 +114,7 @@ Depuis **Terrain Academy — cas pratiques**, ouvrez **Transmissions · 20 cas**
 
 **Révision ciblée · 10 cas** propose 5 questions par niveau. Le tirage privilégie les erreurs, puis les questions inédites, puis les acquis. Chaque compteur reflète votre dernière réponse à chaque cas. Les boutons **À revoir** permettent de retravailler les erreurs du niveau choisi. Le bilan sur 20 distingue vos réponses et les réponses attendues.
 
-Chaque série commencée est enregistrée après validation d’une réponse. **Reprendre** ouvre le premier cas sans réponse ou le bilan si toutes les décisions sont prises. Les autres séries en pause restent accessibles. Le suivi reste sur cet appareil, hors Backup Pro.
+Chaque série commencée est enregistrée après validation d’une réponse. **Reprendre** ouvre le premier cas sans réponse ou le bilan si toutes les décisions sont prises. Les autres séries en pause restent accessibles. Backup Pro inclut ce suivi.
 
 Touchez une illustration pour la voir en grand, lire sa légende et zoomer. Les scènes générées par IA sont fictives. Les faits décrits dans l’énoncé priment sur les détails de l’image. Les séries classiques proposent 10 cas par niveau, 20 cas mixtes, 80 cas intensifs par niveau ou les 160 cas. Tout fonctionne hors connexion.
 

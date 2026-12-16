@@ -9,7 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 final class PortableBackup {
-    static final String[] GROUPS={"profile","planning","library","qcm","regulation","oral","oralQcm","pc","ssi","rounds","expert"};
+    private static final String[] V2={"profile","planning","library","qcm","regulation","oral","oralQcm","pc","ssi","rounds","expert"};
+    static final String[] GROUPS;
+    static {
+        List<String> groups=new ArrayList<>(Arrays.asList(V2));
+        Collections.addAll(groups,"technical","aps","terrain","collective","legal","workshopAPS","workshopPC","workshopTERRAIN");
+        GROUPS=groups.toArray(new String[0]);
+    }
     private static final String[] LEGACY={"profile","planning","library","qcm"};
     private static final String BANK="ssiap-qcm-bank.json";
     private PortableBackup(){}
@@ -20,6 +26,14 @@ final class PortableBackup {
             case "planning":name="planning-pro";break;case "library":name="ssiap-library";break;case "qcm":name="qcm-academy";break;
             case "regulation":name="ssiap-regulation";break;case "oral":name="ssiap-oral";break;case "oralQcm":name="ssiap-oral-qcm";break;
             case "pc":name="ssiap-pc";break;case "ssi":name="ssiap-ssi-simulator";break;case "rounds":name="ssiap-rounds";break;case "expert":name="ssiap-expert-exam";break;
+            case "technical":name="technical-memos";break;
+            case "aps":name="formation-aps";break;
+            case "terrain":name="terrain-academy-v1";break;
+            case "collective":name="ccn-bookmarks";break;
+            case "legal":name="legal-favorites";break;
+            case "workshopAPS":name="ateliers-APS";break;
+            case "workshopPC":name="ateliers-PC";break;
+            case "workshopTERRAIN":name="ateliers-TERRAIN";break;
             default:throw new IllegalArgumentException("Groupe inconnu");
         }
         return context.getSharedPreferences(name,Context.MODE_PRIVATE);
@@ -38,7 +52,7 @@ final class PortableBackup {
         for(String group:GROUPS){
             JSONObject values=new JSONObject();
             for(Map.Entry<String,?> entry:prefs(c,profile,group).getAll().entrySet()){
-                String key=entry.getKey(),type=BackupPolicy.type(group,key);if(type.isEmpty())continue;Object value=entry.getValue();
+                String key=entry.getKey(),type=TrainingBackup.type(group,key);if(type.isEmpty())continue;Object value=entry.getValue();
                 if(type.equals("set")){
                     if(!(value instanceof Set))throw new IOException("Type");
                     JSONArray arr=new JSONArray();ArrayList<String> sorted=new ArrayList<>();for(Object o:(Set<?>)value){if(!(o instanceof String))throw new IOException("Type");sorted.add((String)o);}Collections.sort(sorted);for(String v:sorted)arr.put(v);values.put(key,arr);
@@ -79,18 +93,22 @@ final class PortableBackup {
             for(int i=0;i<list.length();i++)if(!(list.get(i) instanceof String)||list.getString(i).length()>2000)throw new IOException("Historique");
         }else if(group.equals("oralQcm")&&key.equals("last-result")&&value.length()>100)throw new IOException("Résultat");
     }
-    static String[] groups(JSONObject state){return state.optInt("schema")==1?LEGACY:GROUPS;}
+    static String[] groups(JSONObject state){int schema=state.optInt("schema");return schema==1?LEGACY:schema<4?V2:GROUPS;}
     static void validate(JSONObject state)throws Exception{
         if(state==null||(state.optInt("schema")<1||state.optInt("schema")>BackupPolicy.PORTABLE_SCHEMA)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
         Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(groups(state)).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}
         for(String group:groups(state)){
-            JSONObject values=state.getJSONObject(group);if(values.length()>250)throw new IOException("Trop de paramètres");
+            JSONObject values=state.getJSONObject(group);if(values.length()>(group.equals("terrain")?320:250))throw new IOException("Trop de paramètres");
             Iterator<String> keys=values.keys();while(keys.hasNext()){
-                String key=keys.next(),type=BackupPolicy.type(group,key);Object value=values.get(key);
+                String key=keys.next(),type=TrainingBackup.type(group,key);Object value=values.get(key);
                 switch(type){
                     case "boolean":if(!(value instanceof Boolean))throw new IOException("Booléen");break;
+                    case "long":
+                        if(!(value instanceof Long||value instanceof Integer)||((Number)value).longValue()<0||((Number)value).longValue()>4102444800000L)
+                            throw new IOException("Date de série");
+                        break;
                     case "int":if(!(value instanceof Number)||((Number)value).doubleValue()!=((Number)value).intValue()||!BackupPolicy.number(group,key,((Number)value).intValue()))throw new IOException("Entier");break;
-                    case "string":if(!(value instanceof String))throw new IOException("Texte");validateString(group,key,(String)value);validateNew(group,key,(String)value);break;
+                    case "string":if(!(value instanceof String))throw new IOException("Texte");validateString(group,key,(String)value);validateNew(group,key,(String)value);TrainingBackup.validateSession(group,key,(String)value);break;
                     case "set":if(!(value instanceof JSONArray))throw new IOException("Liste");JSONArray list=(JSONArray)value;if(list.length()>5000)throw new IOException("Liste");Set<String> unique=new HashSet<>();for(int i=0;i<list.length();i++){Object item=list.get(i);if(!(item instanceof String)||((String)item).length()>100||!unique.add((String)item))throw new IOException("Identifiant");}break;
                     default:throw new IOException("Paramètre interdit");
                 }
@@ -131,11 +149,12 @@ final class PortableBackup {
         if(selected.contains("qcm"))writeBank(c,state);
         for(String group:groups(state)){
             if(!selected.contains(group))continue;
-            SharedPreferences p=prefs(c,profile,group);SharedPreferences.Editor editor=p.edit();for(String key:p.getAll().keySet())if(!BackupPolicy.type(group,key).isEmpty()&&(!group.equals("profile")||state.getJSONObject(group).has(key)))editor.remove(key);
+            SharedPreferences p=prefs(c,profile,group);SharedPreferences.Editor editor=p.edit();for(String key:p.getAll().keySet())if(!TrainingBackup.type(group,key).isEmpty()&&(!group.equals("profile")||state.getJSONObject(group).has(key)))editor.remove(key);
             JSONObject values=state.getJSONObject(group);Iterator<String> keys=values.keys();
             while(keys.hasNext()){
-                String k=keys.next();switch(BackupPolicy.type(group,k)){
+                String k=keys.next();switch(TrainingBackup.type(group,k)){
                     case "boolean":editor.putBoolean(k,values.getBoolean(k));break;
+                    case "long":editor.putLong(k,values.getLong(k));break;
                     case "int":editor.putInt(k,values.getInt(k));break;
                     case "string":editor.putString(k,values.getString(k));break;
                     case "set":Set<String> set=new HashSet<>();JSONArray a=values.getJSONArray(k);for(int i=0;i<a.length();i++)set.add(a.getString(i));editor.putStringSet(k,set);break;
@@ -147,7 +166,7 @@ final class PortableBackup {
         if(selected.contains("qcm")&&!previous.has("personalBank"))bank(c).delete();
         if(selected.contains("profile")){
             SharedPreferences.Editor editor=profile.edit();
-            for(String key:profile.getAll().keySet())if(!BackupPolicy.type("profile",key).isEmpty())editor.remove(key);
+            for(String key:profile.getAll().keySet())if(!TrainingBackup.type("profile",key).isEmpty())editor.remove(key);
             if(!editor.commit())throw new IOException("Annulation profil");
         }
         applySelected(c,profile,previous,selected);

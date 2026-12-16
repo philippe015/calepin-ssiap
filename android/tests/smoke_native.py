@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc30"
+PKG="fr.philou.calepinssiap.rc31"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -1723,11 +1723,11 @@ try:
     tap("Menu")
     tap("Backup Pro",scroll=True)
     find("Backup Pro")
-    assert any("Backup Intégral Pro" in (n.get("text") or "") for n in nodes()), "Présentation de sauvegarde intégrale absente"
+    assert any("Backup Pro · JSON non chiffré" in (n.get("text") or "") for n in nodes()), "Présentation de sauvegarde intégrale absente"
     tap("Créer une sauvegarde")
     find("Sauvegarde sans code")
     tap("Annuler")
-    print("PASS : accès Backup Intégral Pro. Aucun export ni restauration réelle exécutés dans ce parcours.")
+    print("PASS : accès Backup Pro · JSON non chiffré. Aucun export ni restauration réelle exécutés dans ce parcours.")
     find("Calepin SSIAP",scroll="up")
     tap("Cockpit Professional",scroll=True)
     find("CYBERPUNK SSIAP PROFESSIONAL")

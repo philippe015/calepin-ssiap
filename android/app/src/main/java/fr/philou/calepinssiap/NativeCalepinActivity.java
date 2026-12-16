@@ -1168,7 +1168,7 @@ public class NativeCalepinActivity extends Activity {
                 }
                 list.addView(tile);
             }
-            list.addView(label("Images IA et situations fictives. Les résultats par question et les favoris restent locaux, hors Backup Pro.",13));
+            list.addView(label("Images IA et situations fictives. Backup Pro inclut les résultats par question et les favoris.",13));
             list.addView(label(SsiapLibrary.NOTICE,13));
             scroll.post(()->scroll.scrollTo(0,offset));
         }
@@ -2597,7 +2597,7 @@ public class NativeCalepinActivity extends Activity {
                 Button tile=button(c.title+"\n"+state,()->start(Collections.singletonList(c)));
                 styleHomeButton(tile,false,true);content.addView(tile);
             }
-            content.addView(label("Situations fictives · Entraînement non officiel hors connexion. Résultats hors sauvegarde Backup Pro.",13));
+            content.addView(label("Situations fictives · Entraînement non officiel hors connexion. Résultats inclus dans Backup Pro.",13));
         }
         void start(List<Workshops.Card> items){
             if(items.isEmpty()){home();return;}
@@ -2765,7 +2765,7 @@ public class NativeCalepinActivity extends Activity {
         terrainSeriesButton(area,dialog,"Intensif SSIAP 1 — 80 cas",1,80);
         terrainSeriesButton(area,dialog,"Intensif SSIAP 2 — 80 cas",2,80);
         terrainSeriesButton(area,dialog,"Tous les 160 cas",0,160);
-        area.addView(label("Une seule réponse par cas. Les illustrations IA donnent le contexte. Les faits de l’énoncé priment. Chaque réponse est enregistrée sur cet appareil, hors Backup Pro.",14));
+        area.addView(label("Une seule réponse par cas. Les illustrations IA donnent le contexte. Les faits de l’énoncé priment. Les réponses et les séries sont incluses dans Backup Pro.",14));
         area.addView(label(TerrainAcademy.NOTICE,14));
         finishCollectiveDialog(dialog,layout);
     }
@@ -3916,7 +3916,7 @@ public class NativeCalepinActivity extends Activity {
                 link("Effacer une série en cours",this::restart);break;
             }
             link("Aide-mémoire juridique",NativeCalepinActivity.this::legalGuide);
-            text(ApsTraining.NOTICE+" Progression et erreurs conservées sur cet appareil. Les liens externes nécessitent Internet.",13);
+            text(ApsTraining.NOTICE+" Progression et erreurs incluses dans Backup Pro. Les liens externes nécessitent Internet.",13);
         }
         void lesson(ApsTraining.Lesson l,Runnable previous,boolean review){
             page("Cours APS",review?"Retour au bilan":"Retour APS",previous);
@@ -4228,7 +4228,7 @@ public class NativeCalepinActivity extends Activity {
         if(blocked||locked){toast("Carnet indisponible");return;}
         long last=getPreferences(0).getLong("lastPlainBackup",0);
         LinearLayout actions=vertical();actions.setPadding(dp(20),dp(6),dp(20),dp(10));
-        actions.addView(label("Backup Intégral Pro · JSON sans code : notes, pièces jointes, progression QCM, réglages, favoris et autres modules. Le verrouillage et les clés de cet appareil ne sont pas exportés.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune"),14));
+        actions.addView(label("Backup Pro · JSON non chiffré\nNotes et pièces jointes, QCM, réglages des illustrations, mémos, APS, Terrain Academy, ateliers et favoris.\nExclus de l’export • verrouillage, clés de l’appareil, journal de sécurité, modèle IA et cache.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune"),14));
         ScrollView scroller=new ScrollView(this);scroller.addView(actions);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Backup Pro").setView(scroller).setNegativeButton("Fermer",null).create();
         actions.addView(button("Créer une sauvegarde",()->{dialog.dismiss();confirmPlainExport(false);}));
@@ -4300,7 +4300,8 @@ public class NativeCalepinActivity extends Activity {
         String details="Les notes existantes ne seront pas écrasées.";
         if(portable!=null){
             details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
-            if(version<BackupPolicy.CSP_VERSION)details+="\nAncienne sauvegarde : le réglage des sons QCM n’est pas inclus.";
+            if(version<15)details+="\nAncien export sans les nouveaux modules de la RC31.";
+            if(version<14)details+="\nAncienne sauvegarde : le réglage des sons QCM n’est pas inclus.";
             details+=fresh?"\nChoisissez les modules à transférer. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : seules les notes inédites et les modules vides peuvent être importés ; la personnalisation peut être remplacée avec votre accord.";
         }
         confirm.setMessage(details).setNegativeButton("Annuler",null).setPositiveButton(fresh?"Notes uniquement":"Importer",(d,w)->{addImported(incoming);if(persist()){showHome();toast("Import des notes terminé");}else removeImported(incoming);});
@@ -4314,7 +4315,9 @@ public class NativeCalepinActivity extends Activity {
         String[] groups=PortableBackup.groups(state);
         String[] names=new String[groups.length+1];boolean[] checked=new boolean[names.length];boolean[] enabled=new boolean[names.length];
         names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
-        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","SSI Pro QCM et ancien historique SSI","Anciennes données de ronde (compatibilité)","Examen Expert"};
+        String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","SSI Pro QCM et ancien historique SSI","Anciennes données de ronde (compatibilité)","Examen Expert",
+            "Mémos techniques · favoris et résultats","Formation APS · cours, séries et bilan","Terrain Academy · cas et séries",
+            "Convention collective · favoris","Guide juridique · favoris","Atelier APS","Atelier PC","Atelier Terrain"};
         for(int i=0;i<groups.length;i++){
             String group=groups[i];JSONObject data=state.optJSONObject(group);
             boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");
