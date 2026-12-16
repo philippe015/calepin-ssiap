@@ -1,6 +1,12 @@
-# Calepin SSIAP Android v1.0.0-rc25
+# Calepin SSIAP Android v1.0.0-rc26
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC25** et utilise l’identifiant `fr.philou.calepinssiap.rc25` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC26** et utilise l’identifiant `fr.philou.calepinssiap.rc26` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## Oral Academy · QCM illustrés
+
+Dans **SSIAP 2 — Oral Academy**, lancez une série de 20 ou 40 questions, un QCM de 5 questions par sujet, un examen mixte ou la révision des erreurs. Les 300 questions à choix unique et les 30 questions à réponses multiples utilisent 70 illustrations générées par IA et déjà incluses dans l’application. Les questions proches peuvent partager une scène.
+
+Touchez l’image pour l’agrandir, puis utilisez **+ Zoom**, **Recentrer** ou **Fermer l’image**. Votre sélection reste en place. En examen chronométré, le temps continue et la vue agrandie se ferme à l’expiration. Les images donnent un contexte. Les détails du matériel peuvent différer de la réalité.
 
 ## Aide-mémoire juridique
 

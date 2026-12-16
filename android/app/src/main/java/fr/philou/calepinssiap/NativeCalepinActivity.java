@@ -2775,7 +2775,7 @@ public class NativeCalepinActivity extends Activity {
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         layout.addView(label("SSIAP 2 — Oral Academy",23));
-        layout.addView(label("60 sujets · 330 questions · Exam Trainer PRO · entraînement non officiel",14));
+        layout.addView(label("60 sujets · 330 questions illustrées · Exam Trainer PRO · entraînement non officiel",14));
         layout.addView(label("Simulation pédagogique : 15 min de préparation + 15 min de présentation · annexe IX",13));
         layout.addView(button("Fermer Oral Academy",dialog::dismiss));
         layout.addView(button("QCM Oral Academy · 20 questions",()->{dialog.dismiss();openOralQuiz(-1,20,false);}));
@@ -2823,6 +2823,33 @@ public class NativeCalepinActivity extends Activity {
         for(int i=0;i<60;i++){int total=prefs.getInt("attempt-"+i,0),ok=prefs.getInt("correct-"+i,0);area.addView(label(OralAcademy.title(i)+" : "+(total==0?"non évalué":String.format(java.util.Locale.FRANCE,"%d/%d · %.0f %%",ok,total,100.0*ok/total)),15));}
         dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
+    private void addOralImage(LinearLayout area,OralExam.Item item,boolean timed,
+                              java.util.function.Consumer<android.app.Dialog> onOpen){
+        OralImage scene=OralImage.forItem(item);
+        Bitmap bitmap=assetImage(scene.asset,1);
+        if(bitmap==null)return; // La question reste utilisable si le fichier est illisible.
+        LinearLayout row=horizontal();
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(6),dp(4),dp(6),dp(4));
+        row.setBackground(panel(surface,outline,12));
+        ImageView preview=new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setImageBitmap(bitmap);
+        preview.setContentDescription("Agrandir l’illustration · "+scene.description);
+        String note=timed?"Le chronomètre continue.\n":"";
+        Runnable zoom=()->onOpen.accept(showIllustration(bitmap,note+item.question,OralAcademy.title(item.subject)));
+        preview.setOnClickListener(v->zoom.run());
+        int height=getResources().getConfiguration().screenHeightDp<600?80:112;
+        row.addView(preview,new LinearLayout.LayoutParams(0,dp(height),3));
+        LinearLayout actions=vertical();
+        TextView tag=label("Illustration IA",12);
+        tag.setGravity(android.view.Gravity.CENTER);
+        actions.addView(tag);
+        actions.addView(button("Agrandir l’image",zoom));
+        row.addView(actions,new LinearLayout.LayoutParams(0,-2,2));
+        area.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    }
+
     private void runOralExam(int subject,int limit,boolean review,boolean mixed,int seconds){
         if(locked||blocked)return;
         android.content.SharedPreferences prefs=getSharedPreferences("ssiap-oral-qcm",MODE_PRIVATE);
@@ -2837,9 +2864,15 @@ public class NativeCalepinActivity extends Activity {
         layout.addView(button("Quitter le QCM",()->new AlertDialog.Builder(this).setTitle("Quitter la série ?").setMessage("Les réponses déjà validées restent mémorisées. La série inachevée n'est pas notée.").setNegativeButton("Continuer",null).setPositiveButton("Quitter",(d,w)->{dialog.dismiss();if(subject<0)openOralAcademy();}).show()));
         TextView progress=label("",16);layout.addView(progress);TextView clock=label("",17);if(seconds>0)layout.addView(clock);
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
+        final android.app.Dialog[] illustration={null};
+        Runnable closeImage=()->{
+            if(illustration[0]!=null)illustration[0].dismiss();
+            illustration[0]=null;
+        };
         final int[] cursor={0},correct={0};final Runnable[] show={null},tick={null};
         show[0]=()->{
             if(tick[0]!=null)handler.removeCallbacks(tick[0]);tick[0]=null;
+            closeImage.run();
             area.removeAllViews();scroll.scrollTo(0,0);
             if(cursor[0]>=ids.size()){
                 String result=String.format(java.util.Locale.FRANCE,"%d/%d · %.1f/20",correct[0],ids.size(),OralQuiz.score(correct[0],ids.size()));
@@ -2855,6 +2888,7 @@ public class NativeCalepinActivity extends Activity {
             OralExam.Item item=new OralExam.Item(ids.get(cursor[0]),rng);
             progress.setText("Question "+(cursor[0]+1)+"/"+ids.size()+" · "+correct[0]+" bonne(s) réponse(s)");
             area.addView(label(OralAcademy.title(item.subject),16));area.addView(label(item.multiple()?"Plusieurs bonnes réponses possibles":"Une seule bonne réponse",14));area.addView(label(item.question,21));
+            addOralImage(area,item,seconds>0,opened->illustration[0]=opened);
             LinearLayout choices=vertical();area.addView(choices);
             Set<String> selected=new java.util.HashSet<>();List<android.widget.CompoundButton> controls=new java.util.ArrayList<>();
             for(String option:item.options){android.widget.CompoundButton cb=item.multiple()?new CheckBox(this):new RadioButton(this);cb.setText(option);cb.setTextColor(fg);cb.setPadding(dp(4),dp(10),dp(4),dp(10));controls.add(cb);choices.addView(cb);}
@@ -2870,6 +2904,7 @@ public class NativeCalepinActivity extends Activity {
             });
             java.util.function.Consumer<Boolean> finish=expired->{
                 if(answered[0])return;answered[0]=true;if(tick[0]!=null)handler.removeCallbacks(tick[0]);tick[0]=null;validate.setEnabled(false);for(android.widget.CompoundButton cb:controls)cb.setEnabled(false);
+                closeImage.run();
                 boolean ok=!expired&&item.matches(selected);if(ok){correct[0]++;missed.remove(""+item.id);}else missed.add(""+item.id);
                 int attempt=prefs.getInt("attempt-"+item.subject,0),good=prefs.getInt("correct-"+item.subject,0);
                 if(!prefs.edit().putStringSet("missed",new java.util.HashSet<>(missed)).putInt("attempt-"+item.subject,attempt+1).putInt("correct-"+item.subject,good+(ok?1:0)).commit())toast("Progression non sauvegardée");
@@ -2881,7 +2916,7 @@ public class NativeCalepinActivity extends Activity {
             validate.setOnClickListener(v->{if(!selected.isEmpty())finish.accept(seconds>0&&android.os.SystemClock.elapsedRealtime()>=deadline);});
             if(seconds>0){tick[0]=new Runnable(){public void run(){if(!dialog.isShowing()||answered[0])return;long left=OralExam.secondsLeft(deadline,android.os.SystemClock.elapsedRealtime());clock.setText("Temps : "+left+" s");if(left==0)finish.accept(true);else handler.postDelayed(this,200);}};tick[0].run();}
         };
-        dialog.setOnDismissListener(d->{if(tick[0]!=null)handler.removeCallbacks(tick[0]);});dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        dialog.setOnDismissListener(d->{closeImage.run();if(tick[0]!=null)handler.removeCallbacks(tick[0]);});dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
         show[0].run();
     }
 
@@ -2943,13 +2978,16 @@ public class NativeCalepinActivity extends Activity {
         dialog.setOnDismissListener(d->{handler.removeCallbacks(tick[0]);if(oralSpeechDialog==dialog){oralSpeechDialog=null;if(tutorTts!=null)tutorTts.stop();}});dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
     }
     private Bitmap atlasImage(LibraryAtlas.Scene scene,int sample){
-        if(scene==null)return null;
+        return scene==null?null:assetImage(scene.asset,sample);
+    }
+
+    private Bitmap assetImage(String asset,int sample){
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inSampleSize=sample;
-        try(InputStream in=getAssets().open(scene.asset)){
+        try(InputStream in=getAssets().open(asset)){
             return BitmapFactory.decodeStream(in,null,options);
         }catch(IOException e){
-            Log.w("CalepinNative","Illustration indisponible "+scene.asset,e);
+            Log.w("CalepinNative","Illustration indisponible "+asset,e);
             return null;
         }
     }

@@ -16,6 +16,23 @@ public class OralAcademyTest {
   if(OralQuiz.series(-1,40,null,rng).size()!=40||OralQuiz.series(-1,20,null,rng).size()!=20||OralQuiz.series(-1,300,new HashSet<>(Arrays.asList("1","9")),rng).size()!=2||OralQuiz.score(3,5)!=12.0)throw new AssertionError("Séries/score");
   if(OralExam.TOTAL!=330)throw new AssertionError("330 questions");
   for(int id=0;id<OralExam.TOTAL;id++){OralExam.Item item=new OralExam.Item(id,rng);if(item.subject<0||item.subject>=60||new HashSet<>(item.options).size()!=item.options.size()||!item.options.containsAll(item.correct)||!item.matches(item.correct)||item.matches(Collections.emptySet()))throw new AssertionError("Item "+id);if(id>=300&&(!item.multiple()||item.matches(Collections.singleton(item.correct.iterator().next()))||item.matches(new HashSet<>(item.options))))throw new AssertionError("Multiple "+id);}
+  Set<String> images=new HashSet<>();
+  for(int id=0;id<OralExam.TOTAL;id++){
+   OralExam.Item item=new OralExam.Item(id,rng);
+   OralImage scene=OralImage.forItem(item);
+   if(scene==null||scene.description.trim().isEmpty())throw new AssertionError("Illustration "+id);
+   if(scene!=OralImage.forItem(new OralExam.Item(id,rng)))throw new AssertionError("Illustration instable "+id);
+   images.add(scene.asset);
+  }
+  if(images.size()!=OralImage.values().length)throw new AssertionError("Illustration inutilisée ou dupliquée");
+  for(String image:images){
+   java.io.File file=new java.io.File("android/app/src/main/assets",image);
+   if(!file.isFile()||file.length()<12)throw new AssertionError("Image absente "+image);
+  }
+  if(OralImage.forItem(new OralExam.Item(32,rng))!=OralImage.MAGASIN ||
+     OralImage.forItem(new OralExam.Item(33,rng))!=OralImage.HOTEL ||
+     OralImage.forItem(new OralExam.Item(326,rng))!=OralImage.TETE)throw new AssertionError("Contexte visuel");
+  System.out.println("Oral Academy : "+OralExam.TOTAL+" questions, "+images.size()+" illustrations locales");
   List<Integer> mix=OralExam.series(-1,40,null,true,rng);if(mix.size()!=40||new HashSet<>(mix).size()!=40||mix.stream().filter(x->x>=300).count()!=10)throw new AssertionError("Mixte");
   if(OralExam.series(-1,330,new HashSet<>(Arrays.asList("0","329")),true,rng).size()!=2||OralExam.series(-1,330,null,false,rng).size()!=300||OralExam.secondsLeft(30000,29999)!=1||OralExam.secondsLeft(30000,30000)!=0)throw new AssertionError("Erreurs et chrono");
  }

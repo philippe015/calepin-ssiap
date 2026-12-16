@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc25"
+PKG="fr.philou.calepinssiap.rc26"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -194,6 +194,23 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_oral_images():
+    tap("SSIAP 2 — Oral Academy",scroll=True)
+    tap("QCM Oral Academy · 20 questions")
+    find("Question 1/20 · 0 bonne(s) réponse(s)")
+    find("Illustration IA",scroll=True)
+    (DIAG/"oral-question.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Agrandir l’image",scroll=True)
+    tap("+ Zoom")
+    tap("Recentrer")
+    tap("Fermer l’image")
+    find("Question 1/20 · 0 bonne(s) réponse(s)")
+    find("Valider ma réponse",scroll=True)
+    tap("Quitter le QCM")
+    tap("Quitter")
+    tap("Fermer Oral Academy")
+    print("PASS : QCM Oral Academy illustré hors ligne, zoom et retour à la même question.",flush=True)
+
 def check_legal():
     def shot(name):
         (DIAG/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
@@ -603,6 +620,7 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        check_oral_images()
         check_legal()
         check_convention()
         tap("Mes formations",scroll=True)
