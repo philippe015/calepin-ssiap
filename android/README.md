@@ -1,10 +1,18 @@
-# Calepin SSIAP Android v1.0.0-rc28
+# Calepin SSIAP Android v1.0.0-rc29
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC28** et utilise l’identifiant `fr.philou.calepinssiap.rc28` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC29** et utilise l’identifiant `fr.philou.calepinssiap.rc29` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## Révisions SSIAP 1 / SSIAP 2 illustrées
+
+Les 412 questions de la banque intégrée sont associées à 80 scènes. Neuf illustrations ont été ajoutées en RC29. Les sujets proches peuvent partager une scène. Touchez la vignette ou **Agrandir l’image** pour zoomer. Le chronomètre continue pendant le zoom. Les illustrations IA donnent un contexte et peuvent comporter des imprécisions.
+
+Dans **Configurer la série**, décochez **Illustrations des questions** pour masquer les images avant la validation. Le choix reste enregistré. Les corrections immédiates gardent leur illustration. Dans le bilan, **Voir l’illustration** ouvre la scène correspondant à chaque erreur ou question passée. Les images fonctionnent hors connexion dans les séries classiques, les examens blancs, les séries intensives, les favoris et les reprises.
+
+Dans une banque personnelle, les questions de même niveau et de même énoncé que la banque intégrée retrouvent leur illustration. Les autres utilisent une scène générale de formation.
 
 ## Examen SSIAP Expert illustré
 
-Les 229 questions du SSIAP 1 et les 183 du SSIAP 2 utilisent 71 scènes, dont neuf créées pour cet écrit. Plusieurs questions proches partagent une illustration. Les images IA apportent un contexte et peuvent comporter des imprécisions. Appuyez-vous sur le texte pour répondre.
+Les 229 questions du SSIAP 1 et les 183 du SSIAP 2 partagent les 80 scènes des révisions. Plusieurs questions proches partagent une illustration. Les images IA apportent un contexte et peuvent comporter des imprécisions. Appuyez-vous sur le texte pour répondre.
 
 Ouvrez **Examen SSIAP Expert** puis choisissez le niveau. Les images sont activées par défaut. Décochez **Afficher les illustrations pendant l’écrit** pour travailler en mode texte. Ce réglage reste sur le téléphone. Touchez une image pour l’agrandir. Le temps continue pendant le zoom et la vue se ferme si la durée est écoulée.
 

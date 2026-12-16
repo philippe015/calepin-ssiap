@@ -21,15 +21,15 @@ android {
         applicationId 'fr.philou.calepinssiap'
         minSdk 26
         targetSdk 35
-        versionCode 107
-        versionName '1.0.0-rc28'
+        versionCode 108
+        versionName '1.0.0-rc29'
         manifestPlaceholders = [calepinLabel: 'Calepin SSIAP']
     }
     // Install this test build beside older APKs signed by a different debug key.
     buildTypes {
         debug {
-            applicationIdSuffix '.rc28'
-            manifestPlaceholders = [calepinLabel: 'Calepin SSIAP RC28']
+            applicationIdSuffix '.rc29'
+            manifestPlaceholders = [calepinLabel: 'Calepin SSIAP RC29']
         }
     }
     compileOptions {

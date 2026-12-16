@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc28"
+PKG="fr.philou.calepinssiap.rc29"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -194,6 +194,49 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_revision_images():
+    tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
+    find("SSIAP 1 : 229 questions · SSIAP 2 : 183 questions")
+    if find("Chronomètre : 30 secondes par question",scroll=True).get("checked")=="true":
+        tap("Chronomètre : 30 secondes par question",scroll=True)
+    assert find("Illustrations des questions",scroll=True).get("checked")=="true"
+    tap("Commencer la série",scroll=True)
+    find("SSIAP 1 · Question 1/40")
+    find("Illustration IA",scroll=True)
+    (DIAG/"revisions-ssiap1.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Réponse 1",scroll=True)
+    tap("Agrandir l’image",scroll="up")
+    tap("+ Zoom")
+    tap("Recentrer")
+    tap("Fermer l’image")
+    assert find("Réponse 1",scroll=True).get("checked")=="true"
+    tap("Quitter la série",scroll=True)
+    tap("Sauvegarder et quitter")
+    tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
+    tap("Reprendre la série sauvegardée",scroll=True)
+    find("SSIAP 1 · Question 1/40")
+    find("Illustration IA",scroll=True)
+    assert find("Réponse 1",scroll=True).get("checked")=="true"
+    tap("Valider la réponse",scroll=True)
+    find("Illustration IA",scroll=True)
+    tap("Question suivante",scroll=True)
+    find("SSIAP 1 · Question 2/40")
+    find("Illustration IA",scroll=True)
+    tap("Quitter la série",scroll=True)
+    tap("Abandonner")
+    tap("SSIAP 2",scroll=True)
+    tap("Examen intensif · 4 × 40",scroll=True)
+    find("SSIAP 2 · Question 1/160")
+    find("Examen blanc · score masqué",scroll=True)
+    find("Illustration IA",scroll=True)
+    (DIAG/"revisions-ssiap2.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("Agrandir l’image",scroll=True)
+    tap("Fermer l’image")
+    tap("Quitter la série",scroll=True)
+    tap("Abandonner")
+    tap("Fermer révisions",scroll=True)
+    print("PASS : Révisions SSIAP 1 et 2 illustrées, zoom, sélection, reprise, correction et intensif.",flush=True)
+
 def check_expert_images():
     tap("Examen SSIAP Expert",scroll=True)
     tap("SSIAP 1")
@@ -701,6 +744,7 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        check_revision_images()
         check_expert_images()
         check_oral_images()
         check_legal()

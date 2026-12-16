@@ -15,7 +15,8 @@ import java.util.*;
 final class QcmAcademy {
     private static final String BANK="ssiap-qcm-bank.json", BUNDLED="banque-qcm-ssiap.json";
     private static final int MAX=4*1024*1024;
-    private final Activity host;
+    private final NativeCalepinActivity host;
+    private final QuestionIllustrations illustrations;
     private final boolean dark;
     private final Runnable chooseImport;
     private final int bg,fg,accent,muted;
@@ -76,6 +77,7 @@ final class QcmAcademy {
     }};
     static final class Question {
         String id,chapter,text,source,fingerprint;
+        String image="";
         int level;
         ArrayList<String> options=new ArrayList<>();
         Set<Integer> correct=new LinkedHashSet<>();
@@ -87,7 +89,8 @@ final class QcmAcademy {
             ok=!expired&&q.correct.equals(selected);
         }
     }
-    QcmAcademy(Activity host,boolean dark,Runnable importer){
+    QcmAcademy(NativeCalepinActivity host,boolean dark,Runnable importer){
+        illustrations=new QuestionIllustrations(host);
         this.host=host;this.dark=dark;chooseImport=importer;
         bg=Color.parseColor(dark?"#0B101C":"#F1F5F9");fg=Color.parseColor(dark?"#E5EDF8":"#172554");
         accent=Color.parseColor(dark?"#67E8F9":"#075985");muted=Color.parseColor(dark?"#AABCD2":"#475569");
@@ -137,10 +140,21 @@ final class QcmAcademy {
         try{out=file.startWrite();out.write(data);file.finishWrite(out);c.getSharedPreferences("qcm-academy",Context.MODE_PRIVATE).edit().putBoolean("personal-bank",true).apply();}
         catch(Exception e){if(out!=null)file.failWrite(out);throw e;}
     }
+    private static void bindImages(Activity host,List<Question> bundled,List<Question> personal){
+        try{
+            byte[] data=read(host.getAssets().open("expert/index.json"));
+            QuestionIllustrations.bind(new JSONObject(new String(data,StandardCharsets.UTF_8)),bundled,personal);
+        }catch(IOException|JSONException e){
+            android.util.Log.w("QcmAcademy","Illustrations indisponibles",e);
+        }
+    }
+
     // Expert uses the bundled, validated bank only, without modifying personal settings or drafts.
     static ArrayList<Question> expertBank(Activity host,int level)throws Exception{
         ArrayList<Question> list=parse(read(host.getAssets().open(BUNDLED)));
-        list.removeIf(q->q.level!=level);return list;
+        list.removeIf(q->q.level!=level);
+        bindImages(host,list,Collections.emptyList());
+        return list;
     }
     private void load(){
         bundled.clear();personal.clear();
@@ -150,6 +164,7 @@ final class QcmAcademy {
         try{personal=parse(read(file.openRead()));}
         catch(FileNotFoundException ignored){}
         catch(Exception e){toast("Banque personnelle illisible : réimportez le fichier original.");}
+        bindImages(host,bundled,personal);
         usingPersonal=!personal.isEmpty()&&(bundled.isEmpty()||prefs.getBoolean("personal-bank",false));
         bank=usingPersonal?personal:bundled;
     }
@@ -201,10 +216,11 @@ final class QcmAcademy {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(lineColor()));
     }
     private void shell(String title){
+        illustrations.close();
         handler.removeCallbacks(tick);clock=null;stopSpeech();sounds.stop();
         if(dialog==null){
             dialog=new Dialog(host,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-            dialog.setOnDismissListener(x->{handler.removeCallbacks(tick);sounds.close();dialog=null;});
+            dialog.setOnDismissListener(x->{illustrations.close();handler.removeCallbacks(tick);sounds.close();dialog=null;});
             dialog.setOnKeyListener((d,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(active())confirmExit();else close();return true;}return false;});
         }
         LinearLayout root=vertical();root.setBackgroundColor(bg);root.setPadding(dp(12),dp(10),dp(12),dp(8));
@@ -275,6 +291,7 @@ final class QcmAcademy {
         if(active()&&timed&&!answered&&clock!=null){deadline=SystemClock.elapsedRealtime()+remaining;handler.post(tick);}
     }
     void close(){
+        illustrations.close();
         if(active())saveDraft();
         handler.removeCallbacks(tick);stopSpeech();sounds.close();
         if(tts!=null){tts.shutdown();tts=null;ttsReady=false;}
@@ -401,6 +418,10 @@ final class QcmAcademy {
         Spinner difficulty=new Spinner(host);difficulty.setContentDescription("Type de difficulté");difficulty.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,new String[]{"Toutes les questions","Réponse unique","Réponses multiples","Mes erreurs"}));styleSpinner(difficulty);addSpaced(panel,difficulty);
         CheckBox chrono=check("Chronomètre : 30 secondes par question",timed);panel.addView(chrono);
         CheckBox examen=check("Examen blanc (correction en fin de série)",exam);panel.addView(examen);
+        CheckBox pictures=check("Illustrations des questions",prefs.getBoolean("show-pictures",true));
+        pictures.setOnCheckedChangeListener((v,enabled)->prefs.edit().putBoolean("show-pictures",enabled).apply());
+        panel.addView(pictures);
+        panel.addView(text(usingPersonal?"Une scène de formation accompagne les énoncés personnels sans correspondance.":"Images IA hors connexion. Touchez la scène pour l’agrandir. Fiez-vous à l’énoncé pour répondre.",13,muted));
         CheckBox sound=check("Sons des réponses",soundEnabled());panel.addView(sound);
         sound.setOnCheckedChangeListener((v,enabled)->{
             prefs.edit().putBoolean("answer-sounds",enabled).apply();
@@ -458,6 +479,7 @@ final class QcmAcademy {
         if(timed){clock=new CountdownView(remaining);int height=Math.max(dp(46),(int)Math.ceil(25*host.getResources().getDisplayMetrics().scaledDensity)+dp(22));panel.addView(clock,new LinearLayout.LayoutParams(-1,height));}
         scorePanel(!exam);
         LinearLayout prompt=card();TextView questionText=text(q.text,21,fg);questionText.setTypeface(null,android.graphics.Typeface.BOLD);prompt.addView(questionText);
+        if(prefs.getBoolean("show-pictures",true))illustrations.add(prompt,q,index,timed);
         prompt.addView(text("Sélectionnez toutes les réponses exactes.",14,muted));addSpaced(panel,prompt);
         for(int i=0;i<q.options.size();i++){
             CheckBox b=check((i+1)+". "+q.options.get(i),selected.contains(i));b.setContentDescription("Réponse "+(i+1));styleAnswer(b,b.isChecked());boxes.add(b);addSpaced(panel,b);b.setOnCheckedChangeListener((v,c)->{styleAnswer(b,c);saveDraft();});
@@ -486,14 +508,18 @@ final class QcmAcademy {
         answered=true;shell(attempt.ok?"Réponse correcte":"Correction");
         TextView banner=text(attempt.ok?"✓ Réponse correcte":attempt.expired?"Temps écoulé ou question passée":"Réponse à revoir",18,attempt.ok?goodColor():errorColor());banner.setTypeface(null,android.graphics.Typeface.BOLD);banner.setPadding(dp(12),dp(8),dp(12),dp(8));styleCard(banner,attempt.ok?(dark?0xFF14352E:0xFFE0F4E9):(dark?0xFF41252A:0xFFFCE5E5),attempt.ok?goodColor():errorColor(),12);addSpaced(panel,banner);
         scorePanel(true);
-        explain(attempt);
-        if(host instanceof NativeCalepinActivity)panel.addView(button("Explication IA locale",()->{Question question=attempt.question;StringBuilder context=new StringBuilder(question.text).append("\nCorrigé fourni : ");for(int i:question.correct)context.append(question.options.get(i)).append(" ; ");context.append("\nSource de la banque : ").append(question.source);((NativeCalepinActivity)host).openTutor("Explique le corrigé fourni, sans modifier les réponses.",context.toString());}));
+        explain(attempt,false);
+        panel.addView(button("Explication IA locale",()->{Question question=attempt.question;StringBuilder context=new StringBuilder(question.text).append("\nCorrigé fourni : ");for(int i:question.correct)context.append(question.options.get(i)).append(" ; ");context.append("\nSource de la banque : ").append(question.source);host.openTutor("Explique le corrigé fourni, sans modifier les réponses.",context.toString());}));
         panel.addView(button("Question suivante",this::next));
         panel.addView(button("Quitter la série",this::confirmExit));
     }
-    private void explain(Attempt attempt){
+    private void explain(Attempt attempt,boolean report){
         Question q=attempt.question;
         panel.addView(text(q.text,18,fg));
+        if(!q.image.isEmpty()){
+            if(report)panel.addView(button("Voir l’illustration",()->illustrations.openFromReport(q)));
+            else illustrations.add(panel,q,index,false);
+        }
         if(attempt.expired)panel.addView(text("Question passée ou temps écoulé.",14,muted));
         for(int i=0;i<q.options.size();i++){
             boolean correct=q.correct.contains(i),selected=attempt.selected.contains(i);
@@ -648,7 +674,7 @@ final class QcmAcademy {
             }));
             panel.addView(text("Questions ratées ou passées, sans chronomètre et avec correction immédiate.",13,muted));
         }
-        for(Attempt a:attempts)if(!a.ok){panel.addView(text("À revoir · "+a.question.chapter,15,accent));explain(a);}
+        for(Attempt a:attempts)if(!a.ok){panel.addView(text("À revoir · "+a.question.chapter,15,accent));explain(a,true);}
         panel.addView(button("Nouvelle série",this::setup));panel.addView(button("Fermer révisions",this::close));
     }
 }
