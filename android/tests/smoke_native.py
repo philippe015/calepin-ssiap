@@ -1,7 +1,8 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap"
+PKG="fr.philou.calepinssiap.rc25"
+COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
         return subprocess.check_output(["adb",*args],text=True,stderr=subprocess.STDOUT,timeout=45)
@@ -120,7 +121,7 @@ def launch():
     adb("wait-for-device")
     adb("shell","input","keyevent","224")
     adb("shell","wm","dismiss-keyguard")
-    adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+    adb("shell","am","start","-W","-n",COMPONENT)
     # Emulator startup occasionally leaves the launcher or keyguard in front.
     # Only repeat the launch if our activity is not visible; never reset app data.
     for attempt in range(3):
@@ -137,7 +138,7 @@ def launch():
                 adb("shell","am","force-stop","com.google.android.apps.nexuslauncher")
             adb("shell","input","keyevent","224")
             adb("shell","wm","dismiss-keyguard")
-            adb("shell","am","start","-W","-n",PKG+"/.NativeCalepinActivity")
+            adb("shell","am","start","-W","-n",COMPONENT)
 def keyboard_state():
     last=None
     for attempt in range(3):
@@ -355,8 +356,39 @@ def check_atlas():
 
 def check_terrain():
     tap("Terrain Academy — cas pratiques",scroll=True)
-    find("140 cas illustrés · 70 SSIAP 1 + 70 SSIAP 2 · hors connexion",scroll=True)
-    tap("Cas en duo — 20 situations",scroll=True)
+    find("160 cas illustrés · 80 SSIAP 1 + 80 SSIAP 2 · hors connexion",scroll=True)
+    tap("Cas en duo — 30 situations",scroll=True)
+    tap("Relève de nuit",scroll=True)
+    find("Deux heures pour un appel",scroll=True)
+    (DIAG/"terrain-transmission.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    tap("22 h 11 au PC, horaire confirmé par les deux agents",scroll=True)
+    find("Réponse incorrecte",scroll=True)
+    tap("Quitter Terrain Academy")
+    find("Reprendre · Relève de nuit",scroll=True)
+    (DIAG/"terrain-reprise.png").write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+    if os.environ.get("CALEPIN_DISPOSABLE_EMULATOR")=="1":
+        adb("shell","am","force-stop",PKG)
+        launch()
+        tap("Terrain Academy — cas pratiques",scroll=True)
+    tap("Reprendre · Relève de nuit",scroll=True)
+    find("Cas 2/2 · Score 0/1")
+    find("Le décalage du poste")
+    tap("Ajouter un complément daté avec l’écart vérifié et les deux repères",scroll=True)
+    tap("Voir le bilan",scroll=True)
+    find("Résultat : 1/2 · 10,0/20")
+    tap("Quitter Terrain Academy")
+    tap("À revoir · SSIAP 1 (1)",scroll=True)
+    find("Cas 1/1 · Score 0/0")
+    tap("22 h 14 au PC, 22 h 11 annoncées par le collègue",scroll=True)
+    tap("Voir le bilan",scroll=True)
+    find("Résultat : 1/1 · 20,0/20")
+    tap("Quitter Terrain Academy")
+    find("158 cas à découvrir",scroll=True)
+    tap("Révision ciblée · 10 cas",scroll=True)
+    find("Cas 1/10 · Score 0/0")
+    tap("Quitter Terrain Academy")
+    print("PASS RC25 : transmission, reprise après fermeture, erreur ciblée et progression.",flush=True)
+    tap("Cas en duo — 30 situations",scroll=True)
     tap("Salle de conférence",scroll=True)
     find("Cas 1/2 · Score 0/0")
     find("Agent")
@@ -378,9 +410,9 @@ def check_terrain():
     tap("Voir le bilan",scroll=True)
     find("Résultat : 1/1 · 20,0/20")
     tap("Quitter Terrain Academy")
-    find("Tous les 140 cas",scroll=True)
-    tap("Intensif SSIAP 2 — 70 cas",scroll=True)
-    find("Cas 1/70 · Score 0/0")
+    find("Tous les 160 cas",scroll=True)
+    tap("Intensif SSIAP 2 — 80 cas",scroll=True)
+    find("Cas 1/80 · Score 0/0")
     find("SSIAP 2",scroll=True)
     tap("Quitter Terrain Academy")
     tap("SSIAP 1 — 10 cas",scroll=True)

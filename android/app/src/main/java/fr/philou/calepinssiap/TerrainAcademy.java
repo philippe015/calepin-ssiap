@@ -209,7 +209,7 @@ final class TerrainAcademy {
         final Case agent,chief;
         Duo(String title,Case agent,Case chief){this.title=title;this.agent=agent;this.chief=chief;}
     }
-    static final Duo[] DUOS={
+    private static final Duo[] ORIGINAL_DUOS={
         new Duo("Salle de conférence",
             new Case(VUE_CHAISES,1,"Les places de dernière minute","À cinq minutes de l’ouverture, trois sièges ont été ajoutés dans le passage central. Quel écart signalez-vous ?",
                 new String[]{"Les chaises ne sont pas de la même couleur", "L’allée prévue pour circuler est occupée par des sièges", "La scène paraît trop éloignée du dernier rang"},1,
@@ -351,6 +351,85 @@ final class TerrainAcademy {
                 new String[]{"Lui faire expliquer le parcours prévu et ses repères sur place", "Valider la réponse sur la seule base de son ancienneté", "Lui demander uniquement le nombre de portes du hall"},0,
                 "L’évaluation porte sur le raisonnement et la capacité à retrouver le cheminement prévu, au-delà d’une habitude.")),
     };
+    static final Duo[] TRANSMISSIONS={
+        new Duo("Relève de nuit",
+            new Case(VUE_HORLOGES,1,"Deux heures pour un appel","La main courante affiche 22 h 14. Le collègue qui vous appelle annonce 22 h 11 pour le même événement. Comment rédiger la première ligne ?",
+                new String[]{"22 h 11 au PC, horaire confirmé par les deux agents", "22 h 14 au PC, 22 h 11 annoncées par le collègue", "22 h 12, moyenne arrondie des deux indications"},1,
+                "Indiquez la source de chaque heure. Vous pourrez rapprocher les chronologies sans inventer un horaire commun."),
+            new Case(VUE_HORLOGES,2,"Le décalage du poste","Après vérification, l’horloge du collègue retarde de trois minutes. Comment compléter le compte rendu déjà transmis ?",
+                new String[]{"Remplacer chaque heure du rapport par l’heure de rédaction", "Appliquer trois minutes à tous les postes de l’établissement", "Ajouter un complément daté avec l’écart vérifié et les deux repères"},2,
+                "Le décalage observé concerne une horloge précise. Le complément garde la trace des indications initiales et explique la correction.")),
+        new Duo("Plan du hall nord",
+            new Case(VUE_PLAN,1,"La bonne référence","Deux plans sont affichés au rez-de-chaussée. La protection du plan H2 est rayée au niveau de la légende. Quel message distingue les deux exemplaires ?",
+                new String[]{"Les deux plans du rez-de-chaussée sont à remplacer", "La dernière mise à jour du plan H2 est fausse", "Hall nord, RDC, plan H2, légende difficile à lire"},2,
+                "Le repère H2 identifie le support. Le défaut de lisibilité constaté ne renseigne pas sur la date du contenu."),
+            new Case(VUE_PLAN,2,"Le bon de remplacement","Le prestataire envoie une photo du plan H1 et annonce la fin de son intervention. Quel point reste à vérifier ?",
+                new String[]{"Le repère et la lisibilité du plan H2 sur place", "Le nombre de photos que le prestataire peut envoyer", "Le nom de la personne qui a pris la photo de H1"},0,
+                "La preuve concerne un autre exemplaire. Demandez un retour sur le repère du signalement initial avant de clore le suivi.")),
+        new Duo("Transmission au portail",
+            new Case(VUE_ACCES,1,"Une immatriculation mal entendue","Votre collègue demande où se trouve la fourgonnette. Vous êtes au portail Est, côté cour. Vous avez mal entendu sa plaque à la radio. Que répondez-vous ?",
+                new String[]{"Portail Est, côté cour, fourgonnette, plaque à confirmer", "Portail Ouest, plaque identique à celle de la livraison précédente", "Portail Est, conducteur habituel reconnu par mon collègue"},0,
+                "Transmettez le repère utile et distinguez ce que vous voyez de ce qui reste à confirmer."),
+            new Case(VUE_ACCES,2,"Reformuler une localisation","L’agent répète « portail Ouest » alors que le message indique le portail Est. Quelle réponse corrige la confusion ?",
+                new String[]{"Bien reçu. Je rappellerai si le véhicule change de place.", "Rectificatif, portail Est côté cour. Répétez le lieu reçu.", "Il s’agit du portail habituel. Je vous laisse choisir."},1,
+                "Une correction explicite suivie d’une reformulation permet de repérer un second malentendu.")),
+        new Duo("Deux livraisons successives",
+            new Case(VUE_PALETTES,1,"Une photo de la veille","À 8 h 10, vous constatez des palettes devant la porte P4. Le livreur montre une photo prise hier où le passage est libre. Quelle observation transmettre ?",
+                new String[]{"Passage libre à 8 h 10 selon la photo du livreur", "À 8 h 10, palettes devant P4, passage encombré", "Palettes en place sans interruption depuis hier"},1,
+                "Rattachez chaque observation à son heure. La photo de la veille ne décrit pas la situation actuelle."),
+            new Case(VUE_PALETTES,2,"Deux passages au même endroit","Le passage a été vérifié libre à 8 h 20. Un autre dépôt est signalé à 10 h. Comment retracer les faits ?",
+                new String[]{"Inscrire un seul dépôt continu de 8 h 10 à 10 h", "Conserver seulement le contrôle favorable de 8 h 20", "Distinguer les deux dépôts et le contrôle intermédiaire"},2,
+                "La chronologie fait apparaître une récurrence. Elle aide à étudier l’organisation des livraisons avec les équipes concernées.")),
+        new Duo("Réaménagement de bureaux",
+            new Case(VUE_MEUBLE,1,"Un meuble déplacé","Dans la salle B12, une armoire masque en partie un extincteur. Vous ignorez qui a modifié l’aménagement. Quel libellé retenir ?",
+                new String[]{"B12, extincteur retiré par le service mobilier", "B12, extincteur inutilisable depuis le déménagement", "B12, armoire devant l’extincteur, visibilité réduite"},2,
+                "Le constat précise le local, l’objet et l’effet visible. L’identité du responsable et l’état de fonctionnement restent inconnus."),
+            new Case(VUE_MEUBLE,2,"Un retour trop vague","L’équipe mobilier écrit « nécessaire fait ». Quel retour précis demandez-vous pour B12 ?",
+                new String[]{"Confirmation sur place de la visibilité et de l’accès à l’extincteur", "Confirmation que la commande de mobilier est soldée", "Confirmation du nombre total de meubles dans la pièce"},0,
+                "La réponse doit porter sur le problème constaté. Une tâche administrative terminée ne suffit pas à décrire la situation sur place.")),
+        new Duo("Décoration du hall",
+            new Case(VUE_GUIRLANDE,1,"Des points de vue différents","Depuis le hall, vous voyez le panneau. Depuis la file d’attente, une décoration en masque une partie. Comment rendre compte de cet écart ?",
+                new String[]{"Préciser le trajet et le point depuis lequel le panneau est masqué", "Indiquer que le panneau est visible depuis tout le hall", "Attribuer la gêne à un défaut d’alimentation du panneau"},0,
+                "Deux personnes peuvent faire des observations différentes. Le point de vue aide à reproduire le constat."),
+            new Case(VUE_GUIRLANDE,2,"Le contrôle après modification","Après déplacement des décorations, quelle vérification reproduit le problème signalé par la file d’attente ?",
+                new String[]{"Observer le panneau en se plaçant uniquement dessous", "Reprendre le trajet depuis la file puis décrire la visibilité du panneau", "Vérifier le nombre de décorations en réserve"},1,
+                "Revenez au point d’observation initial pour rendre les constats avant et après comparables.")),
+        new Duo("Suivi de travaux",
+            new Case(VUE_PAROI,1,"Le local voisin","Une ouverture est visible autour de câbles entre les locaux A et B. Le bon de travaux indique uniquement le local C. Que précisez-vous au PC ?",
+                new String[]{"Travaux du local C terminés dans tous les locaux", "Ouverture entre A et B, correspondance avec le bon à vérifier", "Ouverture conforme puisque des travaux sont déclarés"},1,
+                "Distinguez le lieu observé du périmètre inscrit sur le bon. Le constat seul ne permet pas de juger la conformité."),
+            new Case(VUE_PAROI,2,"Un dossier mal classé","Deux interventions portent la même date, l’une sur A et B, l’autre sur C. Quel élément demander pour rattacher le compte rendu au bon dossier ?",
+                new String[]{"La date seule, commune aux deux interventions", "L’heure de réception du dernier courriel", "La référence de l’intervention et les locaux effectivement concernés"},2,
+                "Associez la référence à une localisation précise. Un document envoyé le même jour peut concerner une autre intervention.")),
+        new Duo("Relève entre deux équipes",
+            new Case(VUE_JOINT,1,"Deux portes semblables","La porte du couloir sud porte le repère S17. Son joint est décollé en partie basse. Votre relève évoque S71. Que confirmez-vous ?",
+                new String[]{"S71, porte hors service selon la relève", "Couloir sud, les deux portes présentent le même défaut", "Couloir sud, S17, joint décollé en partie basse"},2,
+                "Le repère lu sur place et la nature du défaut permettent à la relève de retrouver le bon équipement."),
+            new Case(VUE_JOINT,2,"Contrôle d’une inversion","Le rapport mentionne S17 dans le texte et S71 dans le titre. Comment traiter cette incohérence ?",
+                new String[]{"Recouper le repère sur place et tracer la rectification", "Choisir le titre parce qu’il figure en premier", "Dupliquer la demande sur les deux portes sans vérification"},0,
+                "Une référence inversée peut orienter le suivi vers le mauvais endroit. Identifiez la donnée vérifiée et conservez la correction.")),
+        new Duo("Affichage temporaire",
+            new Case(VUE_GRILLE,1,"Un avis sans date","Une affiche couvre une partie de la grille G3. L’avis imprimé ne porte aucune date. Que pouvez-vous affirmer ?",
+                new String[]{"Au passage de 14 h, la grille G3 est partiellement couverte", "La grille G3 est couverte depuis trois jours", "L’affiche a été posée ce matin par le service accueil"},0,
+                "L’heure de découverte est connue. Elle ne donne ni l’heure de pose ni l’identité de l’auteur."),
+            new Case(VUE_GRILLE,2,"Un signalement en double","Deux agents signalent G3 à deux minutes d’intervalle. Aucun changement intermédiaire n’est connu. Comment organiser le suivi ?",
+                new String[]{"Compter deux grilles affectées puisque deux agents appellent", "Rapprocher les deux constats sur G3 en conservant heures et sources", "Clore le premier signalement dès réception du second"},1,
+                "Le rapprochement évite de gonfler le nombre d’équipements concernés tout en préservant les deux témoignages.")),
+        new Duo("Écrit de fin de poste",
+            new Case(VUE_CHARGEUR,1,"Une cause supposée","Pendant le débriefing, on vous demande de décrire la photo d’un chargeur marqué de brun. Aucun diagnostic technique n’est disponible. Quelle mention retenir ?",
+                new String[]{"Court-circuit interne confirmé par la photographie", "Traces brunes visibles sur le boîtier, cause non établie", "Défaut de fabrication reconnu par le fournisseur"},1,
+                "Une photographie permet de décrire l’aspect du boîtier. La cause technique demanderait d’autres éléments."),
+            new Case(VUE_CHARGEUR,2,"Du témoignage au rapport","Un témoin rapporte une odeur à 16 h. Le constat photographique date de 16 h 20. Comment présenter les deux éléments ?",
+                new String[]{"Dater la photo de 16 h selon les souvenirs du témoin", "Attribuer l’odeur au chargeur avec certitude", "Distinguer l’odeur rapportée à 16 h et la photo prise à 16 h 20"},2,
+                "Le rapport distingue les sources et leurs horaires. Leur rapprochement ne prouve pas un lien de cause à effet.")),
+    };
+    static final Duo[] DUOS=allDuos();
+    private static Duo[] allDuos(){
+        List<Duo> pairs=new ArrayList<>();
+        Collections.addAll(pairs,ORIGINAL_DUOS);
+        Collections.addAll(pairs,TRANSMISSIONS);
+        return pairs.toArray(new Duo[0]);
+    }
     static final Case[] DATA=allCases();
     private static Case[] allCases(){
         List<Case> cases=new ArrayList<>();
@@ -359,11 +438,14 @@ final class TerrainAcademy {
         return cases.toArray(new Case[0]);
     }
     static List<Case> pairedSeries(Duo selected,Random random){
+        return pairedSeries(selected==null?DUOS:new Duo[]{selected},DUOS.length,random);
+    }
+    static List<Case> pairedSeries(Duo[] source,int limit,Random random){
         List<Duo> pairs=new ArrayList<>();
-        if(selected==null){Collections.addAll(pairs,DUOS);Collections.shuffle(pairs,random);}
-        else pairs.add(selected);
+        Collections.addAll(pairs,source);
+        Collections.shuffle(pairs,random);
         List<Case> cases=new ArrayList<>();
-        for(Duo duo:pairs){cases.add(duo.agent);cases.add(duo.chief);}
+        for(Duo duo:pairs.subList(0,Math.min(limit,pairs.size()))){cases.add(duo.agent);cases.add(duo.chief);}
         return cases;
     }
     static List<Integer> answerOrder(Case item,Random random){
@@ -379,7 +461,46 @@ final class TerrainAcademy {
         Collections.shuffle(result,random);
         return new ArrayList<>(result.subList(0,Math.min(limit,result.size())));
     }
+    // The last result is per title, independent of the scores of completed series.
+    static final class Progress {
+        private final java.util.Map<String,?> results;
+        Progress(java.util.Map<String,?> results){this.results=results;}
+        private int priority(Case c){
+            Object last=results.get(c.title);
+            return Boolean.FALSE.equals(last)?0:Boolean.TRUE.equals(last)?2:1;
+        }
+        int passed(int level){return count(level,2);}
+        int remaining(int level){return count(level,1);}
+        int missed(int level){return count(level,0);}
+        private int count(int level,int priority){
+            int count=0;
+            for(Case c:DATA)if((level==0||level==c.level)&&priority(c)==priority)count++;
+            return count;
+        }
+        List<Case> review(int level,Random random){
+            List<Case> list=series(level,DATA.length,random);
+            list.removeIf(c->priority(c)!=0);
+            return list;
+        }
+        List<Case> practice(Random random){
+            List<Case> list=new ArrayList<>();
+            for(int level=1;level<=2;level++){
+                List<Case> pool=series(level,DATA.length,random);
+                // Stable sort preserves the random order within each priority.
+                pool.sort(java.util.Comparator.comparingInt(this::priority));
+                list.addAll(pool.subList(0,5));
+            }
+            Collections.shuffle(list,random);
+            return list;
+        }
+        String status(Duo duo){
+            if(priority(duo.agent)==0||priority(duo.chief)==0)return "À revoir";
+            int n=(priority(duo.agent)==2?1:0)+(priority(duo.chief)==2?1:0);
+            return n==2?"Duo réussi":n==1?"1 sur 2":"À découvrir";
+        }
+    }
     static final class Session {
+        private final java.util.Map<Case,Integer> choices=new java.util.HashMap<>();
         final List<Case> cases;
         private int index,correct;
         private boolean answered;
@@ -395,12 +516,42 @@ final class TerrainAcademy {
         boolean answer(int choice){
             if(answered||finished())throw new IllegalStateException("Réponse déjà validée ou série terminée");
             if(choice<0||choice>=current().choices.length)throw new IllegalArgumentException("Choix invalide");
+            choices.put(current(),choice);
             boolean ok=choice==current().correct;answered=true;if(ok)correct++;else mistakes.add(current());return ok;
         }
         void next(){if(!answered||finished())throw new IllegalStateException("Réponse requise");index++;answered=false;}
         List<Case> mistakes(){return new ArrayList<>(mistakes);}
         int totalFor(int level){int n=0;for(Case c:cases)if(c.level==level)n++;return n;}
         int correctFor(int level){int n=0;for(int i=0;i<answeredCount();i++){Case c=cases.get(i);if(c.level==level&&!mistakes.contains(c))n++;}return n;}
+        int choiceFor(Case c){return choices.getOrDefault(c,-1);}
+        // Store the exact order and validated choices, never a score supplied by storage.
+        String snapshot(){
+            StringBuilder out=new StringBuilder("v1");
+            for(Case c:cases)out.append('\n').append(c.title).append('\t').append(choiceFor(c));
+            return out.toString();
+        }
+        static Session restore(String value){
+            if(value==null||value.length()>65536)return null;
+            String[] lines=value.split("\n",-1);
+            if(lines.length<2||lines.length>DATA.length+1||!"v1".equals(lines[0]))return null;
+            java.util.Map<String,Case> bank=new java.util.HashMap<>();
+            for(Case c:DATA)bank.put(c.title,c);
+            List<Case> order=new ArrayList<>();
+            List<Integer> picks=new ArrayList<>();
+            for(int i=1;i<lines.length;i++){
+                String[] parts=lines[i].split("\t",-1);
+                if(parts.length!=2)return null;
+                Case c=bank.remove(parts[0]);
+                if(c==null)return null;
+                order.add(c);
+                if("-1".equals(parts[1]))continue;
+                if(picks.size()!=i-1||!parts[1].matches("[012]"))return null;
+                picks.add(Integer.parseInt(parts[1]));
+            }
+            Session session=new Session(order);
+            for(int choice:picks){session.answer(choice);session.next();}
+            return session;
+        }
         double grade(){return 20.0*correct/total();}
     }
 }

@@ -30,6 +30,10 @@ import java.util.*;
 import java.util.regex.*;
 
 public class NativeCalepinActivity extends Activity {
+    // Keep the same preference file name when the test APK uses an applicationId suffix.
+    @Override public android.content.SharedPreferences getPreferences(int mode){
+        return getSharedPreferences("NativeCalepinActivity",mode);
+    }
     private static final int PICK_JSON=10, SAVE_JSON=11, PICK_PHOTO=12, DICTATE=13, SAVE_PDF=14, CAMERA=15, AUTH=16, SAVE_MULTIPAGE=19, SAVE_AUDIO=20, MIC_PERMISSION=21, PICK_QCM=22, PICK_PDF_ATTACHMENT=23, SAVE_PDF_ATTACHMENT=24, PICK_AI_MODEL=26, SAVE_PLAIN_BACKUP=27, PICK_PLAIN_BACKUP=28;
     private static final int LIMIT=StorageBudget.NOTE_LIMIT;
     private static final String[] CATEGORIES={"Général","Prise de service","Ronde","Anomalie","Intervention","Consigne","Relève","Formation"};
@@ -2291,6 +2295,22 @@ public class NativeCalepinActivity extends Activity {
         };
         render[0].run();finishCollectiveDialog(d,layout);
     }
+    private android.content.SharedPreferences terrainStore(){
+        return getSharedPreferences("terrain-academy-v1",MODE_PRIVATE);
+    }
+    private TerrainAcademy.Progress terrainProgress(){
+        return new TerrainAcademy.Progress(terrainStore().getAll());
+    }
+    private void terrainMeter(LinearLayout parent,TerrainAcademy.Progress stats,int level){
+        int ok=stats.passed(level),miss=stats.missed(level),total=ok+miss+stats.remaining(level);
+        TextView row=label("SSIAP "+level+"    ·    "+ok+" / "+total+" réussis    ·    "+miss+" à revoir",15);
+        parent.addView(row);
+        ProgressBar meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        meter.setMax(total);meter.setProgress(ok);meter.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        meter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(outline));
+        meter.setContentDescription("SSIAP "+level+" · "+ok+" réussis sur "+total);
+        parent.addView(meter,new LinearLayout.LayoutParams(-1,dp(8)));
+    }
     private void openTerrainAcademy(){
         hideKeyboard();
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -2298,26 +2318,73 @@ public class NativeCalepinActivity extends Activity {
         TextView heading=label("Terrain Academy",23);heading.setTextColor(accent);layout.addView(heading);
         layout.addView(button("Fermer Terrain Academy",dialog::dismiss));
         ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
-        area.addView(label("140 cas illustrés · 70 SSIAP 1 + 70 SSIAP 2 · hors connexion",16));
-        Button duos=button("Cas en duo — 20 situations",()->{dialog.dismiss();openTerrainDuos();});
-        styleHomeButton(duos,true,false);area.addView(duos);
-        area.addView(label("40 nouveaux cas. Une même scène à examiner comme agent puis comme chef d’équipe.",15));
+        area.addView(label("160 cas illustrés · 80 SSIAP 1 + 80 SSIAP 2 · hors connexion",16));
+        TerrainAcademy.Progress stats=terrainProgress();
+        LinearLayout card=professionalPanel();
+        professionalHeading(card,"Ma progression · dernier essai par cas");
+        terrainMeter(card,stats,1);terrainMeter(card,stats,2);
+        card.addView(label(stats.remaining(0)+" cas à découvrir",14));
+        area.addView(card);
+        Map<String,?> entries=terrainStore().getAll();
+        List<String> paused=new ArrayList<>();
+        for(String key:entries.keySet())if(key.startsWith("series/")&&entries.get(key) instanceof String)paused.add(key);
+        paused.sort((a,b)->Long.compare(terrainStore().getLong("time/"+b,0L),terrainStore().getLong("time/"+a,0L)));
+        LinearLayout resumes=vertical();
+        for(String key:paused){
+            TerrainAcademy.Session saved=TerrainAcademy.Session.restore((String)entries.get(key));
+            if(saved==null)continue;
+            String name=key.substring("series/".length());
+            String action=saved.finished()?"Voir le bilan":"Reprendre";
+            resumes.addView(button(action+" · "+name+"\n"+saved.answeredCount()+" / "+saved.total()+" cas · "+saved.correct()+" réussis",()->{
+                dialog.dismiss();showTerrainSession(saved,name);
+            }));
+        }
+        if(resumes.getChildCount()>0){
+            View latest=resumes.getChildAt(0);resumes.removeViewAt(0);area.addView(latest);
+            if(resumes.getChildCount()>0){
+                Button more=button("Autres séries en pause ("+resumes.getChildCount()+")",()->resumes.setVisibility(resumes.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+                area.addView(more);resumes.setVisibility(View.GONE);area.addView(resumes);
+            }
+        }
+        Button practice=button("Révision ciblée · 10 cas",()->startTerrain(dialog,"Révision ciblée",stats.practice(new Random())));
+        styleHomeButton(practice,true,false);area.addView(practice);
+        area.addView(label("5 cas par niveau. D’abord vos erreurs, puis les cas inédits et enfin les acquis.",14));
+        if(stats.missed(0)>0){
+            LinearLayout retry=horizontal();
+            for(int level=1;level<=2;level++)if(stats.missed(level)>0){
+                final int selected=level;
+                equal(retry,button("À revoir · SSIAP "+selected+" ("+stats.missed(selected)+")",
+                    ()->startTerrain(dialog,"Erreurs SSIAP "+selected,stats.review(selected,new Random()))));
+            }
+            area.addView(retry);
+        }
+        professionalHeading(area,"Transmissions et relève");
+        area.addView(label("10 nouvelles scènes · 20 décisions. Du message radio au compte rendu du chef d’équipe.",15));
+        area.addView(button("Transmissions · 20 cas",()->startTerrain(dialog,"Transmissions",TerrainAcademy.pairedSeries(TerrainAcademy.TRANSMISSIONS,10,new Random()))));
+        area.addView(button("Cas en duo — 30 situations",()->{dialog.dismiss();openTerrainDuos();}));
         professionalHeading(area,"Séries aléatoires");
-        area.addView(label("Les images générées par IA illustrent le contexte. Fondez votre réponse sur les faits décrits dans le cas.",14));
-        area.addView(label("Une seule réponse par cas. Correction immédiate, note sur 20 et bilan par niveau. Rejouez les erreurs après une série terminée. Résultats de session uniquement.",15));
-        area.addView(button("SSIAP 1 — 10 cas",()->{dialog.dismiss();runTerrainAcademy(1,10);}));
-        area.addView(button("SSIAP 2 — 10 cas",()->{dialog.dismiss();runTerrainAcademy(2,10);}));
-        area.addView(button("Mixte — 20 cas",()->{dialog.dismiss();runTerrainAcademy(0,20);}));
-        area.addView(button("Intensif SSIAP 1 — 70 cas",()->{dialog.dismiss();runTerrainAcademy(1,70);}));
-        area.addView(button("Intensif SSIAP 2 — 70 cas",()->{dialog.dismiss();runTerrainAcademy(2,70);}));
-        area.addView(button("Tous les 140 cas",()->{dialog.dismiss();runTerrainAcademy(0,140);}));
+        terrainSeriesButton(area,dialog,"SSIAP 1 — 10 cas",1,10);
+        terrainSeriesButton(area,dialog,"SSIAP 2 — 10 cas",2,10);
+        terrainSeriesButton(area,dialog,"Mixte — 20 cas",0,20);
+        terrainSeriesButton(area,dialog,"Intensif SSIAP 1 — 80 cas",1,80);
+        terrainSeriesButton(area,dialog,"Intensif SSIAP 2 — 80 cas",2,80);
+        terrainSeriesButton(area,dialog,"Tous les 160 cas",0,160);
+        area.addView(label("Une seule réponse par cas. Les illustrations IA donnent le contexte. Les faits de l’énoncé priment. Chaque réponse est enregistrée sur cet appareil, hors Backup Pro.",14));
         area.addView(label(TerrainAcademy.NOTICE,14));
-        dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        finishCollectiveDialog(dialog,layout);
     }
-    private void runTerrainAcademy(int level,int limit){
-        showTerrainSession(new TerrainAcademy.Session(TerrainAcademy.series(level,limit,new Random())),()->runTerrainAcademy(level,limit));
+    private void terrainSeriesButton(LinearLayout parent,android.app.Dialog dialog,String name,int level,int count){
+        parent.addView(button(name,()->startTerrain(dialog,name,TerrainAcademy.series(level,count,new Random()))));
     }
-
+    private void startTerrain(android.app.Dialog menu,String name,List<TerrainAcademy.Case> items){
+        TerrainAcademy.Session saved=TerrainAcademy.Session.restore(terrainStore().getString("series/"+name,null));
+        Runnable start=()->{menu.dismiss();showTerrainSession(new TerrainAcademy.Session(items),name);};
+        if(saved==null){start.run();return;}
+        new AlertDialog.Builder(this).setTitle(name)
+            .setMessage(saved.answeredCount()+" / "+saved.total()+" cas traités. Une nouvelle série remplacera cette reprise dès votre première réponse.")
+            .setPositiveButton(saved.finished()?"Voir le bilan":"Reprendre",(d,w)->{menu.dismiss();showTerrainSession(saved,name);})
+            .setNeutralButton("Nouvelle série",(d,w)->start.run()).setNegativeButton("Annuler",null).show();
+    }
     private void openTerrainDuos(){
         if(!roundAvailable())return;
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -2328,19 +2395,20 @@ public class NativeCalepinActivity extends Activity {
         ScrollView scroll=new ScrollView(this);
         layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout area=vertical();scroll.addView(area);
-        area.addView(label("Sur la même scène, répondez d’abord comme agent, puis comme chef d’équipe. Choisissez un thème ou enchaînez les 20 duos.",16));
-        Button all=button("Les 40 nouveaux cas",()->{dialog.dismiss();runTerrainDuo(null);});
-        styleHomeButton(all,true,false);area.addView(all);
-        professionalHeading(area,"Choisir un duo");
-        for(TerrainAcademy.Duo duo:TerrainAcademy.DUOS)
-            area.addView(button(duo.title,()->{dialog.dismiss();runTerrainDuo(duo);}));
+        area.addView(label("Une scène, deux décisions. Commencez comme agent puis passez au rôle du chef d’équipe.",16));
+        area.addView(button("5 duos au hasard",()->startTerrain(dialog,"5 duos",TerrainAcademy.pairedSeries(TerrainAcademy.DUOS,5,new Random()))));
+        area.addView(button("Les 30 duos · 60 cas",()->startTerrain(dialog,"Les 30 duos",TerrainAcademy.pairedSeries(null,new Random()))));
+        TerrainAcademy.Progress stats=terrainProgress();
+        professionalHeading(area,"Nouveau · Transmissions et relève");
+        Set<TerrainAcademy.Duo> transmissions=new LinkedHashSet<>(Arrays.asList(TerrainAcademy.TRANSMISSIONS));
+        for(TerrainAcademy.Duo duo:transmissions)terrainDuoButton(area,dialog,stats,duo);
+        professionalHeading(area,"Les autres situations");
+        for(TerrainAcademy.Duo duo:TerrainAcademy.DUOS)if(!transmissions.contains(duo))terrainDuoButton(area,dialog,stats,duo);
         dialog.setOnCancelListener(d->openTerrainAcademy());
         finishCollectiveDialog(dialog,layout);
     }
-
-    private void runTerrainDuo(TerrainAcademy.Duo duo){
-        TerrainAcademy.Session session=new TerrainAcademy.Session(TerrainAcademy.pairedSeries(duo,new Random()));
-        showTerrainSession(session,()->runTerrainDuo(duo));
+    private void terrainDuoButton(LinearLayout area,android.app.Dialog menu,TerrainAcademy.Progress stats,TerrainAcademy.Duo duo){
+        area.addView(button(duo.title+"\n"+stats.status(duo),()->startTerrain(menu,duo.title,TerrainAcademy.pairedSeries(duo,new Random()))));
     }
 
     private void terrainIllustration(LinearLayout area,TerrainAcademy.Case item){
@@ -2359,7 +2427,7 @@ public class NativeCalepinActivity extends Activity {
         hint.setGravity(Gravity.CENTER);hint.setTextColor(muted);area.addView(hint);
     }
 
-    private void showTerrainSession(TerrainAcademy.Session session,Runnable restart){
+    private void showTerrainSession(TerrainAcademy.Session session,String name){
         android.app.Dialog dialog=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
         TextView progress=label("",19);progress.setTextColor(accent);layout.addView(progress);
@@ -2372,7 +2440,9 @@ public class NativeCalepinActivity extends Activity {
         render[0]=()->{
             scroll.scrollTo(0,0);area.removeAllViews();bar.setProgress(session.answeredCount());
             if(session.finished()){
+                terrainStore().edit().remove("series/"+name).remove("time/series/"+name).apply();
                 progress.setText("Bilan Terrain Academy");
+                professionalHeading(area,name);
                 area.addView(label(String.format(Locale.FRANCE,"Résultat : %d/%d · %.1f/20",session.correct(),session.total(),session.grade()),23));
                 area.addView(label("Résultat indicatif, non officiel.",14));
                 for(int l=1;l<=2;l++)if(session.totalFor(l)>0)area.addView(label("SSIAP "+l+" : "+session.correctFor(l)+"/"+session.totalFor(l),17));
@@ -2381,13 +2451,13 @@ public class NativeCalepinActivity extends Activity {
                 area.addView(label(errors.size()+" erreur(s) à revoir",16));
                 if(!errors.isEmpty()){
                     area.addView(button("Rejouer les erreurs — "+errors.size()+" cas",()->{
-                        dialog.dismiss();showTerrainSession(new TerrainAcademy.Session(errors),restart);
+                        startTerrain(dialog,"Reprise des erreurs",errors);
                     }));
                     for(TerrainAcademy.Case wrong:errors){
-                        LinearLayout recap=professionalPanel();professionalHeading(recap,wrong.title);recap.addView(label(wrong.choices[wrong.correct],15));recap.addView(label(wrong.explanation,14));area.addView(recap);
+                        LinearLayout recap=professionalPanel();professionalHeading(recap,wrong.title);recap.addView(label("Votre réponse · "+wrong.choices[session.choiceFor(wrong)],15));recap.addView(label("Réponse attendue · "+wrong.choices[wrong.correct],15));recap.addView(label(wrong.explanation,14));area.addView(recap);
                     }
                 }
-                area.addView(button("Recommencer la série",()->{dialog.dismiss();restart.run();}));
+                area.addView(button("Recommencer la série",()->{startTerrain(dialog,name,session.cases);}));
                 area.addView(button("Retour Terrain Academy",()->{dialog.dismiss();openTerrainAcademy();}));
                 return;
             }
@@ -2406,10 +2476,13 @@ public class NativeCalepinActivity extends Activity {
                 answers.addView(button(c.choices[choice],()->{
                     if(session.finished()||session.current()!=c||session.answered())return;
                     boolean ok=session.answer(choice);
+                    terrainStore().edit().putBoolean(c.title,ok).putString("series/"+name,session.snapshot())
+                        .putLong("time/series/"+name,System.currentTimeMillis()).apply();
                     for(int j=0;j<answers.getChildCount();j++)answers.getChildAt(j).setEnabled(false);
                     feedback.setBackground(panel(dark?(ok?0xFF14352E:0xFF41252A):(ok?0xFFE0F4E9:0xFFFCE5E5),outline,12));
                     feedback.setPadding(dp(12),dp(10),dp(12),dp(10));feedback.setTextColor(fg);
-                    feedback.setText((ok?"Bonne réponse":"Réponse incorrecte")+"\nRéponse attendue : "+c.choices[c.correct]+"\n"+c.explanation);
+                    feedback.setText((ok?"Bonne réponse":"Réponse incorrecte")+"\n"+(ok?"":"Votre choix · "+c.choices[choice]+"\n")
+                        +"Réponse attendue · "+c.choices[c.correct]+"\n"+c.explanation);
                     bar.setProgress(session.answeredCount());
                     progress.setText("Cas "+(session.position()+1)+"/"+session.total()+" · Score "+session.correct()+"/"+session.answeredCount());
                     next.setEnabled(true);
@@ -2418,7 +2491,8 @@ public class NativeCalepinActivity extends Activity {
             }
             area.addView(next);area.addView(label(TerrainAcademy.NOTICE,13));scroll.post(()->scroll.scrollTo(0,0));
         };
-        render[0].run();dialog.setContentView(layout);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);if(privacyEnabled())dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
+        dialog.setOnCancelListener(d->openTerrainAcademy());
+        render[0].run();finishCollectiveDialog(dialog,layout);
     }
     private void openPcSimulator(){
         if(locked||blocked){toast("Carnet indisponible");return;}

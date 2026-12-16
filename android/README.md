@@ -1,4 +1,6 @@
-# Calepin SSIAP Android v1.0.0-rc24
+# Calepin SSIAP Android v1.0.0-rc25
+
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC25** et utilise l’identifiant `fr.philou.calepinssiap.rc25` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
 
 ## Aide-mémoire juridique
 
@@ -54,13 +56,15 @@ Repères étudiés pour la maquette
 
 La source commune est dans `simulateur-ssi/`. La préparation des ressources copie les quatre fichiers dans l’APK. Le tableau s’exécute dans une WebView à jour sans pont JavaScript vers le carnet. L’accès aux fichiers et aux fournisseurs de contenu est coupé. Les requêtes sont limitées aux quatre ressources locales. Vérification du moteur avec `node --test android/tests/ssi.test.cjs` puis, après préparation, de la façade avec `node android/tests/ssi.browser.cjs` (Chrome installé).
 
-## Terrain Academy · 140 cas illustrés
+## Terrain Academy · 160 cas illustrés
 
-Dans **Terrain Academy — cas pratiques**, ouvrez **Cas en duo — 20 situations**. Choisissez un thème pour travailler deux cas sur la même scène, d’abord en tant qu’agent SSIAP 1 puis comme chef d’équipe SSIAP 2. **Les 40 nouveaux cas** propose tous les duos dans un ordre aléatoire en conservant les deux rôles consécutifs.
+Depuis **Terrain Academy — cas pratiques**, ouvrez **Transmissions · 20 cas** pour travailler la relève, les horaires, la formulation d’un message, les erreurs de repérage et la rédaction d’un compte rendu. Les 10 nouvelles scènes reprennent des illustrations déjà disponibles. **Cas en duo — 30 situations** permet de choisir une scène, de tirer 5 duos au hasard ou de jouer les 60 décisions. Répondez d’abord en tant qu’agent SSIAP 1, puis comme chef d’équipe SSIAP 2.
 
-Touchez l’illustration pour la voir en grand, lire sa légende et zoomer. Les scènes générées par IA sont fictives et certaines sont communes à plusieurs questions. Les faits décrits dans l’énoncé priment sur les détails de l’image.
+**Révision ciblée · 10 cas** propose 5 questions par niveau. Le tirage privilégie les erreurs, puis les questions inédites, puis les acquis. Chaque compteur reflète votre dernière réponse à chaque cas. Les boutons **À revoir** permettent de retravailler les erreurs du niveau choisi. Le bilan sur 20 distingue vos réponses et les réponses attendues.
 
-Les séries classiques proposent 10 cas par niveau, 20 cas mixtes, 70 cas intensifs par niveau ou les 140 cas. Les réponses sont mélangées. Le bilan permet de reprendre les erreurs de la session et affiche les résultats par niveau. Tout fonctionne hors connexion.
+Chaque série commencée est enregistrée après validation d’une réponse. **Reprendre** ouvre le premier cas sans réponse ou le bilan si toutes les décisions sont prises. Les autres séries en pause restent accessibles. Le suivi reste sur cet appareil, hors Backup Pro.
+
+Touchez une illustration pour la voir en grand, lire sa légende et zoomer. Les scènes générées par IA sont fictives. Les faits décrits dans l’énoncé priment sur les détails de l’image. Les séries classiques proposent 10 cas par niveau, 20 cas mixtes, 80 cas intensifs par niveau ou les 160 cas. Tout fonctionne hors connexion.
 
 Ces exercices originaux ne remplacent ni les consignes du site ni une formation encadrée. Repères pédagogiques consultés pour les nouveaux cas  [annexe II SSIAP 1](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049957983), [annexe III SSIAP 2](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000023142208/2026-09-22) et [INRS, évacuation et consignes](https://www.inrs.fr/risques/incendie-lieu-travail/evacuation-intervention-consignes-securite.html).
 
