@@ -1,6 +1,16 @@
-# Calepin SSIAP Android v1.0.0-rc29
+# Calepin SSIAP Android v1.0.0-rc30
 
-**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC29** et utilise l’identifiant `fr.philou.calepinssiap.rc29` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+**Installation de test** — cette version s’affiche sous le nom **Calepin SSIAP RC30** et utilise l’identifiant `fr.philou.calepinssiap.rc30` en mode debug. Elle laisse votre installation précédente en place. Chaque application a son propre carnet. Les données ne sont pas transférées automatiquement. Conservez votre ancienne application.
+
+## Mémos techniques illustrés
+
+Ouvrez **Smart Learning Expert → 20 mémos techniques complémentaires**. Les dix fiches SSIAP 1 abordent la détection, les reports et les types d’établissements. Les dix fiches SSIAP 2 proposent des situations d’encadrement, de formation et d’évaluation.
+
+1. Filtrez par niveau, cherchez un terme ou cochez **Mes mémos favoris**. Les boutons Précédent et Suivant suivent la sélection.
+2. Touchez la scène pour l’agrandir. Lisez le principe, la méthode et le piège à éviter. Proposez votre solution au cas pratique avant de révéler le corrigé. Testez ensuite votre réponse à la question orale.
+3. Lancez les deux questions de la fiche ou le QCM de la sélection, jusqu’à 40 questions à choix unique. Chaque réponse est expliquée. Le bilan affiche une note sur 20. **Revoir mes erreurs** reprend uniquement les dernières réponses fausses de la sélection.
+
+Les vingt images générées par IA et les exercices fonctionnent hors ligne. Les liens externes nécessitent Internet. Les scènes sont fictives et certains détails du matériel peuvent être imprécis. Ces exercices d’entraînement ne constituent pas une banque officielle. Les favoris et la dernière réponse par question sont propres à cette installation et exclus de Backup Pro. La progression des cartes de répétition espacée reste indépendante.
 
 ## Révisions SSIAP 1 / SSIAP 2 illustrées
 

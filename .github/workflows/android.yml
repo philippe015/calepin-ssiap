@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc29 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc30 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc29]
+    branches: [android-v1.0.0-rc30]
   pull_request:
     paths: ['android/**', 'simulateur-ssi/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc29' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc30' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -112,11 +112,12 @@ jobs:
       - name: Tester la recherche globale Professional
         run: |
           mkdir -p /tmp/calepin-professional
-          javac -encoding UTF-8 -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/SsiapLibrary.java android/app/src/main/java/fr/philou/calepinssiap/KnowledgeExpert.java android/app/src/main/java/fr/philou/calepinssiap/SsiapRegulations.java android/app/src/main/java/fr/philou/calepinssiap/CollectiveAgreement.java android/app/src/main/java/fr/philou/calepinssiap/ProfessionalSearch.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneProgram.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneChapters.java android/app/src/main/java/fr/philou/calepinssiap/SsiapTwoProgram.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneMemos.java android/app/src/main/java/fr/philou/calepinssiap/SsiapTwoMemos.java android/app/src/main/java/fr/philou/calepinssiap/SmartLearning.java android/tests/SmartLearningTest.java android/tests/SsiapOneMemosTest.java android/tests/SsiapExpandedProgramTest.java android/tests/ProfessionalSearchTest.java android/tests/SsiapOneProgramTest.java
+          javac -encoding UTF-8 -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/SsiapLibrary.java android/app/src/main/java/fr/philou/calepinssiap/KnowledgeExpert.java android/app/src/main/java/fr/philou/calepinssiap/SsiapRegulations.java android/app/src/main/java/fr/philou/calepinssiap/CollectiveAgreement.java android/app/src/main/java/fr/philou/calepinssiap/ProfessionalSearch.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneProgram.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneChapters.java android/app/src/main/java/fr/philou/calepinssiap/SsiapTwoProgram.java android/app/src/main/java/fr/philou/calepinssiap/SsiapOneMemos.java android/app/src/main/java/fr/philou/calepinssiap/SsiapTwoMemos.java android/app/src/main/java/fr/philou/calepinssiap/SmartLearning.java android/app/src/main/java/fr/philou/calepinssiap/TechnicalMemos.java android/tests/TechnicalMemosTest.java android/tests/SmartLearningTest.java android/tests/SsiapOneMemosTest.java android/tests/SsiapExpandedProgramTest.java android/tests/ProfessionalSearchTest.java android/tests/SsiapOneProgramTest.java
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.ProfessionalSearchTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SsiapOneProgramTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SsiapExpandedProgramTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SsiapOneMemosTest
+          java -cp /tmp/calepin-professional fr.philou.calepinssiap.TechnicalMemosTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SmartLearningTest
       - name: Tester les questions CCN
         run: |
@@ -235,12 +236,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc29-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc29-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc29-APK
+          name: Calepin-SSIAP-1.0.0-rc30-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -251,7 +252,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc29-APK
+          name: Calepin-SSIAP-1.0.0-rc30-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -268,7 +269,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc29-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc30-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -282,14 +283,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc29'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc30'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc29-APK
+          name: Calepin-SSIAP-1.0.0-rc30-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -297,8 +298,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc29 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc30 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc29 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc29" --notes "APK debug de test (Android 8+ avec WebView à jour). Révisions SSIAP 1 et 2 illustrées. 412 questions couvertes par 80 scènes hors ligne, dont 9 nouvelles. Zoom, correction illustrée, retour sur les erreurs et reprise des séries. Le chronomètre continue pendant le zoom. Cette version de test se nomme Calepin SSIAP RC29 et s’installe séparément. Gardez votre ancienne application et ses données. Les deux carnets sont indépendants. Les résultats Terrain Academy, APS et les favoris de la convention et du guide juridique ne sont pas inclus dans Backup Pro."
+            gh release create android-v1.0.0-rc30 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc30" --notes "APK debug de test (Android 8+ avec WebView à jour). Smart Learning Expert propose 20 mémos illustrés avec zoom hors ligne, 20 cas pratiques corrigés et 40 questions expliquées. Recherche, favoris, note sur 20 et reprise des erreurs. Les favoris et résultats des mémos restent locaux, hors Backup Pro. Cette version de test se nomme Calepin SSIAP RC30 et s’installe séparément. Gardez votre ancienne application et ses données. Les deux carnets sont indépendants. Les résultats Terrain Academy, APS et les favoris de la convention et du guide juridique ne sont pas inclus dans Backup Pro."
           fi

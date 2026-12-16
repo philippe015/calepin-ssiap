@@ -1083,26 +1083,247 @@ public class NativeCalepinActivity extends Activity {
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});refresh.run();finishCollectiveDialog(d,layout);
     }
     private void showExtraSmartMemos(){
-        if(!roundAvailable())return;
-        android.app.Dialog d=new android.app.Dialog(this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-        LinearLayout layout=vertical();layout.setPadding(dp(12),dp(10),dp(12),dp(10));layout.setBackgroundColor(bg);
-        professionalHeading(layout,"Mémos techniques complémentaires");layout.addView(button("Fermer les mémos techniques",d::dismiss));
-        layout.addView(label("20 mémos complémentaires · 10 SSIAP 1 + 10 SSIAP 2",15));
-        EditText search=field("Rechercher un mémo technique","",false);layout.addView(search);
-        ScrollView scroll=new ScrollView(this);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout area=vertical();scroll.addView(area);
-        Runnable render=()->{
-            area.removeAllViews();String q=ProfessionalSearch.normalize(search.getText().toString());int n=0;
-            for(int l=1;l<=2;l++)for(SsiapLibrary.Sheet s:SmartLearning.extraMemos(l)){
-                if(!ProfessionalSearch.normalize(s.title+" "+s.theme+" "+s.summary+" SSIAP "+l).contains(q))continue;
-                LinearLayout panel=professionalPanel();professionalHeading(panel,s.title);panel.addView(label("SSIAP "+l+" · "+s.theme,13));
-                panel.addView(label(s.summary,15));panel.addView(label("À retenir : "+s.tip,15));panel.addView(label(s.question,15));
-                TextView answer=label(s.answer,15);answer.setVisibility(View.GONE);
-                panel.addView(button("Afficher la réponse — "+s.title,()->answer.setVisibility(answer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE)));panel.addView(answer);area.addView(panel);n++;
-            }
-            if(n==0)area.addView(label("Aucun mémo correspondant.",15));area.addView(label(SsiapLibrary.NOTICE,13));scroll.scrollTo(0,0);
-        };
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int f){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(Editable e){}});render.run();finishCollectiveDialog(d,layout);
+        if(roundAvailable())new TechnicalMemoUi().open();
     }
+
+    private final class TechnicalMemoUi {
+        final android.content.SharedPreferences prefs=getSharedPreferences("technical-memos",MODE_PRIVATE);
+        final Map<String,Bitmap> previews=new HashMap<>();
+        final EditText search=field("Rechercher un mémo technique","",false);
+        final LinearLayout list=vertical();
+        final ScrollView scroll=new ScrollView(NativeCalepinActivity.this);
+        final CheckBox favorites=new CheckBox(NativeCalepinActivity.this);
+        int level=0;
+
+        android.app.Dialog dialog(){
+            return new android.app.Dialog(NativeCalepinActivity.this,
+                dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
+        }
+        void open(){
+            android.app.Dialog d=dialog();
+            LinearLayout root=collectivePage();
+            professionalHeading(root,"Mémos techniques complémentaires");
+            root.addView(button("Fermer les mémos techniques",d::dismiss));
+            root.addView(label("20 mémos complémentaires · 10 SSIAP 1 + 10 SSIAP 2",14));
+            root.addView(search);
+            LinearLayout levels=horizontal();
+            Button[] tabs=new Button[3];
+            for(int i=0;i<3;i++){
+                final int selected=i;
+                tabs[i]=button(i==0?"Tous":"SSIAP "+i,()->{
+                    level=selected;
+                    for(int t=0;t<tabs.length;t++)styleHomeButton(tabs[t],t==level,false);
+                    refresh(true);
+                });
+                styleHomeButton(tabs[i],i==0,false);equal(levels,tabs[i]);
+            }
+            root.addView(levels);
+            favorites.setText("Mes mémos favoris");favorites.setTextColor(fg);
+            favorites.setOnCheckedChangeListener((v,checked)->refresh(true));root.addView(favorites);
+            scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            search.addTextChangedListener(new TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int a,int c,int f){}
+                public void onTextChanged(CharSequence s,int a,int b,int c){refresh(true);}
+                public void afterTextChanged(Editable e){}
+            });
+            refresh(true);finishCollectiveDialog(d,root);
+        }
+        boolean favorite(TechnicalMemos.Memo m){return prefs.getBoolean("fav/"+m.sheet.id,false);}
+        void refresh(boolean reset){
+            int offset=reset?0:scroll.getScrollY();
+            list.removeAllViews();
+            List<TechnicalMemos.Memo> shown=new ArrayList<>();
+            String query=search.getText().toString();
+            for(TechnicalMemos.Memo m:TechnicalMemos.ALL){
+                if((level==0||m.level==level)&&(!favorites.isChecked()||favorite(m))&&m.matches(query))shown.add(m);
+            }
+            if(shown.isEmpty()){
+                list.addView(label("Aucun mémo correspondant.",16));
+                list.addView(button("Effacer la recherche et afficher aussi les non-favoris",()->{favorites.setChecked(false);search.setText("");refresh(true);}));
+                return;
+            }
+            Map<String,?> results=prefs.getAll();
+            List<TechnicalMemos.Item> all=TechnicalMemos.questions(shown,results,false);
+            List<TechnicalMemos.Item> missed=TechnicalMemos.questions(shown,results,true);
+            int good=0;
+            for(TechnicalMemos.Item i:all)if(Boolean.TRUE.equals(results.get(i.key)))good++;
+            list.addView(label(shown.size()+" mémo(s) · Dernières réponses justes "+good+" / "+all.size(),14));
+            ProgressBar bar=new ProgressBar(NativeCalepinActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(all.size());bar.setProgress(good);list.addView(bar);
+            Button quiz=button("QCM des mémos · "+all.size()+" questions",()->quiz(all,()->refresh(false)));
+            styleHomeButton(quiz,true,false);list.addView(quiz);
+            if(!missed.isEmpty())list.addView(button("Revoir mes erreurs · "+missed.size(),()->quiz(missed,()->refresh(false))));
+            for(int i=0;i<shown.size();i++){
+                final int pos=i;
+                TechnicalMemos.Memo m=shown.get(i);
+                int passed=0;
+                for(int n=0;n<m.quizzes.length;n++)if(Boolean.TRUE.equals(results.get(new TechnicalMemos.Item(m,n).key)))passed++;
+                Button tile=button(m.sheet.title+"\nSSIAP "+m.level+"   ·   "+passed+"/2"+(favorite(m)?"   ★":""),()->detail(shown,pos));
+                styleHomeButton(tile,false,true);
+                Bitmap small=previews.get(m.asset);
+                if(small==null){small=assetImage(m.asset,4);if(small!=null)previews.put(m.asset,small);}
+                if(small!=null){
+                    android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(getResources(),small);
+                    icon.setBounds(0,0,dp(88),dp(52));tile.setCompoundDrawablesRelative(icon,null,null,null);tile.setCompoundDrawablePadding(dp(10));
+                }
+                list.addView(tile);
+            }
+            list.addView(label("Images IA et situations fictives. Les résultats par question et les favoris restent locaux, hors Backup Pro.",13));
+            list.addView(label(SsiapLibrary.NOTICE,13));
+            scroll.post(()->scroll.scrollTo(0,offset));
+        }
+        void scene(LinearLayout page,TechnicalMemos.Memo m,boolean full){
+            Bitmap image=assetImage(m.asset,1);
+            if(image==null)return;
+            ImageView view=new ImageView(NativeCalepinActivity.this);
+            view.setScaleType(ImageView.ScaleType.FIT_CENTER);view.setAdjustViewBounds(true);
+            view.setMaxHeight(dp(full?240:120));view.setImageBitmap(image);
+            view.setContentDescription("Agrandir la scène · "+m.sheet.title);
+            Runnable enlarge=()->showIllustration(image,full?m.caption:"Scène de contexte pour le QCM.",m.sheet.title);
+            view.setOnClickListener(v->enlarge.run());
+            page.addView(view,new LinearLayout.LayoutParams(-1,-2));
+            if(full){
+                page.addView(label(m.caption,15));
+                page.addView(button("Agrandir l’image",enlarge));
+            }
+        }
+        void reveal(LinearLayout area,String title,String action,String body){
+            LinearLayout card=professionalPanel();
+            professionalHeading(card,title);
+            TextView answer=label(body,16);answer.setVisibility(View.GONE);
+            Button toggle=button(action,()->{});
+            toggle.setOnClickListener(v->{
+                boolean open=answer.getVisibility()!=View.VISIBLE;
+                answer.setVisibility(open?View.VISIBLE:View.GONE);
+                toggle.setText(open?"Masquer la réponse":action);
+            });
+            card.addView(toggle);card.addView(answer);area.addView(card);
+        }
+        void detail(List<TechnicalMemos.Memo> shown,int start){
+            hideKeyboard();
+            android.app.Dialog d=dialog();
+            LinearLayout root=collectivePage(),area=vertical();
+            root.addView(button("Retour aux mémos",d::dismiss));
+            ScrollView sc=new ScrollView(NativeCalepinActivity.this);
+            sc.addView(area);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+            LinearLayout nav=horizontal();root.addView(nav);
+            int[] cursor={start};
+            Runnable render=()->{
+                area.removeAllViews();nav.removeAllViews();sc.scrollTo(0,0);
+                TechnicalMemos.Memo m=shown.get(cursor[0]);
+                SsiapLibrary.Sheet s=m.sheet;
+                professionalHeading(area,"SSIAP "+m.level+" · Mémo "+(cursor[0]+1)+" / "+shown.size());
+                area.addView(label(s.title,22));
+                scene(area,m,true);
+                CheckBox favorite=new CheckBox(NativeCalepinActivity.this);
+                favorite.setText("Mémo favori");favorite.setTextColor(fg);favorite.setChecked(favorite(m));
+                favorite.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean("fav/"+s.id,checked).apply());
+                area.addView(favorite);
+                professionalHeading(area,"Le principe");
+                area.addView(label(s.summary,16));area.addView(label(m.principle,16));
+                professionalHeading(area,"Méthode");
+                area.addView(label(m.method,16));
+                LinearLayout trap=professionalPanel();
+                professionalHeading(trap,"Piège à éviter");trap.addView(label(m.trap,16));area.addView(trap);
+                professionalHeading(area,"Cas pratique");
+                reveal(area,m.situation,"Voir le corrigé du cas",m.solution);
+                professionalHeading(area,"Rappel à voix haute");
+                reveal(area,s.question,"Afficher la réponse — "+s.title,s.answer);
+                professionalHeading(area,"À retenir");area.addView(label(s.tip,16));
+                area.addView(button("QCM de ce mémo · 2 questions",()->quiz(
+                    TechnicalMemos.questions(Collections.singletonList(m),prefs.getAll(),false),()->refresh(false))));
+                String sequence=KnowledgeExpert.find(s.id).sequence;
+                for(SsiapOneProgram.Lesson lesson:programLessons(m.level))if(lesson.id().equals(sequence)){
+                    area.addView(button("Cours associé · "+lesson.title,()->showProgramLesson(m.level,lesson,()->{})));break;
+                }
+                professionalHeading(area,"Approfondir en ligne");
+                area.addView(button(m.source,()->collectiveSource(m.url)));
+                if(m.level==1)area.addView(button("Programme SSIAP 1 · Annexe II",()->collectiveSource(SsiapOneProgram.SOURCE)));
+                area.addView(label("Illustration générée par IA. Les détails peuvent différer du matériel réel.",13));
+                area.addView(label(SsiapLibrary.NOTICE,13));
+            };
+            Button prev=button("Précédent",()->{}),next=button("Suivant",()->{});
+            Runnable show=()->{
+                render.run();
+                prev.setEnabled(cursor[0]>0);next.setEnabled(cursor[0]+1<shown.size());
+                equal(nav,prev);equal(nav,next);
+            };
+            prev.setOnClickListener(v->{cursor[0]--;show.run();});
+            next.setOnClickListener(v->{cursor[0]++;show.run();});
+            show.run();d.setOnDismissListener(x->refresh(false));finishCollectiveDialog(d,root);
+        }
+
+        void quiz(List<TechnicalMemos.Item> input,Runnable after){
+            if(input.isEmpty())return;
+            hideKeyboard();
+            List<TechnicalMemos.Item> items=new ArrayList<>(input);
+            if(items.size()>2)Collections.shuffle(items);
+            List<TechnicalMemos.Item> errors=new ArrayList<>();
+            android.app.Dialog d=dialog();
+            LinearLayout root=collectivePage(),area=vertical();
+            root.addView(button("Quitter le QCM mémo",d::dismiss));
+            ScrollView sc=new ScrollView(NativeCalepinActivity.this);
+            sc.addView(area);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+            class Round {
+                int index=0,score=0;
+                void draw(){
+                    area.removeAllViews();sc.scrollTo(0,0);
+                    if(index==items.size()){
+                        professionalHeading(area,"Bilan des mémos");
+                        area.addView(label(score+" / "+items.size()+" bonnes réponses",20));
+                        area.addView(label(String.format(Locale.FRANCE,"Note · %.1f / 20",20.0*score/items.size()),20));
+                        if(errors.isEmpty())area.addView(label("Bravo, toutes les réponses sont justes.",16));
+                        else{
+                            area.addView(button("Rejouer les erreurs · "+errors.size(),()->{
+                                items.clear();items.addAll(errors);errors.clear();index=0;score=0;draw();
+                            }));
+                            for(TechnicalMemos.Item item:errors){
+                                LinearLayout card=professionalPanel();
+                                professionalHeading(card,item.memo.sheet.title);
+                                card.addView(label(item.quiz.prompt,16));
+                                card.addView(label(item.quiz.answer+"\n"+item.quiz.why,16));area.addView(card);
+                            }
+                        }
+                        area.addView(button("Terminer",d::dismiss));return;
+                    }
+                    TechnicalMemos.Item item=items.get(index);
+                    TechnicalMemos.Quiz q=item.quiz;
+                    professionalHeading(area,"Question "+(index+1)+" / "+items.size());
+                    TextView counter=label("SSIAP "+item.memo.level+" · Score "+score+" / "+index,15);
+                    area.addView(counter);
+                    scene(area,item.memo,false);
+                    area.addView(label(q.prompt,19));
+                    area.addView(label("Une seule réponse",14));
+                    List<String> options=new ArrayList<>(q.options);
+                    Collections.shuffle(options);
+                    LinearLayout choices=vertical();area.addView(choices);
+                    for(String option:options){
+                        Button choice=button(option,()->{
+                            if(choices.getTag()!=null)return;
+                            choices.setTag(Boolean.TRUE);
+                            boolean ok=option.equals(q.answer);
+                            prefs.edit().putBoolean(item.key,ok).apply();
+                            if(ok)score++;else errors.add(item);
+                            counter.setText("SSIAP "+item.memo.level+" · Score "+score+" / "+(index+1));
+                            choices.removeAllViews();
+                            choices.addView(label("Votre choix · "+option,16));
+                            LinearLayout feedback=professionalPanel();
+                            professionalHeading(feedback,ok?"Bonne réponse":"Réponse incorrecte");
+                            if(!ok)feedback.addView(label("Réponse attendue · "+q.answer,17));
+                            feedback.addView(label(q.why,16));
+                            area.addView(feedback);
+                            Button next=button(index+1==items.size()?"Voir le bilan":"Question suivante",()->{index++;draw();});
+                            styleHomeButton(next,true,false);area.addView(next);
+                            sc.post(()->sc.fullScroll(View.FOCUS_DOWN));
+                        });
+                        styleHomeButton(choice,false,true);choices.addView(choice);
+                    }
+                }
+            }
+            new Round().draw();d.setOnDismissListener(x->after.run());finishCollectiveDialog(d,root);
+        }
+    }
+
     private void showSsiapOneDetails(SsiapOneProgram.Lesson lesson){
         if(!roundAvailable())return;
         SsiapOneChapters.Detail data=SsiapOneChapters.forId(lesson.id());

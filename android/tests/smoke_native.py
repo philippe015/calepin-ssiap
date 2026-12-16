@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc29"
+PKG="fr.philou.calepinssiap.rc30"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -194,6 +194,49 @@ def diagnostics():
         list(nodes())
     except Exception:
         pass
+def check_technical_memos():
+    tap("Smart Learning Expert",scroll=True)
+    tap("20 mémos techniques complémentaires",scroll=True)
+    find("20 mémos complémentaires · 10 SSIAP 1 + 10 SSIAP 2")
+    find("QCM des mémos · 40 questions",scroll=True)
+    tap("Détection optique de fumée",scroll=True)
+    tap("Agrandir l’image",scroll=True)
+    find("Illustration agrandie · Détection optique de fumée")
+    tap("+ Zoom")
+    tap("Fermer l’image")
+    tap("Mémo favori",scroll=True)
+    tap("Voir le corrigé du cas",scroll=True)
+    find("Masquer la réponse",scroll=True)
+    tap("QCM de ce mémo · 2 questions",scroll=True)
+    find("Question 1 / 2")
+    tap("L’effet de particules sur la lumière",scroll=True)
+    find("Bonne réponse",scroll=True)
+    tap("Question suivante",scroll=True)
+    tap("Fausse alarme de chantier confirmée",scroll=True)
+    find("Réponse incorrecte",scroll=True)
+    tap("Voir le bilan",scroll=True)
+    find("Rejouer les erreurs · 1")
+    tap("Terminer",scroll=True)
+    tap("Retour aux mémos")
+    tap("Mes mémos favoris")
+    find("QCM des mémos · 2 questions",scroll=True)
+    tap("Revoir mes erreurs · 1",scroll=True)
+    tap("Travaux signalés, cause à confirmer",scroll=True)
+    tap("Voir le bilan",scroll=True)
+    find("Bravo, toutes les réponses sont justes.")
+    tap("Terminer")
+    tap("Mes mémos favoris")
+    tap("SSIAP 2")
+    find("QCM des mémos · 20 questions",scroll=True)
+    tap("Briefing avant vacation",scroll=True)
+    tap("Agrandir l’image",scroll=True)
+    find("Illustration agrandie · Briefing avant vacation")
+    tap("Fermer l’image")
+    tap("Retour aux mémos")
+    tap("Fermer les mémos techniques")
+    tap("Fermer Smart Learning")
+    print("PASS : mémos SSIAP 1 et 2, zoom, cas pratique, favori, QCM, bilan et reprise ciblée.",flush=True)
+
 def check_revision_images():
     tap("Révisions SSIAP 1 / SSIAP 2",scroll=True)
     find("SSIAP 1 : 229 questions · SSIAP 2 : 183 questions")
@@ -744,6 +787,7 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        check_technical_memos()
         check_revision_images()
         check_expert_images()
         check_oral_images()
