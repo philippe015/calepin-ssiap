@@ -6,11 +6,11 @@ Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS 
 
 ## Télécharger
 
-[**Calepin SSIAP — APK Android v1.0.0-rc24**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/Calepin-SSIAP-1.0.0-rc24-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc24/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**Calepin SSIAP — APK Android v1.0.0-rc25**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc25/Calepin-SSIAP-1.0.0-rc25-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc25) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc25/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49629788740).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49787545338).
 
-**RC20, RC21, RC22 ou RC23 installée ?** La signature de la RC24 est différente. Gardez votre installation pour conserver vos données. Backup Pro ne reprend pas les résultats APS, les favoris de la convention et ceux de l’aide juridique.
+**Gardez votre ancienne installation.** Calepin SSIAP RC25 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Backup Pro ne reprend pas les résultats de Terrain Academy et de la formation APS, ni les favoris de la convention et du guide juridique.
 
 ## Outils en ligne
 
@@ -58,13 +58,13 @@ La façade fictive de catégorie A réunit l’ECS du SDI, l’UGA, les commande
 
 Les dix exercices fonctionnent hors connexion dans l’APK avec Android System WebView à jour. Le son est facultatif. Le journal disparaît à la fermeture ou lors d’un changement de scénario. Aucun équipement n’est relié à la simulation. Les consignes du site et la notice du matériel priment.
 
-## Terrain Academy · 140 cas illustrés
+## Terrain Academy · 160 cas illustrés
 
 [Essayer les 20 duos en ligne](https://philippe015.github.io/calepin-ssiap/presentation/terrain.html) ou [jouer la scène de l’hôtel présentée dans la vidéo](https://philippe015.github.io/calepin-ssiap/presentation/terrain.html?scene=linge). Ces 40 décisions proviennent de la RC24. Choisissez une scène ou lancez une série de 5 ou 20 scènes. Le navigateur conserve la dernière réponse par question et la série en cours si le stockage local est disponible. Les résultats restent indépendants de l’application Android.
 
-Ouvrez **Terrain Academy — cas pratiques** puis **Cas en duo — 20 situations**. Sélectionnez une scène pour prendre deux décisions, d’abord comme agent SSIAP 1 puis comme chef d’équipe SSIAP 2. Vous pouvez aussi enchaîner les 40 nouveaux cas. Le bilan sépare les résultats des deux niveaux et permet de rejouer les erreurs.
+Dans l’application, ouvrez **Terrain Academy — cas pratiques** puis **Transmissions · 20 cas**. Travaillez les comptes rendus et la relève dans 10 nouvelles scènes. **Cas en duo — 30 situations** présente la même scène à l’agent SSIAP 1 puis au chef d’équipe SSIAP 2. **Révision ciblée · 10 cas** privilégie les erreurs puis les cas inédits, à raison de 5 questions par niveau. La progression est enregistrée après chaque réponse. Vous pouvez reprendre plusieurs séries en parallèle.
 
-Les 140 cas utilisent 79 illustrations générées par IA, dont 40 nouvelles. Touchez une image pour zoomer et consulter sa légende. Ces scènes fictives fonctionnent hors ligne. Les faits de l’énoncé priment sur les détails de l’image.
+Les 160 cas utilisent 79 illustrations générées par IA. Touchez une image pour zoomer et consulter sa légende. Ces scènes fictives fonctionnent hors ligne. Les faits de l’énoncé priment sur les détails de l’image.
 
 ## Simulateur PC sécurité incendie
 
@@ -89,13 +89,14 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 ## Fonctions intégrées à Android
 
 - 400 fiches techniques, 610 ressources indexées, 50 schémas avec zoom et recherche.
-- 140 cas pratiques fictifs, 70 SSIAP 1 et 70 SSIAP 2, correction, bilan et reprise des erreurs de la session.
+- 160 cas pratiques fictifs, 80 SSIAP 1 et 80 SSIAP 2, correction, bilan et reprise des erreurs de la session.
 - 412 QCM intégrés (229 SSIAP 1 et 183 SSIAP 2), Oral Academy, examens blancs, 40 séquences de cours, 60 mémos, 150 cartes et glossaire de 200 termes.
 - SSI Pro QCM (20 scénarios, 60 questions) et simulateur PC fictif, convention collective IDCC 1351, calepin pour toutes les notes, scanner de documents et OCR, agenda et Backup Pro JSON sans code (dossier local ou Google Drive).
 - Assistant IA local facultatif, expérimental, modèle non inclus.
 
 ## Versions récentes
 
+- [v1.0.0-rc25](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc25) ajoute 10 duos sur les transmissions et la relève, la révision ciblée et la reprise hors connexion dans Terrain Academy.
 - [v1.0.0-rc24](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc24) corrige la recherche par titre et permet de combiner référence et mots-clés.
 - [v1.0.0-rc23](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc23) ajoute 15 fiches juridiques, 30 exemples, 8 modèles de courriers, les filtres et les favoris.
 - [v1.0.0-rc22](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc22) complète la convention collective avec 20 nouvelles fiches, la recherche par article et les calculs de vacation et solde N-1.
@@ -141,9 +142,9 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 
 ## Précautions
 
-La RC24 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
+La RC25 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc24 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc25 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 

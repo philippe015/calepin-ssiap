@@ -11,16 +11,16 @@ test("RC numériques, versions finales et changement de version",()=>{
  assert.equal(selectRelease(["1.0.0","1.0.0-rc99"].map(v=>release(v))).version,"1.0.0");
  assert.equal(selectRelease(["1.0.0","1.0.1-rc1"].map(v=>release(v))).version,"1.0.1-rc1");
  assert.ok(compareVersion(selectRelease([release("1.0.0-rc4")]).parts,FALLBACK)<0);
- assert.equal(compareVersion(selectRelease([release("1.0.0-rc24")]).parts,FALLBACK),0);
+ assert.equal(compareVersion(selectRelease([release("1.0.0-rc25")]).parts,FALLBACK),0);
 });
 test("Ignore les brouillons, archives incomplètes et liens non conformes",()=>{
- const bad=release("1.0.0-rc24");bad.assets[0].browser_download_url="https://example.com/fake.apk";
- assert.equal(selectRelease([release("1.0.0-rc25",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
+ const bad=release("1.0.0-rc25");bad.assets[0].browser_download_url="https://example.com/fake.apk";
+ assert.equal(selectRelease([release("1.0.0-rc26",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
  assert.equal(selectRelease([release("1.0.0-beta1")]),null);
 });
-test("Référence RC24 cohérente sur les trois liens et la somme de contrôle",()=>{
+test("Référence RC25 cohérente sur les trois liens et la somme de contrôle",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- const expected=selectRelease([release("1.0.0-rc24")]);
+ const expected=selectRelease([release("1.0.0-rc25")]);
  assert.equal((html.match(/data-apk href="/g)||[]).length,3);
  for(const m of html.matchAll(/data-apk href="([^"]+)"/g))assert.equal(m[1],expected.apk);
  assert.ok(html.includes('data-release href="'+expected.release+'"'));
@@ -31,11 +31,11 @@ test("Référence RC24 cohérente sur les trois liens et la somme de contrôle",
  for(const link of [expected.apk,expected.release,expected.sha]) assert.ok(readme.includes(link));
 });
 
-test("Les liens gardent la RC24 hors ligne et changent ensemble pour une nouvelle version",async()=>{
+test("Les liens gardent la RC25 hors ligne et changent ensemble pour une nouvelle version",async()=>{
  const vm=require("node:vm");
  const script=fs.readFileSync(path.join(__dirname,"../presentation/releases.js"),"utf8");
- const ref=selectRelease([release("1.0.0-rc24")]);
- for(const version of [null,"1.0.0-rc10","1.0.0-rc25"]){
+ const ref=selectRelease([release("1.0.0-rc25")]);
+ for(const version of [null,"1.0.0-rc10","1.0.0-rc26"]){
    const links={
      "[data-apk]":Array.from({length:3},()=>({href:ref.apk})),
      "[data-release]":[{href:ref.release}],
@@ -50,7 +50,7 @@ test("Les liens gardent la RC24 hors ligne et changent ensemble pour une nouvell
      return {ok:true,json:async()=>[release(version)]};
    };
    await vm.runInNewContext(script,{document,fetch,AbortController,setTimeout,clearTimeout});
-   const expected=version==="1.0.0-rc25"?selectRelease([release(version)]):ref;
+   const expected=version==="1.0.0-rc26"?selectRelease([release(version)]):ref;
    for(const link of links["[data-apk]"])assert.equal(link.href,expected.apk);
    assert.equal(links["[data-version]"][0].textContent,"v"+expected.version);
    assert.equal(links["[data-release]"][0].href,expected.release);
@@ -84,8 +84,11 @@ test("Les aperçus du simulateur PC sont distincts et légendés",()=>{
 test("Terrain Academy présente les nouveaux duos et les deux niveaux",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
  assert.ok(html.includes('id="terrain-academy"'));
- assert.ok(html.includes("70 CAS SSIAP 1 · 70 CAS SSIAP 2"));
- assert.match(html,/<strong>140<\/strong><span>Cas pratiques/);
+ assert.ok(html.includes("80 CAS SSIAP 1 · 80 CAS SSIAP 2"));
+ assert.match(html,/La RC25 s’installe séparément/);
+ assert.match(html,/PRÉSENTATION VIDÉO · ANDROID RC24/);
+ assert.match(html,/Essayez 20 scènes sur le site. L’application RC25 en propose 30/);
+ assert.match(html,/<strong>160<\/strong><span>Cas pratiques/);
  const images=[...html.matchAll(/<img src="(terrain\/[a-z]+\.webp)"[^>]+alt="[^"]+"/g)];
  assert.deepEqual(images.map(m=>m[1]),["terrain/chaises.webp","terrain/linge.webp","terrain/rassemblement.webp"]);
  for(const [,file] of images){
@@ -158,7 +161,7 @@ test("Démonstration APS · 12 cas avec choix distincts, corrections et images",
   assert.equal(fs.readFileSync(file).toString("ascii",8,12),"WEBP");
  }
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- assert.ok(html.includes('href="aps.html"') && html.includes("La mise à jour directe depuis la RC20 est impossible"));
+ assert.ok(html.includes('href="aps.html"') && html.includes("Les notes et les résultats ne sont pas transférés automatiquement."));
 });
 
 test("Parcours APS sur le site · score, reprise des erreurs et nouvelle série",()=>{
