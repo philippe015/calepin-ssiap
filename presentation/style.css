@@ -290,3 +290,23 @@ details summary{color:var(--cyan);cursor:pointer;min-height:44px;padding:10px 0;
  .chapters:not([hidden]){grid-template-columns:1fr}
  .chapters button{padding-inline:12px;gap:14px}
 }
+
+/* Quart de nuit */
+.nav .game-nav{color:#5cecd2}
+.game-feature{display:grid;position:relative;isolation:isolate;overflow:hidden;border:1px solid #305360;border-radius:20px;margin:0 0 16px;background:#0f2232}
+.game-feature:hover{text-decoration:none;border-color:#5cecd2}
+.game-city,.game-feature:after{position:absolute;height:100%;width:63%;inset:0 0 auto auto;object-fit:cover;z-index:-2}
+.game-feature:after{content:"";z-index:-1;background:linear-gradient(90deg,#0f2232,transparent 42%)}
+.game-copy{max-width:52%;padding:28px 34px}
+.game-kicker,.game-play{display:inline-flex;align-items:center;font-size:.81rem;font-weight:800;gap:9px}
+.game-kicker{text-transform:uppercase;letter-spacing:.085em;color:#5cecd2}
+.game-copy h3{margin:8px 0;font-size:clamp(2rem,4vw,3rem);color:white}
+.game-copy p{color:#d3dfee;max-width:46ch}
+.game-play{background:#5cecd2;color:#09221f;padding:11px 20px;font-size:1rem;border-radius:10px;margin-top:8px}
+@media(max-width:760px){
+ .game-copy{max-width:none;padding:17px 18px 22px}
+ .game-city{position:static;width:100%;height:auto;max-height:230px}
+ .game-feature:after{display:none}
+ .game-kicker{font-size:.68rem;letter-spacing:.04em}
+ .game-play{display:flex;justify-content:center}
+}
