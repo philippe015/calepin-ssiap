@@ -2,6 +2,7 @@
 (()=>{
   const Q=Direction, $=id=>document.getElementById(id);
   const icons={
+    pencil:"M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4",
     radio:"M10 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0M7 7q-4 5 0 10M17 7q4 5 0 10M4 4q-7 8 0 16M20 4q7 8 0 16",
     client:"M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
     calendar:"M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2",
@@ -159,14 +160,10 @@
   d=s.day;
   if(location.hash==="#recruter"&&hasGame&&editable(s.day))tab="hire";
   if(location.hash==="#personnel"&&hasGame&&editable(s.day))tab="staff";
-  if(location.hash==="#postes"){
-    if(hasGame&&editable(s.day))tab="config";
-    window.history.replaceState(null,"",location.pathname+location.search);
-  }
   if(s.finish&&tab!=="month")tab="history";
   function save(){
-    try{localStorage.setItem(key,JSON.stringify(s));$("save").innerHTML=icon("check")+" Sauvegarde locale";}
-    catch{$("save").textContent="Sauvegarde indisponible";}
+    try{localStorage.setItem(key,JSON.stringify(s));$("save").innerHTML=icon("check")+" Sauvegarde locale";return true;}
+    catch{$("save").textContent="Sauvegarde indisponible";return false;}
   }
   function toast(msg){
     $("toast").textContent=msg;$("toast").classList.add("on");
@@ -210,7 +207,7 @@
       const v=Q.forecast(s,n);
       days.push('<button data-day="'+n+'" aria-pressed="'+(d===n)+'"><b>'+shortDays[Q.weekday(s.month,n)]+' '+(n+1)+'</b><small class="'+(v.hits===v.count?"green":"")+'">'+v.hits+'/'+v.count+'</small></button>');
     }
-    const rows=Q.posts.map((_,j)=>'<tr><th scope="row"><b>'+post(j*2,d)+'</b>'+'</th>'+cell(d,j*2,a,false)+cell(d,j*2+1,a,false)+'</tr>').join("");
+    const rows=Q.posts.map((_,j)=>'<tr><th scope="row"><b>'+post(j*2,d)+'</b><button class="renameOne" data-rename="'+j+'" aria-label="Renommer '+post(j*2,d)+'">'+icon("pencil")+'Renommer</button></th>'+cell(d,j*2,a,false)+cell(d,j*2+1,a,false)+'</tr>').join("");
     const side='<aside><div class="panel activity"><div class="photo"><small>Activité · J'+(d+1)+'</small><h2>'+event[0]+'</h2></div><div class="note">'+event[1]+
       (c.absent.length?'<p class="gold">Absence'+(c.absent.length>1?'s':'')+' · '+c.absent.map(first).join(", ")+'</p>':'')+
       (!future&&s.course.length?'<p class="blue">Formation · '+s.course.map(first).join(", ")+'</p>':'')+'</div></div>'+
@@ -286,8 +283,70 @@
     return '<div class="loadBar"><div><strong class="'+(a.excess?"gold":"green")+'">'+a.excess+' h supplémentaires</strong><small>'+a.count+' agent(s) au-dessus de leur cible · '+money(a.cost)+' à venir</small></div>'+
       (editable(s.day)?'<div class="loadActions"><button data-config>Effectifs et horaires</button><button data-balance '+(a.excess?"":"disabled")+'>Rééquilibrer</button>'+(tab==="hire"?"":'<button data-recruit>Recruter</button>')+'</div>':'')+'</div>';
   }
+  const draftKey=key+".noms";
+  function startingRules(){
+    const rules=Q.defaults({});
+    try{
+      const names=JSON.parse(localStorage.getItem(draftKey));
+      if(Array.isArray(names)&&names.length===Q.posts.length&&names.every(name=>typeof name==="string")){
+        const jobs=rules.jobs.map((job,j)=>({...job,name:names[j]}));
+        if(!Q.nameError({jobs}))rules.jobs=jobs;
+      }
+    }catch{}
+    return rules;
+  }
+  function editPostNames(which){
+    const future=setup||!!s.finish;
+    const editing=setup||tab==="config";
+    const rules=!setup&&s.finish?startingRules():s.rules;
+    const names=Q.posts.map((_,j)=>editing?$("postName"+j).value:Q.jobName(rules,j));
+    const message=future?"Ces noms seront utilisés pour la prochaine campagne.":
+      "Les noms changent dès aujourd’hui, sans modifier les horaires, les affectations ou les journées clôturées.";
+    const form=names.map((name,j)=>'<label><span>Poste '+(j+1)+'</span><input id="rename'+j+'" maxlength="'+Q.nameLimit+'" type="text" autocomplete="off" value="'+htmlText(name)+'" required></label>').join("");
+    show("Renommer les postes",'<p>'+message+'</p><div id="renameList">'+form+'</div><div class="red" role="alert" id="renameError"></div>',"Enregistrer",()=>{});
+    const inputs=[...$("renameList").querySelectorAll("input")];
+    const focus=j=>{
+      inputs[j].focus();inputs[j].select();
+    };
+    $("ok").onclick=()=>{
+      const values=inputs.map(field=>Q.cleanName(field.value));
+      const error=Q.nameError({jobs:values.map(name=>({name}))});
+      if(error){$("renameError").textContent=error.message;focus(error.j);return;}
+      if(future){
+        try{localStorage.setItem(draftKey,JSON.stringify(values));}
+        catch{
+          if(!setup){$("renameError").textContent="Stockage indisponible sur cet appareil.";return;}
+          closeEditor(values,false);return;
+        }
+      }else{
+        if(!Q.renamePosts(s,values))return;
+        undo=null;
+      }
+      closeEditor(values,true);
+    };
+    function closeEditor(values,stored){
+      modal.close();
+      if(editing){
+        values.forEach((v,j)=>{const input=$("postName"+j);input.value=v;syncName(input);});
+        updateCrew();
+      }
+      if(!future)stored=editing?save():draw();
+      toast(stored?"Noms des postes enregistrés":"Noms modifiés pour cette session · sauvegarde indisponible");
+    }
+    inputs.forEach((field,j)=>field.onkeydown=e=>{
+      if(e.key!=="Enter"||e.isComposing)return;
+      e.preventDefault();
+      if(j+1<inputs.length)focus(j+1);else $("ok").click();
+    });
+    if(which!=="all")focus(+which);
+  }
+  function handleRenameLink(){
+    if(!["#postes","#renommer"].includes(location.hash))return;
+    window.history.replaceState(null,"",location.pathname+location.search);
+    if(!modal.open)editPostNames("all");
+  }
   function config(before=false){
-    const r=before?Q.defaults({}):s.rules;
+    const r=before?startingRules():s.rules;
     const hours=(idx,key,lo,hi,locked)=>'<select '+(locked?"disabled ":"")+'aria-label="'+htmlText(Q.jobName(r,idx))+' · '+({start:"Début de jour",stop:"Fin de jour",from:"Début de nuit",to:"Fin de nuit"})[key]+'" id="'+key+idx+'">'+
       Array.from({length:hi-lo+1},(_,x)=>'<option value="'+(lo+x)+'" '+(r.jobs[idx][key]===lo+x?"selected":"")+'>'+hh(lo+x)+'</option>').join("")+'</select>';
     const card=(p,j)=>{
@@ -298,7 +357,7 @@
         return '<div class="crewRow"><b class="'+(t?"night":"day")+'">'+icon(t?"moon":"sun")+period(t)+'</b>'+clock+
           [2,1,0].map(g=>'<input type="number" inputmode="numeric" min="0" max="'+Q.maxCrew+'" step="1" id="crew-'+j+'-'+t+'-'+g+'" aria-label="'+htmlText(Q.jobName(r,j))+' · '+period(t)+' · '+Q.roles[g]+'" value="'+values[g]+'">').join("")+'</div>';
       };
-      return '<section><div class="row nameHeader"><label for="postName'+j+'">Poste '+(j+1)+' · '+p+'</label><span class="placeTotal" id="total'+j+'"></span></div>'+
+      return '<section><div class="row nameHeader"><label for="postName'+j+'">Nom du poste '+(j+1)+'</label><span class="placeTotal" id="total'+j+'"></span></div>'+
         '<div class="nameEdit"><input id="postName'+j+'" type="text" maxlength="'+Q.nameLimit+'" autocomplete="off" required aria-label="Nom du poste '+(j+1)+' · '+p+'" value="'+htmlText(Q.jobName(r,j))+'">'+
         '<button type="button" data-original="'+j+'" aria-label="Rétablir le nom '+p+'" title="Rétablir le nom '+p+'" '+(Q.jobName(r,j)===p?"disabled":"")+'>'+icon("reset")+'Nom initial</button></div>'+
         '<div class="crewRow crewHead"><span>Service</span><span>Début</span><span>Fin</span><span>APS</span><span>SSIAP 1</span><span>SSIAP 2</span></div>'+
@@ -602,7 +661,7 @@
       $("matrix").scrollLeft=scrollX;$("matrix").scrollTop=scrollY;
     }
     if(tab==="config")updateCrew();
-    save();
+    return save();
   }
   function change(action){
     const rules=s.rules,previous=s.plan.map(row=>row.slice()),calendar=s.calendar.map(c=>({...c,rest:c.rest.slice(),leave:c.leave.slice()}));
@@ -631,7 +690,7 @@
   }
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
-      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. Dans « Effectifs et horaires », vous pouvez aussi le renommer en cours de campagne. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. Les trois valeurs à zéro ferment la vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
+      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. Les trois valeurs à zéro ferment la vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation de 12 h coûte 30 points le jour et 35 la nuit. Le coût diminue pour les vacations courtes. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
@@ -712,6 +771,7 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog"))return;
     const x=b.dataset;
+    if(x.rename!=null)return editPostNames(x.rename);
     if(x.original!=null){
       const input=$("postName"+x.original);
       input.value=Q.posts[+x.original];syncName(input);updateCrew();input.focus();return;
@@ -782,4 +842,6 @@
     draw();
   });
   draw();
+  window.addEventListener("hashchange",handleRenameLink);
+  handleRenameLink();
 })();

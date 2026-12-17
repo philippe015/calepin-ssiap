@@ -388,3 +388,22 @@ test("Noms de poste distincts, prise en charge des anciens plannings et caractè
  assert.equal(Q.postName(s,0,0),'Entrée "A" & B <Est>');
  assert(Q.valid(s));
 });
+test("Renommage direct en service, sans toucher aux affectations ni aux vacations précédentes",()=>{
+ const s=Q.prepare(51,"2027-03",Q.defaults({}));
+ assert(Q.launch(s,true));while(Q.dossier(s))assert(Q.decide(s,1));Q.advance(s);
+ assert(Q.launch(s,true));const state=JSON.stringify(s);
+ const labels=Q.posts.map((_,j)=>"Unité "+(j+1));
+ for(const bad of [[],[1,2,3],null,labels.map(()=>""),labels.map(()=>"Identique"),labels.map(()=>"x".repeat(41))]){
+   assert.equal(Q.renamePosts(s,bad),false);assert.equal(JSON.stringify(s),state);
+ }
+ assert(Q.renamePosts(s,labels));
+ const old=JSON.parse(state);
+ assert.deepEqual(s.plan,old.plan);assert.deepEqual(s.history,old.history);
+ assert.deepEqual(s.desk,old.desk);assert.deepEqual(Q.forecast(s,s.day),Q.forecast(old,old.day));
+ assert(Q.valid(JSON.parse(JSON.stringify(s))));
+ assert.equal(Q.postName(s,0,0),"PC incendie");
+ assert.equal(Q.postName(s,1,0),"Unité 1");assert.equal(Q.postName(s,30,5),"Unité 6");
+ while(Q.dossier(s))assert(Q.decide(s,1));Q.advance(s);
+ assert(Q.renamePosts(s,Q.posts));assert.equal(Q.postName(s,1,0),"Unité 1");assert(Q.valid(s));
+ s.finish="Budget épuisé";assert(!Q.renamePosts(s,labels));
+});
