@@ -97,18 +97,28 @@ const Direction=(()=>{
     }
     return null;
   }
+  const hasShift=(job,t)=>counts(job,t).some(n=>n>0);
+  // Un horaire mémorisé sur une vacation retirée ne contraint pas la vacation active.
+  function timeProblem(job){
+    const day=hasShift(job,0),night=hasShift(job,1);
+    const duration=h=>h>=4&&h<=12;
+    if(day&&!duration(job.stop-job.start))return "day";
+    if(night&&!duration(24+job.to-job.from))return "night";
+    if(day&&night&&(job.stop>job.from||job.to>job.start))return "overlap";
+    return null;
+  }
   function rulesOK(r){
     const between=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
+    const crewOK=crew=>Array.isArray(crew)&&crew.length===2&&crew.every(a=>
+      Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew)));
     return !!r&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
       Array.isArray(r.jobs)&&r.jobs.length>0&&r.jobs.every((j,n)=>j&&
       (j.id!==undefined||r.jobs.length===posts.length)&&between(jobId(j,n),0,Number.MAX_SAFE_INTEGER-1)&&between(j.day,0,2)&&between(j.night,0,2)&&
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
-      j.stop-j.start>=4&&j.stop-j.start<=12&&24+j.to-j.from>=4&&24+j.to-j.from<=12&&j.stop<=j.from&&j.to<=j.start&&
       (j.name===undefined||typeof j.name==="string")&&
       (j.daily===undefined||typeof j.daily==="boolean")&&
-      (j.crew===undefined||Array.isArray(j.crew)&&j.crew.length===2&&j.crew.every(a=>
-        Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew))))&&
-      (eventJob(jobId(j,n))||j.flex===true||j.stop===j.from&&j.to===j.start))&&
+      (j.crew===undefined||crewOK(j.crew))&&(j.savedCrew===undefined||crewOK(j.savedCrew))&&
+      !timeProblem(j)&&(!hasShift(j,0)||!hasShift(j,1)||eventJob(jobId(j,n))||j.flex===true||j.stop===j.from&&j.to===j.start))&&
       new Set(r.jobs.map(jobId)).size===r.jobs.length&&
       !nameError(r)&&r.jobs.some(j=>total(counts(j,0))+total(counts(j,1))>0);
   }
@@ -805,6 +815,6 @@ const Direction=(()=>{
     });
     return plansOK&&deskValid(s);
   }
-  return {settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
