@@ -192,3 +192,48 @@ test("Ancienne sauvegarde sans paramètres de contrats",()=>{
  assert(Q.valid(s));assert.equal(Q.totals(s,0).done,12);
  assert.equal(Q.target(s,0),156);assert.equal(Q.wage(s,0),105);
 });
+test("Préparation du mois avec plusieurs profils sur le même poste, horaires et nuits fermées",()=>{
+ const r=Q.defaults({});
+ Object.assign(r.jobs[2],{crew:[[0,1,2],[0,0,0]],start:7,stop:16,from:20,to:6,flex:true});
+ Object.assign(r.jobs[5],{daily:true,crew:[[0,0,1],[1,1,1]]});
+ const s=Q.prepare(1337,"2028-02",r);
+ assert.equal(s.plan.length,29);
+ assert(Q.valid(s));
+ for(const [d,row] of s.plan.entries()){
+   const keys=Q.slots(s,d),ids=row.filter(i=>i>=0);
+   assert.equal(ids.length,new Set(ids).size);
+   assert.deepEqual(keys.filter(k=>k%12===4).map(k=>Q.grade(k,s,d)),[1,2,2]);
+   assert(!keys.includes(5));assert(keys.includes(35));assert(keys.includes(10));
+   for(const k of keys)if(row[k]>=0)assert(Q.compatible(row[k],k,s,d));
+   assert.equal(Q.forecast(s,d).count,keys.length);
+ }
+ assert.equal(Q.shift(s,0,28).hours,9);
+ assert.equal(Q.forecast(s,0).count,14);
+ assert.equal(Q.assign(s,0,5,Q.TEMP),false);
+ assert(Q.launch(s,true));assert(Q.valid(JSON.parse(JSON.stringify(s))));
+ while(Q.dossier(s))assert(Q.decide(s,1));
+ const past=s.plan[0].slice();Q.advance(s);
+ assert(Q.configure(s,Q.defaults(s)));
+ assert.deepEqual(past,s.plan[0]);assert.equal(s.plan[1].length,12);
+ assert.equal(Q.grade(28,s,0),2);assert.equal(Q.shift(s,0,28).hours,9);
+ assert(Q.valid(JSON.parse(JSON.stringify(s))));
+});
+test("Rejet des effectifs vides, négatifs, fractionnaires et des horaires incompatibles",()=>{
+ const r=Q.defaults({});
+ for(const bad of [-1,0.5,11,"1",null]){
+   r.jobs[0].crew=[[1,0,bad],[0,0,1]];assert(!Q.prepare(12,"2027-01",r));
+ }
+ for(const j of r.jobs)j.crew=[[0,0,0],[0,0,0]];
+ assert(!Q.rulesOK(r));r.jobs[0].crew[0][1]=1;assert(Q.rulesOK(r));
+ r.jobs[0].flex=true;r.jobs[0].stop=19;assert(!Q.rulesOK(r));
+});
+test("Reconfiguration en cours de campagne et renforts sur les places supplémentaires",()=>{
+ const s=Q.create(55,"2026-12"),r=Q.defaults(s);
+ r.jobs[2].crew=[[1,0,2],[0,0,1]];
+ assert(Q.configure(s,r));assert.equal(s.plan[0][16],7);
+ assert(Q.assign(s,0,28,Q.TEMP));assert(Q.valid(s));assert.equal(Q.forecast(s,0).temp,Q.fees[2]);
+ assert(Q.configure(s,Q.defaults(s)));assert.equal(s.plan[0][4],7);assert(Q.valid(s));
+ r.jobs[0].crew=[[10,0,0],[10,0,0]];
+ const g=Q.prepare(45,"2026-12",r);
+ assert(Q.loadReport(g).open>0);assert(Q.proposal(g).paid.some(k=>k>=12));assert(Q.valid(g));
+});

@@ -34,21 +34,37 @@ const Direction=(()=>{
     s.rules??=defaults(s);
     s.quotas??=names.map(()=>100);
   }
+  // Les 12 premières cases gardent les indices des anciennes sauvegardes.
+  // Chaque série de 12 cases ajoute une place par poste et par vacation.
+  const stride=posts.length*2,maxCrew=10,maxPlaces=stride*roles.length*maxCrew;
+  const jobIndex=k=>Math.floor(k%stride/2);
+  const counts=(j,p)=>j.crew?.[p]||roles.map((_,g)=>Number(g===(p?j.night:j.day)));
+  const total=a=>a.reduce((n,x)=>n+x,0);
+  const width=r=>stride*Math.max(1,...r.jobs.flatMap(j=>[total(counts(j,0)),total(counts(j,1))]));
+  function roleAt(j,k){
+    if(!j.crew)return k<stride?(k%2?j.night:j.day):-1;
+    let rank=Math.floor(k/stride);
+    return j.crew[k%2].findIndex(n=>(rank-=n)<0);
+  }
   function rulesOK(r){
     const between=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
     return !!r&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
       Array.isArray(r.jobs)&&r.jobs.length===6&&r.jobs.every((j,n)=>j&&between(j.day,0,2)&&between(j.night,0,2)&&
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
       j.stop-j.start>=4&&j.stop-j.start<=12&&24+j.to-j.from>=4&&24+j.to-j.from<=12&&j.stop<=j.from&&j.to<=j.start&&
-      (n>=4||j.stop===j.from&&j.to===j.start));
+      (j.daily===undefined||typeof j.daily==="boolean")&&
+      (j.crew===undefined||Array.isArray(j.crew)&&j.crew.length===2&&j.crew.every(a=>
+        Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew))))&&
+      (n>=4||j.flex===true||j.stop===j.from&&j.to===j.start))&&
+      r.jobs.some(j=>total(counts(j,0))+total(counts(j,1))>0);
   }
   const settings=(s,d)=>s.history[d]?.rules||(d<s.history.length?defaults(s):s.rules);
   function shift(s,d,k){
-    const j=settings(s,d).jobs[Math.floor(k/2)];
+    const j=settings(s,d).jobs[jobIndex(k)];
     const start=k%2?j.from:j.start,end=k%2?j.to+24:j.stop;
-    return {start,end,hours:end-start,role:k%2?j.night:j.day};
+    return {start,end,hours:end-start,role:roleAt(j,k)};
   }
-  const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[Math.floor(k/2)];
+  const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
   const compatible=(i,k,s,d=s?.day)=>grades[i]===grade(k,s,d)||(grades[i]===0&&grade(k,s,d)===1);
   const target=(s,i)=>Math.round(s.rules.target*s.quotas[i]/100);
   const wage=(s,i)=>Math.round(salary[grades[i]]*s.quotas[i]/100);
@@ -72,11 +88,42 @@ const Direction=(()=>{
   }
   function configure(s,rules){
     if(!legal(s,s.day)||!rulesOK(rules))return false;
+    const removed=[],size=width(rules),old={...s};
     s.rules=rules;
-    return reconcile(s);
+    for(let d=s.day;d<s.plan.length;d++){
+      const row=Array(size).fill(EMPTY);
+      const available=slots(s,d);
+      s.plan[d].forEach((i,k)=>{
+        if(i===EMPTY)return;
+        // Préserver une affectation si son rang change dans le même poste.
+        const group=available.filter(x=>x%stride===k%stride&&row[x]===EMPTY);
+        const dest=group.find(x=>grade(x,s,d)===grade(k,old,d))??
+          group.find(x=>i>=0&&compatible(i,x,s,d));
+        if(dest===undefined)removed.push({d,i,k});
+        else row[dest]=i;
+      });
+      s.plan[d]=row;
+    }
+    return removed.concat(reconcile(s));
   }
-  const need=(s,d,k)=>k<8||events[s.calendar[d].event][2].includes(k);
-  const slots=(s,d)=>range(12).filter(k=>need(s,d,k));
+  const need=(s,d,k)=>{
+    const j=settings(s,d).jobs[jobIndex(k)];
+    return roleAt(j,k)>=0&&(k%stride<8||j.daily===true||events[s.calendar[d].event][2].includes(k%stride));
+  };
+  function slots(s,d){
+    const r=settings(s,d),keys=range(width(r)).filter(k=>need(s,d,k));
+    // Réserver d’abord les chefs d’équipe, également éligibles aux places SSIAP 1.
+    return r.jobs.some(j=>j.crew)?keys.sort((a,b)=>Number(grade(b,s,d)===0)-Number(grade(a,s,d)===0)):keys;
+  }
+  function prepare(seed,month,rules){
+    if(!lengthOf(month)||!rulesOK(rules))return false;
+    const game=create(seed,month);
+    game.rules=rules;
+    const size=width(rules);
+    game.plan=game.calendar.map(()=>Array(size).fill(EMPTY));
+    game.plan=buildMonth(game).plan;
+    return game;
+  }
   const price=(s,i,k,d=s.day)=>Math.ceil(((s.trained.includes(i)||d>s.day&&s.course.includes(i)?24:30)+5*(k%2))*shift(s,d,k).hours/12);
   const lastDay=s=>s.calendar.length-1;
   function lengthOf(month){
@@ -176,7 +223,8 @@ const Direction=(()=>{
     const m=dossier(s);
     if(!m)return [];
     const [hour,min]=m.time.split(":").map(Number),time=hour+min/60+(hour<6?24:0);
-    return [2,3,6,7,8,9,10,11].filter(k=>{
+    return slots(s,s.day).filter(k=>{
+      if([0,2].includes(jobIndex(k)))return false;
       const job=shift(s,s.day,k);
       return s.plan[s.day][k]>=0&&Number(job.role===2)===m.r&&job.start<=time&&time<job.end;
     }).map(k=>{
@@ -230,7 +278,7 @@ const Direction=(()=>{
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
-      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<12))))return false;
+      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<maxPlaces))))return false;
     if(!s.history.every(h=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
@@ -321,7 +369,7 @@ const Direction=(()=>{
     }
     return reconcile(s);
   }
-  // Une vacation de 12 h est comptée à sa date de début, y compris pour les nuits.
+  // Une vacation est comptée à sa date de début, y compris pour les nuits.
   function totals(s,i){
     let day=0,night=0,weekend=0,done=0,hours=0;
     s.plan.forEach((row,d)=>{
@@ -461,7 +509,7 @@ const Direction=(()=>{
     const payroll=s.staff.reduce((n,i)=>n+wage(s,i),0);
     let premiums=0,temp=0,overtime=0,extraHours=0;
     for(const k of keys){
-      if(row[k]===EMPTY){missing.push(k);loss[grade(k,s,d)===2?1:0]+=k<2?14:8;}
+      if(row[k]===EMPTY){missing.push(k);loss[grade(k,s,d)===2?1:0]+=k%stride<2?14:8;}
       else if(row[k]===TEMP)temp+=fees[grade(k,s,d)];
       else {
         if(k%2)premiums+=25;
@@ -506,18 +554,18 @@ const Direction=(()=>{
       ||!ids(s.staff)||s.staff.length<14||!ids(s.night)||!ids(s.course)||!ids(s.trained)
       ||!ints(s.ratings,100)||s.ratings.length!==2||!ints(s.energy,100)||s.energy.length!==names.length
       ||!ints(s.worked,size)||s.worked.length!==names.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
-      ||!s.history.every(f=>f&&(!f.rules||rulesOK(f.rules))&&(f.overtime==null||Number.isInteger(f.overtime))&&(!f.course||ids(f.course))&&ints([f.hits,f.count],12)&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,11)&&ints(f.ratings,100))
+      ||!s.history.every(f=>f&&(!f.rules||rulesOK(f.rules))&&(f.overtime==null||Number.isInteger(f.overtime))&&(!f.course||ids(f.course))&&ints([f.hits,f.count],width(f.rules||defaults(s)))&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,width(f.rules||defaults(s))-1)&&ints(f.ratings,100))
       ||!Array.isArray(s.calendar)||s.calendar.length!==size||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent)&&ids(c.rest)&&ids(c.leave)&&ids([...c.absent,...c.rest,...c.leave]))
       ||!Array.isArray(s.plan)||s.plan.length!==size)return false;
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
-      if(!Array.isArray(row)||row.length!==12||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
+      if(!Array.isArray(row)||row.length!==width(settings(s,d))||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
         (need(s,d,k)&&(i===TEMP||s.staff.includes(i)&&d>=s.joined[i]&&compatible(i,k,s,d)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
     return plansOK&&deskValid(s);
   }
-  return {defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
