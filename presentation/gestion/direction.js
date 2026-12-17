@@ -338,9 +338,11 @@ const Direction=(()=>{
         if(row[k]!==EMPTY)continue;
         const score=i=>{
           const t=stats[i];
-          // Équilibrer heures, nuits et week-ends à l’intérieur de chaque spécialité.
+          // Privilégier deux vacations de même type suivies d’une récupération.
+          const prev=plan[n-1]?.indexOf(i)??-1, twoBack=plan[n-2]?.includes(i);
+          const rotation=prev<0?(twoBack?9:0):twoBack?65:prev%2===k%2?-36:25;
           return t.hours+((k%2)?t.night:t.day)*7+(we?t.weekend*11:0)
-            +(grades[i]===grade(k)?0:16)-a.energy[i]*.16+(a.night.includes(i)?-4:0);
+            +rotation+(grades[i]===grade(k)?0:16)-a.energy[i]*.16;
         };
         const candidates=s.staff.filter(i=>!row.includes(i)&&!status(copy,n,a,i,k)&&keepsFuture(copy,n,a,i,k));
         const i=candidates.sort((a,b)=>score(a)-score(b))[0];

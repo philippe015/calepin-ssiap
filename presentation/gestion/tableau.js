@@ -40,9 +40,14 @@
   }
   const shortDays=["Lu","Ma","Me","Je","Ve","Sa","Di"];
   const labels={"·":"Libre",R:"Repos",C:"Congé",A:"Absence",F:"Formation","–":"Hors effectif",J:"Jour",N:"Nuit"};
-  const monthDate=(n,options)=>new Date(s.month+"-01T12:00:00Z").getTime()+n*86400000;
+  const monthDate=n=>new Date(s.month+"-01T12:00:00Z").getTime()+n*86400000;
   const formatDate=(n,options)=>new Date(monthDate(n)).toLocaleDateString("fr-FR",{...options,timeZone:"UTC"});
-  const fullDate=n=>formatDate(n,{weekday:"long",day:"numeric",month:"long"});
+  const dateLabels=new Map();
+  function fullDate(n){
+    const key=s.month+"-"+n;
+    if(!dateLabels.has(key))dateLabels.set(key,formatDate(n,{weekday:"long",day:"numeric",month:"long"}));
+    return dateLabels.get(key);
+  }
   const monthName=()=>formatDate(0,{month:"long",year:"numeric"});
   const editable=n=>!s.finish&&!s.desk.active&&n>=s.day;
   const staffOrder=()=>s.staff.slice().sort((i,j)=>Q.grades[i]-Q.grades[j]||i-j);
@@ -363,7 +368,7 @@
   }
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture, la partie s’arrête.</p>'+
-      '<h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service fige la journée. Les changements de personnel reprennent à la relève.</p>'+
+      '<h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de choisir le mois d’une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation coûte 30 points le jour et 35 la nuit. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
@@ -396,7 +401,7 @@
     if(s.finish)return;
     if(b.id==="complete"){
       const generated=Q.buildMonth(s);
-      return show("Compléter le mois ?",'<p>'+generated.added+' vacations proposées en tenant compte des heures, des nuits et des week-ends. Vos affectations, congés et repos fixés restent en place.</p><p>'+generated.missing+' postes resteront à pourvoir. Aucun renfort payant ne sera ajouté.</p>',"Appliquer",()=>change(()=>{s.plan=generated.plan;return [];}));
+      return show("Compléter le mois ?",'<p>'+generated.added+' vacations proposées en tenant compte des heures, des nuits et des week-ends. La proposition privilégie les vacations par deux. Vos affectations, congés et repos fixés restent en place.</p><p>'+generated.missing+' postes resteront à pourvoir. Aucun renfort payant ne sera ajouté.</p>',"Appliquer",()=>change(()=>{s.plan=generated.plan;return [];}));
     }
     if(b.id==="clearMonth")return show("Vider le planning ?",'<p>Les affectations et les renforts seront retirés du '+fullDate(s.day)+' à la fin du mois. Les repos fixés, congés et absences resteront en place.</p>',"Vider",()=>change(()=>{s.plan.slice(s.day).forEach(row=>row.fill(-1));return [];}));
     if(b.id==="delegate")return startDuty(true);

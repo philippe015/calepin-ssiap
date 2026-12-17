@@ -30,7 +30,8 @@ const fs=require("node:fs");
       await click("#clearMonth");await click("#ok");await click("#complete");await click("#ok");
       assert((await state()).plan.at(-1).some(i=>i>=0));
       await click("#reset");await p.locator("#newMonth").fill("2028-02");await click("#ok");assert.equal((await state()).plan.length,29);
-      await click("[data-jump='7']");await click("#jumpNow");
+      if(width<1200){await click("[data-jump='7']");assert(await p.locator("#matrix").evaluate(el=>el.scrollLeft>0));await click("#jumpNow");}
+      else assert(await p.locator("#matrix").evaluate(el=>el.scrollWidth===el.clientWidth));
       await click("[data-group='2']");assert.equal(await p.locator(".monthGrid tbody tr").count(),11);await click("[data-group='-1']");
       await click("#clearMonth");await click("#ok");
       await click("[data-cell='0-0']");await click("[data-place='0']");
