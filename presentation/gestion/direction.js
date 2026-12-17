@@ -11,7 +11,8 @@ const Direction=(()=>{
   // fournit un nouveau candidat par qualification, sans registre global mutable.
   const given=["Sofia","Kamel","Boris","Anna","Basile","Jules","Yanis","Océane","Cyril","Naïma","Claire","Rémi","Anne","Lila","Enzo","Diane","Ali","Luc","Rita","Léna","Noé","Farid","Camille","Lucie","Mehdi","Gabriel","Jérôme","Nina","Hakim","Elsa","Alain","Zoé"];
   const family=["Roux","Garnier","Guérin","Leroy","Saïdi","Perret","Lambert","Carrel","Gomes","Huet","Oumar","Julien","Lang","Lopez","Baron","Henry","Rossi"];
-  function nameOf(i){
+  function nameOf(i,s){
+    if(s?.profiles?.[i])return s.profiles[i].name;
     if(i<names.length)return names[i];
     const x=i-names.length,cycle=Math.floor(x/given.length);
     return given[x%given.length]+(cycle?"-"+(cycle+1):"")+" "+family[(x+cycle)%family.length];
@@ -114,7 +115,7 @@ const Direction=(()=>{
     const between=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
     const crewOK=crew=>Array.isArray(crew)&&crew.length===2&&crew.every(a=>
       Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew)));
-    return !!r&&(r.excluded===undefined||exclusionsOK(r.excluded))&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
+    return !!r&&(r.recruits===undefined||profileListOK(r.recruits))&&(r.excluded===undefined||exclusionsOK(r.excluded))&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
       Array.isArray(r.jobs)&&r.jobs.length>0&&r.jobs.every((j,n)=>j&&
       (j.id!==undefined||r.jobs.length===posts.length)&&between(jobId(j,n),0,Number.MAX_SAFE_INTEGER-1)&&between(j.day,0,2)&&between(j.night,0,2)&&
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
@@ -138,7 +139,21 @@ const Direction=(()=>{
     return {start,end,hours:end-start,role:roleAt(j,k,span(r))};
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
-  const compatible=(i,k,s,d=s?.day)=>rankOf(i)===grade(k,s,d)||(rankOf(i)===0&&grade(k,s,d)===1);
+  const qualified=(i,g,s)=>rankOf(i)===g||(rankOf(i)===0&&g===1)||(g===2&&s?.profiles?.[i]?.aps===true);
+  const availableShift=(i,k,s)=>!s?.profiles?.[i]||s.profiles[i].availability==="both"||s.profiles[i].availability===(k%2?"night":"day");
+  const compatible=(i,k,s,d=s?.day)=>qualified(i,grade(k,s,d),s);
+  const profileOK=p=>!!p&&typeof p.name==="string"&&p.name===cleanName(p.name)&&p.name.length>0&&p.name.length<=60&&!/[\u0000-\u001f\u007f]/u.test(p.name)&&[0,1,2].includes(p.grade)&&[50,75,100].includes(p.quota)&&["both","day","night"].includes(p.availability)&&typeof p.aps==="boolean"&&(p.grade!==2||!p.aps);
+  const profileListOK=a=>Array.isArray(a)&&a.every(profileOK);
+  const canAdd=s=>!s.finish&&s.day+Number(!!s.desk?.active)<=lastDay(s);
+  function addAgent(s,p,redistribute=true){
+    if(!canAdd(s)||!profileOK(p)||(!s.freeBudget&&s.cash<hiring[p.grade]))return false;
+    const i=candidate(s,p.grade);
+    enroll(s,i,p.quota);
+    s.joined[i]=s.day+Number(!!s.desk?.active);
+    s.profiles={...s.profiles,[i]:{...p}};
+    if(redistribute)s.plan=balance(s,true).plan;
+    return i;
+  }
   const target=(s,i,rules=s.pendingRules||s.rules)=>departed(s,i)?.limit??Math.round(rules.target*s.quotas[i]/100);
   const wage=(s,i)=>Math.round(salary[rankOf(i)]*s.quotas[i]/100);
   const hoursBefore=(s,i,until)=>s.plan.slice(0,until).reduce((sum,row,n)=>{
@@ -242,7 +257,7 @@ const Direction=(()=>{
   function prepare(seed,month,rules){
     if(!lengthOf(month)||!rulesOK(rules))return false;
     const game=create(seed,month);
-    const {excluded=[],...jobs}=rules;
+    const {excluded=[],recruits=[],...jobs}=rules;
     game.rules=jobs;
     if(excluded.length){
       game.excluded=excluded.slice();
@@ -251,6 +266,10 @@ const Direction=(()=>{
     }
     const size=width(rules);
     game.plan=game.calendar.map(()=>Array(size).fill(EMPTY));
+    if(recruits.length){
+      if(recruits.reduce((n,p)=>n+hiring[p.grade],0)>game.cash)game.freeBudget=true;
+      for(const p of recruits)addAgent(game,p,false);
+    }
     game.plan=buildMonth(game).plan;
     return game;
   }
@@ -433,13 +452,14 @@ const Direction=(()=>{
     return s;
   }
   function status(s,d,a,i,k){
-    if(!s.staff.includes(i)||d>s.day&&leaving(s,i))return "À recruter";
+    if(!s.staff.includes(i)||d<s.joined[i]||d>s.day&&leaving(s,i))return "À recruter";
     if(s.calendar[d].absent.includes(i))return "Absence";
     if(s.calendar[d].rest?.includes(i))return "Repos fixé";
     if(s.calendar[d].leave?.includes(i))return "Congé";
     if(d===s.day&&s.course.includes(i))return "Formation";
     if(k!=null){
       if(!compatible(i,k,s,d))return "Autre spécialité";
+      if(!availableShift(i,k,s))return "Indisponible sur cette vacation";
       if(k%2===0&&a.night.includes(i))return "Repos après nuit";
       if(a.energy[i]<price(s,i,k,d))return "Fatigue";
     }
@@ -607,7 +627,7 @@ const Direction=(()=>{
       }
     }
     const owner=t=>plan[t.d][t.k];
-    const matches=(i,t)=>rankOf(i)===t.g||t.g===1&&rankOf(i)===0;
+    const matches=(i,t)=>qualified(i,t.g,game)&&availableShift(i,t.k,game);
     const free=(i,t)=>matches(i,t)&&!status(game,t.d,null,i);
     // Rejouer le repos et la fatigue de cet agent, y compris après un échange
     // entre deux dates. Toutes ses autres vacations doivent rester possibles.
@@ -660,7 +680,7 @@ const Direction=(()=>{
       }
       return false;
     }
-    const related=(i,t)=>t.g===2?rankOf(i)===2:rankOf(i)!==2;
+    const related=(i,t)=>matches(i,t);
     const hasSpare=t=>staff.some(i=>related(i,t)&&limits[i]-hours[i]>=4);
     const gaps=includeGaps?tasks.filter(t=>owner(t)===EMPTY):[];
     function fillGaps(){
@@ -893,7 +913,7 @@ const Direction=(()=>{
   }
   function forecast(s,d){
     const rules=settings(s,d),keys=slots(s,d),row=s.plan[d],missing=[],loss=[0,0];
-    const payroll=s.history[d]?.payroll??s.staff.reduce((n,i)=>n+(d>s.day&&leaving(s,i)?0:wage(s,i)),0);
+    const payroll=s.history[d]?.payroll??s.staff.reduce((n,i)=>n+(d<s.joined[i]||d>s.day&&leaving(s,i)?0:wage(s,i)),0);
     let premiums=0,temp=0,overtime=0,extraHours=0;
     for(const k of keys){
       if(row[k]===EMPTY){missing.push(k);loss[grade(k,s,d)===2?1:0]+=idAt(settings(s,d),k)===0?14:8;}
@@ -958,6 +978,7 @@ const Direction=(()=>{
       !s.pendingDepartures.every(i=>s.staff.includes(i))))return false;
     const roster=s.staff.concat(out.map(r=>r.i),s.excluded||[]);
     if(!ids(roster)||roster.length<14||s.energy.length!==roster.reduce((n,i)=>Math.max(n,i+1),names.length))return false;
+    if(s.profiles!==undefined&&(!s.profiles||typeof s.profiles!=="object"||Array.isArray(s.profiles)||!Object.entries(s.profiles).every(([key,p])=>{const i=Number(key);return String(i)===key&&roster.includes(i)&&known(s,i)&&profileOK(p)&&rankOf(i)===p.grade&&p.quota===s.quotas?.[i];})))return false;
     if(s.pendingFrom!==undefined&&(!s.pendingRules||s.pendingFrom!==s.day+1))return false;
     if(s.pendingRules!==undefined&&(!s.desk?.active||s.day>=size-1||!rulesOK(s.pendingRules)))return false;
     if(!rulesOK(s.rules)||!Array.isArray(s.quotas)||s.quotas.length!==s.energy.length||!s.quotas.every(v=>[50,75,100].includes(v)))return false;
@@ -972,7 +993,7 @@ const Direction=(()=>{
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==width(settings(s,d))||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
-        (need(s,d,k)&&(i===TEMP||employed(s,i,d)&&compatible(i,k,s,d)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
+        (need(s,d,k)&&(i===TEMP||employed(s,i,d)&&compatible(i,k,s,d)&&availableShift(i,k,s)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
@@ -982,6 +1003,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
+

@@ -325,3 +325,13 @@
 .gapDetails>div{padding:10px 0;border-top:1px solid var(--line);font-size:13px}
 .gapDetails small{display:block;color:var(--sub);margin-top:5px;line-height:1.55}
 @media(max-width:540px){.loadActions{width:100%}.loadActions button{flex:auto}.loadActions [data-balance]{flex-basis:100%}}
+
+
+#addAgent{min-height:42px;font-size:14px}
+#draftRecruits{display:grid;gap:6px;margin-top:8px}
+#draftRecruits .row{flex-wrap:wrap;font-size:14px}
+@media(max-width:1150px){#addAgent{width:100%}}
+
+#multiAgent[hidden]{display:none}
+#modal .hireBox>label:not(.strict){display:grid;gap:5px;margin-bottom:12px}
+#modal .hireBox>label:not(.strict)>input,#modal .hireBox>label:not(.strict)>select{width:100%}
