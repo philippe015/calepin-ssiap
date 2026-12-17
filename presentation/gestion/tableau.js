@@ -171,7 +171,7 @@
   function metrics(){
     const card=(ico,name,value,extra)=>'<div class="stat '+ico+'"><span>'+icon(ico)+'</span><div><small>'+name+'</small><b>'+value+'</b>'+extra+'</div></div>';
     const fire=s.staff.filter(i=>Q.rankOf(i)<2).length;
-    $("metrics").innerHTML=card("wallet","Trésorerie",money(s.cash),s.freeBudget?'<small>Budget libre</small>':'<small>Budget disponible</small>' )+
+    $("metrics").innerHTML=card("wallet","Trésorerie",money(s.cash),s.freeBudget?'<small>Budget libre</small>':'<small>Budget disponible</small>')+
       card("team","Effectif",s.staff.length+' agents','<small>'+fire+' SSIAP · '+(s.staff.length-fire)+' APS</small>')+
       card("fire","Incendie",s.ratings[0]+" %",meter(s.ratings[0]))+
       card("shield","Sûreté",s.ratings[1]+" %",meter(s.ratings[1]))+
@@ -485,7 +485,7 @@
     const previous=a&&m&&t.records.length?logRecords(f):!a&&last?logRecords(last):"";
     return '<div class="station"><div><section class="panel mainPC">'+hero+body+'</section>'+
       (previous?'<section class="panel info"><h3>'+(a?"Déjà traité":"Dernière transmission")+'</h3>'+previous+'</section>':"")+
-      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. Éviter le découvert.</p></section></div></div>';
+      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Le recrutement sera disponible à la relève, après la clôture de la journée.</p>':"")+'</section></div></div>';
   }
   function startDuty(delegate){
     const plan=delegate?Q.proposal(s):null;

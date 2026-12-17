@@ -291,3 +291,9 @@ test("Les journées closes et les dépassements réalisés restent inchangés",(
  assert.equal(p.report.excess,worked);assert.equal(p.report.open,0);
  assert(p.recruits.every(i=>g.joined[i]===s.day));assert(Q.valid(g));
 });
+test("Répartir sur tout le mois pour éviter les contrats superflus",()=>{
+ const s=Q.prepare(301,"2026-12",Q.defaults({}));
+ const a=Q.loadReport(s),p=Q.staffingPlan(s);
+ assert.equal(a.excess,336);assert.equal(p.recruits.length,3);
+ assert.equal(p.report.excess,0);assert.equal(p.report.open,0);assert(Q.valid(p.game));
+});
