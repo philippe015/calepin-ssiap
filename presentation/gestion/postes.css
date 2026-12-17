@@ -302,3 +302,21 @@
 .structural .prepActions:has(#pendingShifts:not(:empty)){flex-wrap:wrap}
 .structural #pendingShifts~button{flex:1;width:auto}
 .structural #pendingShifts~#reviewRules{flex:1.55}
+#removeAgents{min-height:42px;font-size:14px;color:#ffb4a7;background:#32232b;border-color:#76454d}
+#removeAgents:hover{background:#522e37}
+#departureBanner .departureNote span{min-width:0;overflow-wrap:anywhere;flex:1 1 200px}
+.departureFilters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:12px}
+.departureFilters input,.departureFilters select{min-width:0;color:var(--ice);background:#101f31;border:1px solid #38516d;border-radius:8px;padding:9px;font:inherit;font-size:16px}
+#departureList{max-height:min(39dvh,360px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:#0d1929}
+.departureRow{display:grid;align-items:center;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;cursor:pointer;font-size:14px;padding:11px;border-bottom:1px solid var(--line)}
+.departureRow[hidden]{display:none}
+.departureRow:hover{background:#192d45}
+.departureRow:has(:checked){background:#392631;color:#ffd2c9}
+.departureRow input{width:19px;height:19px;accent-color:#fd9689;margin:0}
+.departureRow span:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+.departureRow small{display:block;color:var(--sub);margin-top:3px}
+.departureRow small.gold{color:var(--gold)}
+#departureCount,#noAgent{text-align:center}
+#departureCount{color:var(--accent);font-weight:650}
+@media(max-width:1150px){#removeAgents{width:100%}.gameTools .postTools{width:100%}.gameTools .postTools button{flex:1}.archiveTools{width:100%}.archiveTools button{flex:1}}
+@media(max-width:420px){.departureRow{gap:7px;padding:10px 6px;font-size:13px}.departureFilters input,.departureFilters select{padding:9px 5px}}

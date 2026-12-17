@@ -331,7 +331,7 @@ test("Aucun remplaçant possible, sans création d’heures supplémentaires ni 
 });
 test("Les vacations, les interventions et les heures passées restent consultables après un départ",()=>{
  const s=Q.create(3,"2027-03");s.desk.deck=s.plan.map((_,i)=>i);
- Q.launch(s,true);const a=Q.mobile(s)[0];assert(a.ready);assert(!Q.removalPreview(s,a.i));
+ Q.launch(s,true);const a=Q.mobile(s)[0];assert(a.ready);assert.equal(Q.removalPreview(s,a.i).from,1);
  assert(Q.decide(s,0,a.i));Q.advance(s);
  const p=Q.removalPreview(s,a.i),g=JSON.parse(JSON.stringify(p.game));
  assert.deepEqual(g.history,s.history);assert.deepEqual(g.plan[0],s.plan[0]);
@@ -633,4 +633,62 @@ test("Deux corrections avant la relève conservent les postes restants et retire
  const plan=structuredClone(g.plan);
  assert(Q.decide(g,1));assert(Q.advance(g));assert(Q.valid(g));
  assert.deepEqual(g.plan,plan);
+});
+test("Réduire l’effectif initial avant planification et sauvegarder la préparation",()=>{
+ const rules={...Q.defaults({}),excluded:[0,4,7,9,25]};
+ const data={setup:true,seed:91,month:"2027-01",autoStart:true,rules};
+ const copy=archive.read(JSON.stringify(archive.capture(data)));
+ const g=Q.prepare(copy.seed,copy.month,copy.rules);
+ assert.equal(g.staff.length,17);assert(Q.valid(g));
+ assert.equal(g.departures,undefined);
+ for(const game of [g,Q.staffingPlan(g).game]){
+   assert(Q.valid(game));assert(archive.read(JSON.stringify(archive.capture({game,day:0,tab:"desk"}))));
+   for(const i of rules.excluded){
+     assert(!game.staff.includes(i));assert(!game.plan.some(row=>row.includes(i)));
+     assert(!Q.hire(game,i));
+   }
+ }
+ assert(!Q.rulesOK({...rules,excluded:[0,0]}));assert(!Q.rulesOK({...rules,excluded:[500]}));
+ const none=Q.prepare(51,"2027-02",{...rules,excluded:Q.initialStaff()});
+ assert(Q.valid(none));assert.equal(none.staff.length,0);
+ assert(Q.valid(Q.staffingPlan(none).game));
+});
+test("Retrait simultané APS et SSIAP sans remplacement entre sortants ni heures supplémentaires",()=>{
+ const s=Q.prepare(25,"2027-04",Q.defaults({}));s.freeBudget=true;
+ const recruit=Q.candidates(s)[1];assert(Q.hire(s,recruit,50,true));
+ assert(Q.launch(s,true));assert(Q.decide(s,1));Q.advance(s);
+ const ids=[0,5,8,9,recruit],before=structuredClone(s),p=Q.removalPreview(s,ids),g=p.game;
+ assert.deepEqual(s,before);assert.deepEqual(g.plan[0],s.plan[0]);assert.deepEqual(g.history,s.history);
+ assert.equal(g.staff.length,s.staff.length-ids.length);assert.equal(g.departures.length,ids.length);
+ assert.equal(p.changes.length,s.plan.slice(1).flat().filter(i=>ids.includes(i)).length);
+ assert.equal(p.vacant,p.changes.filter(x=>x.dest===Q.EMPTY).length);
+ for(const {i,d,k,dest} of p.changes){
+   assert(ids.includes(i)&&!ids.includes(dest));assert.equal(g.plan[d][k],dest);
+   assert(dest===Q.EMPTY||Q.compatible(dest,k,g,d));
+ }
+ for(const i of g.staff)assert(Q.totals(g,i).extra<=Q.totals(s,i).extra);
+ assert(Q.valid(g));assert(!Q.removalPreview(g,ids));assert(!Q.removalPreview(g,[]));assert(!Q.removalPreview(s,[0,0]));
+ assert(!Q.buildMonth(g).plan.slice(1).flat().some(i=>ids.includes(i)));
+ assert.deepEqual(archive.read(JSON.stringify(archive.capture({game:g,tab:"month",day:1}))).game,g);
+});
+test("Départs pendant une intervention, nouveau retrait, modification des postes et relève",()=>{
+ let s=Q.prepare(7,"2027-03",Q.defaults({}));assert(Q.launch(s,true));
+ const i=Q.mobile(s).find(x=>x.ready).i;assert(Q.decide(s,0,i));
+ const first=Q.removalPreview(s,[i,0]),g=first.game;
+ assert.deepEqual(g.plan[0],s.plan[0]);assert.deepEqual(Q.outcome(g),Q.outcome(s));
+ assert.equal(Q.mark(g,1,i),"–");assert(!Q.removalPreview(g,i));
+ const next=structuredClone(s.rules);next.jobs[2].crew=[[0,0,1],[0,0,0]];
+ assert(Q.scheduleRules(g,next));assert(Q.valid(g));
+ const j=g.staff.find(x=>!Q.leaving(g,x)&&x>7);
+ const game=Q.removalPreview(g,j).game;assert(Q.valid(game));
+ const ids=[i,0,j];
+ assert.equal(Q.forecast(game,1).payroll,Q.forecast(s,1).payroll-ids.reduce((sum,id)=>sum+Q.wage(s,id),0));
+ assert(!game.plan.slice(1).flat().some(x=>ids.includes(x)));
+ assert(!Q.valid({...game,pendingDepartures:[j,j]}));assert(!Q.valid({...game,pendingDepartures:[500]}));
+ const saved=archive.read(JSON.stringify(archive.capture({game,tab:"desk",day:0}))).game;
+ assert.deepEqual(saved,game);assert(Q.advance(saved));assert(Q.valid(saved));
+ assert.equal(saved.pendingDepartures,undefined);assert.equal(saved.history[0].records[0].agent,i);
+ assert.equal(saved.departures.length,3);assert.equal(saved.staff.length,19);
+ assert(saved.plan.slice(1).every(row=>row[5]===Q.EMPTY));
+ assert(!Q.staffingPlan(saved).game.plan.slice(1).flat().some(x=>ids.includes(x)));
 });
