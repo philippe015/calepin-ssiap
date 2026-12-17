@@ -218,3 +218,30 @@
   #renameList label{grid-template-columns:51px minmax(0,1fr);gap:5px;font-size:12px}
   #renameList input{padding:8px 6px}
 }
+.setup .title{display:none}
+.postTools,.jobFoot,.pendingJobs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.postTools{margin:12px 0}
+.postTools button{min-height:42px;font-size:14px}
+#addPost{background:var(--accent);border-color:var(--accent);color:#08241f}
+#addPost:hover{background:#96f4e3}
+#removePost,.removePost{color:#ffb4a7;background:#32232b;border-color:#634046}
+#removePost:hover,.removePost:hover{background:#522e37}
+.jobFoot,.pendingJobs{justify-content:space-between}
+.jobFoot{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.jobFoot small{margin:0;font-size:12px}
+.jobFoot button{min-height:36px;font-size:12px;padding:6px 9px;gap:4px}
+.pendingJobs{padding:10px 12px;border:1px solid #33766d;background:#113936;border-radius:10px;color:#81f7da;margin:12px 0}
+#dropChoice{display:block;width:100%;margin:8px 0 16px;color:var(--ice);background:#152940;border:1px solid #38516d;border-radius:8px;font-size:16px;padding:10px}
+.jobsConfig section:focus-within{border-color:#33766d}
+.structural .prepActions{position:sticky;bottom:0;background:var(--card);padding-block:10px;z-index:2;border-top:1px solid var(--line)}
+@media(max-width:700px){
+  .postTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .postTools button{min-width:0;padding:7px 3px;gap:4px;font-size:13px}
+  #renamePosts{grid-column:1/-1}
+  .jobFoot{gap:4px}
+  .jobFoot small{font-size:11px}
+  .structural .prepActions{flex-wrap:nowrap;gap:6px}
+  .structural .prepActions button{font-size:12px;padding:8px 5px}
+  .structural .prepActions button:first-child:not(.primary){max-width:37%}
+}
+@media(max-width:355px){.postTools button svg,.jobFoot button svg{display:none}}
