@@ -19,7 +19,7 @@
   };
   const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'"/></svg>';
   document.querySelectorAll("[data-icon]").forEach(el=>el.outerHTML=icon(el.dataset.icon));
-  const key="calepin.direction.v1",money=n=>n.toLocaleString("fr-FR")+" €",signed=n=>(n>0?"+":"")+money(n);
+  const key="calepin.direction.v1",money=n=>(n||0).toLocaleString("fr-FR")+" €",signed=n=>(n>0?"+":"")+money(n);
   const colour=n=>n<0?"red":"green";
   const first=i=>Q.names[i].split(" ")[0];
   const period=k=>k%2?"Nuit":"Jour";
@@ -112,6 +112,7 @@
       '<table><thead><tr><th>Poste</th><th>Jour</th><th>Nuit</th></tr></thead><tbody>'+Q.posts.map((p,j)=>'<tr><th>'+p+'</th>'+[2*j,2*j+1].map(k=>'<td>'+(!Q.need(s,n,k)?"—":s.plan[n][k]===-1?"Vacant":s.plan[n][k]===-2?"Renfort":first(s.plan[n][k]))+'</td>').join("")+'</tr>').join("")+'</tbody></table></details>').reverse().join(""):'<p>Validez votre première journée pour consulter le détail des affectations et des résultats.</p>')+'</div>';
   }
   function draw(){
+    $("toast").classList.remove("on");
     metrics();
     document.querySelectorAll("nav button").forEach(b=>{b.disabled=!!s.finish&&b.dataset.tab!=="history";b.setAttribute("aria-pressed",b.dataset.tab===tab);});
     $("screen").innerHTML=({planning,staff:personnel,hire:hiring,history})[tab]();
@@ -129,14 +130,16 @@
     const row=s.plan[d],a=Q.view(s,d),current=row[k];
     const candidates=s.staff.filter(i=>Q.compatible(i,k)).map(i=>{
       const assigned=row.indexOf(i),reason=Q.status(s,d,a,i,k);
-      return {i,why:reason||(assigned>=0&&assigned!==k?post(assigned)+" · "+period(assigned):"")};
+      const swap=assigned>=0&&assigned!==k&&current>=0&&!reason&&!Q.status(s,d,a,current,assigned);
+      return {i,swap,assigned,why:swap?"":reason||(assigned>=0&&assigned!==k?post(assigned)+" · "+period(assigned):"")};
     }).sort((a,b)=>Number(!!a.why)-Number(!!b.why));
-    const list=candidates.map(({i,why})=>'<button class="pick" data-person="'+i+'" '+(why||current===i?"disabled":"")+'>'+badge(i)+'<span>'+Q.names[i]+'<small>'+Q.roles[Q.grades[i]]+'</small></span><strong class="'+(why?"":"green")+'">'+(why|| (current===i?"En poste":a.energy[i]+" → "+(a.energy[i]-Q.price(s,i,k,d))+" %"))+'</strong></button>').join("");
+    const list=candidates.map(({i,why,swap,assigned})=>'<button class="pick" data-person="'+i+'" '+(why||current===i?"disabled":"")+'>'+badge(i)+'<span>'+Q.names[i]+'<small>'+Q.roles[Q.grades[i]]+'</small></span><strong class="'+(why?"":"green")+'">'+(swap?"Permuter · "+post(assigned)+" · "+period(assigned):why|| (current===i?"En poste":a.energy[i]+" → "+(a.energy[i]-Q.price(s,i,k,d))+" %"))+'</strong></button>').join("");
     show(post(k)+" · "+period(k),'<p>J'+(d+1)+' · '+Q.sector[Math.floor(k/2)]+' · '+Q.roles[Q.grade(k)]+'<br>Énergie avant et après la vacation</p>'+
       '<div class="choices">'+(current!==-1?'<button data-person="-1">Libérer le poste</button>':'')+(current!==-2?'<button class="gold" data-person="-2">Renfort · '+money(Q.fees[Q.grade(k)])+'</button>':'')+'</div>'+list+
-      '<p>Pour déplacer un agent déjà affecté, libérez d’abord son poste actuel.</p>');
+      '<p>La permutation échange deux agents si chacun peut tenir le poste de l’autre. Pour déplacer un agent vers une case vide, libérez d’abord son poste.</p>');
     $("content").querySelectorAll("[data-person]").forEach(b=>b.onclick=()=>{
-      modal.close();change(()=>Q.assign(s,d,k,Number(b.dataset.person)));
+      const i=Number(b.dataset.person),other=row.indexOf(i);
+      modal.close();change(()=>i>=0&&other>=0?Q.swap(s,d,k,other):Q.assign(s,d,k,i));
       document.querySelector('[data-slot="'+k+'"]')?.focus({preventScroll:true});
     });
   }

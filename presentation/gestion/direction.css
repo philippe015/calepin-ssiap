@@ -151,3 +151,21 @@ summary{cursor:pointer;padding:12px 0}summary b{float:right}details{border-botto
   .brand{font-size:16px}.brand small{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+@media(max-width:700px){
+  .roster,.roster tbody{display:block;width:100%;padding:0}
+  .roster thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .roster tbody tr{display:grid;grid-template-columns:1.15fr 1.15fr auto;align-items:center;gap:4px;padding:10px 0}
+  .roster tbody th,.roster tbody td{padding:1px;border:0;white-space:normal;min-height:0;font-size:12px}
+  .roster tbody th:first-child{position:static;box-shadow:none}
+  .roster td:nth-child(3){color:var(--sub)}
+  .roster td:nth-child(3):before{content:"Énergie";display:block;font-size:10px}
+  .roster td:nth-child(4),.roster td:nth-child(5){color:var(--sub);font-size:11px}
+  .roster td:nth-child(4):after{content:" vac."}
+  .roster td:nth-child(5):after{content:" / j"}
+  .roster button{min-height:33px;padding:5px 8px;font-size:12px}
+}
+@media(max-width:350px){
+  .utilities{gap:3px}.utilities svg{width:15px}.brand img{width:28px}
+  #modes svg{display:none}
+}

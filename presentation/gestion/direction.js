@@ -91,6 +91,13 @@ const Direction=(()=>{
     row[k]=i;
     return reconcile(s);
   }
+  function swap(s,d,k,j){
+    if(!legal(s,d)||k===j||![k,j].every(x=>slots(s,d).includes(x)&&s.plan[d][x]>=0))return false;
+    const row=s.plan[d],a=view(s,d);
+    if(status(s,d,a,row[k],j)||status(s,d,a,row[j],k))return false;
+    [row[k],row[j]]=[row[j],row[k]];
+    return reconcile(s);
+  }
   function fill(s,d){
     if(!legal(s,d))return false;
     const row=s.plan[d],a=view(s,d);
@@ -157,6 +164,6 @@ const Direction=(()=>{
       return true;
     });
   }
-  return {names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,fill,hire,train,forecast,advance,valid};
+  return {names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;

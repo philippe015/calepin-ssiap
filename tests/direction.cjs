@@ -51,3 +51,12 @@ test("100 campagnes de 30 jours avec préparation à sept jours, reprise et fina
   assert.equal(s.cash,4500+s.history.reduce((n,f)=>n+f.net-f.spent,0));
  }
 });
+test("Permutation atomique et refus d’une permutation incompatible",()=>{
+ const s=Q.create(0);
+ assert(Q.swap(s,0,0,1));assert.deepEqual(s.plan[0].slice(0,2),[1,0]);
+ assert(!Q.swap(s,0,2,1));assert(!Q.swap(s,0,4,0));assert(!Q.swap(s,0,1,8));
+ assert(Q.valid(s));assert(Q.swap(s,0,0,1));assert(Q.valid(s));
+ s.calendar[1].absent=[];
+ assert(Q.assign(s,1,1,1));assert(Q.assign(s,1,0,0));
+ assert(!Q.swap(s,1,1,0));assert.deepEqual(s.plan[1].slice(0,2),[0,1]);
+});
