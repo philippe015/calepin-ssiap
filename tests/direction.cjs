@@ -464,7 +464,7 @@ test("Relève différée, sauvegarde et préservation de la journée en cours",(
  const r=structuredClone(g.rules);
  r.jobs.splice(0,2);r.jobs.push(Q.newJob(r));
  assert(Q.scheduleRules(g,r));
- assert.deepEqual(old.plan,g.plan);
+ assert.deepEqual(old.plan[0],g.plan[0]);assert.equal(g.plan[1].length,10);assert.equal(g.pendingFrom,1);
  assert.deepEqual(old.desk,g.desk);
  assert.deepEqual(old.rules,g.rules);
  assert(Q.valid(g));g=JSON.parse(JSON.stringify(g));
@@ -572,15 +572,65 @@ test("Retirer seulement les nuits libère les agents et les renforts, sans touch
  assert(Q.valid(g));assert(Q.configure(g,before.rules));assert(Q.need(g,1,5));
  assert.equal(g.plan[1][5],Q.EMPTY);
 });
-test("En service, la suppression d’une prestation de jour attend la relève",()=>{
+test("En service, retirer le jour modifie seulement les dates suivantes",()=>{
  const g=Q.prepare(10,"2027-02",Q.defaults({}));Q.launch(g,true);
  const next=structuredClone(g.rules);
  next.jobs[5].crew=[[0,0,0],[0,0,1]];next.jobs[5].daily=true;
  next.jobs[2].crew=[[0,0,0],[0,0,1]];
  assert(Q.scheduleRules(g,next));assert(Q.need(g,0,4));assert(Q.need(g,0,5));
+ assert(!Q.need(g,1,4)&&Q.need(g,1,5));
  Q.decide(g,1);Q.advance(g);
  assert(Q.need(g,0,4));
  assert(!Q.need(g,1,4)&&Q.need(g,1,5));
  assert(!Q.need(g,1,10)&&Q.need(g,1,11));
  assert(Q.valid(g));
+});
+
+test("Retrait de nuit en service, reprise des anciennes sauvegardes et recalcul du mois",()=>{
+ const g=Q.prepare(52,"2027-01",Q.defaults({}));
+ assert(Q.launch(g,true));
+ const next=structuredClone(g.rules);
+ next.jobs[2].crew=[[0,0,1],[0,0,0]];
+ assert(g.plan.slice(1).every(row=>row[5]!==Q.EMPTY));
+ g.plan[7][5]=Q.TEMP;
+ const old=structuredClone(g),report=Q.loadReport(g);
+ const restore=game=>archive.read(JSON.stringify(archive.capture({game,tab:"month",day:0}))).game;
+ const removed=Q.scheduleRules(g,next);
+ assert.equal(removed.length,30);
+ assert(removed.some(r=>r.i===Q.TEMP));
+ assert.deepEqual(g.plan[0],old.plan[0]);
+ assert.deepEqual(g.desk,old.desk);
+ for(let d=1;d<31;d++){
+   const row=old.plan[d].slice();row[5]=Q.EMPTY;
+   assert.deepEqual(g.plan[d],row);
+   assert(!Q.slots(g,d).includes(5));assert(!Q.forecast(g,d).missing.includes(5));
+ }
+ const hours=r=>r.people.reduce((sum,t)=>sum+t.hours,0);
+ assert(hours(Q.loadReport(g))<hours(report));
+ assert.deepEqual(restore(g),g);
+ const migrated=restore({...old,pendingRules:next});
+ assert.deepEqual(migrated,g);
+ assert(Q.decide(migrated,1));assert(Q.advance(migrated));
+ assert(Q.valid(migrated));assert.deepEqual(migrated.plan[0],old.plan[0]);
+ for(const rows of [migrated.plan,Q.buildMonth(migrated).plan,Q.staffingPlan(migrated).game.plan]){
+   assert(rows.slice(1).every(row=>row[5]===Q.EMPTY));
+ }
+});
+test("Deux corrections avant la relève conservent les postes restants et retirent tous les rangs de nuit",()=>{
+ const rules=Q.defaults({});rules.jobs[2].crew=[[0,0,1],[0,1,2]];
+ const g=Q.prepare(19,"2027-04",rules);
+ assert(Q.launch(g,true));
+ const changed=structuredClone(rules);changed.jobs.splice(1,1);
+ assert(Q.scheduleRules(g,changed));assert(Q.valid(g));
+ const before=structuredClone(g.plan);
+ const next=structuredClone(changed);next.jobs[1].crew[1]=[0,0,0];
+ assert(Q.scheduleRules(g,next));assert(Q.valid(g));
+ assert.deepEqual(g.plan[0],before[0]);
+ for(let d=1;d<g.plan.length;d++){
+   assert.equal(g.plan[d][2],before[d][2]);assert.equal(g.plan[d][3],Q.EMPTY);
+   assert.equal(g.plan[d][4],before[d][4]);assert(!Q.need(g,d,3));
+ }
+ const plan=structuredClone(g.plan);
+ assert(Q.decide(g,1));assert(Q.advance(g));assert(Q.valid(g));
+ assert.deepEqual(g.plan,plan);
 });

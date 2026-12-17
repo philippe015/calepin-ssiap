@@ -296,3 +296,9 @@
   .shiftSwitch{gap:4px;padding-inline:1px}
   .shiftSwitch svg{width:14px}
 }
+
+#pendingShifts:empty{display:none}
+#pendingShifts{flex:1 0 100%;text-align:center;color:var(--gold)}
+.structural .prepActions:has(#pendingShifts:not(:empty)){flex-wrap:wrap}
+.structural #pendingShifts~button{flex:1;width:auto}
+.structural #pendingShifts~#reviewRules{flex:1.55}
