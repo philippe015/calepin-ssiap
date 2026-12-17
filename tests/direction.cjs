@@ -5,7 +5,7 @@ test("Qualification, doublons, absence, repos et recalcul des journées futures"
  const s=Q.create(7);
  assert(Q.valid(s));assert.equal(s.staff.length,14);
  assert(!Q.assign(s,0,0,3));assert(!Q.assign(s,0,4,0));assert(!Q.assign(s,0,8,0));
- assert(!Q.assign(s,0,10,2));assert(!Q.assign(s,7,0,2));assert(!Q.assign(s,0,1,-9));
+ assert(!Q.assign(s,0,10,2));assert(Q.assign(s,7,0,2));assert(!Q.assign(s,30,0,2));assert(!Q.assign(s,0,1,-9));
  s.calendar[1].absent=[5];assert(!Q.assign(s,1,2,5));
  assert(!Q.assign(s,1,0,1));assert(Q.assign(s,1,0,2));
  assert.deepEqual(Q.assign(s,0,1,2),[{d:1,i:2,k:0}]);
@@ -74,7 +74,7 @@ test("Reprise d’une ancienne partie, délégation, verrouillage et reprise en 
  assert.equal(s.history[1].fees,f.fees);assert(Q.valid(s));
 });
 test("Reprise du dossier le lendemain et dépense d’énergie de l’agent mobile",()=>{
- const s=Q.create(3);s.desk.deck=Q.cases.map((_,i)=>i);
+ const s=Q.create(3);s.desk.deck=s.plan.map((_,i)=>i);
  Q.launch(s,true);const a=Q.mobile(s)[0];assert(a.ready);assert(Q.decide(s,0,a.i));
  const projected=a.left-Q.dossier(s,0).choices[0].effort;
  Q.advance(s);assert.equal(s.energy[a.i],projected);assert.equal(s.desk.client,82);
@@ -107,4 +107,48 @@ test("Les 30 situations, les dossiers transmis et les deux conditions de renouve
    assert.equal(s.finish,z%2?"Contrat non renouvelé":"Contrat renouvelé");
    assert.equal(s.cash,4500+s.history.reduce((n,f)=>n+f.net-f.spent,0));
  }
+});
+test("Mois civil, fin de contrat et historique sur 28, 29, 30 et 31 jours",()=>{
+ for(const [month,len] of [["2027-02",28],["2028-02",29],["2026-11",30],["2026-12",31]]){
+  assert.equal(Q.lengthOf(month),len);
+  for(let seed=0;seed<8;seed++){
+   const s=Q.create(seed,month);assert.equal(s.staff.length,22);
+   assert.equal(Q.lastDay(s),len-1);assert.equal(s.desk.deck.at(-1),29);
+   assert.equal(Q.cases[s.desk.deck.at(-1)][3],"Visite de fin de contrat");
+   const p=Q.buildMonth(s);s.plan=p.plan;assert(Q.valid(s));
+   const hours=s.staff.reduce((n,i)=>n+Q.totals(s,i).hours,0);
+   assert.equal(hours,s.plan.flat().filter(i=>i>=0).length*12);
+   while(!s.finish){
+    Q.launch(s,true);assert(!Q.buildMonth(s));
+    const m=Q.dossier(s);
+    if(s.ratings[m.r]<84||!Q.decide(s,0,Q.mobile(s).find(x=>x.ready)?.i))assert(Q.decide(s,1));
+    Q.advance(s);assert(Q.valid(s));
+   }
+   assert.equal(s.finish,"Contrat renouvelé");assert.equal(s.history.length,len);
+   for(const i of s.staff)assert.equal(Q.totals(s,i).done,s.worked[i]*12);
+  }
+ }
+ assert.equal(Q.weekday("2026-12",0),1);assert.equal(Q.lengthOf("2027-13"),0);
+});
+test("Repos, congés, heures de nuit et préservation des postes du mois",()=>{
+ const s=Q.create(2,"2026-12");s.calendar[30].absent=[];
+ assert(Q.assign(s,30,0,2));assert(Q.assign(s,30,1,1));
+ assert(Q.block(s,3,7,0,"C"));assert(Q.block(s,0,0,1,"R"));assert.equal(Q.mark(s,0,1),"R");
+ assert(!Q.assign(s,0,1,1));assert(Q.block(s,0,0,1,""));assert(Q.place(s,0,1,1));
+ const before=JSON.stringify(s);
+ const p=Q.buildMonth(s);assert.equal(JSON.stringify(s),before);
+ s.plan.forEach((row,n)=>row.forEach((i,k)=>{if(i!==-1)assert.equal(p.plan[n][k],i);}));
+ s.plan=p.plan;assert(Q.valid(s));
+ for(let d=3;d<=7;d++)assert(["A","C"].includes(Q.mark(s,d,0)));
+ assert.equal(Q.mark(s,30,1),"N");assert(Q.totals(s,1).night>=2);
+ assert(Q.hire(s,16));assert(!Q.block(s,30,31,16,"C"));
+ Q.advance(s);assert(!Q.block(s,0,2,1,"C"));assert(Q.hire(s,17));assert.equal(Q.mark(s,0,17),"–");
+});
+test("Migration des sauvegardes historiques à 20 profils et 30 jours",()=>{
+ const s=Q.create(17);Q.launch(s,true);Q.decide(s,1);Q.advance(s);
+ const before=JSON.stringify(s.plan);delete s.month;delete s.joined;delete s.legacy;
+ s.calendar.forEach(c=>{delete c.rest;delete c.leave});
+ s.energy.length=s.worked.length=20;
+ assert(Q.valid(s));assert.equal(s.month,"2026-11");assert.equal(s.plan.length,30);
+ assert.equal(JSON.stringify(s.plan),before);assert.equal(s.day,1);assert(Q.valid(JSON.parse(JSON.stringify(s))));
 });
