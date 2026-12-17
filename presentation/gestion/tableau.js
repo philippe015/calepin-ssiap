@@ -2,6 +2,9 @@
 (()=>{
   const Q=Direction, $=id=>document.getElementById(id);
   const icons={
+    disk:"M4 3h12l5 5v13H3V3h1 M8 3v6h8V3 M7 21v-8h10v8",
+    download:"M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6",
+    folder:"M3 19V5h6l2 3h10v3M3 19l3-8h16l-3 8H3",
     pencil:"M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4",
     radio:"M10 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0M7 7q-4 5 0 10M17 7q4 5 0 10M4 4q-7 8 0 16M20 4q7 8 0 16",
     client:"M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
@@ -183,6 +186,132 @@
     }
     modal.showModal();modal.scrollTop=0;
   }
+  // Les trois copies manuelles ne sont jamais modifiées par draw() ni par save().
+  const archiveKey=i=>key+".manuel."+i;
+  const stamp=at=>new Date(at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});
+  function archiveLabel(v){
+    const g=v.game,month=g?g.month:v.month;
+    const date=new Date(month+"-01T12:00:00Z").toLocaleDateString("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"});
+    const count=(v.rules||g.rules).jobs.length;
+    const state=!g?"Préparation":g.finish?"Bilan":v.tab==="config"?"Réglages en cours":g.desk.active?"En service":"Campagne";
+    return state+" · "+date+(g?" · J"+(g.day+1):"")+" · "+count+" poste"+(count>1?"s":"");
+  }
+  function captureArchive(){
+    const rules=setup||tab==="config"?readRules():null;
+    if(setup&&!Q.lengthOf($("newMonth").value)){
+      $("newMonth").focus();toast("Choisissez le mois à sauvegarder.");return;
+    }
+    if(rules&&!checkRules(rules))return;
+    return Sauvegarde.capture({setup,seed,month:$("newMonth")?.value,autoStart:$("autoStart")?.checked,
+      rules,game:s,tab,day:d});
+  }
+  function restoreArchive(v){
+    if(v.kind==="preparation"){
+      // Charger une préparation laisse la partie automatique disponible.
+      setup=true;seed=v.seed;
+      draw(v.rules);
+      $("newMonth").value=v.month;
+      $("autoStart").checked=v.autoStart;
+      toast("Préparation chargée · vérifiez le planning avant de démarrer");
+    }else{
+      s=v.game;hasGame=true;setup=false;tab=v.tab;d=v.day;
+      returnTab=s.desk.active?"desk":"month";
+      undo=null;underTarget=false;filter=group=-1;quota=100;scrollX=scrollY=0;
+      if(location.hash==="#effectifs")window.history.replaceState(null,"",location.pathname+location.search);
+      const stored=draw(tab==="config"?v.rules:undefined);
+      if(tab==="config")document.querySelector(".rules").classList.add("structural");
+      toast(!stored?"Partie chargée · sauvegarde automatique indisponible":tab==="config"?
+        "Réglages chargés · vérifiez et appliquez les modifications":"Partie chargée · J"+(s.day+1));
+    }
+    window.scrollTo(0,0);
+  }
+  function confirmLoad(v){
+    const message=v.kind==="preparation"?"Les réglages affichés seront remplacés. Votre campagne actuelle restera disponible.":
+      "La partie chargée remplacera la sauvegarde automatique. Les trois copies manuelles seront conservées.";
+    show("Charger la sauvegarde ?",'<p class="green">'+htmlText(v.name||archiveLabel(v))+'</p>'+
+      (v.name?'<p>'+htmlText(archiveLabel(v))+'</p>':"")+'<small>'+stamp(v.at)+'</small><p>'+message+'</p>',"Charger",()=>restoreArchive(v));
+  }
+  function archives(writing){
+    const current=writing?captureArchive():null;
+    if(writing&&!current)return;
+    const entries=[1,2,3].map(i=>{
+      try{
+        const raw=localStorage.getItem(archiveKey(i));
+        return {i,raw,v:Sauvegarde.read(raw)};
+      }catch{return {i,unavailable:true};}
+    });
+    const cards=entries.map(({i,raw,v,unavailable})=>{
+      const detail=unavailable?"Stockage indisponible":v?archiveLabel(v):raw!==null?"Copie illisible":"Emplacement libre";
+      const title=v?.name?htmlText(v.name):"Emplacement "+i;
+      return '<button class="archiveCard" data-archive="'+i+'" '+(unavailable||!writing&&!v?"disabled":"")+'>'+
+        '<span class="archiveNum">'+i+'</span><span><b>'+title+'</b><small>'+detail+'</small>'+
+        (v?'<small>'+stamp(v.at)+'</small>':"")+'</span>'+icon("right")+'</button>';
+    }).join("");
+    const head=writing?'<p class="green">'+archiveLabel(current)+'</p>'+
+      '<label for="archiveName">Nom de la sauvegarde <small>(facultatif)</small></label>'+
+      '<input id="archiveName" type="text" maxlength="40" autocomplete="off" placeholder="Ex. Avant les embauches">'+
+      '<p>Choisissez un emplacement sur ce navigateur ou téléchargez un fichier.</p>':
+      '<p>Choisissez une copie sur ce navigateur ou ouvrez un fichier de sauvegarde du jeu.</p>';
+    const file=writing?'<button id="backupFile">'+icon("download")+'Télécharger la sauvegarde</button>':
+      '<input id="archiveFile" type="file" accept=".json,application/json" hidden><button id="openFile">'+icon("folder")+'Charger un fichier</button>';
+    show(writing?"Sauvegarder":"Charger une sauvegarde",head+'<div class="archiveList">'+cards+'</div>'+
+      '<div class="archiveFile">'+file+'<small>Fichier JSON pour reprendre sur un autre appareil.</small></div>'+
+      '<p id="archiveError" role="alert" class="red"></p>');
+    const box=$("archiveError"),fail=msg=>{box.textContent=msg;box.scrollIntoView({block:"nearest"});};
+    function serialize(){
+      current.name=$("archiveName").value.trim();
+      const raw=JSON.stringify(current);
+      if(new Blob([raw]).size>Sauvegarde.maxBytes){fail("La sauvegarde dépasse 8 Mo.");return;}
+      if(!Sauvegarde.read(raw)){fail("La partie ne peut pas être enregistrée dans cet état.");return;}
+      return raw;
+    }
+    for(const entry of entries){
+      const {i,raw,v}=entry;
+      document.querySelector('[data-archive="'+i+'"]').onclick=()=>{
+        if(!writing)return confirmLoad(v);
+        const data=serialize();
+        if(!data)return;
+        const commit=()=>{
+          try{
+            if(localStorage.getItem(archiveKey(i))!==raw){
+              show("Emplacement modifié","<p>Une autre fenêtre a modifié cette copie. Rouvrez les sauvegardes pour vérifier son contenu.</p>");return;
+            }
+            localStorage.setItem(archiveKey(i),data);
+            modal.close();toast("Sauvegarde "+i+" enregistrée · "+stamp(current.at));
+          }catch{
+            show("Sauvegarde impossible","<p>Le stockage du navigateur est plein ou bloqué. Téléchargez une copie du jeu sur votre appareil.</p>",
+              "Télécharger la sauvegarde",()=>download(data));
+          }
+        };
+        if(raw===null)commit();
+        else show("Remplacer la copie "+i+" ?",'<p>'+(v?htmlText(v.name||archiveLabel(v))+" · "+stamp(v.at):"Copie illisible")+
+          '</p><p>Cette copie sera remplacée par la sauvegarde actuelle.</p>',"Remplacer",commit);
+      };
+    }
+    function download(raw){
+      const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
+      a.href=url;a.download="Quart-de-nuit-"+(current.game?.month||current.month)+"-"+current.at+".json";
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      modal.close();toast("Téléchargement de la sauvegarde demandé");
+    }
+    if(writing){
+      $("backupFile").onclick=()=>{const data=serialize();if(data)download(data);};
+    }else{
+      const input=$("archiveFile");
+      $("openFile").onclick=()=>input.click();
+      input.onchange=async()=>{
+        const file=input.files[0];if(!file)return;
+        input.value="";
+        if(file.size>Sauvegarde.maxBytes)return fail("Fichier trop volumineux (8 Mo maximum).");
+        try{
+          const data=Sauvegarde.read(await file.text());
+          if(!modal.open||!box.isConnected)return;
+          if(!data)return fail("Sauvegarde incompatible ou incomplète. Choisissez un fichier JSON du jeu Quart de nuit.");
+          confirmLoad(data);
+        }catch{fail("Impossible de lire ce fichier. Votre partie reste inchangée.");}
+      };
+    }
+  }
   function metrics(){
     const card=(ico,name,value,extra)=>'<div class="stat '+ico+'"><span>'+icon(ico)+'</span><div><small>'+name+'</small><b>'+value+'</b>'+extra+'</div></div>';
     const fire=s.staff.filter(i=>Q.rankOf(i)<2).length;
@@ -353,6 +482,12 @@
     if(which!=="all")focus(+which);
   }
   function handleRenameLink(){
+    if(["#sauvegardes","#charger"].includes(location.hash)){
+      const writing=location.hash==="#sauvegardes";
+      window.history.replaceState(null,"",location.pathname+location.search);
+      if(!modal.open)archives(writing);
+      return;
+    }
     if(location.hash==="#gestion-postes"){
       window.history.replaceState(null,"",location.pathname+location.search);
       openJobs();return;
@@ -384,8 +519,7 @@
     };
     return r.jobs.map(card).join("");
   }
-  function config(before=false){
-    const r=before?startingRules():(s.pendingRules||s.rules);
+  function config(before=false,r=before?startingRules():(s.pendingRules||s.rules)){
     const limits='<details class="crewLimits" '+(before?"":"open")+'><summary>Heures supplémentaires et contrats</summary>'+
       '<div class="limits"><label>Cible mensuelle à temps plein (h)<input id="limit" type="number" min="48" max="240" step="1" value="'+r.target+'"></label><label>Coût simulé par heure supplémentaire (€)<input id="rate" type="number" min="0" max="40" step="1" value="'+r.rate+'"></label>'+
       '<label class="strict"><input id="strict" type="checkbox" '+(r.strict?"checked":"")+'>Bloquer les nouveaux dépassements automatiques</label></div>'+
@@ -740,21 +874,21 @@
       (s.history.length?'<h3>Historique des vacations</h3>'+s.history.map((f,n)=>'<details><summary>J'+(n+1)+' · '+f.hits+'/'+f.count+' affectations <b class="'+colour(f.net-f.spent)+'">'+signed(f.net-f.spent)+'</b></summary><p>Incendie '+f.ratings[0]+' % · Sûreté '+f.ratings[1]+' % · Trésorerie '+money(f.cash)+'</p>'+
       logRecords(f,n)+(f.client!=null?'<p>Confiance client · '+f.client+' %</p>':'')+roster(s.plan[n],false,n)+'</details>').reverse().join(""):'<p>Validez votre première journée pour consulter le détail des affectations et des résultats.</p>')+'</div>';
   }
-  function draw(){
+  function draw(draft){
     const scroller=$("matrix");
     if(scroller){scrollX=scroller.scrollLeft;scrollY=scroller.scrollTop;}
     $("toast").classList.remove("on");
     document.body.classList.toggle("setup",setup);
     if(setup){
       $("save").textContent=hasGame?"Partie actuelle conservée jusqu’à confirmation":"Nouvelle campagne";
-      $("screen").innerHTML=config(true);
+      $("screen").innerHTML=config(true,draft);
       if(changesInPosts(Q.defaults({}),readRules()).structure)document.querySelector(".rules").classList.add("structural");
       updateCrew();
       return;
     }
     metrics();
     document.querySelectorAll("nav button").forEach(b=>{b.disabled=!!s.finish&&!["history","month"].includes(b.dataset.tab)||s.desk.active&&!["desk","month","history"].includes(b.dataset.tab);b.setAttribute("aria-pressed",b.dataset.tab===(["planning","config"].includes(tab)?"month":tab));});
-    $("screen").innerHTML=({desk,month,config,planning,staff:personnel,hire:hiring,history})[tab]();
+    $("screen").innerHTML=tab==="config"?config(false,draft):({desk,month,planning,staff:personnel,hire:hiring,history})[tab]();
     if($("matrix")){
       $("matrix").scrollLeft=scrollX;$("matrix").scrollTop=scrollY;
     }
@@ -789,6 +923,7 @@
   }
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
+      '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement la campagne sur ce navigateur. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements de structure sont appliqués à la relève. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. Les trois valeurs à zéro ferment la vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
@@ -875,6 +1010,8 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog"))return;
     const x=b.dataset;
+    if(b.id==="manualSave")return archives(true);
+    if(b.id==="manualLoad")return archives(false);
     if(b.id==="addPost")return addPost();
     if(b.id==="removePost"||x.drop!=null)return removePost(x.drop);
     if(x.rename!=null)return editPostNames(x.rename);

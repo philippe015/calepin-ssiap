@@ -245,3 +245,28 @@
   .structural .prepActions button:first-child:not(.primary){max-width:37%}
 }
 @media(max-width:355px){.postTools button svg,.jobFoot button svg{display:none}}
+.gameTools,.archiveTools{display:flex;align-items:center;gap:10px}
+.gameTools{margin:12px 0;justify-content:space-between;flex-wrap:wrap}
+.gameTools .postTools{margin:0}
+.archiveTools button{min-height:42px;font-size:14px;background:#172e4b;color:#bbdbff;border-color:#38628b}
+.archiveTools button:hover{background:#23496f}
+#archiveName{display:block;width:100%;margin-top:7px;background:#0d1929;color:var(--ice);font:inherit;font-size:16px;border:1px solid #38516d;border-radius:9px;padding:10px}
+.archiveList{display:grid;gap:8px;margin-block:12px}
+.archiveCard{display:grid;width:100%;grid-template-columns:30px minmax(0,1fr) 18px;gap:10px;padding:12px;text-align:left;background:#102338;border-color:#2a4562}
+.archiveCard:not(:disabled):hover{background:#143244;border-color:var(--accent)}
+.archiveNum{display:grid;place-items:center;background:#203d52;color:var(--accent);border-radius:8px;height:32px;font-weight:750}
+.archiveCard b,.archiveCard small{display:block;overflow-wrap:anywhere}
+.archiveCard small{margin-top:3px;font-weight:450}
+.archiveFile{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:center}
+.archiveFile button{width:100%;color:var(--accent);background:#113936;border-color:#33766d;min-height:44px}
+.archiveFile small{display:block;margin-top:8px}
+#archiveError:empty{display:none}
+@media(max-width:940px){
+  .gameTools{gap:7px}
+  .archiveTools,.gameTools .postTools{width:100%;gap:7px}
+  .archiveTools button,.gameTools .postTools button{flex:1}
+}
+@media(max-width:700px){
+  .archiveTools button{font-size:13px;padding:7px 4px;gap:5px}
+  .archiveCard{padding:10px 8px;gap:7px}
+}
