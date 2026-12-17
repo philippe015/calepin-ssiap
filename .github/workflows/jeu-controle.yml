@@ -1,0 +1,24 @@
+name: Contrôle du jeu Quart de nuit
+on:
+  push:
+    branches: [controle-quart-de-nuit]
+permissions:
+  contents: read
+jobs:
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/contact.cjs tests/releases.cjs tests/gestion.cjs
+      - name: Tester sur Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+          python3 -m http.server 8800 --bind 127.0.0.1 &
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node tests/gestion-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apercus
+          path: apercus/
+          retention-days: 2
