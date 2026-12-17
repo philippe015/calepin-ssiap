@@ -83,7 +83,7 @@
         }).join("")+'</tr>';
     }).join("");
     return '<div class="panel monthly"><div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+'</h2><div class="mActions">'+
-      (readonly?'<small>Consultation</small>':(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
+      (readonly?(undo&&!undo.removal?'<button id="undo">Annuler</button>':'<small>Consultation</small>'):(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
       '<button id="csv">CSV</button></div></div>'+
       loadBar()+'<div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
       '<div class="coverage"><b>'+filled+' / '+all+' postes</b>'+(vacancies?'<button class="gap" data-date="'+firstGap+'">'+vacancies+' à pourvoir</button>':'<b class="green">'+(s.finish?"Bilan":"Complet")+'</b>')+'</div></div>'+
@@ -480,8 +480,12 @@
   }
   function loadBar(){
     const a=Q.loadReport(s);
-    return '<div class="loadBar"><div><strong class="'+(a.excess?"gold":"green")+'">'+a.excess+' h supplémentaires</strong><small>'+a.count+' agent(s) au-dessus de leur cible · '+money(a.cost)+' à venir</small></div>'+
-      (editable(s.day)?'<div class="loadActions"><button data-config>Effectifs et horaires</button><button data-balance '+(a.excess?"":"disabled")+'>Rééquilibrer</button>'+(tab==="hire"?"":'<button data-recruit>Recruter</button>')+'</div>':'')+'</div>';
+    const distribute=!s.finish&&(!s.desk.active||s.day<Q.lastDay(s));
+    const under=a.people.filter(t=>t.hours<t.limit&&!Q.leaving(s,t.i)).length;
+    return '<div class="loadBar"><div><strong class="'+(a.excess?"gold":"green")+'">'+a.excess+' h supplémentaires</strong><small>'+a.count+' agent(s) au-dessus de leur cible · '+money(a.cost)+' à venir</small>'+
+      (distribute?'<small>'+under+' sous la cible · '+a.vacantHours+' h à pourvoir</small>':'')+'</div>'+
+      (distribute?'<div class="loadActions"><button data-balance>'+icon("auto")+'Répartir le mois</button>'+
+        (editable(s.day)?'<button data-config>Effectifs et horaires</button>'+(tab==="hire"?"":'<button data-recruit>Recruter</button>'):'')+'</div>':'')+'</div>';
   }
   const draftKey=key+".noms";
   function startingRules(){
@@ -554,6 +558,14 @@
       const writing=location.hash==="#sauvegardes";
       window.history.replaceState(null,"",location.pathname+location.search);
       if(!modal.open)archives(writing);
+      return;
+    }
+    if(location.hash==="#repartition"){
+      window.history.replaceState(null,"",location.pathname+location.search);
+      if(!setup&&!s.finish){
+        tab="month";draw();
+        if(!modal.open)redistribute();
+      }
       return;
     }
     if(location.hash==="#retraits"){
@@ -798,7 +810,7 @@
     show("Vérifier les modifications",summary+
       line("Cible à temps plein",rules.target+" h")+line("Coût par heure supplémentaire",money(rules.rate))+
       line("Heures au-dessus des cibles",before.excess+" → "+after.excess+" h")+line("Postes à pourvoir",before.open+" → "+after.open)+
-      '<p>'+(removed.length?removed.length+' affectation(s) incompatibles seront libérées. Utilisez ensuite « Compléter le mois » pour proposer des remplacements.':'Les affectations actuelles sont compatibles.')+'</p>'+
+      '<p>'+(removed.length?removed.length+' affectation(s) incompatibles seront libérées. Utilisez ensuite « Répartir le mois » pour proposer des remplacements.':'Les affectations actuelles sont compatibles.')+'</p>'+
       (removed.length?'<details><summary>Voir les postes concernés</summary>'+removed.map(x=>line("J"+(x.d+1)+" · "+post(x.k,x.d)+" · "+period(x.k),x.i===Q.TEMP?"Renfort":first(x.i))).join("")+'</details>':'')+
       '<p>Le planning sera mis à jour dès validation pour les vacations à partir du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'La journée en cours reste inchangée.':'Les heures déjà effectuées sont conservées.')+'</p>',"Appliquer",()=>{
         tab=destination||(s.desk.active?"desk":"month");
@@ -809,13 +821,40 @@
         toast("Planning mis à jour"+(removed.length?" · "+removed.length+" affectation(s) libérée(s)":""));
       });
   }
+  function gapDetails(game,withoutExtra=true){
+    const gaps=Q.gapReport(game,withoutExtra);
+    if(!gaps.length)return "";
+    return '<details class="gapDetails"><summary>Pourquoi ces vacations restent-elles libres ?</summary><p>Pour chaque vacation, voici ce qui empêche une affectation directe parmi les agents qualifiés.</p>'+
+      gaps.map(({d,k,h,g,reasons})=>{
+        const labels=Object.entries(reasons).map(([reason,n])=>reason+(n>1?" × "+n:""));
+        return '<div><b>J'+(d+1)+' · '+post(k,d)+' · '+period(k)+' · '+Q.roles[g]+' · '+h+' h</b><small>'+(labels.join(" · ")||"Aucun agent de qualification compatible")+'</small></div>';
+      }).join("")+'</details>';
+  }
   function redistribute(){
-    const a=Q.loadReport(s),p=Q.balance(s);
-    if(!p.moves)return show("Répartition actuelle","<p>Aucun transfert direct vers un agent disponible et qualifié ne réduit les dépassements sans dépasser sa propre cible. Consultez les simulations d’embauche.</p>");
-    show("Rééquilibrer sans embauche",line("Vacations transférées",p.moves)+line("Heures supplémentaires",a.excess+" → "+p.report.excess+" h")+
-      line("Économie prévue",money(a.cost-p.report.cost))+'<p>Les congés, les repos fixés et les postes couverts sont préservés.</p><details><summary>Détail des transferts</summary>'+
-      p.plan.map((row,n)=>row.map((i,k)=>i===s.plan[n][k]?"":line("J"+(n+1)+" · "+post(k,n)+" · "+period(k),first(s.plan[n][k])+" → "+first(i))).join("")).join("")+'</details>',"Répartir",()=>{
+    const p=Q.balance(s,true);
+    if(!p)return show("Dernier service","<p>Le service en cours est déjà engagé. Il ne reste plus de journée à répartir.</p>");
+    const a=Q.loadReport(s),next={...s,plan:p.plan};
+    const totals=line("Vacations à pourvoir",a.open+" → "+p.report.open,p.report.open?"gold":"green")+
+      line("Heures à pourvoir",a.vacantHours+" → "+p.report.vacantHours+" h")+
+      line("Heures supplémentaires",a.excess+" → "+p.report.excess+" h")+
+      line("Vacations attribuées",p.added)+line("Vacations transférées",p.moves);
+    const gaps=p.report.open?gapDetails(next):"";
+    if(!p.moves&&!p.added)return show("Répartition actuelle",totals+
+      '<p>'+(p.report.open?"Le calcul n’a trouvé aucune affectation supplémentaire sans dépasser les cibles. Consultez le détail des vacations libres.":"Toutes les vacations sont couvertes. Aucun échange proposé.")+'</p>'+gaps);
+    const changes=p.plan.map((row,n)=>row.map((i,k)=>{
+      const old=s.plan[n][k];
+      return i===old?"":line("J"+(n+1)+" · "+post(k,n)+" · "+period(k),(old===Q.EMPTY?"Libre":Q.nameOf(old))+" → "+Q.nameOf(i));
+    }).join("")).join("");
+    const agents=p.report.people.map((t,j)=>{
+      const before=a.people[j].hours;
+      return before===t.hours?"":line(Q.nameOf(t.i)+" · "+Q.roles[Q.rankOf(t.i)],before+" → "+t.hours+" / "+t.limit+" h");
+    }).join("");
+    show("Répartir le mois",totals+
+      '<p>La répartition utilise votre équipe sans ajouter d’heures supplémentaires. Elle peut déplacer des affectations manuelles. Les jours clôturés, le service engagé, les congés, les repos fixés et les renforts réservés restent inchangés.</p>'+
+      (agents?'<details><summary>Heures par agent</summary>'+agents+'</details>':'')+
+      '<details><summary>Vacations modifiées</summary>'+changes+'</details>'+gaps,"Appliquer",()=>{
         tab="month";change(()=>{s.plan=p.plan;return [];});window.scrollTo(0,0);
+        toast("Planning mis à jour · "+p.report.open+" vacation(s) à pourvoir");
       });
   }
   function budgetOption(game,cost,auto=false){
@@ -1065,7 +1104,7 @@
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation de 12 h coûte 30 points le jour et 35 la nuit. Le coût diminue pour les vacations courtes. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
       '<h3>Réduire les effectifs</h3><p>Utilisez « Retirer des agents » en haut de l’écran pour cocher un ou plusieurs noms. Avant le démarrage, décochez un nom pour réintégrer cet agent. En service, les départs prennent effet le lendemain. Dans Personnel, choisissez « Sous la cible » pour afficher en premier les agents auxquels il manque le plus d’heures. « Retirer » ouvre une simulation. Contrôlez les vacations libres avant de confirmer. Vous pouvez annuler le dernier retrait avant toute autre modification ou actualisation de la page. Les heures réalisées restent dans le bilan des départs et le CSV.</p>'+
-      '<h3>Recruter sans plafond</h3><p>Une nouvelle candidature de même qualification apparaît après chaque embauche. Dans Recruter, « Simuler les embauches » répartit les vacations restantes entre les agents disponibles et ajoute des contrats si nécessaire. Vous pouvez aussi cocher cette option avant de démarrer. Les heures déjà travaillées sont conservées. En budget libre, les coûts restent comptabilisés et un découvert ne met plus fin à la campagne. Les objectifs de qualité sont maintenus.</p><h3>Limiter les heures supplémentaires</h3><p>Dans Planning, ouvrez « Effectifs et horaires ». Les heures de vacation dépassant la cible mensuelle génèrent un coût de jeu. Rééquilibrez d’abord les vacations, puis comparez les contrats dans Recruter. Les jours clôturés ne sont jamais recalculés.</p>'+
+      '<h3>Recruter sans plafond</h3><p>Une nouvelle candidature de même qualification apparaît après chaque embauche. Dans Recruter, « Simuler les embauches » répartit les vacations restantes entre les agents disponibles et ajoute des contrats si nécessaire. Vous pouvez aussi cocher cette option avant de démarrer. Les heures déjà travaillées sont conservées. En budget libre, les coûts restent comptabilisés et un découvert ne met plus fin à la campagne. Les objectifs de qualité sont maintenus.</p><h3>Limiter les heures supplémentaires</h3><p>Dans Planning, ouvrez « Effectifs et horaires ». Les heures de vacation dépassant la cible mensuelle génèrent un coût de jeu. « Répartir le mois » cherche des échanges entre agents pour couvrir les places libres et répartir les heures selon les contrats, sans créer de dépassement. Vérifiez le détail avant d’appliquer, puis comparez les contrats dans Recruter si nécessaire. Les jours clôturés ne sont jamais recalculés.</p>'+
       '<h3>Équilibrer les comptes</h3><p>Chaque jour, le site rapporte '+money(s.legacy?1630:2290)+' pour huit vacations. Chaque vacation en plus ou en moins fait varier la recette de 135 €. Vous payez les salaires, 25 € par nuit travaillée en interne et 150 € de frais fixes. Les renforts sont facturés à la vacation.</p>'+
       '<p>Tout poste vacant coûte 190 € et 8 points sur sa jauge, ou 14 au PC incendie d’origine, même renommé. Une spécialité entièrement couverte gagne 2 points. Les règles et montants sont fictifs.</p>');
   }
@@ -1196,7 +1235,14 @@
     if(x.quota!=null){quota=+x.quota;draw();return;}
     if(b.id==="complete"){
       const generated=Q.buildMonth(s);
-      return show("Compléter le mois ?",'<p>'+generated.added+' vacations proposées en tenant compte des heures, des nuits et des week-ends. La proposition privilégie les vacations par deux. Vos affectations, congés et repos fixés restent en place.</p><p>'+generated.missing+' postes resteront à pourvoir. Aucun renfort payant ne sera ajouté.</p>',"Appliquer",()=>change(()=>{s.plan=generated.plan;return [];}));
+      const next={...s,plan:generated.plan};
+      show("Compléter le mois ?",line("Vacations proposées",generated.added)+line("Vacations encore à pourvoir",generated.missing)+
+        line("Heures supplémentaires",Q.loadReport(s).excess+" → "+Q.loadReport(next).excess+" h")+
+        '<p>Vos affectations actuelles sont conservées. Aucun renfort payant ne sera ajouté.</p>'+
+        (generated.missing?'<p>Pour autoriser aussi les échanges entre agents, essayez « Répartir le mois ».</p><button id="withMoves">Répartir le mois</button>'+gapDetails(next,s.rules.strict):""),
+        generated.added?"Appliquer":null,()=>change(()=>{s.plan=generated.plan;return [];}));
+      if($("withMoves"))$("withMoves").onclick=()=>{modal.close();redistribute();};
+      return;
     }
     if(b.id==="clearMonth")return show("Vider le planning ?",'<p>Les affectations et les renforts seront retirés du '+fullDate(s.day)+' à la fin du mois. Les repos fixés, congés et absences resteront en place.</p>',"Vider",()=>change(()=>{s.plan.slice(s.day).forEach(row=>row.fill(-1));return [];}));
     if(b.id==="delegate")return startDuty(true);

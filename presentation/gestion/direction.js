@@ -588,31 +588,149 @@ const Direction=(()=>{
       }
       a=next(copy,n,a,row);
     }
-    return {plan,added,missing};
+    const left=improvePlan(copy,s.plan,true,!s.rules.strict);
+    return {plan,added:added+missing-left,missing:left};
   }
-  // Transferts sans modification des journées clôturées, congés ni renforts réservés.
-  function balance(s,includeGaps=false){
-    if(!legal(s,s.day))return false;
-    const plan=s.plan.map(row=>row.slice()),copy={...s,plan};
-    const hours=s.energy.map((_,i)=>totals(s,i).hours);
-    let moves=0,added=0;
-    for(const vacant of includeGaps?[false,true]:[false]){
-      let a=view(copy,s.day);
-      for(let d=s.day;d<plan.length;d++){
-        const row=plan[d];
-        for(const k of slots(copy,d)){
-          const from=row[k],h=shift(copy,d,k).hours;
-          if(vacant?from!==EMPTY:from<0||hours[from]<=target(s,from))continue;
-          const rank=i=>hours[i]/target(s,i)*100+(rankOf(i)===grade(k,s,d)?0:20);
-          const dest=s.staff.filter(i=>hours[i]+h<=target(s,i)&&!row.includes(i)&&
-            !status(copy,d,a,i,k)&&keepsFuture(copy,d,a,i,k)).sort((i,j)=>rank(i)-rank(j))[0];
-          if(dest==null)continue;
-          row[k]=dest;hours[dest]+=h;
-          if(vacant)added++;else {moves++;hours[from]-=h;}
-        }
-        a=next(copy,d,a,row);
+  // Compléter garde les affectations d'origine. Rééquilibrer peut aussi
+  // transférer ces vacations, avec aperçu avant validation dans le tableau.
+  function improvePlan(game,locked,includeGaps,allowExtra=false){
+    const {plan,staff,day}=game,work=[],hours=[],limits=[],tasks=[];
+    for(const i of staff){
+      work[i]=Array(plan.length);hours[i]=totals(game,i).hours;limits[i]=target(game,i);
+    }
+    for(let d=day;d<plan.length;d++){
+      for(const k of slots(game,d)){
+        const owner=plan[d][k],job={d,k,h:shift(game,d,k).hours,g:grade(k,game,d),
+          fixed:d===day&&game.desk?.active||owner===TEMP||!!locked&&locked[d][k]!==EMPTY};
+        if(owner>=0)work[owner][d]=job;
+        if(!job.fixed)tasks.push(job);
       }
     }
+    const owner=t=>plan[t.d][t.k];
+    const matches=(i,t)=>rankOf(i)===t.g||t.g===1&&rankOf(i)===0;
+    const free=(i,t)=>matches(i,t)&&!status(game,t.d,null,i);
+    // Rejouer le repos et la fatigue de cet agent, y compris après un échange
+    // entre deux dates. Toutes ses autres vacations doivent rester possibles.
+    function feasible(i,job,drop=null){
+      if(work[i][job.d]&&work[i][job.d]!==drop)return false;
+      let energy=game.energy[i],night=game.night.includes(i);
+      for(let d=day;d<plan.length;d++){
+        const t=d===job.d?job:work[i][d];
+        if(!t||t===drop){energy=Math.min(100,energy+50);night=false;continue;}
+        if(night&&t.k%2===0)return false;
+        energy-=price(game,i,t.k,d);
+        if(energy<0)return false;
+        night=t.k%2===1;
+      }
+      return true;
+    }
+    function give(job,i){
+      const old=owner(job);
+      if(old>=0){work[old][job.d]=undefined;hours[old]-=job.h;}
+      plan[job.d][job.k]=i;work[i][job.d]=job;hours[i]+=job.h;
+    }
+    const load=i=>hours[i]/limits[i];
+    function direct(job,skip,extra=false){
+      let best=-1,score=Infinity;
+      for(const i of staff){
+        if(i===skip||i===owner(job)||work[i][job.d]||!matches(i,job))continue;
+        const over=Math.max(0,hours[i]+job.h-limits[i]);
+        if(over&&!extra)continue;
+        const value=over*10+load(i)+(job.g===rankOf(i)?0:0.03);
+        if(value>=score||!free(i,job)||!feasible(i,job))continue;
+        best=i;score=value;
+      }
+      return best;
+    }
+    function placeWithoutExtra(job){
+      const dest=direct(job,-1);
+      if(dest>=0){give(job,dest);return true;}
+      // Si A est pris ou à sa cible, B peut reprendre une de ses vacations
+      // (y compris la veille) pour libérer A sur le créneau demandé.
+      const pool=staff.filter(i=>i!==owner(job)&&free(i,job)).sort((a,b)=>load(a)-load(b));
+      for(const i of pool){
+        const sameDay=work[i][job.d];
+        for(const other of sameDay?[sameDay]:work[i]){
+          if(!other||other.fixed||hours[i]+job.h-other.h>Math.max(limits[i],hours[i]))continue;
+          if(!feasible(i,job,other))continue;
+          const cover=direct(other,owner(job));
+          if(cover<0)continue;
+          give(other,cover);give(job,i);return true;
+        }
+      }
+      return false;
+    }
+    const related=(i,t)=>t.g===2?rankOf(i)===2:rankOf(i)!==2;
+    const hasSpare=t=>staff.some(i=>related(i,t)&&limits[i]-hours[i]>=4);
+    const gaps=includeGaps?tasks.filter(t=>owner(t)===EMPTY):[];
+    function fillGaps(){
+      for(const t of gaps)if(owner(t)===EMPTY&&hasSpare(t))placeWithoutExtra(t);
+    }
+    fillGaps();
+    for(const t of tasks){
+      const i=owner(t);
+      if(i>=0&&hours[i]>limits[i]&&hasSpare(t))placeWithoutExtra(t);
+    }
+    // À qualification compatible, répartir les heures selon la quotité du
+    // contrat, même sans heures supplémentaires (notamment après embauche).
+    for(let pass=0;pass<3;pass++){
+      let moved=false;
+      for(const t of tasks){
+        const i=owner(t);
+        if(i<0)continue;
+        let dest=-1,best=0;
+        for(const j of staff){
+          if(work[j][t.d]||hours[j]+t.h>limits[j]||!matches(j,t))continue;
+          const gain=(2*hours[i]-t.h)/limits[i]-(2*hours[j]+t.h)/limits[j];
+          if(gain<=best+1e-8||!free(j,t)||!feasible(j,t))continue;
+          best=gain;dest=j;
+        }
+        if(dest>=0){give(t,dest);moved=true;}
+      }
+      if(!moved)break;
+    }
+    fillGaps();
+    if(allowExtra)for(const t of gaps){
+      if(owner(t)!==EMPTY)continue;
+      const i=direct(t,-1,true);
+      if(i>=0)give(t,i);
+    }
+    return gaps.filter(t=>owner(t)===EMPTY).length;
+  }
+  // Afficher les obstacles à une affectation directe dans le planning proposé.
+  function gapReport(s,withoutExtra=true){
+    const hours=s.energy.map((_,i)=>totals(s,i).hours),gaps=[];
+    let a=view(s,s.day);
+    for(let d=s.day;d<s.plan.length;d++){
+      const row=s.plan[d];
+      for(const k of slots(s,d)){
+        if(row[k]!==EMPTY)continue;
+        const h=shift(s,d,k).hours,reasons={};
+        const note=label=>reasons[label]=(reasons[label]||0)+1;
+        if(d===s.day&&s.desk.active)note("Service déjà engagé");
+        else for(const i of s.staff){
+          if(!compatible(i,k,s,d)||leaving(s,i))continue;
+          const why=status(s,d,a,i,k);
+          if(row.includes(i))note("Déjà en poste");
+          else if(why)note(why);
+          else if(!keepsFuture(s,d,a,i,k))note("Repos ou fatigue ensuite");
+          else if(withoutExtra&&hours[i]+h>target(s,i))note("Cible dépassée avec cette vacation");
+          else note("Disponible");
+        }
+        gaps.push({d,k,h,g:grade(k,s,d),reasons});
+      }
+      a=next(s,d,a,row);
+    }
+    return gaps;
+  }
+  function balance(s,includeGaps=false){
+    if(s.finish||s.desk?.active&&(!includeGaps||s.day===lastDay(s)))return false;
+    const plan=s.plan.map(row=>row.slice()),copy={...s,plan};
+    improvePlan(copy,null,includeGaps);
+    let moves=0,added=0;
+    plan.forEach((row,d)=>row.forEach((i,k)=>{
+      if(i!==s.plan[d][k]){if(s.plan[d][k]===EMPTY)added++;else moves++;}
+    }));
     return {plan,moves,added,report:loadReport(copy)};
   }
   function personnelCopy(s){
@@ -712,7 +830,10 @@ const Direction=(()=>{
         if(agent===null)break;
       }
     }
-    result.report=loadReport(game);
+    const final=balance(game,true);
+    result.moves+=final.moves;result.added+=final.added;
+    game.plan=result.plan=final.plan;
+    result.report=final.report;
     const recruits=game.staff.slice(s.staff.length);
     const counts=roles.map((_,g)=>recruits.filter(i=>rankOf(i)===g).length);
     const cost=s.cash-game.cash;
@@ -861,6 +982,6 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
