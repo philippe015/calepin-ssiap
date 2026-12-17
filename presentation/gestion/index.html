@@ -7,11 +7,12 @@
 <title>Quart de nuit · Direction de site SSIAP et APS</title>
 <meta name="description" content="Gérez une équipe SSIAP et APS sur un mois civil sur un site industriel de 5 ha. Arbitrez les demandes du client, gérez les incidents de jour et de nuit et pilotez le budget du site.">
 <link rel="icon" type="image/svg+xml" href="insigne.svg">
-<link rel="stylesheet" href="direction.css?pc=10">
+<link rel="stylesheet" href="direction.css?pc=11">
 <link rel="stylesheet" href="mois.css">
-<link rel="stylesheet" href="postes.css?pc=10">
-<script defer src="direction.js?pc=10"></script>
-<script defer src="tableau.js?pc=10"></script>
+<link rel="stylesheet" href="postes.css?pc=11">
+<script defer src="direction.js?pc=11"></script>
+<script defer src="sauvegarde.js?pc=11"></script>
+<script defer src="tableau.js?pc=11"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -32,10 +33,16 @@
 <main class="wrap">
   <noscript>Activez JavaScript pour jouer.</noscript>
   <div class="title"><h1>Usine <span>· 5 hectares</span></h1><div id="day"></div></div>
+  <div class="gameTools">
+  <div class="archiveTools" role="group" aria-label="Sauvegardes">
+    <button id="manualSave"><i data-icon="disk"></i>Sauvegarder</button>
+    <button id="manualLoad"><i data-icon="folder"></i>Charger</button>
+  </div>
   <div class="postTools" role="group" aria-label="Gestion des postes">
     <button id="addPost"><i data-icon="add"></i>Ajouter un poste</button>
     <button id="removePost"><i data-icon="cross"></i>Retirer un poste</button>
     <button id="renamePosts" data-rename="all"><i data-icon="pencil"></i>Renommer les postes</button></div>
+  </div>
   <section id="metrics" aria-label="Indicateurs actuels"></section>
   <section id="screen" aria-label="Gestion du personnel"></section>
 </main>

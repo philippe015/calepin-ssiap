@@ -487,3 +487,42 @@ test("Aucun poste, doublons et calendriers après retrait",()=>{
  assert.deepEqual(Q.slots(g,1),[]);
  assert.equal(Q.forecast(g,1).count,0);
 });
+
+const archive=require("../presentation/gestion/sauvegarde.js");
+test("Préparation portable avec mois, seed, recrutement automatique et postes personnalisés",()=>{
+ const rules=Q.defaults({});rules.jobs.push(Q.newJob(rules));rules.jobs[6].name="Porte <Est>";
+ const input={setup:true,month:"2028-02",seed:4711,autoStart:true,rules};
+ const copy=archive.read(JSON.stringify(archive.capture(input,"  Février  ")));
+ assert.equal(copy.name,"Février");assert.equal(copy.kind,"preparation");assert(copy.autoStart);
+ assert.equal(copy.game,undefined);assert.deepEqual(copy.rules,rules);
+ assert.deepEqual(Q.prepare(copy.seed,copy.month,copy.rules),Q.prepare(4711,"2028-02",rules));
+});
+test("Copie de campagne indépendante, avec intervention, postes à la relève et réglages non appliqués",()=>{
+ const game=Q.prepare(52,"2027-01",Q.defaults({}));
+ assert(Q.launch(game,true));assert(Q.decide(game,1));
+ const pending=Q.defaults({});pending.jobs.pop();
+ assert(Q.scheduleRules(game,pending));
+ const rules=structuredClone(pending);rules.jobs[0].name="PC central";
+ const raw=JSON.stringify(archive.capture({game,rules,tab:"config",day:0}));
+ const restored=archive.read(raw);
+ assert.deepEqual(restored.game,game);assert.deepEqual(restored.rules,rules);
+ Q.advance(game);
+ assert.equal(game.rules.jobs.length,5);assert.equal(restored.game.rules.jobs.length,6);
+ assert(Q.advance(restored.game));assert.deepEqual(restored.game,game);
+ const next=archive.read(JSON.stringify(archive.capture({game,tab:"desk",day:1})));
+ assert.deepEqual(next.game,game);
+});
+test("Les imports tronqués, incohérents ou d’un autre jeu sont refusés",()=>{
+ const good=archive.capture({game:Q.create(19,"2027-01"),day:0,tab:"desk"});
+ assert(archive.read(JSON.stringify(good)));
+ for(const raw of ["","{","null","[]","false",JSON.stringify(good.game)])assert.equal(archive.read(raw),null);
+ for(const edit of [
+  a=>a.format="autre",a=>a.day=99,a=>a.tab="constructor",a=>a.at=null,
+  a=>a.game.plan[0][0]=212,a=>a.game.desk=null,a=>a.game.rules.jobs=[],
+  a=>a.game.finish="inconnu",a=>a.game.month="2027-20",a=>a.game.desk.deck=null,
+  a=>a.game.rules.jobs[1].name="PC incendie",a=>a.tab="config"
+ ]){
+  const copy=structuredClone(good);edit(copy);
+  assert.equal(archive.read(JSON.stringify(copy)),null);
+ }
+});
