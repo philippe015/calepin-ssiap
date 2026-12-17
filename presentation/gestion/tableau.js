@@ -573,7 +573,7 @@
       '<p>La cible tient compte du contrat de chaque agent. Le blocage préserve vos choix manuels. Les places libres peuvent nécessiter un renfort payant.</p></details>';
     const header=before?'<div class="prepHead"><div><strong>USINE · 5 HECTARES</strong><h1>Préparer les effectifs</h1><p>22 agents disponibles · 11 APS, 6 SSIAP 1 et 5 SSIAP 2</p></div>'+
       '<label>Mois de la campagne<input id="newMonth" type="month" min="2000-01" max="2099-12" value="'+currentMonth()+'"></label></div>':
-      '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Les modifications prendront effet à la relève.':'Les journées clôturées restent inchangées.')+'</p>';
+      '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
       '<p>Sur chaque poste, utilisez « Retirer le jour » ou « Retirer la nuit » pour ne garder qu’une prestation. Vous pourrez la réactiver avec « Ajouter ». La nuit se termine le lendemain.</p>'+
       '<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
@@ -581,7 +581,7 @@
       '<p>Les postes à activité variable suivent l’activité de l’usine sauf si vous cochez « Tous les jours ». Dans le jeu, un SSIAP 2 peut remplacer un SSIAP 1.</p>'+
       (before?limits+'<div class="hireBox"><label class="strict"><input id="autoStart" type="checkbox">Recruter avant le démarrage pour éviter les heures supplémentaires</label><small>La simulation complète les postes vacants et propose des contrats à temps plein. Vous vérifierez les effectifs et les coûts avant de confirmer.</small></div>':"")+'<div id="ruleError" role="alert" class="red"></div><div class="prepActions">'+
       (before?(hasGame?'<button id="cancelSetup">Reprendre ma partie</button>':"")+'<button id="prepare" class="primary">Vérifier le planning '+icon("right")+'</button>':
-      '<button id="restoreRules">Valeurs initiales</button><button id="reviewRules" class="primary">Vérifier et appliquer</button>')+'</div></div>';
+      '<small id="pendingShifts" role="status"></small><button id="restoreRules">Valeurs initiales</button><button id="reviewRules" class="primary">Vérifier et appliquer</button>')+'</div></div>';
   }
   function readRules(){
     const n=id=>$(id).value===""?NaN:Number($(id).value);
@@ -609,6 +609,11 @@
       $("total"+j).textContent=amounts[0]&&amounts[1]?amounts.join(" J · ")+" N":
         amounts[0]?"Jour seul · "+amounts[0]:amounts[1]?"Nuit seule · "+amounts[1]:"Sans prestation";
     });
+    if($("pendingShifts")){
+      const changed=changesInPosts(s.pendingRules||s.rules,rules).shifts;
+      $("pendingShifts").textContent=changed?"Jour / Nuit · changements à confirmer":"";
+      if(changed)document.querySelector(".rules").classList.add("structural");
+    }
     const sum=t=>base[t]+(peak[t]>base[t]?" à "+peak[t]:"");
     $("crewSummary").innerHTML='<b>'+icon("sun")+' Jour · '+sum(0)+'</b><b>'+icon("moon")+' Nuit · '+sum(1)+'</b><small>'+rules.jobs.length+' poste(s) · Agents requis selon l’activité</small>';
     $("ruleError").textContent="";
@@ -663,7 +668,7 @@
     after.jobs.forEach((job,j)=>{
       if(Q.indexOfId(before,Q.jobId(job,j))<0)added.push(Q.jobName(after,j));
     });
-    return {structure:!!(gone.length||added.length),html:
+    return {shifts:services.length,structure:!!(gone.length||added.length),html:
       added.map(name=>line("Ajout",htmlText(name),"green")).join("")+
       gone.map(name=>line("Retrait",htmlText(name),"red")).join("")+
       (services.length?'<h3>Prestations</h3>'+services.join(""):"")+
@@ -685,7 +690,7 @@
     if(!openJobs())return;
     const r=readRules();
     // Ne jamais réutiliser l'identifiant d'un poste retiré dans ce brouillon.
-    const minimum=setup?Q.posts.length:s.rules.jobs.reduce((n,job,j)=>Math.max(n,Q.jobId(job,j)+1),Q.posts.length);
+    const minimum=setup?Q.posts.length:(s.pendingRules||s.rules).jobs.reduce((n,job,j)=>Math.max(n,Q.jobId(job,j)+1),Q.posts.length);
     r.jobs.push(Q.newJob(r,minimum));
     renderPosts(r);
     const input=$("postName"+(r.jobs.length-1));
@@ -700,7 +705,7 @@
     const choice=which==null?'<label for="dropChoice">Poste à retirer</label><select id="dropChoice">'+
       r.jobs.map((_,j)=>'<option value="'+j+'">'+(j+1)+' · '+name(j)+'</option>').join("")+'</select>':'<p><b>'+name(+which)+'</b></p>';
     const info=setup?"Vous pourrez encore ajuster votre équipe avant le démarrage.":
-      "Les agents restent dans l’équipe. Leurs affectations sur ce poste seront libérées "+(s.desk.active?"à la relève":"à partir du "+fullDate(s.day))+". Les journées clôturées restent inchangées.";
+      "Les agents restent dans l’équipe. Leurs affectations sur ce poste seront libérées "+("à partir du "+fullDate(s.day+Number(s.desk.active)))+". Les journées clôturées restent inchangées.";
     show("Retirer un poste ?",choice+'<p>'+info+'</p>'+(!setup?'<p>Confirmez ensuite avec « Vérifier et appliquer ».</p>':""),"Retirer",()=>{
       const j=which==null?Number($("dropChoice").value):+which;
       r.jobs.splice(j,1);
@@ -710,29 +715,28 @@
       toast(setup?"Poste retiré de la préparation":"Retrait préparé · vérifiez et appliquez les changements");
     });
   }
-  function previewConfig(reset){
+  function previewConfig(reset,destination){
     const rules=reset?Q.defaults(s):readRules();
     if(!reset&&!checkRules(rules))return;
-    const changes=changesInPosts(s.rules,rules).html;
+    const changes=changesInPosts(s.pendingRules||s.rules,rules).html;
     const summary=changes?'<div class="renamed">'+changes+'</div>':"";
-    if(s.desk.active){
-      show("Préparer la relève",summary+line("Postes prévus",rules.jobs.length)+
-        '<p>La nouvelle organisation s’appliquera le '+fullDate(s.day+1)+'. Les agents restent dans l’équipe. Les affectations incompatibles seront libérées. Utilisez ensuite « Compléter le mois » pour les vacations vacantes.</p>'+
-        '<p>Le service en cours et les journées clôturées restent inchangés.</p>',"Appliquer à la relève",()=>{
-          if(Q.scheduleRules(s,rules)){tab="desk";draw();window.scrollTo(0,0);}
-        });
-      return;
-    }
     const copy={...s,plan:s.plan.map(row=>row.slice())};
-    const removed=Q.configure(copy,rules);
+    const apply=s.desk.active?Q.scheduleRules:Q.configure;
+    const removed=apply(copy,rules);
+    if(!removed)return toast("Impossible d’appliquer ces réglages. Vérifiez les postes.");
     const before=Q.loadReport(s),after=Q.loadReport(copy);
     show("Vérifier les modifications",summary+
       line("Cible à temps plein",rules.target+" h")+line("Coût par heure supplémentaire",money(rules.rate))+
       line("Heures au-dessus des cibles",before.excess+" → "+after.excess+" h")+line("Postes à pourvoir",before.open+" → "+after.open)+
       '<p>'+(removed.length?removed.length+' affectation(s) incompatibles seront libérées. Utilisez ensuite « Compléter le mois » pour proposer des remplacements.':'Les affectations actuelles sont compatibles.')+'</p>'+
       (removed.length?'<details><summary>Voir les postes concernés</summary>'+removed.map(x=>line("J"+(x.d+1)+" · "+post(x.k,x.d)+" · "+period(x.k),x.i===Q.TEMP?"Renfort":first(x.i))).join("")+'</details>':'')+
-      '<p>Les heures déjà effectuées sont conservées. Le nouveau coût sera appliqué aux prochaines vacations.</p>',"Appliquer",()=>{
-        tab="month";d=s.day;change(()=>{Q.configure(s,rules);return [];});window.scrollTo(0,0);
+      '<p>Le planning sera mis à jour dès validation pour les vacations à partir du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'La journée en cours reste inchangée.':'Les heures déjà effectuées sont conservées.')+'</p>',"Appliquer",()=>{
+        tab=destination||(s.desk.active?"desk":"month");
+        if(tab!=="planning")d=s.day;
+        if(s.desk.active){apply(s,rules);draw();}
+        else change(()=>{apply(s,rules);return [];});
+        window.scrollTo(0,0);
+        toast("Planning mis à jour"+(removed.length?" · "+removed.length+" affectation(s) libérée(s)":""));
       });
   }
   function redistribute(){
@@ -952,7 +956,7 @@
       $("matrix").scrollLeft=scrollX;$("matrix").scrollTop=scrollY;
     }
     if(tab==="config")updateCrew();
-    if(s.pendingRules&&tab!=="config")$("screen").insertAdjacentHTML("afterbegin",'<div class="pendingJobs">À la relève · '+s.pendingRules.jobs.length+' poste(s) prévus <button data-config>Revoir les postes</button></div>');
+    if(s.pendingRules&&tab!=="config")$("screen").insertAdjacentHTML("afterbegin",'<div class="pendingJobs">Planning mis à jour à partir du '+fullDate(s.pendingFrom)+' · Journée en cours inchangée <button data-config>Revoir les postes</button></div>');
     return save();
   }
   function change(action){
@@ -983,7 +987,7 @@
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement la campagne sur ce navigateur. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
-      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements de structure sont appliqués à la relève. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. Retirer une vacation libère ses affectations pour le reste du mois et conserve les agents dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
+      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation de 12 h coûte 30 points le jour et 35 la nuit. Le coût diminue pour les vacations courtes. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
@@ -1069,6 +1073,13 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog"))return;
     const x=b.dataset;
+    if(!setup&&tab==="config"&&(x.tab||b.id==="leaveRules")&&$("pendingShifts").textContent){
+      const destination=x.tab||returnTab;
+      show("Changements à confirmer",'<p>Les prestations de jour ou de nuit ont changé. Le planning conserve les anciennes affectations tant que vous n’avez pas validé.</p><button id="discardShifts">Quitter sans appliquer</button>',
+        "Vérifier et appliquer",()=>previewConfig(false,destination));
+      $("discardShifts").onclick=()=>{modal.close();tab=destination;draw();window.scrollTo(0,0);};
+      return;
+    }
     if(b.id==="shiftTools")return showShifts();
     if(x.shift!=null)return toggleShift(b);
     if(b.id==="manualSave")return archives(true);
