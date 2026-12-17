@@ -222,7 +222,7 @@
     const details=changes.map(({d,k,dest})=>line("J"+(d+1)+" · "+post(k)+" · "+period(k),
       dest===Q.EMPTY?"À pourvoir":Q.nameOf(dest),dest===Q.EMPTY?"gold":"green")).join("");
     show("Retirer "+Q.nameOf(i)+" ?",'<p>'+Q.roles[Q.rankOf(i)]+' · contrat à '+s.quotas[i]+' % · à compter du '+fullDate(s.day)+'</p>'+
-      line("Heures prévues sur le mois",t.hours+" / "+t.limit+" h")+
+      line("Heures prévues sur le mois",t.hours+" / "+t.limit+" h")+
       line("Heures réalisées conservées",t.done+" h")+
       line("Vacations réattribuées",changes.length-vacant,"green")+
       line("Nouvelles vacations à pourvoir",vacant,vacant?"gold":"green")+

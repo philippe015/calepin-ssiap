@@ -83,6 +83,7 @@ const fs=require("node:fs");
       await click("#fill");await click("[data-day='1']");await click("#fill");await click("#today");
       await click("[data-tab=staff]");await shot("personnel");assert(await p.locator(".scroll").evaluate(el=>el.clientWidth===el.scrollWidth));
       const staffBefore=await state();
+      assert(await p.locator("[data-remove]").first().evaluate(b=>b.scrollWidth===b.clientWidth&&b.offsetHeight<44));
       await click("#underTarget");await click("[data-filter='0']");await shot("cible");
       await click("[data-remove='0']");await shot("retrait");await click("#cancel");assert.deepEqual(await state(),staffBefore);
       await click("[data-remove='0']");await click("#ok");assert.equal((await state()).staff.length,21);
