@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09131f">
+<title>Quart de nuit • Jeu de gestion SSIAP et APS | Calepin SSIAP</title>
+<meta name="description" content="Prenez la tête d’une équipe SSIAP et APS pendant trois nuits. Répartissez les agents, financez les renforts et protégez cinq zones dans un jeu de gestion gratuit.">
+<link rel="icon" href="insigne.svg" type="image/svg+xml">
+<link rel="stylesheet" href="jeu.css">
+<link rel="preload" href="domaine.webp" as="image">
+<script defer src="moteur.js"></script>
+<script defer src="jeu.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><img src="insigne.svg" width="46" height="46" alt=""><div><h1>Quart de nuit</h1><span>Gestion SSIAP &amp; APS</span></div></div>
+  <nav aria-label="Menu de jeu">
+    <a href="../" title="Retour à Calepin SSIAP" aria-label="Retour à Calepin SSIAP"><i data-icon="left"></i><span>Calepin SSIAP</span></a>
+    <button id="sound" aria-label="Activer le son" title="Activer le son"><i data-icon="mute"></i></button>
+    <button id="restart" title="Nouvelle partie" aria-label="Nouvelle partie"><i data-icon="restart"></i></button>
+    <button id="help" aria-label="Règles du jeu"><i data-icon="help"></i><span>Règles du jeu</span></button>
+  </nav>
+</div></header>
+<main class="wrap">
+<noscript>Activez JavaScript dans votre navigateur pour jouer à Quart de nuit.</noscript>
+<div style="text-align:right;margin-top:8px;font-size:14px;color:var(--mint)"><a href="./">Changer de site · Usine de 5 ha →</a></div>
+<section id="stats" aria-label="Tableau de bord"></section>
+<div class="layout">
+  <div class="stage">
+    <section class="map" aria-label="Carte du Domaine Lumière">
+      <img class="city" src="domaine.webp" width="1536" height="1024" alt="Domaine Lumière de nuit, vu du ciel">
+      <div class="lights" aria-hidden="true"></div>
+      <div id="pins"></div>
+      <div class="location"><i data-icon="pin"></i> Domaine Lumière</div>
+    </section>
+    <section class="crew" aria-labelledby="crew-title">
+      <div class="headline"><h2 id="crew-title"><i data-icon="people"></i> Équipe de nuit</h2><span id="available"></span></div>
+      <div id="instruction" aria-live="polite"></div>
+      <div id="agents"></div>
+    </section>
+  </div>
+  <aside aria-label="Poste de contrôle">
+    <div class="tabs" role="group" aria-label="Panneau de gestion">
+      <button data-tab="jobs">Missions</button><button data-tab="shop">Gestion</button><button data-tab="log">Journal</button>
+    </div>
+    <div id="console"></div>
+    <div id="controls"></div>
+  </aside>
+</div>
+</main>
+<footer class="wrap"><span id="saved"></span><span>Jeu fictif • Les règles du jeu ne constituent pas des consignes professionnelles.</span><a href="../">Philou Cyberpunk</a></footer>
+<dialog id="modal" aria-labelledby="dialog-title"><div id="content"></div></dialog>
+<div id="toast" role="status"></div>
+</body></html>
