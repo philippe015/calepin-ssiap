@@ -19,9 +19,9 @@
 .rules input[type=number],.rules select{background:#1b3047;border:1px solid #38516d;border-radius:8px;padding:8px;color:var(--ice);font:inherit;min-width:0}
 .jobsConfig section{background:#0d1929;padding:16px;border:1px solid var(--line);border-radius:11px}
 .jobsConfig small{margin-top:5px;display:block}
-.jobEdit{display:grid;grid-template-columns:40px 1.35fr 1fr 1fr;gap:6px;align-items:center;margin:10px 0;font-size:13px}
-.jobEdit b{color:var(--gold)}.jobEdit+.jobEdit b{color:var(--blue)}
-.jobEdit span{padding-left:9px}
+
+
+
 #ruleError:not(:empty){margin:12px 0}
 .grid .timing{font-size:11px;line-height:1.4;padding-left:4px}
 .monthGrid tbody th button b.gold,.gold{color:var(--gold)}
@@ -38,8 +38,8 @@
   .grid .timing{font-size:10px;padding-left:0}
   .limits{padding:10px;gap:9px}
   .limits label{font-size:12px}
-  .jobEdit{gap:4px;font-size:12px;grid-template-columns:30px 1.35fr 1fr 1fr}
-  .jobEdit select{padding:8px 2px}
+
+
   .jobsConfig section{padding:10px}
   .rules .row{flex-wrap:wrap}
   .quota{gap:5px}.quota b{width:100%}
@@ -47,5 +47,66 @@
 }
 @media(max-width:365px){
   .loadActions button{font-size:10px;padding:5px}
-  .jobEdit{font-size:11px}
+
+}
+
+.setup nav,.setup #reset,.setup .title,.setup #metrics{display:none}
+.setup .bar{padding-block:10px}
+.setup .rules{margin-top:20px}
+.prepHead{background:linear-gradient(90deg,#091928 0%,#091928e6 34%,#08192755 70%,#091928a6),url(usine.webp) center 46%/cover;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:26px}
+.prepHead strong{color:var(--accent);font-size:11px;letter-spacing:.15em}
+.prepHead h1{font-size:clamp(23px,3vw,32px);margin:7px 0}
+.prepHead p{color:#dbe9f5;margin:0;font-size:13px}
+.prepHead label{background:#091728eb;border:1px solid #405871;padding:10px 13px;border-radius:10px;font-size:12px;color:#c5d5e7;max-width:100%}
+#newMonth{display:block;color:var(--ice);background:transparent;font:600 16px system-ui;border:none;padding:4px 0 0;margin:0;width:190px;max-width:100%}
+.crewSummary,.prepActions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.crewSummary{margin:14px 0}
+.crewSummary b{border-radius:8px;color:var(--gold);background:#382e24;padding:8px 13px;font-size:14px}
+.crewSummary b+b{color:var(--blue);background:#192f4c}
+.crewSummary svg,.crewRow svg{margin-right:5px;width:16px}
+.jobsConfig h3{margin:0}
+.placeTotal{font-size:12px;color:var(--accent);font-weight:650}
+.crewRow{display:grid;grid-template-columns:1.04fr 1.1fr 1.1fr 1fr 1fr 1fr;gap:7px;align-items:center;margin-top:8px;font-size:13px;text-align:center}
+.crewHead{font-size:12px;color:var(--sub);margin-top:14px}
+.crewRow>:first-child{text-align:left}
+.crewRow .day{color:var(--gold)}.crewRow .night{color:var(--blue)}
+.crewRow input[type=number],.crewRow select{width:100%;padding:7px 2px;height:39px;font-size:14px;text-align:center}
+.crewRow input[type=number]{background:#152940;font-weight:650}
+.crewRow input:invalid{border-color:var(--red)}
+.crewRow select:disabled{background:#0d1929;color:var(--sub);border-color:#253446;opacity:1;appearance:none}
+.crewLimits{margin:14px 0}
+.crewLimits summary{color:#c5d9ec;font-weight:650;cursor:pointer;padding:9px 0}
+.prepActions{justify-content:flex-end;margin-top:14px}
+.seat+.seat,.rosterName+.rosterName{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.rosterName small{display:block;font-size:10px;line-height:1.4;margin-top:2px;white-space:normal}
+.mini{white-space:normal;table-layout:fixed}
+.mini th:first-child{width:30%}
+.previewCrew{margin:12px 0}
+.previewCrew td,.previewCrew th{padding:9px 6px}
+@media(max-width:1060px){
+  .crewRow{gap:4px}
+  .crewRow svg{display:none}
+  .crewHead{font-size:11px}
+}
+@media(max-width:630px){
+  .setup .rules{margin-top:10px}
+  .report.rules{padding:10px}
+  .prepHead{padding:17px 13px;background-image:linear-gradient(90deg,#07192cf7,#09192880),url(usine.webp)}
+  .prepHead label{width:100%;padding:6px 10px}
+  #newMonth{width:100%}
+  .crewSummary{gap:6px}
+  .crewSummary b{font-size:13px;padding:7px 9px}
+  .crewRow{grid-template-columns:.75fr 1.18fr 1.18fr .96fr .96fr .96fr;font-size:12px;gap:4px}
+  .crewHead{font-size:10px;line-height:1.15}
+  .crewRow input[type=number],.crewRow select{font-size:12px;padding:4px 0}
+  .crewRow input[type=number]{font-size:16px}
+  .jobsConfig .strict{font-size:12px}
+  .prepActions button{width:100%}
+  .previewCrew th,.previewCrew td{font-size:12px}
+}
+@media(max-width:370px){
+  .jobsConfig section{padding:9px 5px}
+  .crewRow{font-size:11px;gap:2px}
+  .crewHead{font-size:10px}
+  .crewRow select{font-size:11px}
 }

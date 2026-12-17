@@ -18,16 +18,27 @@ const fs=require("node:fs");
         assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
       };
       const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("calepin.direction.v1")));
-      await click(".game-feature");await p.waitForURL("**/gestion/");await p.waitForSelector("#delegate");
+      await click(".game-feature");await p.waitForURL("**/gestion/");await p.waitForSelector("#prepare");
+      assert.equal(await state(),null);await shot("effectifs");
+      await p.locator("#crew-2-0-2").fill("2");await p.locator("#crew-2-0-1").fill("1");
+      await p.locator("#crew-2-1-2").fill("0");await click("#linked2");await p.locator("#stop2").selectOption("16");
+      await click("#prepare");await shot("validation");await click("#cancel");assert.equal(await state(),null);
+      await click("#prepare");await click("#ok");await p.waitForSelector("#delegate");
+      assert.deepEqual((await state()).rules.jobs[2].crew,[[0,1,2],[0,0,0]]);
+      await click("#manual");await p.waitForSelector("[data-slot='28']");
+      assert.equal(await p.locator("[data-slot='5']").count(),0);await shot("multiple");
+      await click("[data-slot='28']");await click("#close");
+      await click("#reset");await click("#cancelSetup");assert.equal((await state()).rules.jobs[2].stop,16);
+      await click("[data-tab=desk]");
       await shot("accueil");await click("[data-tab=month]");await shot("mois");
       await click("[data-config]");await shot("reglages");
       await p.locator("#limit").fill("144");await p.locator("#start0").selectOption("7");
-      await p.locator("#stop4").selectOption("14");await p.locator("#day4").selectOption("0");
+      await p.locator("#stop4").selectOption("14");await p.locator("#crew-4-0-1").fill("0");await p.locator("#crew-4-0-0").fill("1");
       await click("#reviewRules");await click("#ok");assert.equal((await state()).rules.jobs[0].stop,19);
       await click("[data-recruit]");await click("[data-quota='75']");await shot("embauche");
       await click("[data-hire='16']");await click("#ok");assert.equal((await state()).quotas[16],75);
       await p.reload();assert.equal((await state()).rules.target,144);
-      await click("#reset");await p.locator("#newMonth").fill("2026-12");await click("#ok");
+      await click("#reset");await p.locator("#newMonth").fill("2026-12");await click("#prepare");await click("#ok");
       await click("[data-stats='0']");await click("#close");
       await click("[data-cell='0-0']");await shot("conge");
       await p.locator("#through").selectOption("2");await click("[data-off=C]");await click("#ok");
@@ -37,7 +48,7 @@ const fs=require("node:fs");
       const csv=fs.readFileSync(await download.path(),"utf8");assert(csv.includes("Aïcha Benali"));assert(csv.includes("Heures réalisées"));
       await click("#clearMonth");await click("#ok");await click("#complete");await click("#ok");
       assert((await state()).plan.at(-1).some(i=>i>=0));
-      await click("#reset");await p.locator("#newMonth").fill("2028-02");await click("#ok");assert.equal((await state()).plan.length,29);
+      await click("#reset");await p.locator("#newMonth").fill("2028-02");await click("#prepare");await click("#ok");assert.equal((await state()).plan.length,29);
       if(width<1200){await click("[data-jump='7']");assert(await p.locator("#matrix").evaluate(el=>el.scrollLeft>0));await click("#jumpNow");}
       else assert(await p.locator("#matrix").evaluate(el=>el.scrollWidth===el.clientWidth));
       await click("[data-group='2']");assert.equal(await p.locator(".monthGrid tbody tr").count(),11);await click("[data-group='-1']");
@@ -64,7 +75,7 @@ const fs=require("node:fs");
       await click("#modes");await click("[href='carte.html']");await p.waitForSelector(".person");assert.equal(await p.locator(".person").count(),6);
       await click("a[href='domaine.html']");await p.waitForSelector(".person");assert.equal(await p.locator(".person").count(),4);
       await click("a[href='./']");await p.waitForSelector("#delegate");assert.equal((await state()).day,1);
-      await click("#reset");await p.locator("#newMonth").fill("2026-12");await click("#ok");assert.equal((await state()).day,0);await click("#backPC");
+      await click("#reset");await p.locator("#newMonth").fill("2026-12");await click("#prepare");await click("#ok");assert.equal((await state()).day,0);await click("#backPC");
       if(width===390||width===1440){
         for(let i=0;i<31;i++){
           await click("#delegate");if(await p.locator("dialog[open]").count())await click("#ok");
@@ -77,7 +88,7 @@ const fs=require("node:fs");
         }
         let end=await state();console.log(width,end.finish,end.history.length,end.cash);
         assert.equal(end.finish,"Contrat renouvelé");assert.equal(end.history.length,31);
-        await click("#again");await click("#ok");assert.equal((await state()).day,0);
+        await click("#again");await click("#prepare");await click("#ok");assert.equal((await state()).day,0);
       }
       assert.equal(errors.length,0);await p.close();
       console.log("PASS Chrome",width);
