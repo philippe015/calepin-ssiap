@@ -229,7 +229,7 @@
     const message=v.kind==="preparation"?"Les réglages affichés seront remplacés. Votre campagne actuelle restera disponible.":
       "La partie chargée remplacera la sauvegarde automatique. Les trois copies manuelles seront conservées.";
     show("Charger la sauvegarde ?",'<p class="green">'+htmlText(v.name||archiveLabel(v))+'</p>'+
-      (v.name?'<p>'+archiveLabel(v)+'</p>':"")+'<small>'+stamp(v.at)+'</small><p>'+message+'</p>',"Charger",()=>restoreArchive(v));
+      (v.name?'<p>'+htmlText(archiveLabel(v))+'</p>':"")+'<small>'+stamp(v.at)+'</small><p>'+message+'</p>',"Charger",()=>restoreArchive(v));
   }
   function archives(writing){
     const current=writing?captureArchive():null;

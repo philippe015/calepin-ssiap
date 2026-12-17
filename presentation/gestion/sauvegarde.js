@@ -24,13 +24,14 @@ const Sauvegarde=(Q=>{
       if(!v||v.format!==format||typeof v.name!=="string"||v.name.length>40||
          !Number.isSafeInteger(v.at)||v.at<=0||v.at>8640000000000000)return null;
       if(v.kind==="preparation"){
-        return Q.lengthOf(v.month)&&Number.isSafeInteger(v.seed)&&typeof v.autoStart==="boolean"&&Q.rulesOK(v.rules)?v:null;
+        return v.game===undefined&&Q.lengthOf(v.month)&&Number.isSafeInteger(v.seed)&&typeof v.autoStart==="boolean"&&Q.rulesOK(v.rules)?v:null;
       }
       if(v.kind!=="campagne"||!validGame(v.game)||!tabs.includes(v.tab))return null;
       const g=v.game;
       if(!Number.isInteger(v.day)||v.day<g.day||v.day>Q.lastDay(g))return null;
       if(g.finish&&!["history","month"].includes(v.tab))return null;
       if(g.desk.active&&!["desk","month","history","config"].includes(v.tab))return null;
+      if(v.tab!=="config"&&v.rules!==undefined)return null;
       if(v.tab==="config"&&(!Q.rulesOK(v.rules)||g.desk.active&&g.day===Q.lastDay(g)))return null;
       return v;
     }catch{return null;}

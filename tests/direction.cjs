@@ -519,7 +519,7 @@ test("Les imports tronqués, incohérents ou d’un autre jeu sont refusés",()=
  for(const edit of [
   a=>a.format="autre",a=>a.day=99,a=>a.tab="constructor",a=>a.at=null,
   a=>a.game.plan[0][0]=212,a=>a.game.desk=null,a=>a.game.rules.jobs=[],
-  a=>a.game.finish="inconnu",a=>a.game.month="2027-20",a=>a.game.desk.deck=null,
+  a=>a.game.finish="inconnu",a=>a.game.month="2027-20",a=>a.game.desk.deck=null,a=>a.rules={jobs:{}},
   a=>a.game.rules.jobs[1].name="PC incendie",a=>a.tab="config"
  ]){
   const copy=structuredClone(good);edit(copy);
