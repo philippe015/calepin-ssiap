@@ -3,9 +3,10 @@
 const Direction=(()=>{
   const names=["Aïcha Benali","Malik Diallo","Jade Martin","Romain Petit","Nora Costa","Lucas Morel","Sarah Le Gall",
     "Linh Nguyen","Hugo Simon","Idriss Sow","Chloé Roy","Marc Bernard","Éva Garcia","Nabil Kaci",
-    "Maya Durand","Thomas Leroy","Léa Robert","Samir Cohen","Lou Dubois","Karim Meyer"];
+    "Maya Durand","Thomas Leroy","Léa Robert","Samir Cohen","Lou Dubois","Karim Meyer",
+    "Éric Brun","Amel Hamdi","Victor Caron","Inès Lamy","Paul Chevalier","Fatou Ndiaye","Axel Henry","Yasmine André"];
   const roles=["SSIAP 2","SSIAP 1","APS"];
-  const grades=[0,0,0,1,1,1,1,2,2,2,2,2,2,2,0,1,2,2,1,0];
+  const grades=[0,0,0,1,1,1,1,2,2,2,2,2,2,2,0,1,2,2,1,0,0,0,1,1,2,2,2,2];
   const salary=[105,87,78],fees=[310,245,215],hiring=[670,530,460],training=280;
   const posts=["PC incendie","Ronde incendie","Poste de garde","Patrouille","Atelier","Quais"];
   const gradesNeeded=[0,1,2,2,1,2];
@@ -31,7 +32,25 @@ const Direction=(()=>{
   const need=(s,d,k)=>k<8||events[s.calendar[d].event][2].includes(k);
   const slots=(s,d)=>range(12).filter(k=>need(s,d,k));
   const price=(s,i,k,d=s.day)=>(s.trained.includes(i)||d>s.day&&s.course.includes(i)?24:30)+5*(k%2);
-  const lastDay=s=>Math.min(days-1,s.day+6);
+  const lastDay=s=>s.calendar.length-1;
+  function lengthOf(month){
+    if(typeof month!=="string"||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))return 0;
+    const [year,m]=month.split("-").map(Number);
+    return new Date(Date.UTC(year,m,0)).getUTCDate();
+  }
+  function weekday(month,d){
+    const [year,m]=month.split("-").map(Number);
+    return (new Date(Date.UTC(year,m-1,d+1)).getUTCDay()+6)%7;
+  }
+  function restoreMonth(s){
+    // Les campagnes historiques comptaient 30 journées sans dates calendaires.
+    if(!s.month){s.month="2026-11";s.legacy=true;}
+    if(s.legacy&&s.energy.length===20){
+      while(s.energy.length<names.length){s.energy.push(100);s.worked.push(0);}
+    }
+    s.joined??=names.map(()=>0);
+    for(const c of s.calendar){c.rest??=[];c.leave??=[];}
+  }
   // Dossiers de gestion fictifs. L’équipe mobile assure la coordination, les techniciens gardent leurs missions.
   // Heure, service (0 incendie, 1 sûreté), lieu, titre, appel, action interne, action externe, alternative, type.
   const cases=[
@@ -64,13 +83,17 @@ const Direction=(()=>{
     ["09:15",1,"Parvis","Visites simultanées","Deux groupes d’auditeurs arrivent ensemble. Les responsables attendent un accompagnement pour leurs circuits respectifs.","Assurer l’accompagnement du second groupe","Commander une prestation d’accueil","Décaler le départ du second groupe",1],
     ["00:30",0,"Atelier d’essais","Essais reportés","Le chef de ligne souhaite utiliser le créneau libéré pour une visite de préparation des prochaines opérations.","Repérer les lieux avec le chef de ligne","Mobiliser le coordinateur de maintenance","Maintenir le programme initial de l’équipe",2],
     ["16:25",1,"Poste de garde","Retours de fin de mois","Les entreprises extérieures reviennent ensemble restituer leurs badges. L’accueil demande du soutien pour le comptage.","Renforcer le point de restitution","Commander un appui administratif","Étaler les restitutions sur plusieurs créneaux",1],
-    ["17:30",0,"Direction de l’usine","Visite de fin de contrat","Le client souhaite revoir le parcours des rondes avec l’équipe avant la réunion de renouvellement.","Organiser la visite avec le responsable du site","Faire venir le responsable régional","Présenter uniquement le bilan écrit",2]
+    ["17:30",0,"Direction de l’usine","Visite de fin de contrat","Le client souhaite revoir le parcours des rondes avec l’équipe avant la réunion de renouvellement.","Organiser la visite avec le responsable du site","Faire venir le responsable régional","Présenter uniquement le bilan écrit",2],
+    ["14:40",1,"Accueil","Relève du prestataire","Deux entreprises se succèdent pour l’entretien du site. Le responsable demande un état des lieux contradictoire du matériel en prêt.","Accompagner le pointage avec les deux responsables","Faire venir le coordinateur du prestataire","Réserver le pointage à la relève du matin",0]
   ];
   function initDesk(s){
     if(s.desk)return;
-    const deck=range(days);
+    const size=s.calendar.length,deck=range(size);
+    // Garder le dossier de renouvellement (29) pour la fin de tous les mois.
+    deck[size-1]=29;
+    if(size===31)deck[29]=30;
     let seed=s.calendar.reduce((n,c)=>(Math.imul(n,31)+c.event+c.absent.length)>>>0,4787);
-    for(let i=days-2;i>1;i--){
+    for(let i=size-2;i>1;i--){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const j=1+seed%i;
       [deck[i],deck[j]]=[deck[j],deck[i]];
@@ -147,10 +170,10 @@ const Direction=(()=>{
   function deskValid(s){
     const t=s.desk;
     if(!t)return true;
-    const id=i=>Number.isInteger(i)&&i>=0&&i<days;
+    const id=i=>Number.isInteger(i)&&i>=0&&i<cases.length;
     const validRecord=r=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
       (r.option===0?s.staff.includes(r.agent):r.agent===null);
-    if(!Array.isArray(t.deck)||t.deck.length!==days||!t.deck.every(id)||new Set(t.deck).size!==days||
+    if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(id)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
        !(t.carry===null||id(t.carry))||!Array.isArray(t.records)||t.records.length>1+Number(t.carry!==null)||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
@@ -161,24 +184,30 @@ const Direction=(()=>{
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
   }
-  function create(seed=Date.now()){
+  function create(seed=Date.now(),month=null){
+    if(month!==null&&!lengthOf(month))throw Error("Mois de campagne invalide");
+    const size=month?lengthOf(month):days;
+    const staff=month?[...range(14),...range(8).map(i=>i+20)]:range(14);
     let t=seed>>>0;
     const random=n=>{t=(Math.imul(1664525,t)+1013904223)>>>0;return Math.floor(t*n/4294967296);};
-    const calendar=range(days).map(d=>{
-      const event=d===0?0:d===29||d%7===5?5:d%7===6?6:1+random(11);
-      const absent=d===0?[]:range(d%5===3?2:d%3?1:0).map(()=>random(14));
+    const calendar=range(size).map(d=>{
+      const wd=month?weekday(month,d):d%7;
+      const event=d===0?0:d===size-1||wd===5?5:wd===6?6:1+random(11);
+      const absent=d===0?[]:range(d%5===3?2:d%3?1:0).map(()=>staff[random(staff.length)]);
       return {event,absent:[...new Set(absent)]};
     });
-    const s={day:0,cash:4500,ratings:[85,85],staff:range(14),trained:[],course:[],spent:0,
+    const s={month,day:0,cash:4500,ratings:[85,85],staff,trained:[],course:[],spent:0,
       energy:names.map(()=>100),worked:names.map(()=>0),night:[],calendar,
-      plan:range(days).map(()=>Array(12).fill(EMPTY)),history:[],finish:""};
+      plan:range(size).map(()=>Array(12).fill(EMPTY)),history:[],finish:""};
     [0,1,3,4,7,8,9,10].forEach((i,k)=>s.plan[0][k]=i);
-    initDesk(s);
+    restoreMonth(s);initDesk(s);
     return s;
   }
   function status(s,d,a,i,k){
     if(!s.staff.includes(i))return "À recruter";
     if(s.calendar[d].absent.includes(i))return "Absence";
+    if(s.calendar[d].rest?.includes(i))return "Repos fixé";
+    if(s.calendar[d].leave?.includes(i))return "Congé";
     if(d===s.day&&s.course.includes(i))return "Formation";
     if(k!=null){
       if(!compatible(i,k))return "Autre spécialité";
@@ -239,9 +268,97 @@ const Direction=(()=>{
     }
     return reconcile(s);
   }
+  // Une vacation de 12 h est comptée à sa date de début, y compris pour les nuits.
+  function totals(s,i){
+    let day=0,night=0,weekend=0,done=0;
+    s.plan.forEach((row,d)=>{
+      const k=row.indexOf(i);
+      if(k<0)return;
+      if(k%2)night++;else day++;
+      if(weekday(s.month,d)>=5)weekend++;
+      if(d<s.history.length)done++;
+    });
+    return {day,night,weekend,hours:12*(day+night),done:12*done};
+  }
+  function mark(s,d,i){
+    const c=s.calendar[d],k=s.plan[d].indexOf(i);
+    if(d<s.joined[i])return "–";
+    if(k>=0)return k%2?"N":"J";
+    if(c.absent.includes(i))return "A";
+    if(c.leave.includes(i))return "C";
+    if(c.rest.includes(i))return "R";
+    if((d===s.day&&!s.finish?s.course:s.history[d]?.course)?.includes(i))return "F";
+    return d<s.history.length||d===s.day&&s.desk.active?"R":"·";
+  }
+  function block(s,d,end,i,code){
+    if(!legal(s,d)||!legal(s,end)||end<d||!s.staff.includes(i)||!["R","C",""].includes(code))return false;
+    for(let n=d;n<=end;n++){
+      const c=s.calendar[n];
+      if(c.absent.includes(i)||n===s.day&&s.course.includes(i))continue;
+      c.rest=c.rest.filter(j=>j!==i);c.leave=c.leave.filter(j=>j!==i);
+      if(!code)continue;
+      (code==="C"?c.leave:c.rest).push(i);
+      const k=s.plan[n].indexOf(i);
+      if(k>=0)s.plan[n][k]=EMPTY;
+    }
+    return [];
+  }
+  function place(s,d,i,k){
+    if(!legal(s,d)||!s.staff.includes(i)||!slots(s,d).includes(k))return false;
+    const row=s.plan[d],other=row.indexOf(i);
+    if(other>=0&&row[k]>=0)return swap(s,d,k,other);
+    if(status(s,d,view(s,d),i,k))return false;
+    if(other>=0)row[other]=EMPTY;
+    return assign(s,d,k,i);
+  }
+  // Vérifier qu'un poste ajouté ne chasse aucune affectation déjà inscrite.
+  function keepsFuture(s,d,a,i,k){
+    let energy=a.energy[i]-price(s,i,k,d),night=k%2;
+    for(let n=d+1;n<s.plan.length;n++){
+      const p=s.plan[n].indexOf(i);
+      if(p<0){
+        energy=Math.min(100,energy+50);night=0;
+        if(energy===100)break;
+      }else{
+        energy-=price(s,i,p,n);
+        if(energy<0||night&&p%2===0)return false;
+        night=p%2;
+      }
+    }
+    return true;
+  }
+  function buildMonth(s){
+    if(!legal(s,s.day))return false;
+    const plan=s.plan.map(row=>row.slice());
+    const copy={...s,plan},stats=names.map((_,i)=>totals(s,i));
+    let a=view(copy,s.day),added=0,missing=0;
+    for(let n=s.day;n<plan.length;n++){
+      const row=plan[n],we=weekday(s.month,n)>=5;
+      for(const k of slots(copy,n)){
+        if(row[k]!==EMPTY)continue;
+        const score=i=>{
+          const t=stats[i];
+          // Privilégier deux vacations de même type suivies d’une récupération.
+          const prev=plan[n-1]?.indexOf(i)??-1, twoBack=plan[n-2]?.includes(i);
+          const rotation=prev<0?(twoBack?9:0):twoBack?65:prev%2===k%2?-36:25;
+          return t.hours+((k%2)?t.night:t.day)*7+(we?t.weekend*11:0)
+            +rotation+(grades[i]===grade(k)?0:16)-a.energy[i]*.16;
+        };
+        const candidates=s.staff.filter(i=>!row.includes(i)&&!status(copy,n,a,i,k)&&keepsFuture(copy,n,a,i,k));
+        const i=candidates.sort((a,b)=>score(a)-score(b))[0];
+        if(i===undefined){missing++;continue;}
+        row[k]=i;added++;
+        const t=stats[i];t.hours+=12;
+        if(k%2)t.night++;else t.day++;
+        if(we)t.weekend++;
+      }
+      a=next(copy,n,a,row);
+    }
+    return {plan,added,missing};
+  }
   function hire(s,i){
     if(s.finish||s.desk?.active||!Number.isInteger(i)||!names[i]||s.staff.includes(i)||s.cash<hiring[grades[i]])return false;
-    s.staff.push(i);s.spent+=hiring[grades[i]];s.cash-=hiring[grades[i]];return true;
+    s.staff.push(i);s.joined[i]=s.day;s.spent+=hiring[grades[i]];s.cash-=hiring[grades[i]];return true;
   }
   function train(s,i){
     if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||s.cash<training)return false;
@@ -256,7 +373,7 @@ const Direction=(()=>{
       else if(row[k]===TEMP)temp+=fees[grade(k)];
       else if(k%2)premiums+=25;
     }
-    const income=1630+(keys.length-8)*135,penalty=missing.length*190;
+    const income=(s.legacy?1630:2290)+(keys.length-8)*135,penalty=missing.length*190;
     const net=income-penalty-payroll-premiums-temp-150;
     return {income,penalty,payroll,premiums,temp,net,missing,loss,count:keys.length,hits:keys.length-missing.length};
   }
@@ -270,33 +387,38 @@ const Direction=(()=>{
     t.active=false;t.records=[];t.carry=f.carry;
     row.forEach(i=>{if(i>=0)s.worked[i]++;});
     s.trained.push(...s.course);
-    s.history.push({...f,spent:s.spent,cash:s.cash,ratings:s.ratings.slice()});
+    s.history.push({...f,course:s.course.slice(),spent:s.spent,cash:s.cash,ratings:s.ratings.slice()});
     s.course=[];s.spent=0;
     if(s.cash<0)s.finish="Budget épuisé";
     else if(s.ratings.includes(0)||t.client===0)s.finish="Contrat interrompu";
-    else if(d===days-1)s.finish=s.ratings.every(v=>v>=75)&&t.client>=70?"Contrat renouvelé":"Contrat non renouvelé";
+    else if(d===lastDay(s))s.finish=s.ratings.every(v=>v>=75)&&t.client>=70?"Contrat renouvelé":"Contrat non renouvelé";
     else {s.day++;s.history[d].removed=reconcile(s);}
     return f;
   }
   function valid(s){
     const ints=(a,max)=>Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=max);
     const ids=a=>ints(a,names.length-1)&&new Set(a).size===a.length;
-    if(!s||!ints([s.day],29)||typeof s.finish!=="string"||!Number.isSafeInteger(s.cash)||!ints([s.spent],20000)
+    if(!s||!Array.isArray(s.calendar)||!Array.isArray(s.energy)||!Array.isArray(s.worked))return false;
+    const size=s.month?lengthOf(s.month):days;
+    if(!size||s.calendar.length!==size||s.calendar.some(c=>!c||typeof c!=="object"))return false;
+    if(!s.month)restoreMonth(s);
+    if(!ints(s.joined,size-1)||s.joined.length!==names.length)return false;
+    if(!ints([s.day],size-1)||typeof s.finish!=="string"||!Number.isSafeInteger(s.cash)||!ints([s.spent],20000)
       ||!ids(s.staff)||s.staff.length<14||!ids(s.night)||!ids(s.course)||!ids(s.trained)
       ||!ints(s.ratings,100)||s.ratings.length!==2||!ints(s.energy,100)||s.energy.length!==names.length
-      ||!ints(s.worked,30)||s.worked.length!==names.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
-      ||!s.history.every(f=>f&&ints([f.hits,f.count],12)&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,11)&&ints(f.ratings,100))
-      ||!Array.isArray(s.calendar)||s.calendar.length!==days||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent))
-      ||!Array.isArray(s.plan)||s.plan.length!==days)return false;
+      ||!ints(s.worked,size)||s.worked.length!==names.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
+      ||!s.history.every(f=>f&&(!f.course||ids(f.course))&&ints([f.hits,f.count],12)&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,11)&&ints(f.ratings,100))
+      ||!Array.isArray(s.calendar)||s.calendar.length!==size||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent)&&ids(c.rest)&&ids(c.leave)&&ids([...c.absent,...c.rest,...c.leave]))
+      ||!Array.isArray(s.plan)||s.plan.length!==size)return false;
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==12||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
-        (need(s,d,k)&&(i===TEMP||s.staff.includes(i)&&compatible(i,k)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
+        (need(s,d,k)&&(i===TEMP||s.staff.includes(i)&&d>=s.joined[i]&&compatible(i,k)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
     return plansOK&&deskValid(s);
   }
-  return {cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
