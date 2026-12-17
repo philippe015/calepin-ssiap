@@ -132,6 +132,15 @@ const Direction=(()=>{
     }
     return {people,excess,count,open,cost,vacantHours};
   }
+  // Les libellés peuvent changer en service. Les journées clôturées
+  // conservent leurs propres règles, y compris les anciens noms.
+  function renamePosts(s,labels){
+    if(s.finish||!Array.isArray(labels)||labels.length!==posts.length||!labels.every(v=>typeof v==="string"))return false;
+    const jobs=s.rules.jobs.map((job,j)=>({...job,name:cleanName(labels[j])}));
+    if(nameError({jobs}))return false;
+    s.rules={...s.rules,jobs};
+    return true;
+  }
   function configure(s,rules){
     if(!legal(s,s.day)||!rulesOK(rules))return false;
     const removed=[],size=width(rules),old={...s};
@@ -751,6 +760,6 @@ const Direction=(()=>{
     });
     return plansOK&&deskValid(s);
   }
-  return {nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;

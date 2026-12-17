@@ -50,7 +50,7 @@
 
 }
 
-.setup nav,.setup #reset,.setup .title,.setup #metrics{display:none}
+.setup nav,.setup #reset,.setup .title h1,.setup #day,.setup #metrics{display:none}
 .setup .bar{padding-block:10px}
 .setup .rules{margin-top:20px}
 .prepHead{background:linear-gradient(90deg,#091928 0%,#091928e6 34%,#08192755 70%,#091928a6),url(usine.webp) center 46%/cover;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:26px}
@@ -194,4 +194,27 @@
   .nameEdit button{padding:6px 7px;font-size:11px}
   .nameEdit button svg{display:none}
   .nameHeader label,.nameHeader .placeTotal{font-size:11px}
+}
+.title{gap:14px;flex-wrap:wrap}
+.title #day{margin-left:auto}
+#renamePosts,.renameOne{background:#113936;border-color:#33766d;color:#81f7da}
+#renamePosts{font-size:14px;min-height:42px}
+#renamePosts:hover,.renameOne:hover{background:#174d46}
+.setup .title{justify-content:flex-end;margin-bottom:0}
+.setup .rules{margin-top:12px}
+.renameOne{font-weight:600;min-height:32px;font-size:12px;padding:5px 8px;gap:4px;margin-top:3px}
+.renameOne svg{width:14px;height:14px}
+#renameList{display:grid;gap:9px}
+#renameList label{display:grid;align-items:center;grid-template-columns:65px minmax(0,1fr);gap:8px;font-size:13px;font-weight:600;color:var(--sub)}
+#renameList input{width:100%;min-width:0;background:#152940;border:1px solid #38516d;border-radius:8px;color:var(--ice);font:600 16px/1.3 system-ui;padding:9px}
+#renameList input:focus{border-color:var(--accent)}
+#renameError:not(:empty){margin-top:10px}
+#renameList~.actions{position:sticky;bottom:0;padding:10px 0;background:var(--card);margin-top:8px}
+@media(max-width:700px){
+  .title{gap:9px}
+  #renamePosts{width:100%}
+  .renameOne{padding:5px 4px;max-width:100%;font-size:11px}
+  .renameOne svg{display:none}
+  #renameList label{grid-template-columns:51px minmax(0,1fr);gap:5px;font-size:12px}
+  #renameList input{padding:8px 6px}
 }
