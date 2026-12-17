@@ -78,20 +78,23 @@
     }).join("");
   }
   function crew(){
+    const locked=!!s.finish||s.break;
     const m=Q.task(s,focus),ok=Q.covered(s,focus);
     const rest=s.orders.filter(z=>z<0).length;
     $("available").textContent=rest+" au repos";
     const available=s.orders.some((z,i)=>z<0&&!Q.reason(s,i,focus));
-    const info=ok?"Zone couverte. Choisissez une autre zone pour une ronde.":
+    if(locked)$("available").textContent="Fin de service";
+    const info=ok?(s.jobs.every(j=>Q.covered(s,j.z))?"Missions couvertes. Ronde ou repos au choix.":"Zone couverte. Sélectionnez une autre mission."):
       !m?"Ronde facultative · +3 dans la spécialité de l’agent.":
       available?"Choisissez un agent "+Q.roles[m.r]+" · "+Q.price(s,m)+" énergie.":
       "Aucun agent libre. Appelez un renfort ou modifiez le planning.";
     $("instruction").innerHTML='<b>'+Q.zones[focus]+'</b> · '+info;
+    if(locked)$("instruction").textContent="Consultez le bilan dans le journal de bord.";
     $("agents").innerHTML=Q.team.map((name,i)=>{
       const z=s.orders[i],r=Q.role(i),busy=z!==-1,reason=Q.reason(s,i,focus);
-      const target=busy?Q.zones[z]:s.energy[i]===0?"Épuisé":!ok&&!reason?"Affecter":"Repos";
+      const target=locked?"Relève":busy?Q.zones[z]:s.energy[i]===0?"Épuisé":!ok&&!reason?"Affecter":"Repos";
       const title=busy?"Retirer "+name+" de la zone "+target:reason||"Affecter "+name+" · "+Q.zones[focus];
-      return '<button class="person r'+r+(busy?' busy':reason?' idle':' can')+'" data-agent="'+i+'" title="'+title+'" aria-label="'+name+', '+Q.roles[r]+', énergie '+s.energy[i]+' sur 3. '+title+'">'+
+      return '<button '+(locked?'disabled ':'')+'class="person r'+r+(busy?' busy':reason?' idle':' can')+'" data-agent="'+i+'" title="'+title+'" aria-label="'+name+', '+Q.roles[r]+', énergie '+s.energy[i]+' sur 3. '+title+'">'+
         face(i)+'<span class="who"><b>'+name+'</b><small>'+Q.roles[r]+'</small></span>'+
         '<span class="energy" aria-hidden="true">'+icon("bolt")+[1,2,3].map(n=>'<i class="'+(s.energy[i]>=n?'lit':'')+'"></i>').join("")+'</span>'+
         '<span class="assign">'+(busy?'× ':reason?'':'+ ')+target+'</span></button>';
@@ -116,6 +119,10 @@
       list+='<button class="minor" id="reserve" '+(!ok&&!funded?'disabled':'')+'>'+icon("people")+(ok?"Annuler le renfort":"Renfort "+Q.roles[j.r])+" · "+money(Q.relief(s))+'</button>';
     }
     if(s.jobs.length<=2)list+='<p class="tip">'+(f.hits===s.jobs.length?'Toutes les missions sont couvertes. Lancez une ronde ou laissez souffler votre équipe.':'Touchez une mission, puis un agent de la spécialité demandée. Les agents libres récupèrent au repos.')+'</p>';
+    const upcoming=Q.incoming(s);
+    list+='<div class="next"><b>'+icon("clock")+(upcoming.length?" Prochain tour · "+Q.hours[s.turn%6+1]:" Fin de nuit · 08 h 00")+'</b>'+
+      (upcoming.length?'<div>'+Q.roles.map((role,r)=>'<span class="r'+r+'">'+roleIcon(r)+' '+upcoming.filter(j=>j.r===r).length+' '+role+'</span>').join("")+'</div>':
+        '<p>'+(s.turn===17?'Dernier tour. Visez au moins 60 % dans chaque jauge.':'Les agents retrouveront toute leur énergie après la relève.')+'</p>')+'</div>';
     return list;
   }
   function shop(){
@@ -134,7 +141,7 @@
     if(s.finish||s.break)return '<button id="review" class="primary">Voir le bilan '+icon("right")+'</button>';
     const diff=f.health.map((v,r)=>v-s.health[r]);
     const impact=(v,unit)=>'<b class="'+(v<0?"loss":"gain")+'">'+delta(v)+unit+'</b>';
-    return '<div class="preview"><span>Prévision</span>'+icon("wallet")+impact(f.net," €")+icon("flame")+impact(diff[0],"")+icon("shield")+impact(diff[1],"")+'</div>'+
+    return '<button class="preview" title="Détail des prévisions" id="budget"><span>Prévision '+icon("help")+'</span>'+icon("wallet")+impact(f.net," €")+icon("flame")+impact(diff[0],"")+icon("shield")+impact(diff[1],"")+'</button>'+
       '<button class="primary" id="advance">'+icon("play")+'Valider le tour <span>'+Q.hours[s.turn%6+1]+icon("right")+'</span></button>';
   }
   function draw(){
@@ -144,7 +151,7 @@
     $("console").innerHTML=tab==="jobs"?jobs(f):tab==="shop"?shop():journal();
     $("controls").innerHTML=controls(f);
     $("console").scrollTop=0;
-    if(tab==="jobs"){
+    if(tab==="jobs"&&window.innerWidth>820){
       const active=$("console").querySelector('[aria-pressed="true"]');
       if(active&&active.getBoundingClientRect().bottom>$("console").getBoundingClientRect().bottom)
         $("console").scrollTop=active.offsetTop-8;
@@ -219,9 +226,16 @@
     if(b.id==="review")return summary();
     const d=b.dataset;
     if(d.tab){
+      if((s.break||s.finish)&&d.tab!=="log"){summary();return;}
       tab=d.tab;draw();return;
     }
     if(s.break||s.finish){summary();return;}
+    if(b.id==="budget"){
+      const f=Q.forecast(s);
+      return ask("Prévision du tour",
+        '<div class="recap"><span>Budget actuel · '+money(s.coins)+'</span><span>Missions · +'+money(f.income)+'</span><span>Frais fixes · −145 €</span><span>Renforts · −'+money(f.fee-145)+'</span><b>Solde prévu · '+money(s.coins+f.net)+'</b></div>'+
+        '<p>Incendie '+f.health[0]+' % · Sûreté '+f.health[1]+' % · +'+f.points+' points</p><p>Pour renouveler le contrat après trois nuits, terminez avec au moins 60 % dans chaque jauge et un budget au moins nul.</p>',"Retour au jeu",null,null);
+    }
     if(b.id==="advance")return validate();
     if(d.buy!==undefined){
       const i=+d.buy,[name,desc,cost]=Q.upgrades[i];
@@ -241,6 +255,9 @@
       if(Q.reserve(s,focus)&&Q.covered(s,focus))suggest();
     }else return;
     beep(500);draw();
+    if(d.zone!==undefined&&window.innerWidth<=820&&!b.classList.contains("pin")){
+      $("agents").scrollIntoView({block:"nearest"});
+    }
     if(ev.detail===0){
       const selector=d.zone!==undefined?(b.classList.contains("pin")?"#pins":"#console")+' [data-zone="'+d.zone+'"]':
         d.agent!==undefined?'[data-agent="'+d.agent+'"]':"#advance";

@@ -34,9 +34,9 @@ test("100 campagnes, sauvegarde, pause, compte et reprise des 3 nuits",()=>{
         if(agent!==undefined)assert(Q.assign(s,agent,m.z));else if(s.coins>300)Q.reserve(s,m.z);
       }
       const f=Q.forecast(s),money=s.coins;
-      const copy=JSON.parse(JSON.stringify(s));assert(Q.valid(copy));
+      const preview=Q.incoming(s);const copy=JSON.parse(JSON.stringify(s));assert(Q.valid(copy));
       Q.advance(copy);Q.advance(s);assert.deepEqual(s,copy);assert(Q.valid(s));
-      assert.equal(s.coins,money+f.net);assert.deepEqual(s.health,f.health);
+      assert.equal(s.coins,money+f.net);assert.deepEqual(s.health,f.health);if(preview.length&&!s.finish)assert.deepEqual(s.jobs,preview);
     }
     if(s.finish==="Contrat renouvelé"){wins++;assert.equal(s.total,57);assert(s.health.every(h=>h>=60));}
   }

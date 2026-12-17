@@ -122,6 +122,13 @@ const Quart = (() => {
     s.log.unshift({turn:s.turn,note:upgrades[i][0]+" · −"+upgrades[i][2]+" €"});
     return true;
   }
+  function incoming(s){
+    if(s.turn%6===5||s.finish||s.break)return [];
+    // Preview the same deterministic draw without consuming the campaign seed.
+    const copy={...s,turn:s.turn+1};
+    deal(copy);
+    return copy.jobs;
+  }
   function forecast(s){
     const changes=[0,0], misses=[], patrols=[];
     let points=0, income=0;
@@ -177,6 +184,6 @@ const Quart = (() => {
     const all=s.orders.filter(z=>z!==-1).concat(s.temps);
     return new Set(all).size===all.length && s.orders.every((z,i)=>z===-1||((!task(s,z)||task(s,z).r===role(i))&&price(s,task(s,z))<=s.energy[i]));
   }
-  return {zones,team,roles,events,upgrades,hours,night,relief,price,role,create,task,covered,reason,assign,reserve,buy,forecast,advance,nextNight,valid};
+  return {zones,team,roles,events,upgrades,hours,night,relief,price,role,create,task,covered,reason,assign,reserve,buy,incoming,forecast,advance,nextNight,valid};
 })();
 if(typeof module!=="undefined")module.exports=Quart;

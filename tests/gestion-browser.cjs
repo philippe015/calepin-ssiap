@@ -23,7 +23,7 @@ const fs=require("node:fs");
       assert.equal(dims[0],width);assert.equal(dims[2],1536);
       const click=t=>p.locator(t).click();
       const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("calepin.quart.v1")).game);
-      await click("#help");await click("#ok");
+      await click("#help");await click("#ok");await click("#budget");await click("#ok");
       await click("[data-agent='2']");assert.equal((await state()).orders[2],-1);
       await click("[data-agent='0']");await click("[data-agent='2']");
       assert.deepEqual((await state()).orders,[0,-1,2,-1]);
