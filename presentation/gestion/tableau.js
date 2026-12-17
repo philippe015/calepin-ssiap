@@ -60,7 +60,7 @@
   const monthName=()=>formatDate(0,{month:"long",year:"numeric"});
   const editable=n=>!s.finish&&!s.desk.active&&n>=s.day;
   const staffOrder=()=>s.staff.slice().sort((i,j)=>Q.rankOf(i)-Q.rankOf(j)||i-j);
-  let underTarget=false,group=-1,scrollX=0,scrollY=0;
+  let excluded=[],underTarget=false,group=-1,scrollX=0,scrollY=0;
   function assignment(n,i,raw=false){
     const k=s.plan[n].indexOf(i);
     return k<0?labels[Q.mark(s,n,i)]:period(k)+" · "+(raw?postText(k,n):post(k,n))+" · "+times(n,k)+" · "+Q.roles[Q.grade(k,s,n)];
@@ -83,7 +83,7 @@
         }).join("")+'</tr>';
     }).join("");
     return '<div class="panel monthly"><div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+'</h2><div class="mActions">'+
-      (readonly?'<small>Consultation</small>':(undo?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
+      (readonly?'<small>Consultation</small>':(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
       '<button id="csv">CSV</button></div></div>'+
       loadBar()+'<div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
       '<div class="coverage"><b>'+filled+' / '+all+' postes</b>'+(vacancies?'<button class="gap" data-date="'+firstGap+'">'+vacancies+' à pourvoir</button>':'<b class="green">'+(s.finish?"Bilan":"Complet")+'</b>')+'</div></div>'+
@@ -101,7 +101,7 @@
       line("Congés",s.plan.filter((_,n)=>Q.mark(s,n,i)==="C").length+" j")+
       '<p>Les vacations de nuit sont rattachées au jour de prise de poste. Les heures de formation ne sont pas incluses.</p>'+
       s.plan.map((row,n)=>row.includes(i)?line(formatDate(n,{day:"2-digit",weekday:"short"}),assignment(n,i)):"").join(""),
-      editable(s.day)&&s.staff.includes(i)?"Étudier le retrait":null,()=>reviewDeparture(i));
+      !s.finish&&s.day+Number(s.desk.active)<=Q.lastDay(s)&&s.staff.includes(i)&&!Q.leaving(s,i)?"Retirer cet agent":null,()=>reviewDeparture(i));
   }
   function editCell(i,n){
     const row=s.plan[n],k=row.indexOf(i),code=Q.mark(s,n,i),title=first(i)+" · "+fullDate(n);
@@ -148,7 +148,7 @@
     const former=(s.departures||[]).filter(r=>r.day>s.joined[r.i]);
     staffOrder().concat(former.map(r=>r.i)).forEach(i=>{
       const t=Q.totals(s,i);
-      const out=former.find(r=>r.i===i);
+      const out=former.find(r=>r.i===i)||(Q.leaving(s,i)?{day:s.day+1}:null);
       rows.push([Q.nameOf(i)+(out?" (départ J"+(out.day+1)+")":""),Q.roles[Q.rankOf(i)],...s.plan.map((_,n)=>assignment(n,i,true)),t.day,t.night,t.weekend,t.hours,t.done,t.limit,t.extra,s.quotas[i]]);
     });
     rows.push(["Postes vacants","",...s.plan.map((_,n)=>Q.forecast(s,n).missing.length)]);
@@ -351,7 +351,7 @@
       line("Solde prévu",signed(f.net),colour(f.net),"sum")+'<small>Hors achats déjà débités</small></div>'+
       '<div class="validate"><button class="primary" id="'+(future?"today":"advance")+'">'+(future?"Revenir au jour "+(s.day+1):"Démarrer avec ce planning")+icon("right")+'</button></div></aside>';
     return '<div class="layout"><div class="panel board"><div class="row heading"><button id="toMonth">‹ Mois</button><h2 class="dayHeading">'+fullDate(d)+'</h2><span class="cover '+(f.missing.length?"gold":"green")+'">'+f.hits+' / '+f.count+' affectations</span></div>'+
-      '<div class="days">'+days.join("")+'</div><div class="row tools"><span>'+(future?"Prévision · J"+(d+1):"Aujourd’hui")+'</span><div>'+(undo?'<button id="undo">Annuler</button>':'')+
+      '<div class="days">'+days.join("")+'</div><div class="row tools"><span>'+(future?"Prévision · J"+(d+1):"Aujourd’hui")+'</span><div>'+(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+
       '<button id="fill" '+(f.missing.length?"":"disabled")+'>'+icon("auto")+'Compléter</button></div></div>'+
       '<table class="grid"><thead><tr><th>Poste</th><th>'+icon("sun")+' Jour</th><th>'+icon("moon")+' Nuit</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       '<div class="hint">Touchez une case pour affecter ou remplacer un agent. Le pourcentage indique son énergie en début de journée.'+(future?' Les prévisions supposent que les agents sans affectation se reposent.':'')+'</div></div>'+side+'</div>';
@@ -359,25 +359,90 @@
   function line(label,value,c="",extra=""){
     return '<div class="row '+extra+'"><span>'+label+'</span><b class="'+c+'">'+value+'</b></div>';
   }
-  function reviewDeparture(i){
-    const p=Q.removalPreview(s,i);
-    if(!p)return;
-    const {t,changes,vacant}=p;
-    const details=changes.map(({d,k,dest})=>line("J"+(d+1)+" · "+post(k,d)+" · "+period(k),
+  function initialCount(){
+    const team=Q.initialStaff().filter(i=>!excluded.includes(i));
+    $("initialCount").textContent=team.length+" agents disponibles · "+[2,1,0].map(g=>team.filter(i=>Q.rankOf(i)===g).length+" "+Q.roles[g]).join(", ");
+  }
+  function chooseDepartures(){
+    if(!setup&&(s.finish||s.desk.active&&s.day===Q.lastDay(s))){
+      return show("Fin de campagne","<p>Il ne reste aucune journée modifiable sur ce mois.</p>");
+    }
+    const ids=setup?Q.initialStaff():s.staff.filter(i=>!Q.leaving(s,i));
+    if(!ids.length)return show("Équipe","<p>Aucun autre agent à retirer.</p>");
+    const people=ids.map(i=>({i,t:setup?null:Q.totals(s,i)}));
+    if(!setup)people.sort((a,b)=>(b.t.limit-b.t.hours)-(a.t.limit-a.t.hours)||a.i-b.i);
+    const hint=setup?"Cochez les agents à retirer de l’équipe de départ. Décochez-les pour les réintégrer.":
+      (s.desk.active?"Le service en cours reste inchangé. Départs le "+fullDate(s.day+1)+". ":"")+"Les agents auxquels il manque le plus d’heures apparaissent en premier.";
+    const rows=people.map(({i,t})=>'<label class="departureRow"><input type="checkbox" value="'+i+'" '+(setup&&excluded.includes(i)?"checked":"")+'>'+
+      '<span><b>'+Q.nameOf(i)+'</b><small>'+Q.roles[Q.rankOf(i)]+(setup?"":" · "+s.quotas[i]+" %")+'</small></span>'+
+      (t?'<span>'+t.hours+' / '+t.limit+' h<small class="'+(t.hours<t.limit?"gold":"green")+'">'+(t.hours<t.limit?t.limit-t.hours+" h à prévoir":t.hours>t.limit?"+"+(t.hours-t.limit)+" h":"Cible atteinte")+'</small></span>':"")+'</label>').join("");
+    show("Retirer des agents",'<p>'+hint+'</p><div class="departureFilters"><input type="search" id="agentSearch" placeholder="Rechercher un nom" aria-label="Rechercher un nom">'+
+      '<select id="agentGrade" aria-label="Qualification"><option value="-1">Tous</option>'+Q.roles.map((r,g)=>'<option value="'+g+'">'+r+'</option>').join("")+'</select></div>'+
+      '<div id="departureList">'+rows+'<p id="noAgent" hidden>Aucun résultat</p></div><p id="departureCount" role="status"></p>',
+      setup?"Appliquer":"Vérifier",()=>{
+        const selection=checked();
+        if(!setup)return reviewDeparture(selection);
+        excluded=selection;
+        initialCount();saveDraft(readRules());
+        toast((ids.length-excluded.length)+" agents dans l’équipe de départ");
+      });
+    const boxes=[...$("departureList").querySelectorAll("input")];
+    const checked=()=>boxes.filter(el=>el.checked).map(el=>+el.value);
+    const clean=str=>str.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    function update(){
+      const search=clean($("agentSearch").value.trim()),g=+$("agentGrade").value;
+      let shown=0;
+      for(const box of boxes){
+        const i=+box.value;
+        const visible=(g<0||g===Q.rankOf(i))&&clean(Q.nameOf(i)).includes(search);
+        box.parentElement.hidden=!visible;
+        if(visible)shown++;
+      }
+      $("noAgent").hidden=shown>0;
+      const n=checked().length;
+      $("departureCount").textContent=n+" à retirer · "+(ids.length-n)+" dans l’équipe";
+      $("ok").disabled=!setup&&!n;
+    }
+    $("agentSearch").oninput=$("agentGrade").onchange=$("departureList").onchange=update;
+    update();
+  }
+  function departureNote(){
+    let message="";
+    if(!setup&&s.pendingDepartures?.length)message="Départ le "+fullDate(s.day+1)+" · "+s.pendingDepartures.map(Q.nameOf).join(", ");
+    else if(!setup&&undo?.removal)message="Retrait confirmé · "+undo.names;
+    if(message&&undo?.vacant)message+=" · "+undo.vacant+" vacation(s) à pourvoir";
+    $("departureBanner").innerHTML=message?'<div class="departureNote"><span>'+message+'</span>'+(undo?.removal?'<button id="undo">Annuler le retrait</button>':"")+'</div>':"";
+  }
+  function refreshTeam(){
+    // Préserver aussi les réglages de postes en cours de saisie.
+    if(tab==="config"){metrics();departureNote();save();}
+    else draw();
+    window.scrollTo(0,0);
+  }
+  function reviewDeparture(selection){
+    const p=Q.removalPreview(s,selection);
+    if(!p)return toast("Retrait indisponible pour cette sélection.");
+    const {people,from,changes,vacant}=p;
+    const names=people.map(a=>Q.nameOf(a.i)).join(", ");
+    const details=changes.map(({i,d,k,dest})=>line("J"+(d+1)+" · "+post(k,d)+" · "+period(k)+" · "+first(i),
       dest===Q.EMPTY?"À pourvoir":Q.nameOf(dest),dest===Q.EMPTY?"gold":"green")).join("");
-    show("Retirer "+Q.nameOf(i)+" ?",'<p>'+Q.roles[Q.rankOf(i)]+' · contrat à '+s.quotas[i]+' % · à compter du '+fullDate(s.day)+'</p>'+
-      line("Heures prévues sur le mois",t.hours+" / "+t.limit+" h")+
-      line("Heures réalisées conservées",t.done+" h")+
+    const multiple=people.length>1;
+    const summary=people.map(a=>line(Q.nameOf(a.i)+" · "+Q.roles[Q.rankOf(a.i)],a.hours+" / "+a.limit+" h")).join("");
+    const number=s.staff.length-(s.pendingDepartures?.length||0);
+    show(multiple?"Retirer "+people.length+" agents ?":"Retirer "+names+" ?",
+      '<p>À compter du '+fullDate(from)+'. '+(s.desk.active?"Le service en cours reste inchangé.":"")+'</p>'+
+      line("Effectif",number+" → "+(number-people.length))+
+      (multiple?'<details open><summary>Agents sélectionnés · heures prévues</summary>'+summary+'</details>':summary)+
+      line("Heures réalisées conservées",people.reduce((n,a)=>n+a.done,0)+" h")+
       line("Vacations réattribuées",changes.length-vacant,"green")+
       line("Nouvelles vacations à pourvoir",vacant,vacant?"gold":"green")+
       line("Salaires économisés ce mois",money(p.savings))+
       (vacant?'<p class="gold">Ces vacations resteront libres. Vous pourrez les compléter dans le planning ou recruter un remplaçant.</p>':"")+
       (details?'<details><summary>Voir les vacations concernées</summary>'+details+'</details>':'<p>Aucune vacation à réattribuer.</p>')+
       '<p>Seuls les agents disponibles et qualifiés qui restent dans leur cible peuvent reprendre ces vacations. Les frais déjà engagés sont conservés.</p>'+
-      (s.course.includes(i)?'<p class="gold">La formation du jour sera annulée sans remboursement.</p>':""),
-      "Retirer l’agent",()=>{
-        undo={removal:s,d,i,vacant};s=p.game;draw();window.scrollTo(0,0);
-        toast(first(i)+" a quitté l’équipe · "+vacant+" vacation(s) à pourvoir");
+      (!s.desk.active&&people.some(a=>s.course.includes(a.i))?'<p class="gold">Les formations du jour des agents retirés seront annulées sans remboursement.</p>':""),
+      multiple?"Retirer les agents":"Retirer l’agent",()=>{
+        undo={removal:s,d,names,vacant};s=p.game;refreshTeam();
       });
   }
   function personnel(){
@@ -397,9 +462,8 @@
         '<td>'+money(Q.wage(s,i))+'</td><td><div class="agentActions">'+train+
         '<button data-remove="'+i+'" aria-label="Retirer '+Q.nameOf(i)+'">Retirer</button></div></td></tr>';
     }).join("");
-    const notice=undo?.removal?'<div class="departureNote"><span>'+Q.nameOf(undo.i)+' a quitté l’équipe.'+(undo.vacant?' Vacations à pourvoir · '+undo.vacant:'')+'</span><button id="undo">Annuler le retrait</button></div>':"";
     const archive=(s.departures||[]).map(r=>line(Q.nameOf(r.i)+" · départ J"+(r.day+1),Q.totals(s,r.i).done+" h réalisées")).join("");
-    return '<div class="panel report personnel"><h2>Personnel · Jour '+(s.day+1)+'</h2>'+notice+
+    return '<div class="panel report personnel"><h2>Personnel · Jour '+(s.day+1)+'</h2>'+
       '<p>Comparez les heures planifiées à la cible mensuelle de chaque contrat. « Retirer » vous montre les remplacements possibles avant confirmation.</p>'+
       '<div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+r+'</button>').join("")+
       '<button id="underTarget" aria-pressed="'+underTarget+'">Sous la cible · '+under.length+'</button></div>'+
@@ -492,6 +556,11 @@
       if(!modal.open)archives(writing);
       return;
     }
+    if(location.hash==="#retraits"){
+      window.history.replaceState(null,"",location.pathname+location.search);
+      if(!modal.open)chooseDepartures();
+      return;
+    }
     if(location.hash==="#vacations"){
       window.history.replaceState(null,"",location.pathname+location.search);
       showShifts();return;
@@ -571,7 +640,7 @@
       '<div class="limits"><label>Cible mensuelle à temps plein (h)<input id="limit" type="number" min="48" max="240" step="1" value="'+r.target+'"></label><label>Coût simulé par heure supplémentaire (€)<input id="rate" type="number" min="0" max="40" step="1" value="'+r.rate+'"></label>'+
       '<label class="strict"><input id="strict" type="checkbox" '+(r.strict?"checked":"")+'>Bloquer les nouveaux dépassements automatiques</label></div>'+
       '<p>La cible tient compte du contrat de chaque agent. Le blocage préserve vos choix manuels. Les places libres peuvent nécessiter un renfort payant.</p></details>';
-    const header=before?'<div class="prepHead"><div><strong>USINE · 5 HECTARES</strong><h1>Préparer les effectifs</h1><p>22 agents disponibles · 11 APS, 6 SSIAP 1 et 5 SSIAP 2</p></div>'+
+    const header=before?'<div class="prepHead"><div><strong>USINE · 5 HECTARES</strong><h1>Préparer les effectifs</h1><p><span id="initialCount"></span></p></div>'+
       '<label>Mois de la campagne<input id="newMonth" type="month" min="2000-01" max="2099-12" value="'+currentMonth()+'"></label></div>':
       '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
@@ -585,7 +654,7 @@
   }
   function readRules(){
     const n=id=>$(id).value===""?NaN:Number($(id).value);
-    return {target:n("limit"),rate:n("rate"),strict:$("strict").checked,
+    return {...(setup&&excluded.length?{excluded:excluded.slice()}:{}),target:n("limit"),rate:n("rate"),strict:$("strict").checked,
       jobs:[...document.querySelectorAll(".jobsConfig [data-job-id]")].map((section,j)=>{
         const id=Number(section.dataset.jobId),event=Q.eventJob(id);
         // Seuls les effectifs actifs alimentent le planning et les embauches.
@@ -609,6 +678,7 @@
       $("total"+j).textContent=amounts[0]&&amounts[1]?amounts.join(" J · ")+" N":
         amounts[0]?"Jour seul · "+amounts[0]:amounts[1]?"Nuit seule · "+amounts[1]:"Sans prestation";
     });
+    if(setup)initialCount();
     if($("pendingShifts")){
       const changed=changesInPosts(s.pendingRules||s.rules,rules).shifts;
       $("pendingShifts").textContent=changed?"Jour / Nuit · changements à confirmer":"";
@@ -733,7 +803,7 @@
       '<p>Le planning sera mis à jour dès validation pour les vacations à partir du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'La journée en cours reste inchangée.':'Les heures déjà effectuées sont conservées.')+'</p>',"Appliquer",()=>{
         tab=destination||(s.desk.active?"desk":"month");
         if(tab!=="planning")d=s.day;
-        if(s.desk.active){apply(s,rules);draw();}
+        if(s.desk.active){apply(s,rules);undo=null;draw();}
         else change(()=>{apply(s,rules);return [];});
         window.scrollTo(0,0);
         toast("Planning mis à jour"+(removed.length?" · "+removed.length+" affectation(s) libérée(s)":""));
@@ -900,7 +970,7 @@
     const previous=a&&m&&t.records.length?logRecords(f):!a&&last?logRecords(last,n-1):"";
     return '<div class="station"><div><section class="panel mainPC">'+hero+body+'</section>'+
       (previous?'<section class="panel info"><h3>'+(a?"Déjà traité":"Dernière transmission")+'</h3>'+previous+'</section>':"")+
-      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>La gestion du personnel sera disponible à la relève, après la clôture de la journée.</p>':"")+'</section></div></div>';
+      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Vous pouvez déjà préparer les départs avec « Retirer des agents ». Les recrutements reprendront à la relève.</p>':"")+'</section></div></div>';
   }
   function startDuty(delegate){
     const plan=delegate?Q.proposal(s):null;
@@ -942,9 +1012,12 @@
     if(scroller){scrollX=scroller.scrollLeft;scrollY=scroller.scrollTop;}
     $("toast").classList.remove("on");
     document.body.classList.toggle("setup",setup);
+    departureNote();
     if(setup){
       $("save").textContent=hasGame?"Partie actuelle conservée jusqu’à confirmation":"Nouvelle campagne";
-      $("screen").innerHTML=config(true,draft);
+      const initial=draft||startingRules();
+      excluded=(initial.excluded||[]).slice();
+      $("screen").innerHTML=config(true,initial);
       if(changesInPosts(Q.defaults({}),readRules()).structure)document.querySelector(".rules").classList.add("structural");
       updateCrew();
       return;
@@ -987,11 +1060,11 @@
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement la campagne sur ce navigateur. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
-      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Les changements de personnel reprennent à la relève.</p>'+
+      '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation de 12 h coûte 30 points le jour et 35 la nuit. Le coût diminue pour les vacations courtes. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
-      '<h3>Réduire les effectifs</h3><p>Dans Personnel, choisissez « Sous la cible » pour afficher en premier les agents auxquels il manque le plus d’heures. « Retirer » ouvre une simulation. Contrôlez les vacations libres avant de confirmer. Vous pouvez annuler le dernier retrait avant toute autre modification ou actualisation de la page. Les heures réalisées restent dans le bilan des départs et le CSV.</p>'+
+      '<h3>Réduire les effectifs</h3><p>Utilisez « Retirer des agents » en haut de l’écran pour cocher un ou plusieurs noms. Avant le démarrage, décochez un nom pour réintégrer cet agent. En service, les départs prennent effet le lendemain. Dans Personnel, choisissez « Sous la cible » pour afficher en premier les agents auxquels il manque le plus d’heures. « Retirer » ouvre une simulation. Contrôlez les vacations libres avant de confirmer. Vous pouvez annuler le dernier retrait avant toute autre modification ou actualisation de la page. Les heures réalisées restent dans le bilan des départs et le CSV.</p>'+
       '<h3>Recruter sans plafond</h3><p>Une nouvelle candidature de même qualification apparaît après chaque embauche. Dans Recruter, « Simuler les embauches » répartit les vacations restantes entre les agents disponibles et ajoute des contrats si nécessaire. Vous pouvez aussi cocher cette option avant de démarrer. Les heures déjà travaillées sont conservées. En budget libre, les coûts restent comptabilisés et un découvert ne met plus fin à la campagne. Les objectifs de qualité sont maintenus.</p><h3>Limiter les heures supplémentaires</h3><p>Dans Planning, ouvrez « Effectifs et horaires ». Les heures de vacation dépassant la cible mensuelle génèrent un coût de jeu. Rééquilibrez d’abord les vacations, puis comparez les contrats dans Recruter. Les jours clôturés ne sont jamais recalculés.</p>'+
       '<h3>Équilibrer les comptes</h3><p>Chaque jour, le site rapporte '+money(s.legacy?1630:2290)+' pour huit vacations. Chaque vacation en plus ou en moins fait varier la recette de 135 €. Vous payez les salaires, 25 € par nuit travaillée en interne et 150 € de frais fixes. Les renforts sont facturés à la vacation.</p>'+
       '<p>Tout poste vacant coûte 190 € et 8 points sur sa jauge, ou 14 au PC incendie d’origine, même renommé. Une spécialité entièrement couverte gagne 2 points. Les règles et montants sont fictifs.</p>');
@@ -1080,6 +1153,11 @@
       $("discardShifts").onclick=()=>{modal.close();tab=destination;draw();window.scrollTo(0,0);};
       return;
     }
+    if(b.id==="removeAgents")return chooseDepartures();
+    if(b.id==="undo"&&undo?.removal){
+      s={...undo.removal,freeBudget:s.freeBudget};d=undo.d;undo=null;
+      refreshTeam();toast("Équipe et planning rétablis");return;
+    }
     if(b.id==="shiftTools")return showShifts();
     if(x.shift!=null)return toggleShift(b);
     if(b.id==="manualSave")return archives(true);
@@ -1137,10 +1215,6 @@
     else if(x.filter!=null)filter=+x.filter;
     else if(b.id==="underTarget")underTarget=!underTarget;
     else if(x.remove!=null)return reviewDeparture(+x.remove);
-    else if(b.id==="undo"&&undo?.removal){
-      s={...undo.removal,freeBudget:s.freeBudget};d=undo.d;undo=null;
-      draw();toast("Agent et planning rétablis");return;
-    }
     else if(b.id==="fill"){
       change(()=>Q.fill(s,d));
       const n=Q.forecast(s,d).missing.length;
