@@ -270,3 +270,29 @@
   .archiveTools button{font-size:13px;padding:7px 4px;gap:5px}
   .archiveCard{padding:10px 8px;gap:7px}
 }
+#shiftTools{background:#192f4c;color:#b9daff;border-color:#395e89}
+#shiftTools svg{color:var(--gold)}
+.jobsConfig [hidden]{display:none}
+.jobsConfig section{scroll-margin-top:12px}
+.shiftSwitches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.shiftSwitch{min-height:40px;padding:7px 4px;gap:6px;font-size:13px;font-weight:650}
+.shiftSwitch[data-shift="0"]{color:var(--gold);background:#352c23;border-color:#664e30}
+.shiftSwitch[data-shift="1"]{color:#afd3ff;background:#192f4c;border-color:#365b89}
+.shiftSwitch[aria-expanded="false"]{color:var(--accent);background:#0d252b;border-color:#33766d;border-style:dashed}
+.shiftSwitch:hover,#shiftTools:hover{filter:brightness(1.2)}
+.shiftSwitch svg{width:16px;height:16px}
+.noShift{display:block;color:var(--sub);font-weight:500;line-height:1.35;font-size:12px;white-space:normal;text-align:center}
+@media(max-width:1100px){
+  .archiveTools,.gameTools .postTools{width:100%}
+  .archiveTools button,.gameTools .postTools button{flex:1}
+}
+@media(max-width:700px){
+  #renamePosts{grid-column:auto;font-size:12px}
+  .shiftSwitch{font-size:12px;min-height:42px}
+  .noShift{font-size:11px}
+}
+@media(max-width:395px){
+  #renamePosts svg{display:none}
+  .shiftSwitch{gap:4px;padding-inline:1px}
+  .shiftSwitch svg{width:14px}
+}
