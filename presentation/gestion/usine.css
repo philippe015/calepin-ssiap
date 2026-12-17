@@ -74,3 +74,11 @@ details{margin-top:7px;line-height:1.75}summary{cursor:pointer;color:var(--mint)
   .headline svg{display:none}
   .energy{margin:0 1px}
 }
+@media(max-width:380px){
+  #advance,#advance span{font-size:13px;gap:6px;white-space:nowrap}
+  #advance{padding:9px 10px}
+  button.preview{font-size:11px;gap:3px}
+  .preview b{white-space:nowrap}
+  .preview svg{width:14px;margin-left:2px}
+  #instruction:has(button){padding-right:111px}
+}

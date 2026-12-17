@@ -101,7 +101,7 @@
     if(locked)$("instruction").textContent="Consultez le bilan dans le journal de bord.";
     $("agents").innerHTML=Q.team.map((name,i)=>{
       const z=s.orders[i],r=Q.role(i),busy=z!==-1,reason=Q.reason(s,i,focus);
-      const target=locked?"Relève":busy?short[z]:!ok&&!reason?Q.distance(s,i,focus)+" m · −"+Q.price(s,focus,i):focus<2&&r===focus&&s.stints[i]===2&&!ok?"À relever":s.energy[i]===0?"Épuisé":"Repos";
+      const target=locked?"Relève":busy?short[z]:!ok&&!reason?(Q.distance(s,i,focus)?Q.distance(s,i,focus)+" m":"Sur place")+" · −"+Q.price(s,focus,i):focus<2&&r===focus&&s.stints[i]===2&&!ok?"À relever":s.energy[i]===0?"Épuisé":"Repos";
       const title=busy?"Retirer "+name+" de la zone "+target:reason||"Affecter "+name+" · "+Q.zones[focus]+" · "+Q.distance(s,i,focus)+" m · coût "+Q.price(s,focus,i);
       return '<button '+(locked?'disabled ':'')+'class="person r'+r+(busy?' busy':reason?' idle':' can')+'" data-agent="'+i+'" title="'+title+'" aria-label="'+name+', '+Q.roles[r]+', énergie '+s.energy[i]+' sur 4. '+title+'">'+
         face(i)+'<span class="who"><b>'+name+'</b><small>'+Q.roles[r]+'</small></span>'+
@@ -118,7 +118,7 @@
       list+='<button class="ticket r'+m.r+(done?' done':'')+'" data-zone="'+m.z+'" aria-pressed="'+on+'">'+
         '<span class="badge">'+roleIcon(m.r)+Q.roles[m.r]+'</span><b>'+Q.zones[m.z]+'</b>'+
         '<span class="cost">'+(done?icon("check")+(who<0?"Renfort":Q.team[who]):(m.z<2&&m.e?"Relève":m.z<2?"Fixe":m.hard?"Renforcée":"Mobile"))+'</span>'+
-        '<span class="subject">'+(done&&m.z<2&&who>=0?"Poste fixe · tour "+(s.stints[who]+1)+"/2"+(s.stints[who]&&s.turn%6!==5?" · relève à prévoir":""):event[0])+'</span>'+
+        '<span class="subject">'+(done&&m.z<2&&who>=0?"Poste fixe · tour "+(s.stints[who]+1)+"/2"+((s.stints[who]||f.energy[who]===0)&&s.turn%6!==5?" · relève à prévoir":""):event[0])+'</span>'+
         (on?'<span class="detail">'+(done?(who<0?"Renfort prévu pour ce tour.":"Trajet de "+Q.distance(s,who,m.z)+" m · −"+Q.price(s,m.z,who)+" énergie"):event[1]+' Risque · −'+(m.z<2?25:m.hard?18:12)+' pts')+'</span>':"")+'</button>';
     }
     if(!j)list+='<div class="patrol"><b>'+Q.zones[focus]+' · Ronde</b><p>Une ronde rapporte 25 points et améliore la jauge de l’agent de 3. Elle coûte 1 énergie, plus 1 si le trajet dépasse 150 m sans véhicule.</p></div>';
@@ -139,7 +139,7 @@
       Q.team.map((name,i)=>{
         const z=s.orders[i],r=Q.role(i);
         const info=z<0?"Pause au poste de rattachement":Q.zones[s.last[i]]+" → "+Q.zones[z]+" · "+Q.distance(s,i,z)+" m";
-        const change=z===r&&s.stints[i]===1&&future.length;
+        const change=z===r&&(s.stints[i]===1||f.energy[i]===0)&&future.length;
         return '<article class="shift">'+face(i)+'<div><b>'+name+' <small class="r'+r+'">'+Q.roles[r]+'</small> <span>'+s.energy[i]+' → '+f.energy[i]+'/4</span></b>'+info+
           (change?'<p class="warning">Relève requise à '+Q.hours[s.turn%6+1]+'</p>':"")+
           (z>=0?'<button data-remove="'+i+'">Libérer</button>':'')+'</div></article>';
