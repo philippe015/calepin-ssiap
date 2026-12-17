@@ -17,15 +17,17 @@ const Direction=(()=>{
     return given[x%given.length]+(cycle?"-"+(cycle+1):"")+" "+family[(x+cycle)%family.length];
   }
   const rankOf=i=>i<grades.length?grades[i]:(i-grades.length)%roles.length;
+  const departed=(s,i)=>s.departures?.find(r=>r.i===i);
+  const known=(s,i)=>s.staff.includes(i)||!!departed(s,i);
+  const employed=(s,i,d)=>known(s,i)&&d>=s.joined[i]&&d<(departed(s,i)?.day??Infinity);
   function candidate(s,g){
-    const fixed=[[14,19],[15,18],[16,17]][g].find(i=>!s.staff.includes(i));
+    const fixed=[[14,19],[15,18],[16,17]][g].find(i=>!known(s,i));
     if(fixed!==undefined)return fixed;
-    // Les embauches d’une qualification se suivent dans l’ordre des matricules.
-    for(let n=s.staff.length-1;n>=0;n--){
-      const i=s.staff[n];
-      if(i>=names.length&&rankOf(i)===g)return i+roles.length;
-    }
-    return names.length+g;
+    // Un matricule déjà associé à une journée clôturée reste réservé.
+    let next=names.length+g;
+    for(const i of s.staff)if(i>=next&&rankOf(i)===g)next=i+roles.length;
+    for(const {i} of s.departures||[])if(i>=next&&rankOf(i)===g)next=i+roles.length;
+    return next;
   }
   const candidates=s=>roles.map((_,g)=>candidate(s,g));
   const salary=[105,87,78],fees=[310,245,215],hiring=[670,530,460],training=280;
@@ -87,7 +89,7 @@ const Direction=(()=>{
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
   const compatible=(i,k,s,d=s?.day)=>rankOf(i)===grade(k,s,d)||(rankOf(i)===0&&grade(k,s,d)===1);
-  const target=(s,i)=>Math.round(s.rules.target*s.quotas[i]/100);
+  const target=(s,i)=>departed(s,i)?.limit??Math.round(s.rules.target*s.quotas[i]/100);
   const wage=(s,i)=>Math.round(salary[rankOf(i)]*s.quotas[i]/100);
   const hoursBefore=(s,i,until)=>s.plan.slice(0,until).reduce((sum,row,n)=>{
     const k=row.indexOf(i);return k<0?sum:sum+shift(s,n,k).hours;
@@ -100,6 +102,11 @@ const Direction=(()=>{
       excess+=t.extra;
       return {i,...t};
     });
+    for(const {i} of s.departures||[]){
+      const t=totals(s,i);
+      if(t.extra)count++;
+      excess+=t.extra;
+    }
     for(let n=s.history.length;n<s.plan.length;n++){
       const f=forecast(s,n);
       open+=f.missing.length;cost+=f.overtime;
@@ -291,8 +298,8 @@ const Direction=(()=>{
     const t=s.desk;
     if(!t)return true;
     const id=i=>Number.isInteger(i)&&i>=0&&i<cases.length;
-    const validRecord=r=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
-      (r.option===0?s.staff.includes(r.agent):r.agent===null);
+    const validRecord=(r,d=s.day)=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
+      (r.option===0?employed(s,r.agent,d):r.agent===null);
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(id)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
        !(t.carry===null||id(t.carry))||!Array.isArray(t.records)||t.records.length>1+Number(t.carry!==null)||
@@ -300,7 +307,7 @@ const Direction=(()=>{
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
       (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<maxPlaces))))return false;
-    if(!s.history.every(h=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
+    if(!s.history.every((h,d)=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r,d)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
   }
@@ -405,7 +412,7 @@ const Direction=(()=>{
   }
   function mark(s,d,i){
     const c=s.calendar[d],k=s.plan[d].indexOf(i);
-    if(d<s.joined[i])return "–";
+    if(d<s.joined[i]||d>=(departed(s,i)?.day??Infinity))return "–";
     if(k>=0)return k%2?"N":"J";
     if(c.absent.includes(i))return "A";
     if(c.leave.includes(i))return "C";
@@ -518,7 +525,7 @@ const Direction=(()=>{
     s.spent+=cost;s.cash-=cost;
   }
   function canHire(s,i,quota){
-    return legal(s,s.day)&&Number.isSafeInteger(i)&&i>=0&&!s.staff.includes(i)&&
+    return legal(s,s.day)&&Number.isSafeInteger(i)&&i>=0&&!known(s,i)&&
       (i<names.length||candidate(s,rankOf(i))===i)&&[50,75,100].includes(quota);
   }
   function hiringPreview(s,i,quota){
@@ -608,13 +615,50 @@ const Direction=(()=>{
     const expense=cost+recruits.reduce((n,i)=>n+wage(game,i),0)*(game.plan.length-game.day);
     return {...result,game,recruits,counts,cost,expense};
   }
+  // Calcul sur une copie : seules les vacations de cet agent sont modifiées.
+  function removalPreview(s,i){
+    if(!legal(s,s.day)||!s.staff.includes(i))return false;
+    const t=totals(s,i),game=personnelCopy(s);
+    game.staff=game.staff.filter(x=>x!==i);
+    game.departures=[...(s.departures||[]),{i,day:s.day,limit:t.limit}];
+    game.course=s.course.filter(x=>x!==i);
+    game.night=s.night.filter(x=>x!==i);
+    game.trained=s.trained.filter(x=>x!==i);
+    game.plan=s.plan.map(row=>row.slice());
+    game.calendar=s.calendar.map((c,d)=>d<s.day?c:{...c,
+      absent:c.absent.filter(x=>x!==i),rest:c.rest.filter(x=>x!==i),leave:c.leave.filter(x=>x!==i)});
+    const changes=[],hours=[],limits=[];
+    for(const j of game.staff){
+      const v=totals(game,j);
+      hours[j]=v.hours;limits[j]=v.limit;
+    }
+    let a=view(game,s.day),vacant=0;
+    for(let d=s.day;d<game.plan.length;d++){
+      const row=game.plan[d],k=row.indexOf(i);
+      if(k>=0){
+        const {hours:h,role}=shift(game,d,k);
+        let dest=EMPTY,best=Infinity;
+        for(const j of game.staff){
+          if(hours[j]+h>limits[j]||row.includes(j)||status(game,d,a,j,k)||!keepsFuture(game,d,a,j,k))continue;
+          const score=(rankOf(j)===role?0:1)+hours[j]/limits[j];
+          if(score<best){best=score;dest=j;}
+        }
+        row[k]=dest;
+        if(dest===EMPTY)vacant++;
+        else hours[dest]+=h;
+        changes.push({d,k,dest});
+      }
+      a=next(game,d,a,row);
+    }
+    return {game,t,changes,vacant,savings:wage(s,i)*(s.plan.length-s.day)};
+  }
   function train(s,i){
     if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||!s.freeBudget&&s.cash<training)return false;
     s.course.push(i);s.spent+=training;s.cash-=training;return true;
   }
   function forecast(s,d){
     const keys=slots(s,d),row=s.plan[d],missing=[],loss=[0,0];
-    const payroll=s.staff.reduce((n,i)=>n+wage(s,i),0);
+    const payroll=s.history[d]?.payroll??s.staff.reduce((n,i)=>n+wage(s,i),0);
     let premiums=0,temp=0,overtime=0,extraHours=0;
     for(const k of keys){
       if(row[k]===EMPTY){missing.push(k);loss[grade(k,s,d)===2?1:0]+=k%stride<2?14:8;}
@@ -657,11 +701,15 @@ const Direction=(()=>{
     if(!s.month)restoreMonth(s);
     initRules(s);
     if(s.freeBudget!==undefined&&typeof s.freeBudget!=="boolean")return false;
-    if(!ids(s.staff)||s.energy.length!==s.staff.reduce((n,i)=>Math.max(n,i+1),names.length))return false;
+    if(!ids(s.staff))return false;
+    const out=s.departures===undefined?[]:s.departures;
+    if(!Array.isArray(out)||!out.every(r=>r&&ints([r.day],s.day)&&ints([r.limit],240)&&r.limit>=24))return false;
+    const roster=s.staff.concat(out.map(r=>r.i));
+    if(!ids(roster)||roster.length<14||s.energy.length!==roster.reduce((n,i)=>Math.max(n,i+1),names.length))return false;
     if(!rulesOK(s.rules)||!Array.isArray(s.quotas)||s.quotas.length!==s.energy.length||!s.quotas.every(v=>[50,75,100].includes(v)))return false;
-    if(!ints(s.joined,size-1)||s.joined.length!==s.energy.length)return false;
+    if(!ints(s.joined,size-1)||s.joined.length!==s.energy.length||out.some(r=>r.day<s.joined[r.i]))return false;
     if(!ints([s.day],size-1)||typeof s.finish!=="string"||!Number.isSafeInteger(s.cash)||!ints([s.spent],Number.MAX_SAFE_INTEGER)
-      ||s.staff.length<14||!ids(s.night)||!ids(s.course)||!ids(s.trained)
+      ||!ids(s.night)||!ids(s.course)||!ids(s.trained)||s.course.some(i=>!s.staff.includes(i))
       ||!ints(s.ratings,100)||s.ratings.length!==2||!ints(s.energy,100)
       ||!ints(s.worked,size)||s.worked.length!==s.energy.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
       ||!s.history.every(f=>f&&(!f.rules||rulesOK(f.rules))&&(f.overtime==null||Number.isInteger(f.overtime))&&(!f.course||ids(f.course))&&ints([f.hits,f.count],width(f.rules||defaults(s)))&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,width(f.rules||defaults(s))-1)&&ints(f.ratings,100))
@@ -670,12 +718,12 @@ const Direction=(()=>{
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==width(settings(s,d))||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
-        (need(s,d,k)&&(i===TEMP||s.staff.includes(i)&&d>=s.joined[i]&&compatible(i,k,s,d)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
+        (need(s,d,k)&&(i===TEMP||employed(s,i,d)&&compatible(i,k,s,d)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
     return plansOK&&deskValid(s);
   }
-  return {nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;

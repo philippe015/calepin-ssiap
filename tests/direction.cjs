@@ -297,3 +297,59 @@ test("Répartir sur tout le mois pour éviter les contrats superflus",()=>{
  assert.equal(a.excess,336);assert.equal(p.recruits.length,3);
  assert.equal(p.report.excess,0);assert.equal(p.report.open,0);assert(Q.valid(p.game));
 });
+
+test("Retrait simulé, transfert ciblé, salaire et respect des repos sans dépassement",()=>{
+ const s=Q.create(11,"2027-02");
+ s.plan.forEach(r=>r.fill(Q.EMPTY));
+ assert(Q.assign(s,0,4,7));assert(Q.assign(s,1,5,7));
+ assert(Q.block(s,0,1,8,"C"));assert(Q.block(s,0,1,9,"R"));
+ const before=JSON.stringify(s),p=Q.removalPreview(s,7),g=p.game;
+ assert.equal(JSON.stringify(s),before);
+ assert.equal(p.changes.length,2);assert.equal(p.vacant,0);
+ assert.equal(p.savings,28*Q.wage(s,7));assert.equal(g.cash,s.cash);
+ assert.equal(Q.forecast(g,0).payroll,Q.forecast(s,0).payroll-Q.wage(s,7));
+ assert(!g.staff.includes(7));assert(!Q.assign(g,0,4,7));assert(!Q.hire(g,7));
+ for(const {d,k,dest} of p.changes){
+   assert(![7,8,9].includes(dest));assert.equal(g.plan[d][k],dest);assert(Q.compatible(dest,k,g,d));
+ }
+ assert.equal(Q.loadReport(g).excess,0);assert(Q.valid(g));
+ assert(!Q.removalPreview(g,7));assert(!Q.removalPreview(g,-1));
+});
+test("Aucun remplaçant possible, sans création d’heures supplémentaires ni de renforts",()=>{
+ const s=Q.create(7,"2027-03");
+ for(const i of s.staff.filter(i=>i!==7&&Q.rankOf(i)===2)){
+   s.plan[0]=s.plan[0].map(x=>x===i?Q.EMPTY:x);
+   assert(Q.block(s,0,0,i,"R"));
+ }
+ const p=Q.removalPreview(s,7);
+ assert.equal(p.vacant,1);assert.equal(p.game.plan[0][4],Q.EMPTY);
+ assert.equal(Q.forecast(p.game,0).temp,0);assert(Q.valid(p.game));
+ const g=Q.prepare(45,"2027-03",{...Q.defaults({}),target:48});
+ const q=Q.removalPreview(g,7);
+ assert(q.vacant>0);assert(Q.valid(q.game));
+ for(const i of q.game.staff)assert(Q.totals(q.game,i).extra<=Q.totals(g,i).extra);
+});
+test("Les vacations, les interventions et les heures passées restent consultables après un départ",()=>{
+ const s=Q.create(3,"2027-03");s.desk.deck=s.plan.map((_,i)=>i);
+ Q.launch(s,true);const a=Q.mobile(s)[0];assert(a.ready);assert(!Q.removalPreview(s,a.i));
+ assert(Q.decide(s,0,a.i));Q.advance(s);
+ const p=Q.removalPreview(s,a.i),g=JSON.parse(JSON.stringify(p.game));
+ assert.deepEqual(g.history,s.history);assert.deepEqual(g.plan[0],s.plan[0]);
+ assert.equal(Q.totals(g,a.i).done,12);assert.equal(Q.mark(g,1,a.i),"–");
+ assert.equal(Q.forecast(g,0).payroll,s.history[0].payroll);
+ assert(Q.valid(g));assert(Q.launch(g,true));assert(Q.valid(g));
+ g.departures[0].day=0;assert(!Q.valid(g));
+});
+test("Retrait de recrues à temps partiel, sauvegarde et renouvellement des candidatures",()=>{
+ let s=Q.create(15,"2027-03");s.freeBudget=true;
+ for(let n=0;n<12;n++){
+   const i=Q.candidates(s)[2];assert(Q.hire(s,i,50));
+   assert(Q.train(s,i));const p=Q.removalPreview(s,i);assert.equal(p.t.limit,78);assert.equal(p.t.hours,0);
+   s=JSON.parse(JSON.stringify(p.game));assert(!s.course.includes(i));assert(Q.valid(s));
+   assert(!Q.hire(s,i));assert.notEqual(Q.candidates(s)[2],i);
+ }
+ for(const i of s.staff.slice(0,12))s=Q.removalPreview(s,i).game;
+ assert.equal(s.staff.length,10);assert(Q.valid(s));
+ const next=Q.staffingPlan(s);assert(Q.valid(next.game));assert.equal(next.report.open,0);
+ assert(next.recruits.every(i=>!s.departures.some(r=>r.i===i)));
+});

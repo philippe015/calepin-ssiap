@@ -132,3 +132,44 @@
  .autoRow button{width:100%;margin-top:12px}
  .hireBox{padding:12px}
 }
+.personnel .filters,.agentActions,.departureNote{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.personnel .filters{row-gap:9px}
+.personnel .filters #underTarget{color:var(--gold);background:#352c23;border-color:#62503a}
+.personnel #underTarget[aria-pressed=true]{color:#241b0f;background:var(--gold)}
+.personnel .roster .gold{color:var(--gold)}
+.personnel .roster .red{color:var(--red)}
+.personnel .roster .green{color:var(--accent)}
+.agentActions button{font-size:12px;padding:7px 10px}
+.agentActions [data-remove]{color:#ffb4a7;background:#32232b;border-color:#634046}
+.agentActions [data-remove]:hover{background:#522e37}
+.departureNote{justify-content:space-between;margin:14px 0;padding:12px;background:#102e32;border:1px solid #285750;border-radius:10px}
+.departureNote #undo{color:var(--accent)}
+.departures{margin-top:16px}
+.departures .row{padding:9px 0;font-size:13px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+@media(min-width:701px) and (max-width:1060px){
+  .personnel .roster{white-space:normal}
+  .personnel .roster .avatar{display:none}
+  .personnel .roster td,.personnel .roster th{padding:9px 6px;font-size:12px}
+  .personnel .roster td:nth-child(4),.personnel .roster td:nth-child(5){white-space:nowrap}
+  .personnel .agentActions{flex-direction:column;align-items:stretch}
+}
+@media(max-width:700px){
+  .personnel .roster tbody tr{grid-template-columns:1fr 1fr;gap:10px;padding:14px 0}
+  .personnel .roster tbody th,.personnel .roster tbody td{min-width:0;font-size:13px;overflow-wrap:anywhere}
+  .personnel .roster .avatar{display:none}
+  .personnel .roster td:nth-child(3){grid-column:2;grid-row:3}
+  .personnel .roster td:nth-child(3):before{display:inline;content:"Énergie · ";font-size:12px}
+  .personnel .roster td:nth-child(4){grid-column:1;grid-row:2;color:var(--ice)}
+  .personnel .roster td:nth-child(4):after{content:none}
+  .personnel .roster td:nth-child(5){grid-column:1;grid-row:3}
+  .personnel .roster td:nth-child(6){grid-column:2;grid-row:2}
+  .personnel .agentActions{gap:5px}
+  .personnel .agentActions button{padding:5px 6px;flex:1 0 auto;white-space:nowrap;min-height:38px}
+  .personnel .roster small{white-space:normal}
+  .personnel .filters{gap:5px}
+  .personnel .filters button{font-size:12px;padding:6px}
+}
+@media(max-width:365px){
+  .personnel .roster tbody tr{grid-template-columns:0.91fr 1.09fr;column-gap:6px}
+  .personnel .agentActions button{padding-inline:4px}
+}
