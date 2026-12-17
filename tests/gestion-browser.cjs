@@ -18,7 +18,8 @@ const fs=require("node:fs");
         assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
       };
       const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("calepin.direction.v1")));
-      await click(".game-feature");await p.waitForURL("**/gestion/");await p.waitForSelector(".grid");
+      await click(".game-feature");await p.waitForURL("**/gestion/");await p.waitForSelector("#delegate");
+      await shot("accueil");await click("#manual");await p.waitForSelector(".grid");
       await shot("gestion");
       assert.equal((await state()).staff.length,14);
       await click("#help");await click("#close");
@@ -30,22 +31,24 @@ const fs=require("node:fs");
       await click("[data-tab=staff]");await shot("personnel");assert(await p.locator(".scroll").evaluate(el=>el.clientWidth===el.scrollWidth));await click("[data-train='2']");await click("#ok");
       await click("[data-tab=hire]");await click("[data-hire='16']");await click("#ok");
       await click("[data-tab=planning]");await click("#advance");await click("#cancel");await click("#advance");await click("#ok");
+      await p.reload();assert((await state()).desk.active);await shot("appel");
+      await p.locator("[data-decision='0']").first().click();await click("#cancel");await click("[data-decision='1']");await click("#ok");
+      await p.reload();await shot("rapport");await click("#closeDay");
       await p.reload();assert.equal((await state()).day,1);assert.equal((await state()).staff.length,15);
       await click("[data-tab=history]");await click("summary");await shot("bilan");
       await click("#modes");await click("[href='carte.html']");await p.waitForSelector(".person");assert.equal(await p.locator(".person").count(),6);
       await click("a[href='domaine.html']");await p.waitForSelector(".person");assert.equal(await p.locator(".person").count(),4);
-      await click("a[href='./']");await p.waitForSelector(".grid");assert.equal((await state()).day,1);
+      await click("a[href='./']");await p.waitForSelector("#delegate");assert.equal((await state()).day,1);
       await click("#reset");await click("#ok");assert.equal((await state()).day,0);
       if(width===390||width===1440){
-        await click("[data-tab=hire]");
-        for(const i of [15,16]){await click("[data-hire='"+i+"']");await click("#ok");}
-        await click("[data-tab=planning]");
         for(let i=0;i<30;i++){
-          if(await p.locator("#fill").isEnabled())await click("#fill");
-          while(await p.locator(".vacant").count()){
-            await p.locator(".vacant").first().click();await click("[data-person='-2']");
-          }
-          await click("#advance");await click("#ok");
+          await click("#delegate");if(await p.locator("dialog[open]").count())await click("#ok");
+          const s=await state();
+          const r=await p.locator(".brief .r2").count()?1:0;
+          const mobile=p.locator("[data-decision='0']");
+          if(s.ratings[r]>=84&&await mobile.count())await mobile.first().click();
+          else await click("[data-decision='1']");
+          await click("#ok");await click("#closeDay");
         }
         let end=await state();console.log(width,end.finish,end.history.length,end.cash);
         assert.equal(end.finish,"Contrat renouvelé");assert.equal(end.history.length,30);

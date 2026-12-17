@@ -60,3 +60,51 @@ test("Permutation atomique et refus d’une permutation incompatible",()=>{
  assert(Q.assign(s,1,1,1));assert(Q.assign(s,1,0,0));
  assert(!Q.swap(s,1,1,0));assert.deepEqual(s.plan[1].slice(0,2),[0,1]);
 });
+test("Reprise d’une ancienne partie, délégation, verrouillage et reprise en cours de service",()=>{
+ const s=Q.create(17);Q.fill(s,0);Q.advance(s);
+ delete s.desk;delete s.history[0].records;delete s.history[0].client;
+ assert(Q.valid(s));Q.initDesk(s);
+ const snapshot=JSON.stringify(s),p=Q.proposal(s);
+ assert.equal(JSON.stringify(s),snapshot);assert(Q.launch(s,true));
+ assert.deepEqual(p.plan,s.plan);assert.equal(s.day,1);
+ assert(!Q.fill(s,1));assert(!Q.hire(s,16));assert(!Q.train(s,4));assert(!Q.advance(s));
+ assert(!Q.decide(s,0,0));assert(!Q.decide(s,1.5));
+ assert(Q.decide(s,1));assert(!Q.decide(s,1));assert(Q.valid(JSON.parse(JSON.stringify(s))));
+ const f=Q.outcome(s),balance=s.cash;assert(Q.advance(s));assert.equal(s.cash,balance+f.net);
+ assert.equal(s.history[1].fees,f.fees);assert(Q.valid(s));
+});
+test("Reprise du dossier le lendemain et dépense d’énergie de l’agent mobile",()=>{
+ const s=Q.create(3);s.desk.deck=Q.cases.map((_,i)=>i);
+ Q.launch(s,true);const a=Q.mobile(s)[0];assert(a.ready);assert(Q.decide(s,0,a.i));
+ const projected=a.left-Q.dossier(s,0).choices[0].effort;
+ Q.advance(s);assert.equal(s.energy[a.i],projected);assert.equal(s.desk.client,82);
+ Q.launch(s,true);assert(Q.decide(s,2));Q.advance(s);assert.equal(s.desk.carry,1);
+ Q.launch(s,true);assert(Q.dossier(s).follow);assert(!Q.decide(s,2));assert(Q.decide(s,1));
+ assert.equal(Q.dossier(s).id,2);assert(!Q.advance(s));assert(Q.valid(s));
+ assert(Q.decide(s,0,Q.mobile(s).find(x=>x.ready)?.i)||Q.decide(s,1));
+ Q.advance(s);assert.equal(s.history[2].records.length,2);assert.equal(s.desk.carry,null);
+});
+test("La fatigue supplémentaire libère les affectations futures devenues impossibles",()=>{
+ const s=Q.create(33);s.energy[9]=66;s.calendar[1].absent=[];
+ assert(Q.assign(s,1,6,9));Q.launch(s,true);assert(Q.decide(s,0,9));Q.advance(s);
+ assert.equal(s.plan[1][6],-1);assert.equal(s.history[0].removed[0].i,9);assert(Q.valid(s));
+});
+test("Les 30 situations, les dossiers transmis et les deux conditions de renouvellement",()=>{
+ for(let z=0;z<80;z++){
+   const s=Q.create(z);
+   const seen=new Set();
+   while(!s.finish){
+     assert(Q.launch(s,true));assert(Q.valid(s));
+     while(Q.dossier(s)){
+       const m=Q.dossier(s);seen.add(m.id);
+       const i=Q.mobile(s).find(x=>x.ready)?.i;
+       const option=z%2?2:s.ratings[m.r]<84?1:0;
+       assert(Q.decide(s,option,i)||Q.decide(s,1));assert(Q.valid(s));
+     }
+     Q.advance(s);assert(Q.valid(s));
+   }
+   assert.equal(seen.size,30);assert.equal(s.history.length,30);
+   assert.equal(s.finish,z%2?"Contrat non renouvelé":"Contrat renouvelé");
+   assert.equal(s.cash,4500+s.history.reduce((n,f)=>n+f.net-f.spent,0));
+ }
+});
