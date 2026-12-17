@@ -110,3 +110,25 @@
   .crewHead{font-size:10px}
   .crewRow select{font-size:11px}
 }
+.hireBox{margin:14px 0;padding:16px;background:#0a1c29;border:1px solid #295055;border-radius:12px}
+.hireBox .strict{margin:0;color:var(--ice);font-weight:650}
+.hireBox small{display:block;margin-top:5px;line-height:1.55}
+.autoRow{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:12px}
+.autoRow h3{margin:0}
+.autoRow button{flex-shrink:0}
+.hireNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.hireNumbers div{padding:9px 2px;background:#0a1726;border-radius:9px;text-align:center}
+.hireNumbers b{display:block;margin-top:5px;font-size:18px}
+#content .hireBox{padding:11px}
+.hiring .candidates{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hiring .candidates h3{font-size:15px;margin-bottom:6px;overflow-wrap:anywhere}
+.hiring .candidates>div{padding:15px}
+@media(max-width:930px){
+ .hiring .candidates{grid-template-columns:1fr}
+ .hiring .candidates h3{font-size:16px}
+}
+@media(max-width:700px){
+ .autoRow{display:block}
+ .autoRow button{width:100%;margin-top:12px}
+ .hireBox{padding:12px}
+}
