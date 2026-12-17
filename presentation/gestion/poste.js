@@ -101,7 +101,7 @@
     if(locked)$("instruction").textContent="Consultez le bilan dans le journal de bord.";
     $("agents").innerHTML=Q.team.map((name,i)=>{
       const z=s.orders[i],r=Q.role(i),busy=z!==-1,reason=Q.reason(s,i,focus);
-      const target=locked?"Relève":busy?short[z]:!ok&&!reason?(Q.distance(s,i,focus)?Q.distance(s,i,focus)+" m":"Sur place")+" · −"+Q.price(s,focus,i):focus<2&&r===focus&&s.stints[i]===2&&!ok?"À relever":s.energy[i]===0?"Épuisé":"Repos";
+      const target=locked?"Relève":busy?short[z]:!ok&&!reason?Q.distance(s,i,focus)+" m"+" · −"+Q.price(s,focus,i):focus<2&&r===focus&&s.stints[i]===2&&!ok?"À relever":s.energy[i]===0?"Épuisé":"Repos";
       const title=busy?"Retirer "+name+" de la zone "+target:reason||"Affecter "+name+" · "+Q.zones[focus]+" · "+Q.distance(s,i,focus)+" m · coût "+Q.price(s,focus,i);
       return '<button '+(locked?'disabled ':'')+'class="person r'+r+(busy?' busy':reason?' idle':' can')+'" data-agent="'+i+'" title="'+title+'" aria-label="'+name+', '+Q.roles[r]+', énergie '+s.energy[i]+' sur 4. '+title+'">'+
         face(i)+'<span class="who"><b>'+name+'</b><small>'+Q.roles[r]+'</small></span>'+
