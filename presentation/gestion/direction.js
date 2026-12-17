@@ -154,7 +154,10 @@ const Direction=(()=>{
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
        !(t.carry===null||id(t.carry))||!Array.isArray(t.records)||t.records.length>1+Number(t.carry!==null)||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
-    if(!s.history.every(h=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r)&&id(r.id)&&typeof r.follow==="boolean")))return false;
+    if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
+      (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
+      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<12))))return false;
+    if(!s.history.every(h=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
   }

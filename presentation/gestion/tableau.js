@@ -109,10 +109,11 @@
   }
   const delta=n=>(n>0?"+":"")+n;
   const clock=t=>t.replace(":"," h ");
+  const timeLabel=m=>clock(m.time)+(+m.time.slice(0,2)<6?" · lendemain":"");
   function logRecords(f){
     return (f.records||[]).map((r,index)=>{
       const m=Q.dossier({day:0,desk:{deck:[r.id],carry:r.follow?r.id:null}},0),c=m.choices[r.option];
-      return '<div class="entry"><small>'+clock(m.time)+' · '+m.place+(r.follow?" · Reprise":"")+'</small><b>'+m.title+'</b>'+
+      return '<div class="entry"><small>'+timeLabel(m)+' · '+m.place+(r.follow?" · Reprise":"")+'</small><b>'+m.title+'</b>'+
         '<div>'+c.label+(r.agent==null?"":" · "+Q.names[r.agent])+'</div><p>'+c.result+'</p>'+
         '<small>'+money(-c.fee)+' · Client '+delta(c.trust)+' · '+m.key+' '+delta(c.quality)+'</small></div>';
     }).join("");
@@ -143,7 +144,7 @@
     const t=s.desk,n=s.day,c=s.calendar[n],activity=Q.events[c.event],a=t.active;
     const plan=a?null:Q.proposal(s),f=a?Q.outcome(s):plan.ledger,m=a?Q.dossier(s):null;
     const last=s.history[n-1],missing=last?.removed?.filter(r=>s.plan[r.d]?.[r.k]===Q.EMPTY)||[];
-    const heading=m?clock(m.time)+" · "+m.place:a?"05 h 45 · Relève":"05 h 45 · Prise de service";
+    const heading=m?timeLabel(m)+" · "+m.place:a?"05 h 45 · Relève du lendemain":"05 h 45 · Prise de service";
     const hero='<div class="hero"><small>'+icon("radio")+' J'+(n+1)+' · '+heading+'</small><h2>'+(m?m.title:a?"Rapport de vacation":activity[0])+'</h2></div>';
     const carry=t.carry===null?"":'<div class="carry">À reprendre ce matin · '+Q.cases[t.carry][3]+'</div>';
     const staff=roster(a?s.plan[n]:plan.plan[n],!a);
@@ -161,7 +162,7 @@
         '<button class="primary" id="delegate">Prendre le service '+icon("right")+'</button><button id="manual">Gérer les affectations moi-même</button></div>';
     }else if(m){
       body='<div class="brief"><span class="role r'+(m.r?2:1)+'">'+(m.r?"APS":"SSIAP")+'</span> <b>'+(m.follow?"Dossier transmis":"Appel du terrain")+' · '+(m.night?"Nuit":"Jour")+'</b><p>'+m.call+'</p>'+
-        '<div class="hint">Les équipes du PC et de la garde restent en poste. L’énergie indiquée tient déjà compte de la vacation.</div>'+
+        '<div class="hint">Le PC et la garde restent en poste. L’énergie affichée tient compte de la vacation. Les points indiqués s’ajoutent au bilan des postes.</div>'+
         options(m)+'</div>';
     }else{
       body='<div class="brief">'+logRecords(f)+scores(f)+(f.carry!==null?'<p class="gold">Un dossier sera transmis à l’équipe de demain.</p>':'')+
