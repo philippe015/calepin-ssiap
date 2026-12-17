@@ -69,19 +69,37 @@ const Direction=(()=>{
     let rank=Math.floor(k/stride);
     return j.crew[k%2].findIndex(n=>(rank-=n)<0);
   }
+  // L’indice du poste porte les règles du jeu. Seul le libellé est modifiable.
+  const nameLimit=40;
+  const cleanName=v=>v.normalize("NFC").trim().replace(/\s+/gu," ");
+  const jobName=(rules,j)=>rules.jobs[j].name??posts[j];
+  function nameError(r){
+    const used=new Set();
+    for(let j=0;j<posts.length;j++){
+      const label=jobName(r,j);
+      if(typeof label!=="string"||!cleanName(label)||label.length>nameLimit||/[\u0000-\u001f\u007f]/u.test(label))
+        return {j,message:"Donnez un nom de 1 à "+nameLimit+" caractères au poste "+(j+1)+"."};
+      const key=cleanName(label).toLocaleLowerCase("fr");
+      if(used.has(key))return {j,message:"Ce nom est déjà utilisé. Choisissez un nom différent pour le poste "+(j+1)+"."};
+      used.add(key);
+    }
+    return null;
+  }
   function rulesOK(r){
     const between=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
     return !!r&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
       Array.isArray(r.jobs)&&r.jobs.length===6&&r.jobs.every((j,n)=>j&&between(j.day,0,2)&&between(j.night,0,2)&&
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
       j.stop-j.start>=4&&j.stop-j.start<=12&&24+j.to-j.from>=4&&24+j.to-j.from<=12&&j.stop<=j.from&&j.to<=j.start&&
+      (j.name===undefined||typeof j.name==="string")&&
       (j.daily===undefined||typeof j.daily==="boolean")&&
       (j.crew===undefined||Array.isArray(j.crew)&&j.crew.length===2&&j.crew.every(a=>
         Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew))))&&
       (n>=4||j.flex===true||j.stop===j.from&&j.to===j.start))&&
-      r.jobs.some(j=>total(counts(j,0))+total(counts(j,1))>0);
+      !nameError(r)&&r.jobs.some(j=>total(counts(j,0))+total(counts(j,1))>0);
   }
   const settings=(s,d)=>s.history[d]?.rules||(d<s.history.length?defaults(s):s.rules);
+  const postName=(s,d,j)=>jobName(settings(s,d),j);
   function shift(s,d,k){
     const j=settings(s,d).jobs[jobIndex(k)];
     const start=k%2?j.from:j.start,end=k%2?j.to+24:j.stop;
@@ -118,6 +136,15 @@ const Direction=(()=>{
     if(!legal(s,s.day)||!rulesOK(rules))return false;
     const removed=[],size=width(rules),old={...s};
     s.rules=rules;
+    // Un changement de nom seul ne doit pas combler les trous entre deux agents.
+    const unchanged=rules.jobs.every((job,j)=>{
+      const prev=old.rules.jobs[j];
+      return !!job.daily===!!prev.daily&&[0,1].every(t=>{
+        const before=counts(prev,t);
+        return counts(job,t).every((v,g)=>v===before[g]);
+      });
+    });
+    if(unchanged)return reconcile(s);
     for(let d=s.day;d<s.plan.length;d++){
       const row=Array(size).fill(EMPTY);
       const available=slots(s,d);
@@ -724,6 +751,6 @@ const Direction=(()=>{
     });
     return plansOK&&deskValid(s);
   }
-  return {removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;

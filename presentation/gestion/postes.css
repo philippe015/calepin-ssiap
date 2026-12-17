@@ -173,3 +173,25 @@
   .personnel .roster tbody tr{grid-template-columns:0.91fr 1.09fr;column-gap:6px}
   .personnel .agentActions button{padding-inline:4px}
 }
+.jobsConfig section{min-width:0}
+.nameHeader label{color:var(--sub);font-weight:600;font-size:12px}
+.nameEdit{display:flex;align-items:stretch;gap:8px;margin-top:8px}
+.nameEdit input{min-width:0;flex:1;background:#152940;border:1px solid #38516d;border-radius:8px;color:var(--ice);font:650 16px/1.3 system-ui;padding:9px 10px}
+.nameEdit input:focus{border-color:var(--accent)}
+.nameEdit button{font-size:12px;padding:7px 10px;gap:5px}
+.nameEdit button svg{width:15px;height:15px}
+.nameEdit button:not(:disabled){color:var(--accent)}
+.renamed{background:#0b1928;border-radius:10px;padding:12px;margin:14px 0}
+.renamed h3{margin:0 0 8px}
+.renamed .row{flex-wrap:wrap}
+.renamed b{color:var(--accent)}
+.grid th,.mini th,.roster td:nth-child(2),#content,.hero small,.station p,.entry,.station .hint{overflow-wrap:anywhere}
+.roster td:nth-child(2){white-space:normal;max-width:23em}
+#content .row>*,.pick>*,.station .hero>*{min-width:0}
+@media(max-width:630px){
+  .nameEdit{gap:5px}
+  .nameEdit input{padding:9px 6px}
+  .nameEdit button{padding:6px 7px;font-size:11px}
+  .nameEdit button svg{display:none}
+  .nameHeader label,.nameHeader .placeTotal{font-size:11px}
+}
