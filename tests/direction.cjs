@@ -152,3 +152,43 @@ test("Migration des sauvegardes historiques à 20 profils et 30 jours",()=>{
  assert(Q.valid(s));assert.equal(s.month,"2026-11");assert.equal(s.plan.length,30);
  assert.equal(JSON.stringify(s.plan),before);assert.equal(s.day,1);assert(Q.valid(JSON.parse(JSON.stringify(s))));
 });
+test("Horaires, compétences par vacation et conservation des journées passées",()=>{
+ const s=Q.create(3,"2026-12");
+ assert(Q.assign(s,0,8,6));assert(Q.assign(s,0,11,11));
+ const r=Q.defaults(s);r.jobs[4].stop=14;r.jobs[4].day=0;r.jobs[5].from=22;
+ assert(!Q.rulesOK({...r,jobs:[]}));assert.equal(Q.configure(s,r).length,1);
+ assert.equal(s.plan[0][8],-1);assert(!Q.assign(s,0,8,6));assert(Q.assign(s,0,8,2));
+ assert.equal(Q.totals(s,2).hours,8);assert.equal(Q.totals(s,11).hours,8);
+ assert.equal(Q.price(s,2,8),20);assert(Q.valid(s));
+ Q.launch(s,false);assert(!Q.configure(s,Q.defaults(s)));assert(Q.decide(s,1));Q.advance(s);
+ assert(Q.configure(s,Q.defaults(s)));assert.equal(Q.totals(s,2).done,8);
+ assert.equal(Q.grade(8,s,0),0);assert.equal(Q.grade(8,s,1),1);assert(Q.valid(s));
+});
+test("Recrutement à temps partiel et rééquilibrage sans poste perdu",()=>{
+ const s=Q.create(16,"2026-12");s.plan=Q.buildMonth(s).plan;
+ const before=Q.loadReport(s),old=JSON.stringify(s),p=Q.hiringPreview(s,16,75);
+ assert.equal(JSON.stringify(s),old);assert(p.hours>0);assert(p.report.excess<before.excess);
+ assert(!Q.hire(s,16,90));assert(Q.hire(s,16,75,true));assert.deepEqual(s.plan,p.plan);
+ assert.equal(Q.wage(s,16),59);assert.equal(Q.target(s,16),117);assert(Q.valid(s));
+ assert(Q.loadReport(s).open<=before.open);assert(!Q.hire(s,16));
+ assert(Q.valid(JSON.parse(JSON.stringify(s))));
+});
+test("Seuil automatique, dérogation manuelle et facturation marginale",()=>{
+ const s=Q.create(2,"2026-12");
+ const r=Q.defaults(s);r.target=50;r.rate=12;r.strict=true;
+ Q.configure(s,r);s.calendar.forEach(c=>{c.absent=[];});s.plan.forEach(row=>row.fill(-1));
+ const auto=Q.buildMonth(s);s.plan=auto.plan;assert(auto.missing>0);
+ assert.equal(Q.loadReport(s).excess,0);assert(Q.valid(s));
+ s.plan.forEach(row=>row.fill(-1));
+ for(let d=0;d<=10;d+=2)assert(Q.assign(s,d,0,0));
+ assert.equal(Q.totals(s,0).extra,22);
+ assert.equal(Q.forecast(s,8).overtime,120);assert.equal(Q.forecast(s,10).overtime,144);
+ assert.equal(Q.loadReport(s).cost,264);
+ const rebalanced=Q.balance(s);assert(rebalanced.moves>=2);assert.equal(rebalanced.report.excess,0);
+});
+test("Ancienne sauvegarde sans paramètres de contrats",()=>{
+ const s=Q.create(2,"2026-12");Q.fill(s,0);Q.advance(s);
+ delete s.rules;delete s.quotas;delete s.history[0].rules;
+ assert(Q.valid(s));assert.equal(Q.totals(s,0).done,12);
+ assert.equal(Q.target(s,0),156);assert.equal(Q.wage(s,0),105);
+});

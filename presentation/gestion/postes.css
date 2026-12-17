@@ -1,0 +1,51 @@
+.loadBar,.loadActions,.quota,.strict{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.loadBar{justify-content:space-between;margin:12px 16px 3px;padding:12px;background:#0a1726;border-radius:11px;border:1px solid var(--line)}
+.loadBar small,.timing{display:block;margin-top:3px}
+.loadActions button,.quota button{min-height:34px;padding:6px 10px;font-size:12px}
+.loadActions [data-config],.loadActions [data-recruit]{background:#123335;color:var(--accent);border-color:#26534f}
+.hiring .loadBar{margin-inline:0}
+.quota{margin:12px 0}.quota span{color:var(--sub)}
+.hiring .candidates>div{min-width:0}
+.hiring .candidates h3{margin:0 6px}
+.hiring .candidates .row{flex-wrap:wrap;gap:4px}
+.hiring .candidates p.green{color:var(--accent);margin-bottom:3px}
+.strict{flex-wrap:nowrap;font-size:13px;color:#c6d9ed;line-height:1.55;margin-top:12px}
+.strict input{accent-color:var(--accent);min-width:19px;height:19px}
+.jobsConfig,.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.limits{grid-template-columns:repeat(3,minmax(0,1fr));padding:15px;background:#0b1725;border-radius:12px}
+.limits label{font-size:13px;align-self:center}
+.limits .strict{margin:0}
+.limits input[type=number]{display:block;margin-top:6px;width:100%}
+.rules input[type=number],.rules select{background:#1b3047;border:1px solid #38516d;border-radius:8px;padding:8px;color:var(--ice);font:inherit;min-width:0}
+.jobsConfig section{background:#0d1929;padding:16px;border:1px solid var(--line);border-radius:11px}
+.jobsConfig small{margin-top:5px;display:block}
+.jobEdit{display:grid;grid-template-columns:40px 1.35fr 1fr 1fr;gap:6px;align-items:center;margin:10px 0;font-size:13px}
+.jobEdit b{color:var(--gold)}.jobEdit+.jobEdit b{color:var(--blue)}
+.jobEdit span{padding-left:9px}
+#ruleError:not(:empty){margin:12px 0}
+.grid .timing{font-size:11px;line-height:1.4;padding-left:4px}
+.monthGrid tbody th button b.gold,.gold{color:var(--gold)}
+@media(max-width:850px){
+  .limits{grid-template-columns:1fr 1fr}.limits .strict{grid-column:span 2}
+  .jobsConfig{grid-template-columns:1fr}
+  .roster{white-space:normal}
+}
+@media(max-width:630px){
+  .loadBar{margin:0 8px 4px;padding:9px;font-size:12px}
+  .loadBar small{font-size:11px}
+  .loadActions{gap:4px}
+  .loadActions button{font-size:11px;padding:6px}
+  .grid .timing{font-size:10px;padding-left:0}
+  .limits{padding:10px;gap:9px}
+  .limits label{font-size:12px}
+  .jobEdit{gap:4px;font-size:12px;grid-template-columns:30px 1.35fr 1fr 1fr}
+  .jobEdit select{padding:8px 2px}
+  .jobsConfig section{padding:10px}
+  .rules .row{flex-wrap:wrap}
+  .quota{gap:5px}.quota b{width:100%}
+  .hiring .candidates h3{font-size:14px}
+}
+@media(max-width:365px){
+  .loadActions button{font-size:10px;padding:5px}
+  .jobEdit{font-size:11px}
+}
