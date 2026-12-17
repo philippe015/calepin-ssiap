@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09131f">
-<title>Quart de nuit • Jeu de gestion SSIAP et APS | Calepin SSIAP</title>
-<meta name="description" content="Prenez la tête d’une équipe SSIAP et APS pendant trois nuits. Répartissez les agents, financez les renforts et protégez cinq zones dans un jeu de gestion gratuit.">
+<title>Quart de nuit • Usine de 5 ha • Gestion SSIAP et APS | Calepin SSIAP</title>
+<meta name="description" content="Prenez la tête d’une équipe SSIAP et APS pendant trois nuits. Répartissez les agents, financez les renforts et protégez une usine de 5 hectares dans un jeu de gestion gratuit.">
 <link rel="icon" href="insigne.svg" type="image/svg+xml">
 <link rel="stylesheet" href="jeu.css">
-<link rel="preload" href="domaine.webp" as="image">
-<script defer src="moteur.js"></script>
-<script defer src="jeu.js"></script>
+<link rel="stylesheet" href="usine.css">
+<link rel="preload" href="usine.webp" as="image">
+<script defer src="usine.js"></script>
+<script defer src="poste.js"></script>
 </head>
 <body>
 <header><div class="wrap top">
@@ -24,14 +25,16 @@
 </div></header>
 <main class="wrap">
 <noscript>Activez JavaScript dans votre navigateur pour jouer à Quart de nuit.</noscript>
+<div class="sites"><strong>Usine · 5 ha</strong><a href="domaine.html">Domaine Lumière</a><span id="night"></span></div>
 <section id="stats" aria-label="Tableau de bord"></section>
 <div class="layout">
   <div class="stage">
-    <section class="map" aria-label="Carte du Domaine Lumière">
-      <img class="city" src="domaine.webp" width="1536" height="1024" alt="Domaine Lumière de nuit, vu du ciel">
+    <section class="map" aria-label="Carte de l’usine">
+      <img class="city" src="usine.webp" width="1536" height="1024" alt="Usine de nuit, vue du ciel">
       <div class="lights" aria-hidden="true"></div>
+      <svg id="routes" viewBox="0 0 250 200" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div id="pins"></div>
-      <div class="location"><i data-icon="pin"></i> Domaine Lumière</div>
+      <div class="location"><i data-icon="pin"></i> Usine · 5 ha &nbsp; / &nbsp; 250 × 200 m</div>
     </section>
     <section class="crew" aria-labelledby="crew-title">
       <div class="headline"><h2 id="crew-title"><i data-icon="people"></i> Équipe de nuit</h2><span id="available"></span></div>
@@ -41,7 +44,7 @@
   </div>
   <aside aria-label="Poste de contrôle">
     <div class="tabs" role="group" aria-label="Panneau de gestion">
-      <button data-tab="jobs">Missions</button><button data-tab="shop">Gestion</button><button data-tab="log">Journal</button>
+      <button data-tab="jobs">Missions</button><button data-tab="rota">Planning</button><button data-tab="shop">Gestion</button><button data-tab="log">Journal</button>
     </div>
     <div id="console"></div>
     <div id="controls"></div>
