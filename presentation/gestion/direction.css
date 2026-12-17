@@ -169,3 +169,75 @@ summary{cursor:pointer;padding:12px 0}summary b{float:right}details{border-botto
   .utilities{gap:3px}.utilities svg{width:15px}.brand img{width:28px}
   #modes svg{display:none}
 }
+
+/* Poste de sécurité et transmissions */
+#metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stat.client{--c:var(--gold)}
+.station{display:grid;grid-template-columns:minmax(0,1.53fr) minmax(0,1fr);gap:18px}
+.station>div{min-width:0}
+.station .panel{margin-bottom:14px}
+.mainPC{overflow:hidden}
+.hero{min-height:162px;background:linear-gradient(180deg,#06172924 0%,#051020a8 52%,#091424 99%),url(usine.webp) center 46%/cover;display:flex;flex-direction:column;justify-content:end;align-items:start;gap:8px;padding:22px}
+.hero small{display:inline-flex;align-items:center;gap:8px;background:#08252bef;border:1px solid #296361;color:#8effdb;padding:5px 10px;border-radius:7px;font-size:13px;font-weight:650}
+.hero h2{font-size:26px;text-shadow:0 2px 6px #0006}
+.brief,.info{padding:18px 22px}
+.brief p,.info p{color:#c3d1e2;line-height:1.55;margin:9px 0 15px}
+.brief>p:first-child{margin-top:0}
+.brief p.gold,.brief p.gold:last-child{color:var(--gold)}
+.brief p.red{color:var(--red)}
+.brief>h3{padding-top:16px;border-top:1px solid var(--line)}
+.brief .row,.estimate .row{padding:5px 0;color:var(--sub);font-size:14px}
+.brief .primary{width:100%;margin-top:14px;min-height:48px;justify-content:space-between}
+#manual{width:100%;border:0;background:transparent;color:var(--sub);margin-top:6px}
+.resources{padding:19px}
+.resources .row{margin-bottom:14px}
+.mini{white-space:nowrap}.mini td,.mini th{padding:10px 7px;font-size:13px}
+.mini svg{color:var(--gold);width:15px;margin-right:3px}
+.mini th:last-child svg{color:var(--blue)}
+.resources .hint,.brief .hint{padding:10px 0}
+#manage{width:100%;color:var(--accent);margin-top:5px}
+.info p:last-child{margin-bottom:0}
+.entry,.carry,.option{padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:#0d1929}
+.entry{margin:10px 0}
+.entry b{display:block;color:white;margin:4px 0}
+.entry small{color:var(--accent)}
+.entry p{margin:5px 0;font-size:13px}
+.carry{color:var(--gold);border-color:#554433}
+.optionList{display:grid;gap:8px}
+.option small{display:block;margin:6px 0;color:#bcd3ec}
+.option h3{font-size:15px;font-weight:650;letter-spacing:0}
+.option button{padding:8px 11px;background:#123335;border-color:#26534f;color:var(--accent);margin:4px 7px 0 0}
+.option button:hover{border-color:currentColor}
+.option p{font-size:13px;color:var(--gold);margin:6px 0}
+.estimate{padding-top:7px}.brief .estimate{border-top:1px solid var(--line);margin-top:12px}
+@media(min-width:931px) and (max-width:1120px){
+  nav button{padding:8px 7px;font-size:13px;gap:4px}
+  .stat{padding:10px;gap:8px}.stat>span{width:30px;background:transparent}
+  .utilities{gap:4px}
+}
+@media(max-width:930px){
+ .station{grid-template-columns:1fr}.station{gap:0}
+ .stat{padding:9px}
+}
+@media(max-width:630px){
+  .hero{min-height:123px;padding:15px}
+  .hero h2{font-size:21px}.hero small{font-size:11px}
+  .brief,.resources,.info{padding:14px}
+  .brief p,.info p,.mini td,.mini th{font-size:13px}
+  .option{padding:10px}.option h3{font-size:14px}
+  .mini th,.mini td{padding:9px 5px}
+  .mini svg{display:none}
+  #metrics{grid-template-columns:1.25fr 1.12fr repeat(3,1fr);gap:4px}
+  .stat{padding:7px 1px}.stat b{font-size:14px}.client b{color:var(--gold)}
+  nav button{padding:5px 3px;font-size:11px;white-space:nowrap}
+  .option button{font-size:12px}
+  .brief .hint{padding-top:0}
+  .option small{font-size:11px}
+  .estimate .row,.brief .row{font-size:13px}
+}
+@media(max-width:370px){
+  .stat b{font-size:12px}.stat small{font-size:9px}
+  nav button{padding:5px 2px;font-size:10px}
+  .mini td,.mini th{font-size:11px}
+  #advance{font-size:13px}
+}

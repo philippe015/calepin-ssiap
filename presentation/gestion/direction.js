@@ -32,6 +32,135 @@ const Direction=(()=>{
   const slots=(s,d)=>range(12).filter(k=>need(s,d,k));
   const price=(s,i,k,d=s.day)=>(s.trained.includes(i)||d>s.day&&s.course.includes(i)?24:30)+5*(k%2);
   const lastDay=s=>Math.min(days-1,s.day+6);
+  // Dossiers de gestion fictifs. L’équipe mobile assure la coordination, les techniciens gardent leurs missions.
+  // Heure, service (0 incendie, 1 sûreté), lieu, titre, appel, action interne, action externe, alternative, type.
+  const cases=[
+    ["08:15",1,"Poste de garde","Trois camions en avance","Le quai est encore occupé. Trois chauffeurs attendent à l’accueil et la production réclame ses pièces avant 10 h.","Mobiliser la patrouille pour coordonner les arrivées","Commander un agent de circulation au prestataire","Négocier un second créneau avec la logistique",1],
+    ["21:40",0,"Atelier 2","Retour de chantier incomplet","Les travaux sont terminés. La maintenance a remis les lieux en service mais il manque le compte rendu de fin de chantier.","Faire compléter le relevé avec le chef d’atelier","Rappeler le coordinateur de chantier","Inscrire le dossier à la relève du matin",0],
+    ["10:25",0,"Local énergie","Écart sur le registre","Deux références de matériel ont été inversées sur l’inventaire. Le technicien demande un rapprochement avant sa tournée.","Recouper le registre avec les repères sur place","Commander un inventaire au mainteneur","Reporter le rapprochement au lendemain",0],
+    ["22:20",1,"Quai nord","Écart de livraison","Le magasinier a isolé un lot. Le transporteur conteste le décompte et demande un constat avant son départ.","Participer au constat avec le magasinier","Faire revenir le responsable logistique","Laisser le lot en attente du comptage de demain",0],
+    ["14:10",0,"Bâtiment administratif","Accueil des nouveaux arrivants","Les ressources humaines souhaitent avancer une présentation du dispositif incendie à cet après-midi.","Accompagner la visite du groupe","Faire intervenir le formateur sous contrat","Conserver la date initiale de la visite",2],
+    ["03:20",1,"Vestiaires","Clés non restituées","L’entreprise de nettoyage a quitté le site. Le responsable confirme que les clés sont dans son véhicule et propose un retour.","Organiser la restitution avec le responsable","Commander un retour par coursier habilité","Programmer une remise au PC demain matin",0],
+    ["11:30",1,"Portail poids lourds","Barrière en maintenance","Le service technique a neutralisé la voie en panne. La direction veut limiter l’attente sur la seconde voie.","Affecter la patrouille à la coordination de la file","Financer un dépannage prioritaire","Étaler les rendez-vous de livraison",1],
+    ["19:25",0,"Réserve","Matériel de prêt à contrôler","Un prestataire vient reprendre son matériel de démonstration. La liste de retour ne correspond pas au bon de prêt.","Vérifier la liste avec le prestataire","Mandater le gestionnaire du parc","Différer le retour jusqu’au rapprochement des listes",0],
+    ["12:15",0,"Ligne de montage","Préparation d’un exercice","Le responsable de production libère exceptionnellement une équipe pour préparer le prochain exercice avec le service incendie.","Participer au repérage avec la production","Faire venir le coordinateur de l’exercice","Garder le créneau de préparation initial",2],
+    ["16:45",1,"Accueil visiteurs","Visite client avancée","Une délégation attend son interlocuteur. L’accueil est occupé par les changements de badges.","Accompagner le groupe avec son référent","Solliciter une hôtesse supplémentaire","Maintenir le rendez-vous à l’heure prévue",2],
+    ["02:05",0,"PC incendie","Ronde non synchronisée","La ronde a été réalisée. Deux pointages ne sont pas remontés au PC et le client attend son rapport.","Comparer les relevés locaux avec le journal","Faire intervenir le support de l’outil de ronde","Annoncer un rapport rectifié demain matin",0],
+    ["23:15",1,"Parking ouest","Sortie d’équipe décalée","Un autocar tombe en panne. Deux équipes sortent en même temps et le responsable mobilité sollicite un appui.","Coordonner les points de rencontre avec le transporteur","Réserver une navette de remplacement","Rééchelonner les départs avec les chefs de ligne",1],
+    ["09:35",0,"Entrepôt","Changement de rayonnage","Le magasinier a changé la numérotation des allées. Le plan de tournée interne doit être mis à jour.","Relever la nouvelle numérotation avec le magasinier","Commander la mise à jour au bureau d’études","Planifier les corrections à la relève",0],
+    ["18:55",1,"Portail sud","Badges temporaires","Un lot de badges est indisponible. Des intervenants attendent auprès de leur référent pendant le traitement par l’accueil.","Renforcer l’accueil des intervenants","Faire livrer le stock de secours","Décaler la réunion avec l’entreprise extérieure",1],
+    ["20:05",0,"Atelier 1","Visite technique décalée","Le mainteneur propose une visite d’inventaire supplémentaire ce soir. L’exploitation souhaite éviter une seconde venue.","Accompagner le technicien sur son circuit","Rappeler le coordinateur technique","Conserver la prochaine visite au calendrier",2],
+    ["13:05",1,"Magasin d’outillage","Désaccord sur un retour","Le magasinier attend un témoin pour rapprocher un retour de matériel de la fiche du sous-traitant.","Participer au pointage contradictoire","Faire revenir le responsable des achats","Conserver le dossier pour le contrôle du matin",0],
+    ["05:10",0,"Salle de réunion","Documentation en double","L’équipe de formation repère deux versions du support de visite. Elle attend l’inventaire des exemplaires à remplacer.","Faire le point sur les supports avec le formateur","Commander le contrôle au prestataire documentaire","Reporter la mise à jour des exemplaires",0],
+    ["15:40",1,"Quai sud","Transport exceptionnel","Un convoi annoncé demain peut repartir cet après-midi si la logistique dispose d’un accompagnement supplémentaire.","Coordonner le départ avec le chef de quai","Faire appel au prestataire de manutention","Maintenir le départ prévu demain",2],
+    ["07:35",0,"Bâtiment de production","Accueil des intérimaires","Le groupe arrivé ce matin est plus nombreux que prévu. La production demande une seconde visite d’accueil.","Organiser un deuxième groupe avec les RH","Financer une séance avec le formateur externe","Organiser deux groupes successifs avec délai",1],
+    ["01:35",1,"PC sûreté","Journal de livraison incomplet","La panne d’une imprimante a décalé les éditions. Les bons papier sont disponibles mais les numéros restent à rapprocher.","Reconstituer la liste avec l’agent du quai","Demander une reprise par le support logistique","Réserver le rapprochement à la relève",0],
+    ["17:10",1,"Réception","Réclamation d’un fournisseur","Le fournisseur conteste le temps d’attente facturé. Le client veut une chronologie documentée des arrivées.","Rassembler les relevés avec la réception","Confier le rapprochement au service transport","Reporter le retour au fournisseur au lendemain",0],
+    ["22:35",0,"Local technique","Tournée du mainteneur","Un technicien a pris du retard et sollicite une modification du circuit d’accompagnement convenu.","Réorganiser l’accompagnement avec l’atelier","Commander un accompagnement technique dédié","Réduire le périmètre de la visite avec le client",1],
+    ["11:15",0,"PC incendie","Audit anticipé","Le client propose d’avancer sa revue des comptes rendus de rondes. Il veut rencontrer le personnel de terrain.","Détacher un agent pour présenter les tournées","Faire venir le responsable qualité","Maintenir la revue à la date initiale",2],
+    ["04:45",1,"Entrée du personnel","Arrivée d’une équipe de relève","Le prestataire a modifié la composition de son équipe. Le référent doit actualiser les listes avant l’accueil.","Aider le référent à rapprocher les listes","Mobiliser la permanence administrative","Échelonner les arrivées avec le prestataire",1],
+    ["20:40",1,"Entrepôt","Transfert de pièces","Un transfert non prioritaire peut être réalisé ce soir si un agent accompagne le responsable du stock.","Accompagner le transfert interne","Faire intervenir le prestataire logistique","Conserver le créneau habituel de transfert",2],
+    ["15:25",0,"Zone de travaux","Clôture administrative","Le coordinateur a terminé sa visite. Il manque le relevé des équipements de prêt utilisés par les intervenants.","Pointer les équipements avec le coordinateur","Demander un inventaire au loueur","Faire reprendre le dossier demain matin",0],
+    ["09:15",1,"Parvis","Visites simultanées","Deux groupes d’auditeurs arrivent ensemble. Les responsables attendent un accompagnement pour leurs circuits respectifs.","Assurer l’accompagnement du second groupe","Commander une prestation d’accueil","Décaler le départ du second groupe",1],
+    ["00:30",0,"Atelier d’essais","Essais reportés","Le chef de ligne souhaite utiliser le créneau libéré pour une visite de préparation des prochaines opérations.","Repérer les lieux avec le chef de ligne","Mobiliser le coordinateur de maintenance","Maintenir le programme initial de l’équipe",2],
+    ["16:25",1,"Poste de garde","Retours de fin de mois","Les entreprises extérieures reviennent ensemble restituer leurs badges. L’accueil demande du soutien pour le comptage.","Renforcer le point de restitution","Commander un appui administratif","Étaler les restitutions sur plusieurs créneaux",1],
+    ["17:30",0,"Direction de l’usine","Visite de fin de contrat","Le client souhaite revoir le parcours des rondes avec l’équipe avant la réunion de renouvellement.","Organiser la visite avec le responsable du site","Faire venir le responsable régional","Présenter uniquement le bilan écrit",2]
+  ];
+  function initDesk(s){
+    if(s.desk)return;
+    const deck=range(days);
+    let seed=s.calendar.reduce((n,c)=>(Math.imul(n,31)+c.event+c.absent.length)>>>0,4787);
+    for(let i=days-2;i>1;i--){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const j=1+seed%i;
+      [deck[i],deck[j]]=[deck[j],deck[i]];
+    }
+    s.desk={deck,client:80,active:false,records:[],carry:null};
+  }
+  function dossier(s,index=s.desk.records.length){
+    const t=s.desk,follow=t.carry!==null&&index===0;
+    if(index>=1+Number(t.carry!==null))return null;
+    const id=follow?t.carry:t.deck[s.day];
+    const [hour,r,place,title,call,internal,external,alternative,type]=cases[id];
+    const time=follow?"06:20":hour;
+    const night=+time.slice(0,2)>=18||+time.slice(0,2)<6;
+    const effort=follow?10:12+id%3*3;
+    const key=r?"Sûreté":"Incendie";
+    const choices=[
+      {label:follow?"Confier la reprise du dossier à l’équipe du matin":internal,fee:0,trust:follow?1:2,quality:night?-7:-6,effort,
+       result:follow?"La relève a terminé les vérifications et transmis le compte rendu au client.":"La demande est traitée sur place. L’équipe a dû raccourcir sa tournée de routine."},
+      {label:follow?"Faire clôturer le dossier par le responsable de permanence":external,fee:(follow?165:175+id%4*30)+(night?65:0),trust:2,quality:1,effort:0,
+       result:"La prestation est confirmée. L’équipe mobile conserve son programme initial."}
+    ];
+    if(!follow){
+      if(type===0)choices.push({label:alternative,fee:0,trust:-1,quality:0,effort:0,delay:true,result:"Le client attend un retour. La relève devra reprendre ce dossier demain à 06 h 20."});
+      if(type===1)choices.push({label:alternative,fee:45,trust:-3,quality:0,effort:0,result:"Le client accepte le décalage. Le retard entraîne une retenue sur la prestation."});
+      if(type===2)choices.push({label:alternative,fee:0,trust:-2,quality:1,effort:0,result:"L’équipe conserve sa tournée. Le client regrette que sa demande complémentaire n’ait pas été retenue."});
+    }
+    return {id,time,r,key,place,title,call:follow?"Le dossier de la veille reste ouvert. Le client attend un retour documenté avant la réunion du matin.":call,follow,night,choices};
+  }
+  function loadOf(s,i){
+    return s.desk.records.reduce((n,rec,k)=>n+(rec.agent===i?dossier(s,k).choices[rec.option].effort:0),0);
+  }
+  function mobile(s){
+    const m=dossier(s);
+    if(!m)return [];
+    return (m.r?[6,10]:[2,8]).map(k=>k+Number(m.night)).filter(k=>s.plan[s.day][k]>=0).map(k=>{
+      const i=s.plan[s.day][k],left=s.energy[i]-price(s,i,k)-loadOf(s,i);
+      return {k,i,left,ready:left>=m.choices[0].effort};
+    });
+  }
+  function proposal(s){
+    const copy={...s,plan:s.plan.map(r=>r.slice())};
+    const removed=fill(copy,s.day);
+    const paid=forecast(copy,s.day).missing;
+    paid.forEach(k=>copy.plan[s.day][k]=TEMP);
+    return {plan:copy.plan,removed,paid,ledger:forecast(copy,s.day)};
+  }
+  function launch(s,delegate){
+    if(s.finish||s.desk.active)return false;
+    if(delegate)s.plan=proposal(s).plan;
+    s.desk.active=true;
+    return true;
+  }
+  function decide(s,option,agent=null){
+    if(s.finish||!s.desk.active||!Number.isInteger(option))return false;
+    const m=dossier(s);
+    if(!m||!m.choices[option])return false;
+    if(option===0&&!mobile(s).some(x=>x.i===agent&&x.ready))return false;
+    s.desk.records.push({option,agent:option===0?agent:null});
+    return true;
+  }
+  function outcome(s){
+    const f=forecast(s,s.day),q=[0,0],t=s.desk;
+    let fees=0,trust=-3*f.missing.length,carry=null;
+    const records=t.records.map((rec,k)=>{
+      const m=dossier(s,k),choice=m.choices[rec.option];
+      fees+=choice.fee;trust+=choice.trust;q[m.r]+=choice.quality;
+      if(choice.delay)carry=m.id;
+      return {id:m.id,follow:m.follow,...rec};
+    });
+    const bounded=n=>Math.min(100,Math.max(0,n));
+    const ratings=s.ratings.map((v,r)=>bounded(v+(f.loss[r]?-f.loss[r]:2)+q[r]));
+    return {...f,net:f.net-fees,fees,client:bounded(t.client+trust),ratings,carry,records};
+  }
+  function deskValid(s){
+    const t=s.desk;
+    if(!t)return true;
+    const id=i=>Number.isInteger(i)&&i>=0&&i<days;
+    const validRecord=r=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
+      (r.option===0?s.staff.includes(r.agent):r.agent===null);
+    if(!Array.isArray(t.deck)||t.deck.length!==days||!t.deck.every(id)||new Set(t.deck).size!==days||
+       !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
+       !(t.carry===null||id(t.carry))||!Array.isArray(t.records)||t.records.length>1+Number(t.carry!==null)||
+       (!t.active&&t.records.length)||(s.finish&&t.active))return false;
+    if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
+      (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
+      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<12))))return false;
+    if(!s.history.every(h=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
+    const replay={...s,desk:{...t,records:[]}};
+    return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
+  }
   function create(seed=Date.now()){
     let t=seed>>>0;
     const random=n=>{t=(Math.imul(1664525,t)+1013904223)>>>0;return Math.floor(t*n/4294967296);};
@@ -44,6 +173,7 @@ const Direction=(()=>{
       energy:names.map(()=>100),worked:names.map(()=>0),night:[],calendar,
       plan:range(days).map(()=>Array(12).fill(EMPTY)),history:[],finish:""};
     [0,1,3,4,7,8,9,10].forEach((i,k)=>s.plan[0][k]=i);
+    initDesk(s);
     return s;
   }
   function status(s,d,a,i,k){
@@ -71,7 +201,7 @@ const Direction=(()=>{
     for(let n=s.day;n<d;n++)a=next(s,n,a,s.plan[n]);
     return a;
   }
-  function legal(s,d){return !s.finish&&Number.isInteger(d)&&d>=s.day&&d<=lastDay(s);}
+  function legal(s,d){return !s.finish&&!s.desk?.active&&Number.isInteger(d)&&d>=s.day&&d<=lastDay(s);}
   // Une modification en amont peut rendre une vacation ultérieure impossible.
   function reconcile(s){
     let a=view(s,s.day),removed=[];
@@ -110,11 +240,11 @@ const Direction=(()=>{
     return reconcile(s);
   }
   function hire(s,i){
-    if(s.finish||!Number.isInteger(i)||!names[i]||s.staff.includes(i)||s.cash<hiring[grades[i]])return false;
+    if(s.finish||s.desk?.active||!Number.isInteger(i)||!names[i]||s.staff.includes(i)||s.cash<hiring[grades[i]])return false;
     s.staff.push(i);s.spent+=hiring[grades[i]];s.cash-=hiring[grades[i]];return true;
   }
   function train(s,i){
-    if(s.finish||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||s.cash<training)return false;
+    if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||s.cash<training)return false;
     s.course.push(i);s.spent+=training;s.cash-=training;return true;
   }
   function forecast(s,d){
@@ -131,19 +261,21 @@ const Direction=(()=>{
     return {income,penalty,payroll,premiums,temp,net,missing,loss,count:keys.length,hits:keys.length-missing.length};
   }
   function advance(s){
-    if(s.finish)return false;
-    const d=s.day,row=s.plan[d],f=forecast(s,d);
-    s.cash+=f.net;
-    s.ratings=s.ratings.map((v,r)=>Math.max(0,Math.min(100,v+(f.loss[r]?-f.loss[r]:2))));
+    if(s.finish||s.desk?.active&&dossier(s))return false;
+    initDesk(s);
+    const d=s.day,row=s.plan[d],f=outcome(s),t=s.desk;
+    s.cash+=f.net;s.ratings=f.ratings.slice();t.client=f.client;
     Object.assign(s,next(s,d,s,row));
+    s.energy=s.energy.map((v,i)=>v-loadOf(s,i));
+    t.active=false;t.records=[];t.carry=f.carry;
     row.forEach(i=>{if(i>=0)s.worked[i]++;});
     s.trained.push(...s.course);
     s.history.push({...f,spent:s.spent,cash:s.cash,ratings:s.ratings.slice()});
     s.course=[];s.spent=0;
     if(s.cash<0)s.finish="Budget épuisé";
-    else if(s.ratings.includes(0))s.finish="Contrat interrompu";
-    else if(d===days-1)s.finish=s.ratings.every(v=>v>=75)?"Contrat renouvelé":"Contrat non renouvelé";
-    else s.day++;
+    else if(s.ratings.includes(0)||t.client===0)s.finish="Contrat interrompu";
+    else if(d===days-1)s.finish=s.ratings.every(v=>v>=75)&&t.client>=70?"Contrat renouvelé":"Contrat non renouvelé";
+    else {s.day++;s.history[d].removed=reconcile(s);}
     return f;
   }
   function valid(s){
@@ -157,13 +289,14 @@ const Direction=(()=>{
       ||!Array.isArray(s.calendar)||s.calendar.length!==days||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent))
       ||!Array.isArray(s.plan)||s.plan.length!==days)return false;
     let a=view(s,s.day);
-    return s.plan.every((row,d)=>{
+    const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==12||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
         (need(s,d,k)&&(i===TEMP||s.staff.includes(i)&&compatible(i,k)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
+    return plansOK&&deskValid(s);
   }
-  return {names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
