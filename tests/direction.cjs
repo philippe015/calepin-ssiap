@@ -237,3 +237,57 @@ test("Reconfiguration en cours de campagne et renforts sur les places supplémen
  const g=Q.prepare(45,"2026-12",r);
  assert(Q.loadReport(g).open>0);assert(Q.proposal(g).paid.some(k=>k>=12));assert(Q.valid(g));
 });
+
+test("Renouveler les trois profils sans plafond, même au-delà de 20 000 € de dépenses",()=>{
+ const s=Q.create(17,"2027-01");s.freeBudget=true;
+ const seen=new Set(s.staff.map(Q.nameOf));
+ for(let n=0;n<65;n++){
+   const grade=n<35?2:n%3,i=Q.candidates(s)[grade],q=[50,75,100][n%3];
+   assert.equal(Q.rankOf(i),grade);assert(!seen.has(Q.nameOf(i)));seen.add(Q.nameOf(i));
+   const preview=Q.hiringPreview(s,i,q);
+   assert(Q.hire(s,i,q,true));assert.deepEqual(s.plan,preview.plan);
+   assert.equal(s.quotas[i],q);assert(!Q.hire(s,i));
+   assert(Q.valid(JSON.parse(JSON.stringify(s))));
+ }
+ assert.equal(s.staff.length,87);assert(s.spent>20000);assert(s.cash<0);
+ assert(Q.advance(s));assert.equal(s.finish,"");assert(Q.valid(s));
+ const next=Q.candidates(s)[2];assert(Q.hire(s,next));assert.equal(Q.mark(s,0,next),"–");
+ assert(Q.assign(s,1,4,next));assert(Q.valid(s));
+ s.freeBudget=false;assert(!Q.hire(s,Q.candidates(s)[0]));Q.advance(s);
+ assert.equal(s.finish,"Budget épuisé");
+});
+test("Embauches pour couvrir un mois chargé sans heures supplémentaires ni mutation de la simulation",()=>{
+ for(const q of [50,75,100]){
+   const r=Q.defaults({});r.strict=q===75;
+   r.jobs[2].crew=[[0,1,4],[1,0,3]];r.jobs[1].crew=[[1,1,0],[1,2,0]];
+   const s=Q.prepare(58,"2027-01",r),before=JSON.stringify(s),a=Q.loadReport(s);
+   assert(a.open>0);if(!r.strict)assert(a.excess>0);
+   const p=Q.staffingPlan(s,q),g=p.game;
+   assert.equal(JSON.stringify(s),before);
+   assert.equal(p.report.open,0);assert.equal(p.report.excess,0);
+   assert(p.recruits.length>6);assert(p.counts.every(n=>n>0));
+   assert.equal(p.cost,s.cash-g.cash);assert.equal(g.spent,p.cost);
+   for(const i of p.recruits){assert.equal(g.quotas[i],q);assert(Q.totals(g,i).hours>0);}
+   assert.equal(Q.staffingPlan(g,q).recruits.length,0);
+   g.freeBudget=true;
+   while(!g.finish){
+     assert(Q.valid(g));assert.equal(Q.forecast(g,g.day).extraHours,0);
+     assert(Q.launch(g,true));assert(!Q.staffingPlan(g));assert(!Q.hire(g,Q.candidates(g)[2]));
+     while(Q.dossier(g))assert(Q.decide(g,1));
+     assert(Q.advance(g));
+   }
+   assert.equal(g.history.length,31);assert(Q.valid(JSON.parse(JSON.stringify(g))));
+ }
+});
+test("Les journées closes et les dépassements réalisés restent inchangés",()=>{
+ const r=Q.defaults({});r.target=48;
+ const s=Q.prepare(8,"2026-12",r);s.freeBudget=true;
+ for(let d=0;d<15;d++)Q.advance(s);
+ const history=JSON.stringify(s.history),past=JSON.stringify(s.plan.slice(0,s.day));
+ const worked=Q.loadReport(s).people.reduce((n,t)=>n+Math.max(0,t.done-t.limit),0);
+ assert(worked>0);
+ const p=Q.staffingPlan(s),g=p.game;
+ assert.equal(JSON.stringify(g.history),history);assert.equal(JSON.stringify(g.plan.slice(0,s.day)),past);
+ assert.equal(p.report.excess,worked);assert.equal(p.report.open,0);
+ assert(p.recruits.every(i=>g.joined[i]===s.day));assert(Q.valid(g));
+});

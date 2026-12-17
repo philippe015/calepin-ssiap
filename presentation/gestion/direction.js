@@ -7,6 +7,27 @@ const Direction=(()=>{
     "Éric Brun","Amel Hamdi","Victor Caron","Inès Lamy","Paul Chevalier","Fatou Ndiaye","Axel Henry","Yasmine André"];
   const roles=["SSIAP 2","SSIAP 1","APS"];
   const grades=[0,0,0,1,1,1,1,2,2,2,2,2,2,2,0,1,2,2,1,0,0,0,1,1,2,2,2,2];
+  // Les identifiants historiques sont inchangés. Chaque série suivante
+  // fournit un nouveau candidat par qualification, sans registre global mutable.
+  const given=["Sofia","Kamel","Boris","Anna","Basile","Jules","Yanis","Océane","Cyril","Naïma","Claire","Rémi","Anne","Lila","Enzo","Diane","Ali","Luc","Rita","Léna","Noé","Farid","Camille","Lucie","Mehdi","Gabriel","Jérôme","Nina","Hakim","Elsa","Alain","Zoé"];
+  const family=["Roux","Garnier","Guérin","Leroy","Saïdi","Perret","Lambert","Carrel","Gomes","Huet","Oumar","Julien","Lang","Lopez","Baron","Henry","Rossi"];
+  function nameOf(i){
+    if(i<names.length)return names[i];
+    const x=i-names.length,cycle=Math.floor(x/given.length);
+    return given[x%given.length]+(cycle?"-"+(cycle+1):"")+" "+family[(x+cycle)%family.length];
+  }
+  const rankOf=i=>i<grades.length?grades[i]:(i-grades.length)%roles.length;
+  function candidate(s,g){
+    const fixed=[[14,19],[15,18],[16,17]][g].find(i=>!s.staff.includes(i));
+    if(fixed!==undefined)return fixed;
+    // Les embauches d’une qualification se suivent dans l’ordre des matricules.
+    for(let n=s.staff.length-1;n>=0;n--){
+      const i=s.staff[n];
+      if(i>=names.length&&rankOf(i)===g)return i+roles.length;
+    }
+    return names.length+g;
+  }
+  const candidates=s=>roles.map((_,g)=>candidate(s,g));
   const salary=[105,87,78],fees=[310,245,215],hiring=[670,530,460],training=280;
   const posts=["PC incendie","Ronde incendie","Poste de garde","Patrouille","Atelier","Quais"];
   const gradesNeeded=[0,1,2,2,1,2];
@@ -32,7 +53,7 @@ const Direction=(()=>{
     jobs:gradesNeeded.map(r=>({day:r,night:r,start:6,stop:18,from:18,to:6}))});
   function initRules(s){
     s.rules??=defaults(s);
-    s.quotas??=names.map(()=>100);
+    s.quotas??=s.energy.map(()=>100);
   }
   // Les 12 premières cases gardent les indices des anciennes sauvegardes.
   // Chaque série de 12 cases ajoute une place par poste et par vacation.
@@ -65,9 +86,9 @@ const Direction=(()=>{
     return {start,end,hours:end-start,role:roleAt(j,k)};
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
-  const compatible=(i,k,s,d=s?.day)=>grades[i]===grade(k,s,d)||(grades[i]===0&&grade(k,s,d)===1);
+  const compatible=(i,k,s,d=s?.day)=>rankOf(i)===grade(k,s,d)||(rankOf(i)===0&&grade(k,s,d)===1);
   const target=(s,i)=>Math.round(s.rules.target*s.quotas[i]/100);
-  const wage=(s,i)=>Math.round(salary[grades[i]]*s.quotas[i]/100);
+  const wage=(s,i)=>Math.round(salary[rankOf(i)]*s.quotas[i]/100);
   const hoursBefore=(s,i,until)=>s.plan.slice(0,until).reduce((sum,row,n)=>{
     const k=row.indexOf(i);return k<0?sum:sum+shift(s,n,k).hours;
   },0);
@@ -142,7 +163,7 @@ const Direction=(()=>{
       while(s.energy.length<names.length){s.energy.push(100);s.worked.push(0);}
     }
     initRules(s);
-    s.joined??=names.map(()=>0);
+    s.joined??=s.energy.map(()=>0);
     for(const c of s.calendar){c.rest??=[];c.leave??=[];}
   }
   // Dossiers de gestion fictifs. L’équipe mobile assure la coordination, les techniciens gardent leurs missions.
@@ -363,7 +384,7 @@ const Direction=(()=>{
       if(row[k]!==EMPTY)continue;
       const hours=s.rules.strict||!s.legacy?s.staff.reduce((arr,i)=>{arr[i]=totals(s,i).hours;return arr;},[]):null;
       const over=i=>hours&&hours[i]+shift(s,d,k).hours>target(s,i);
-      const rank=i=>a.energy[i]+(grades[i]===grade(k,s,d)?28:0)+(k%2&&a.night.includes(i)?10:0)-s.worked[i]*0.3-(over(i)?150:0);
+      const rank=i=>a.energy[i]+(rankOf(i)===grade(k,s,d)?28:0)+(k%2&&a.night.includes(i)?10:0)-s.worked[i]*0.3-(over(i)?150:0);
       const i=s.staff.filter(i=>!row.includes(i)&&!status(s,d,a,i,k)&&(!s.rules.strict||!over(i))).sort((i,j)=>rank(j)-rank(i))[0];
       if(i!=null)row[k]=i;
     }
@@ -432,7 +453,7 @@ const Direction=(()=>{
   function buildMonth(s){
     if(!legal(s,s.day))return false;
     const plan=s.plan.map(row=>row.slice());
-    const copy={...s,plan},stats=names.map((_,i)=>totals(s,i));
+    const copy={...s,plan},stats=s.energy.map((_,i)=>totals(s,i));
     let a=view(copy,s.day),added=0,missing=0;
     for(let n=s.day;n<plan.length;n++){
       const row=plan[n],we=weekday(s.month,n)>=5;
@@ -444,7 +465,7 @@ const Direction=(()=>{
           const prev=plan[n-1]?.indexOf(i)??-1, twoBack=plan[n-2]?.includes(i);
           const rotation=prev<0?(twoBack?9:0):twoBack?65:prev%2===k%2?-36:25;
           return (t.hours+shift(s,n,k).hours>t.limit?160:0)+t.hours*100/s.quotas[i]+((k%2)?t.night:t.day)*7+(we?t.weekend*11:0)
-            +rotation+(grades[i]===grade(k,s,n)?0:16)-a.energy[i]*.16;
+            +rotation+(rankOf(i)===grade(k,s,n)?0:16)-a.energy[i]*.16;
         };
         const candidates=s.staff.filter(i=>!row.includes(i)&&(!s.rules.strict||stats[i].hours+shift(s,n,k).hours<=stats[i].limit)&&!status(copy,n,a,i,k)&&keepsFuture(copy,n,a,i,k));
         const i=candidates.sort((a,b)=>score(a)-score(b))[0];
@@ -460,9 +481,13 @@ const Direction=(()=>{
   }
   // Transferts sans modification des journées clôturées, congés ni renforts réservés.
   function balance(s,includeGaps=false){
+    return distribute(s,includeGaps,0);
+  }
+  // Pour une simulation d’embauche, s est une copie privée de la campagne.
+  function distribute(s,includeGaps,autoQuota){
     if(!legal(s,s.day))return false;
     const plan=s.plan.map(row=>row.slice()),copy={...s,plan};
-    const hours=names.map((_,i)=>totals(s,i).hours);
+    const hours=s.energy.map((_,i)=>totals(s,i).hours);
     let moves=0,added=0;
     for(const vacant of includeGaps?[false,true]:[false]){
       let a=view(copy,s.day);
@@ -471,9 +496,15 @@ const Direction=(()=>{
         for(const k of slots(copy,d)){
           const from=row[k],h=shift(copy,d,k).hours;
           if(vacant?from!==EMPTY:from<0||hours[from]<=target(s,from))continue;
-          const rank=i=>hours[i]/target(s,i)*100+(grades[i]===grade(k,s,d)?0:20);
-          const dest=s.staff.filter(i=>!row.includes(i)&&hours[i]+h<=target(s,i)&&
+          const rank=i=>hours[i]/target(s,i)*100+(rankOf(i)===grade(k,s,d)?0:20);
+          let dest=s.staff.filter(i=>hours[i]+h<=target(s,i)&&!row.includes(i)&&
             !status(copy,d,a,i,k)&&keepsFuture(copy,d,a,i,k)).sort((i,j)=>rank(i)-rank(j))[0];
+          if(dest==null&&autoQuota){
+            dest=candidate(s,grade(k,s,d));
+            enroll(s,dest,autoQuota);
+            hours[dest]=0;
+            a.energy[dest]=100;
+          }
           if(dest==null)continue;
           row[k]=dest;hours[dest]+=h;
           if(vacant)added++;else {moves++;hours[from]-=h;}
@@ -483,25 +514,52 @@ const Direction=(()=>{
     }
     return {plan,moves,added,report:loadReport(copy)};
   }
+  function personnelCopy(s){
+    const copy={...s};
+    for(const field of ["staff","energy","worked","joined","quotas"])copy[field]=s[field].slice();
+    return copy;
+  }
+  function enroll(s,i,quota){
+    while(s.energy.length<=i){
+      s.energy.push(100);s.worked.push(0);s.joined.push(0);s.quotas.push(100);
+    }
+    s.staff.push(i);s.joined[i]=s.day;s.quotas[i]=quota;
+    const cost=hiring[rankOf(i)];
+    s.spent+=cost;s.cash-=cost;
+  }
+  function canHire(s,i,quota){
+    return legal(s,s.day)&&Number.isSafeInteger(i)&&i>=0&&!s.staff.includes(i)&&
+      (i<names.length||candidate(s,rankOf(i))===i)&&[50,75,100].includes(quota);
+  }
   function hiringPreview(s,i,quota){
-    if(!legal(s,s.day)||!Number.isInteger(i)||!names[i]||s.staff.includes(i)||![50,75,100].includes(quota))return false;
-    const copy={...s,staff:[...s.staff,i],joined:s.joined.slice(),quotas:s.quotas.slice()};
-    copy.joined[i]=s.day;copy.quotas[i]=quota;
+    if(!canHire(s,i,quota))return false;
+    const copy=personnelCopy(s);
+    enroll(copy,i,quota);
     const wageDay=wage(copy,i);
     const result=balance(copy,true);
     const gained=result.report.people.find(p=>p.i===i);
     return {...result,quota,wageDay,limit:target(copy,i),hours:gained.hours,
-      expense:hiring[grades[i]]+wageDay*(s.plan.length-s.day)};
+      expense:hiring[rankOf(i)]+wageDay*(s.plan.length-s.day)};
   }
   function hire(s,i,quota=100,redistribute=false){
-    if(![50,75,100].includes(quota))return false;
-    if(s.finish||s.desk?.active||!Number.isInteger(i)||!names[i]||s.staff.includes(i)||s.cash<hiring[grades[i]])return false;
-    s.staff.push(i);s.joined[i]=s.day;s.quotas[i]=quota;
+    if(!canHire(s,i,quota)||(!s.freeBudget&&s.cash<hiring[rankOf(i)]))return false;
+    enroll(s,i,quota);
     if(redistribute)s.plan=balance(s,true).plan;
-    s.spent+=hiring[grades[i]];s.cash-=hiring[grades[i]];return true;
+    return true;
+  }
+  function staffingPlan(s,quota=100){
+    if(!legal(s,s.day)||![50,75,100].includes(quota))return false;
+    const game=personnelCopy(s);
+    const result=distribute(game,true,quota);
+    game.plan=result.plan;
+    const recruits=game.staff.slice(s.staff.length);
+    const counts=roles.map((_,g)=>recruits.filter(i=>rankOf(i)===g).length);
+    const cost=s.cash-game.cash;
+    const expense=cost+recruits.reduce((n,i)=>n+wage(game,i),0)*(game.plan.length-game.day);
+    return {...result,game,recruits,counts,cost,expense};
   }
   function train(s,i){
-    if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||s.cash<training)return false;
+    if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||!s.freeBudget&&s.cash<training)return false;
     s.course.push(i);s.spent+=training;s.cash-=training;return true;
   }
   function forecast(s,d){
@@ -534,7 +592,7 @@ const Direction=(()=>{
     s.trained.push(...s.course);
     s.history.push({...f,rules:s.rules,course:s.course.slice(),spent:s.spent,cash:s.cash,ratings:s.ratings.slice()});
     s.course=[];s.spent=0;
-    if(s.cash<0)s.finish="Budget épuisé";
+    if(!s.freeBudget&&s.cash<0)s.finish="Budget épuisé";
     else if(s.ratings.includes(0)||t.client===0)s.finish="Contrat interrompu";
     else if(d===lastDay(s))s.finish=s.ratings.every(v=>v>=75)&&t.client>=70?"Contrat renouvelé":"Contrat non renouvelé";
     else {s.day++;s.history[d].removed=reconcile(s);}
@@ -542,18 +600,20 @@ const Direction=(()=>{
   }
   function valid(s){
     const ints=(a,max)=>Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=max);
-    const ids=a=>ints(a,names.length-1)&&new Set(a).size===a.length;
+    const ids=a=>ints(a,s.energy.length-1)&&new Set(a).size===a.length;
     if(!s||!Array.isArray(s.calendar)||!Array.isArray(s.energy)||!Array.isArray(s.worked))return false;
     const size=s.month?lengthOf(s.month):days;
     if(!size||s.calendar.length!==size||s.calendar.some(c=>!c||typeof c!=="object"))return false;
     if(!s.month)restoreMonth(s);
     initRules(s);
-    if(!rulesOK(s.rules)||!Array.isArray(s.quotas)||s.quotas.length!==names.length||!s.quotas.every(v=>[50,75,100].includes(v)))return false;
-    if(!ints(s.joined,size-1)||s.joined.length!==names.length)return false;
-    if(!ints([s.day],size-1)||typeof s.finish!=="string"||!Number.isSafeInteger(s.cash)||!ints([s.spent],20000)
-      ||!ids(s.staff)||s.staff.length<14||!ids(s.night)||!ids(s.course)||!ids(s.trained)
-      ||!ints(s.ratings,100)||s.ratings.length!==2||!ints(s.energy,100)||s.energy.length!==names.length
-      ||!ints(s.worked,size)||s.worked.length!==names.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
+    if(s.freeBudget!==undefined&&typeof s.freeBudget!=="boolean")return false;
+    if(!ids(s.staff)||s.energy.length!==s.staff.reduce((n,i)=>Math.max(n,i+1),names.length))return false;
+    if(!rulesOK(s.rules)||!Array.isArray(s.quotas)||s.quotas.length!==s.energy.length||!s.quotas.every(v=>[50,75,100].includes(v)))return false;
+    if(!ints(s.joined,size-1)||s.joined.length!==s.energy.length)return false;
+    if(!ints([s.day],size-1)||typeof s.finish!=="string"||!Number.isSafeInteger(s.cash)||!ints([s.spent],Number.MAX_SAFE_INTEGER)
+      ||s.staff.length<14||!ids(s.night)||!ids(s.course)||!ids(s.trained)
+      ||!ints(s.ratings,100)||s.ratings.length!==2||!ints(s.energy,100)
+      ||!ints(s.worked,size)||s.worked.length!==s.energy.length||!Array.isArray(s.history)||s.history.length!==s.day+Number(!!s.finish)
       ||!s.history.every(f=>f&&(!f.rules||rulesOK(f.rules))&&(f.overtime==null||Number.isInteger(f.overtime))&&(!f.course||ids(f.course))&&ints([f.hits,f.count],width(f.rules||defaults(s)))&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,width(f.rules||defaults(s))-1)&&ints(f.ratings,100))
       ||!Array.isArray(s.calendar)||s.calendar.length!==size||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent)&&ids(c.rest)&&ids(c.leave)&&ids([...c.absent,...c.rest,...c.leave]))
       ||!Array.isArray(s.plan)||s.plan.length!==size)return false;
@@ -566,6 +626,6 @@ const Direction=(()=>{
     });
     return plansOK&&deskValid(s);
   }
-  return {prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
