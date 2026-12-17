@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: node --test tests/contact.cjs tests/releases.cjs tests/gestion.cjs tests/usine.cjs
+      - run: node --test tests/contact.cjs tests/releases.cjs tests/gestion.cjs tests/usine.cjs tests/direction.cjs
       - name: Tester sur Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
