@@ -353,3 +353,38 @@ test("Retrait de recrues à temps partiel, sauvegarde et renouvellement des cand
  const next=Q.staffingPlan(s);assert(Q.valid(next.game));assert.equal(next.report.open,0);
  assert(next.recruits.every(i=>!s.departures.some(r=>r.i===i)));
 });
+
+test("Renommer les six postes conserve chaque place et le bilan des journées closes",()=>{
+ const rules=Q.defaults({});
+ rules.jobs.forEach((job,j)=>job.name="Secteur "+(j+1));
+ rules.jobs[2].crew=[[0,0,3],[0,0,1]];
+ const g=Q.prepare(115,"2027-01",rules);
+ assert(Q.valid(g));assert.equal(Q.postName(g,0,2),"Secteur 3");
+ Q.advance(g);
+ const k=4+Q.stride*2;
+ assert(Q.assign(g,1,4,Q.EMPTY));assert(Q.assign(g,1,k,Q.TEMP));
+ const before=JSON.stringify(g.plan),ledger=Q.forecast(g,1),rules2=structuredClone(rules);
+ rules2.jobs.forEach((job,j)=>job.name="Porte "+(j+1));
+ assert.deepEqual(Q.configure(g,rules2),[]);
+ assert.equal(JSON.stringify(g.plan),before);assert.deepEqual(Q.forecast(g,1),ledger);
+ for(let j=0;j<6;j++){
+   assert.equal(Q.postName(g,0,j),"Secteur "+(j+1));
+   assert.equal(Q.postName(g,1,j),"Porte "+(j+1));
+   assert.equal(Q.postName(g,30,j),"Porte "+(j+1));
+ }
+ assert(Q.valid(JSON.parse(JSON.stringify(g))));
+ assert.equal(Q.postName(g,1,Q.jobIndex(k)),"Porte 3");
+});
+test("Noms de poste distincts, prise en charge des anciens plannings et caractères spéciaux",()=>{
+ const s=Q.create(30,"2026-12");
+ assert(Q.valid(s));assert.equal(Q.postName(s,0,4),"Atelier");
+ const r=Q.defaults(s),before=JSON.stringify(s);
+ for(const name of ["","   ",null,12,"X".repeat(Q.nameLimit+1),"Nom\nTrop","POSTE   DE GARDE"]){
+   r.jobs[0].name=name;assert(!Q.configure(s,r));assert.equal(JSON.stringify(s),before);
+ }
+ r.jobs[0].name=Q.cleanName('  Entrée   "A" & B <Est>  ');
+ assert(Q.configure(s,r));assert.equal(Q.postName(s,0,0),'Entrée "A" & B <Est>');
+ Q.advance(s);assert(Q.configure(s,Q.defaults(s)));assert.equal(Q.postName(s,1,0),"PC incendie");
+ assert.equal(Q.postName(s,0,0),'Entrée "A" & B <Est>');
+ assert(Q.valid(s));
+});
