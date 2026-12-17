@@ -692,3 +692,51 @@ test("Départs pendant une intervention, nouveau retrait, modification des poste
  assert(saved.plan.slice(1).every(row=>row[5]===Q.EMPTY));
  assert(!Q.staffingPlan(saved).game.plan.slice(1).flat().some(x=>ids.includes(x)));
 });
+test("Un temps plein peut reprendre une nuit grâce à un échange sur une autre date",()=>{
+ const r=Q.defaults({});r.strict=true;
+ const s=Q.prepare(6,"2027-02",r);
+ assert.equal(Q.loadReport(s).open,0);assert.equal(Q.loadReport(s).excess,0);
+ assert(s.staff.filter(i=>Q.rankOf(i)===2).every(i=>Q.totals(s,i).hours===156));
+ // Isoler deux APS. Le premier est à sa cible et le second est absent le dernier jour.
+ const rules=Q.defaults({});rules.strict=true;rules.target=48;
+ rules.excluded=Q.initialStaff().filter(i=>![7,8].includes(i));
+ rules.jobs=[rules.jobs[2]];rules.jobs[0].crew=[[0,0,1],[0,0,0]];
+ const g=Q.prepare(31,"2027-02",rules);
+ g.calendar.forEach(c=>c.absent=[]);g.plan.forEach(row=>row[0]=Q.TEMP);
+ for(const d of [0,2,4,6])g.plan[d][0]=7;
+ for(const d of [1,3,5])g.plan[d][0]=8;
+ g.plan[27][0]=Q.EMPTY;g.calendar[27].absent=[8];
+ assert(Q.valid(g));assert.equal(Q.buildMonth(g).missing,1);
+ const before=structuredClone(g),p=Q.balance(g,true),game={...g,plan:p.plan};
+ assert.deepEqual(g,before);assert.equal(p.added,1);assert.equal(p.moves,1);
+ assert.equal(p.report.open,0);assert.equal(p.report.excess,0);assert.equal(p.plan[27][0],7);
+ for(const i of [7,8])assert.equal(Q.totals(game,i).hours,48);
+ assert(Q.valid(game));assert.equal(p.plan[20][0],Q.TEMP);
+});
+test("Libérer un SSIAP 2 pour le PC sans déclasser la qualification exigée",()=>{
+ const rules=Q.defaults({});rules.jobs=rules.jobs.slice(0,2);
+ rules.excluded=Q.initialStaff().filter(i=>![0,3,7].includes(i));
+ const s=Q.prepare(48,"2027-01",rules);
+ s.plan.forEach(row=>row.fill(Q.TEMP));s.plan[0]=[Q.EMPTY,Q.TEMP,0,Q.TEMP];
+ const p=Q.balance(s,true);assert.deepEqual(p.plan[0],[0,Q.TEMP,3,Q.TEMP]);
+ assert(Q.valid({...s,plan:p.plan}));assert.equal(p.report.open,0);
+ assert(Q.block(s,0,0,3,"C"));assert.equal(Q.balance(s,true).report.open,1);
+ assert.deepEqual(Q.gapReport(s)[0].reasons,{"Déjà en poste":1});
+});
+test("Partager les heures avec une nouvelle recrue même sans dépassement",()=>{
+ const r=Q.defaults({});r.jobs=[r.jobs[2]];r.jobs[0].crew=[[0,0,1],[0,0,0]];
+ const s=Q.prepare(51,"2027-01",r),i=Q.candidates(s)[2];
+ assert.equal(Q.loadReport(s).excess,0);assert(Q.hire(s,i,100,true));
+ const hours=s.staff.filter(j=>Q.rankOf(j)===2).map(j=>Q.totals(s,j).hours);
+ assert(Math.min(...hours)>0);assert(Math.max(...hours)-Math.min(...hours)<=12);
+ assert.equal(Q.loadReport(s).open,0);assert(Q.valid(s));
+});
+test("Répartition en service après un départ, sans modifier la journée ni rouvrir les nuits",()=>{
+ const g=Q.prepare(99,"2027-01",Q.defaults({}));assert(Q.launch(g,true));
+ const s=Q.removalPreview(g,[7,8]).game;
+ const jobs=structuredClone(g.rules);jobs.jobs[2].crew=[[0,0,1],[0,0,0]];
+ assert(Q.scheduleRules(s,jobs));s.plan[1][4]=Q.EMPTY;
+ const p=Q.balance(s,true);
+ assert.deepEqual(p.plan[0],s.plan[0]);assert(p.plan.slice(1).every(row=>row[5]===Q.EMPTY&&!row.includes(7)&&!row.includes(8)));
+ assert(Q.valid({...s,plan:p.plan}));assert(p.report.excess<=Q.loadReport(s).excess);
+});
