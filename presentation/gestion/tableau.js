@@ -84,8 +84,8 @@
     const vacancies=coverage.reduce((a,f,n)=>a+(n<s.day||s.finish?0:f.missing.length),0);
     const filled=coverage.reduce((a,f)=>a+f.hits,0),all=coverage.reduce((a,f)=>a+f.count,0);
     const firstGap=coverage.findIndex((f,n)=>n>=s.day&&f.missing.length);
-    const cls=n=>(Q.weekday(s.month,n)>=5?"weekend ":"")+(n===s.day?"today ":"")+(n<s.history.length?"past":"");
-    const headers=s.plan.map((row,n)=>'<th scope="col" class="'+cls(n)+'"><button data-date="'+n+'" title="'+fullDate(n)+'" aria-label="'+fullDate(n)+'"><small>'+shortDays[Q.weekday(s.month,n)]+'</small>'+(n+1)+'</button></th>').join("");
+    const cls=n=>Paie.dayClass(s.month,n)+" "+(Q.weekday(s.month,n)>=5?"weekend ":"")+(n===s.day?"today ":"")+(n<s.history.length?"past":"");
+    const headers=s.plan.map((row,n)=>'<th scope="col" class="'+cls(n)+'"><button data-date="'+n+'" title="'+htmlText(dateLabel(s,n))+'" aria-label="'+htmlText(dateLabel(s,n))+'"><small>'+shortDays[Q.weekday(s.month,n)]+'</small>'+(n+1)+(Paie.holiday(s.month,n)?' ★':'')+'</button></th>').join("");
     const gaps=coverage.map((f,n)=>'<td class="'+cls(n)+'"><button data-date="'+n+'" class="'+(f.missing.length?"gap":"green")+'" aria-label="'+fullDate(n)+' · '+f.missing.length+' postes vacants">'+(f.missing.length?f.missing.length:icon("check"))+'</button></td>').join("");
     const rows=staffOrder().filter(i=>group<0||currentPrefs(i).qualifications.includes(group)).map(i=>{
       const t=Q.totals(s,i);
@@ -101,16 +101,90 @@
       loadBar()+'<div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
       '<div class="coverage"><b>'+filled+' / '+all+' postes</b>'+(vacancies?'<button class="gap" data-date="'+firstGap+'">'+vacancies+' à pourvoir</button>':'<b class="green">'+(s.finish?"Bilan":"Complet")+'</b>')+'</div></div>'+
 
-      '<div class="mTools"><button data-jump="-7" aria-label="Reculer de sept colonnes">‹ 7 j</button><button id="jumpNow">Jour '+(s.day+1)+'</button><button data-jump="7" aria-label="Avancer de sept colonnes">7 j ›</button><span>Grisé le week-end · Touchez une date pour les postes.</span></div>'+
+      '<div class="mTools"><button data-jump="-7" aria-label="Reculer de sept colonnes">‹ 7 j</button><button id="jumpNow">Jour '+(s.day+1)+'</button><button data-jump="7" aria-label="Avancer de sept colonnes">7 j ›</button><span>Dimanche bleu · férié orange ★ · Touchez une date pour les postes.</span></div>'+
       '<div id="matrix" tabindex="0" aria-label="Planning mensuel défilant"><table class="monthGrid"><thead><tr><th scope="col">Agent · Heures</th>'+headers+'</tr><tr><th scope="row">À pourvoir</th>'+gaps+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
       monthlyLegend()+'<div class="monthBottom"><span>'+(readonly?"Planning en consultation.":'Touchez une case pour la modifier ou un prénom pour consulter le détail des heures.')+' Les heures en orange dépassent la cible. Chaque nuit est comptée à la date de départ.'+(s.legacy?' Partie historique de 30 jours rattachée à novembre 2026.':'')+'</span>'+
       '<button id="backPC">'+(s.finish?"Bilan":"PC site")+' '+icon("right")+'</button></div></div>';
   }
+  const payNote='<p class="payNote">Estimation brute au minimum conventionnel 2026 (IDCC 1351, 151,67 h). Nuit 21 h–6 h : +10 % et repos compensateur 1 % ; dimanche : +10 % ; férié travaillé : indemnité estimée +100 % (hors choix de repos). Les majorations se calculent sur les heures civiles, cumulées sur la même base. France métropolitaine hors particularités locales. Hors heures supplémentaires, primes, cotisations, ajustements au SMIC et règles individuelles. Les vacations sont comptabilisées au mois de départ. Grille 2026 indicative pour les autres années. Simulation distincte du budget fictif du jeu.</p>';
+  const dateLabel=(g,n)=>Paie.date(g.month,n).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})+(Paie.holiday(g.month,n)?" · "+Paie.holiday(g.month,n):"");
+  const monthLabel=g=>Paie.date(g.month,0).toLocaleDateString("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"});
+  const h=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" h";
+  const payRows=(g)=>Paie.roster(g).map(i=>({i,name:Q.nameOf(i,g),...Paie.report(Q,g,i)}));
+  function payTable(rows){
+    const t=Paie.total(rows),e=Paie.euros;
+    const row=r=>'<tr><td>'+htmlText(r.name)+'</td><td>'+htmlText(r.coefficient||"—")+'</td><td>'+h(r.hours)+'</td><td>'+e(r.base)+'</td><td>'+h(r.night)+'<br>'+e(r.nightPay)+'</td><td>'+h(r.sunday)+'<br>'+e(r.sundayPay)+'</td><td>'+h(r.festive)+'<br>'+e(r.holidayPay)+'</td><td>'+h(r.nightRest)+'</td><td><b>'+e(r.gross)+'</b></td></tr>';
+    return '<div class="payScroll"><table class="payTable"><thead><tr><th>Agent</th><th>Coefficient</th><th>Heures</th><th>Base brute</th><th>Nuit +10 %</th><th>Dim. +10 %</th><th>Férié +100 %</th><th>Repos nuit</th><th>Brut estimé</th></tr></thead><tbody>'+rows.map(row).join("")+row({...t,name:"Total"})+'</tbody></table></div>';
+  }
+  function planningTemplate(){
+    if(!setup)return s;
+    const rules=readRules(),month=$("newMonth").value;
+    if(!Q.rulesOK(rules)||!Q.lengthOf(month))return null;
+    return Q.prepare(seed,month,rules);
+  }
+  function downloadCSV(filename,rows){
+    const quote=v=>'"'+String(v??"").replaceAll('"','""')+'"';
+    const txt=rows.map(r=>r.map(quote).join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+txt],{type:"text/csv;charset=utf-8"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  }
+  const payrollColumns=["Coefficient","Heures","Base brute EUR","Heures nuit","Prime nuit EUR","Heures dimanche","Prime dimanche EUR","Heures fériées","Prime férié EUR","Repos nuit h","Brut estimé EUR"];
+  const payrollValues=r=>[r.coefficient,r.hours,r.base,r.night,r.nightPay,r.sunday,r.sundayPay,r.festive,r.holidayPay,r.nightRest,r.gross];
+  const safeCSVName=n=>/^[=+@-]/.test(n)?"'"+n:n;
+  function showPayroll(){
+    const g=planningTemplate();
+    if(!g)return toast("Vérifiez les réglages du planning.");
+    const rows=payRows(g);
+    show("Salaires et majorations · "+monthLabel(g),payTable(rows)+payNote+'<button id="payDownload">Exporter les salaires CSV</button>');
+    $("payDownload").onclick=()=>downloadCSV("Salaires-"+g.month+".csv",[["Agent",...payrollColumns],...rows.map(r=>[safeCSVName(r.name),...payrollValues(r)])]);
+  }
+  const annualKey=key+".annual";
+  let annualMonths=[];
+  function annualGrid(g){
+    const heads=g.plan.map((_,d)=>'<th class="'+Paie.dayClass(g.month,d)+'" title="'+htmlText(dateLabel(g,d))+'"><small>'+shortDays[Q.weekday(g.month,d)]+'</small><br>'+(d+1)+(Paie.holiday(g.month,d)?' ★':'')+'</th>').join("");
+    const body=Paie.roster(g).map(i=>'<tr><th>'+htmlText(Q.nameOf(i,g))+'</th>'+g.plan.map((row,d)=>{
+      const k=row.indexOf(i),code=Q.mark(g,d,i);
+      return '<td class="'+Paie.dayClass(g.month,d)+'"><span class="m'+code+'">'+(k<0?code:Q.postCode(g,d,k))+'</span></td>';
+    }).join("")+'</tr>').join("");
+    const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY).length+'</td>').join("");
+    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)).join(" / ")+'</p>').join("")+'</details>';
+  }
+  function annualDetails(){
+    if(!annualMonths.length)return;
+    const g=annualMonths[+$("annualMonth").value],reports=annualMonths.map(payRows),all=Paie.total(reports.flat()),rows=reports[+$("annualMonth").value],monthTotal=Paie.total(rows);
+    $("annualDetails").innerHTML='<div class="annualStats">'+line("Année · heures planifiées",h(all.hours))+line("Année · brut estimé",Paie.euros(all.gross))+line("Mois · brut estimé",Paie.euros(monthTotal.gross))+line("Année · vacations non pourvues",annualMonths.reduce((n,m)=>n+m.plan.reduce((a,row,d)=>a+Q.slots(m,d).filter(k=>row[k]===Q.EMPTY).length,0),0))+'</div>'+annualGrid(g)+'<h3>Majorations et salaires du mois</h3>'+payTable(rows)+payNote;
+  }
+  function showAnnual(){
+    let saved=null;try{saved=JSON.parse(localStorage.getItem(annualKey));if(saved?.months?.length===12&&saved.months.every(Q.valid))annualMonths=saved.months;}catch{}
+    const selected=annualMonths[0]?.month.slice(0,4)||(setup?$("newMonth").value:s.month).slice(0,4);
+    show("Planning annuel",'<p>Générez les 12 mois avec les postes, horaires, coefficients et agents actuels. Le mois de campagne déjà commencé est repris s’il appartient à l’année choisie ; les autres mois sont des projections à effectif constant, indépendantes de la campagne. Aucune embauche automatique ; les manques restent visibles. L’activité variable des postes est simulée ; la projection ne modifie pas le planning mensuel.</p><div class="annualControls"><label>Année <input id="annualYear" type="number" min="2000" max="2099" value="'+selected+'"></label><button id="annualGenerate" class="primary">Générer et sauvegarder</button><label>Mois <select id="annualMonth">'+Array.from({length:12},(_,i)=>'<option value="'+i+'">'+new Date(2026,i,1).toLocaleDateString("fr-FR",{month:"long"})+'</option>').join("")+'</select></label><button id="annualCSV" '+(annualMonths.length?"":"disabled")+'>CSV annuel</button></div><p id="annualStatus" role="status">'+(annualMonths.length?"Projection enregistrée / chargée.":"Choisissez une année.")+'</p><div id="annualDetails"></div>');
+    if(annualMonths.length){$("annualMonth").value=String(Number((setup?$("newMonth").value:s.month).slice(5,7))-1);annualDetails();}
+    $("annualMonth").onchange=annualDetails;
+    $("annualGenerate").onclick=async()=>{
+      const year=Number($("annualYear").value),g=planningTemplate();
+      if(!g||!Number.isInteger(year)||year<2000||year>2099){$("annualStatus").textContent="Vérifiez l’année (2000–2099) et les paramètres.";return;}
+      const status=$("annualStatus"),button=$("annualGenerate");button.disabled=true;
+      try{
+        const result=await Paie.annual(Q,g,year,m=>{status.textContent="Calcul du mois "+m+" / 12…";},!setup);
+        annualMonths=result;
+        let savedOK=true;try{localStorage.setItem(annualKey,JSON.stringify(result.length?{months:result}:null));}catch{savedOK=false;}
+        if(!status.isConnected)return;
+        status.textContent=savedOK?"12 mois générés et sauvegardés localement.":"12 mois générés ; sauvegarde indisponible.";
+        $("annualCSV").disabled=false;annualDetails();
+      }catch(err){status.textContent="Impossible de générer : "+err.message;}
+      finally{button.disabled=false;}
+    };
+    $("annualCSV").onclick=()=>{
+      const rows=[["Mois","Agent",...Array.from({length:31},(_,d)=>"Jour "+(d+1)),...payrollColumns]];
+      for(const g of annualMonths)for(const r of payRows(g))rows.push([g.month,safeCSVName(r.name),...Array.from({length:31},(_,d)=>{if(d>=g.plan.length)return "";const k=g.plan[d].indexOf(r.i);return k<0?Q.mark(g,d,r.i):Q.postCode(g,d,k);}),...payrollValues(r)]);
+      downloadCSV("Planning-annuel-"+annualMonths[0].month.slice(0,4)+".csv",rows);
+    };
+  }
+
   function agentSummary(i){
     const t=Q.totals(s,i);
     show(agentName(i),'<p>'+qualification(i)+' · '+monthName()+'</p>'+
       line("Heures de vacation",t.hours+" h")+line("Dont heures réalisées",t.done+" h")+line("Cible · "+s.quotas[i]+" %",t.limit+" h")+line("Heures supplémentaires",t.extra+" h",t.extra?"gold":"green")+line("Vacations de jour",t.day)+line("Vacations de nuit",t.night)+
-      line("Dont samedi et dimanche",t.weekend+" vacations")+
+      line("Dont samedi et dimanche",t.weekend+" vacations")+payTable([{name:rawName(i),...Paie.report(Q,s,i)}])+payNote+
       line("Congés",s.plan.filter((_,n)=>Q.mark(s,n,i)==="C").length+" j")+
       '<p>Les vacations de nuit sont rattachées au jour de prise de poste. Les heures de formation ne sont pas incluses.</p>'+
       s.plan.map((row,n)=>row.includes(i)?line(formatDate(n,{day:"2-digit",weekday:"short"}),assignment(n,i)):"").join(""),
@@ -1006,15 +1080,15 @@
         '<button data-hire="'+i+'">Recruter · '+money(Q.hiring[Q.rankOf(i)])+'</button></div>').join("")+
       '</div></div>';
   }
-  function controlsPrefs(p,prefix="pref",qualifications=true){
+  function controlsPrefs(p,prefix="pref",qualifications=true,rank=p.qualifications[0]){
     const select=(name,options,value)=>'<select id="'+prefix+name+'">'+options.map(([k,label])=>'<option value="'+k+'" '+(k===value?"selected":"")+'>'+label+'</option>').join("")+'</select>';
     return (qualifications?'<fieldset class="agentQualifications"><legend>Qualifications autorisées</legend>'+[2,1,0].map(g=>'<label class="strict"><input type="checkbox" id="'+prefix+'Grade'+g+'" '+(p.qualifications.includes(g)?"checked":"")+'>'+Q.roles[g]+'</label>').join("")+'</fieldset>':"")+
       '<label>Vacation'+select("Availability",[["both","Jour et nuit"],["day","Jour uniquement"],["night","Nuit uniquement"]],p.availability)+'</label>'+
       '<label>Jours de travail'+select("Weekend",[["both","Semaine et week-end"],["weekday","Du lundi au vendredi"],["weekend","Week-end uniquement"]],p.weekend)+'</label>'+
-      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>';
+      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>'+ '<label>Coefficient salarial · CCN 1351'+select("Coefficient",Object.entries(Paie.grid).map(([c,v])=>[c+"",c.replace("AM","Maîtrise ").replace(/^E/,"Exploitation ")+" · "+Paie.euros(v)+" / mois"]),Paie.coefficient(p,rank))+'</label><small>Grille 2026 · selon l’emploi réellement exercé, pas le diplôme seul.</small>';
   }
   function readPrefs(prefix,grades){
-    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value};
+    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value,coefficient:$(prefix+"Coefficient").value};
   }
   function linkPrefs(prefix){
     const availability=$(prefix+"Availability"),hours=$(prefix+"Hours");
@@ -1027,7 +1101,7 @@
     const rows=ids.map(i=>({id:i,name:rawName(i),prefs:currentPrefs(i)}));
     if(setup)draftRecruits.forEach((p,j)=>rows.push({id:"draft-"+j,name:p.name,prefs:p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)}));
     if(!rows.length)return show("Paramètres agents","<p>Aucun agent dans l’équipe.</p>");
-    show("Paramètres agents",'<p>Sélectionnez un agent pour régler ses qualifications, jours et horaires de travail.</p><input id="settingsSearch" type="search" placeholder="Rechercher un agent" aria-label="Rechercher un agent"><div class="agentSettingsList">'+rows.map(({id,name,prefs})=>'<button class="settingsRow" data-settings-choice="'+id+'"><span><b>'+htmlText(name)+'</b><small>'+prefs.qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+prefsSummary(prefs)+'</small></span>'+icon("pencil")+'</button>').join("")+'</div>');
+    show("Paramètres agents",'<p>Sélectionnez un agent pour régler ses qualifications, jours, horaires et coefficient salarial.</p><input id="settingsSearch" type="search" placeholder="Rechercher un agent" aria-label="Rechercher un agent"><div class="agentSettingsList">'+rows.map(({id,name,prefs})=>'<button class="settingsRow" data-settings-choice="'+id+'"><span><b>'+htmlText(name)+'</b><small>'+prefs.qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+prefsSummary(prefs)+' · '+(prefs.coefficient||Paie.defaultCoefficient(prefs.qualifications[0]))+'</small></span>'+icon("pencil")+'</button>').join("")+'</div>');
     const buttons=[...$("content").querySelectorAll("[data-settings-choice]")];
     $("settingsSearch").oninput=()=>{const q=$("settingsSearch").value.toLocaleLowerCase("fr");buttons.forEach((b,j)=>{b.hidden=!rows[j].name.toLocaleLowerCase("fr").includes(q);});};
     buttons.forEach(b=>b.onclick=()=>{modal.close();editAgentSettings(b.dataset.settingsChoice);});
@@ -1036,7 +1110,7 @@
     const draft=setup&&String(id).startsWith("draft-"),j=draft?Number(String(id).slice(6)):-1,i=Number(id),p=draft?draftRecruits[j]:null;
     if(draft&&!p||!draft&&(setup?!Q.initialStaff().includes(i):!Q.canAdd(s)||!s.staff.includes(i)||Q.leaving(s,i)))return;
     const original=draft?(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)):currentPrefs(i),name=draft?p.name:rawName(i);
-    show("Paramètres · "+htmlText(name),'<p>'+(setup?"Appliqué dès le premier jour de la campagne.":s.desk.active?"La journée en cours est conservée. Les nouveaux paramètres s’appliqueront à la prochaine relève.":"Appliqué aux vacations à venir ; les journées clôturées restent intactes.")+'</p><div class="hireBox">'+controlsPrefs(original)+'</div>'+(setup?"":'<label class="strict"><input id="prefsBalance" type="checkbox" checked>Rééquilibrer automatiquement le planning</label>')+'<p class="red" id="prefsError" role="alert"></p>',"Enregistrer",()=>{});
+    show("Paramètres · "+htmlText(name),'<p>'+(setup?"Appliqué dès le premier jour de la campagne.":s.desk.active?"La journée en cours est conservée. Les nouveaux paramètres s’appliqueront à la prochaine relève.":"Appliqué aux vacations à venir ; les journées clôturées restent intactes.")+'</p><div class="hireBox">'+controlsPrefs(original,"pref",true,draft?p.grade:Q.rankOf(i))+'</div>'+(setup?"":'<label class="strict"><input id="prefsBalance" type="checkbox" checked>Rééquilibrer automatiquement le planning</label>')+'<p class="red" id="prefsError" role="alert"></p>',"Enregistrer",()=>{});
     linkPrefs("pref");
     $("ok").onclick=()=>{
       const prefs=readPrefs("pref");
@@ -1070,7 +1144,7 @@
       $("newAgentCost").textContent="Cible : "+Math.round(target*p.quota/100)+" h/mois · Embauche : "+money(Q.hiring[p.grade]);
       if(!setup&&s.cash<Q.hiring[p.grade])$("newAgentBudget").checked=true;
     };
-    $("newAgentGrade").onchange=$("newAgentQuota").onchange=update;
+    $("newAgentGrade").onchange=()=>{$("newAgentCoefficient").value=Paie.defaultCoefficient(+$("newAgentGrade").value);update();};$("newAgentQuota").onchange=update;
     update();
     $("ok").onclick=()=>{
       const p=getProfile(),error=$("newAgentError");
@@ -1383,6 +1457,8 @@
       $("discardShifts").onclick=()=>{modal.close();tab=destination;draw();window.scrollTo(0,0);};
       return;
     }
+    if(b.id==="annualPlan")return showAnnual();
+    if(b.id==="payroll")return showPayroll();
     if(b.id==="agentSettings")return showAgentSettings();
     if(x.agentSettings!=null)return editAgentSettings(x.agentSettings);
     if(b.id==="addAgent"||b.id==="manualRecruit")return addAgentForm();

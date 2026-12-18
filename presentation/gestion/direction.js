@@ -172,7 +172,7 @@ const Direction=(()=>{
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
   const defaultPrefs=(grade,aps=false,availability="both")=>({qualifications:grade===0?[0,1,...(aps?[2]:[])]:grade===1?[1,...(aps?[2]:[])]:[2],availability,weekend:"both",hours:"any"});
-  const prefsOK=p=>!!p&&Array.isArray(p.qualifications)&&p.qualifications.length>0&&p.qualifications.length<=3&&new Set(p.qualifications).size===p.qualifications.length&&p.qualifications.every(g=>[0,1,2].includes(g))&&["both","day","night"].includes(p.availability)&&["both","weekday","weekend"].includes(p.weekend)&&["any","0618"].includes(p.hours)&&(p.hours!=="0618"||p.availability==="day");
+  const prefsOK=p=>!!p&&Array.isArray(p.qualifications)&&p.qualifications.length>0&&p.qualifications.length<=3&&new Set(p.qualifications).size===p.qualifications.length&&p.qualifications.every(g=>[0,1,2].includes(g))&&["both","day","night"].includes(p.availability)&&["both","weekday","weekend"].includes(p.weekend)&&["any","0618"].includes(p.hours)&&(p.hours!=="0618"||p.availability==="day")&&(p.coefficient===undefined||/^(E(?:120|130|140|150|160|175|190|210|230|250)|AM(?:150|160|170|185|200|215|235|255|275))$/.test(p.coefficient));
   const draftPrefsOK=p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&Object.entries(p).every(([key,value])=>String(Number(key))===key&&initialStaff().includes(Number(key))&&prefsOK(value));
   function agentPrefs(s,i,d=s?.day??0){
     const versions=s?.agentPrefs?.[i]||[];
