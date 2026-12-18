@@ -1,0 +1,230 @@
+'use strict';
+const Q=Direction,P=Paie,$=id=>document.getElementById(id),dialog=document.querySelector('dialog'),key='calepin.planning.pro.v1';
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const uid=()=>crypto.randomUUID(),pad=n=>String(n).padStart(2,'0'),ym=d=>d.toISOString().slice(0,7),date=(m,d)=>Q.date(m,d).toISOString().slice(0,10);
+const monthName=m=>Q.date(m,0).toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'});
+const roles=['APS','SSIAP 1','SSIAP 2'],services=['Tous les services','Sûreté','Incendie'],tabs=['Planning','Agents et CP','Postes','Année','Salaires'];
+let db={version:1,months:{},leave:{}},m=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}).slice(0,7),tab=0,service=0,blocked=false;
+try{const raw=localStorage.getItem(key);if(raw){db=JSON.parse(raw);m=db.current}}catch{blocked=true}
+function openMonth(v){
+ if(!Q.lengthOf(v))return;
+ m=v;db.current=m;
+ if(!db.months[m]){
+ const keys=Object.keys(db.months).sort(),src=db.months[keys.filter(k=>k<m).at(-1)||keys[0]];
+ db.months[m]={agents:structuredClone(src?.agents||[]),posts:structuredClone(src?.posts||[]),plan:{},rest:{},strict:src?.strict??true};
+ }
+ $('month').value=m;
+}
+const data=()=>db.months[m],leave=(a,d)=>Q.paidLeave({paidLeave:db.leave[a.id]},m,d);
+function save(){
+ try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db));$('state').textContent='Enregistré sur cet appareil';$('state').className=''}
+ catch{$('state').textContent='Sauvegarde locale indisponible · exportez le fichier';$('state').className='warn'}
+}
+const btn=(name,act,id='',cls='')=>'<button type="button" data-act="'+act+'" data-id="'+esc(id)+'" class="'+cls+'">'+esc(name)+'</button>';
+const field=(label,k,v='',type='text',attrs='')=>'<label>'+label+'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'" '+attrs+' required></label>';
+const select=(label,k,v,opts)=>'<label>'+label+'<select name="'+k+'">'+opts.map(o=>{let [x,n]=Array.isArray(o)?o:[o,o];return '<option value="'+esc(x)+'" '+(x===v?'selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>';
+const check=(label,k,on)=>'<label class="check"><input type="checkbox" name="'+k+'" '+(on?'checked':'')+'>'+label+'</label>';
+const grid=x=>'<div class="grid">'+x+'</div>',panel=x=>'<div class="panel">'+x+'</div>',tools=x=>'<div class="tools bar">'+x+'</div>';
+function modal(title,body,action,ok='Enregistrer'){
+ $('form').innerHTML='<h2>'+esc(title)+'</h2>'+body+'<p id="error" role="alert"></p><div class="actions">'+btn(action?'Annuler':'Fermer','close')+(action?'<button class="primary">'+ok+'</button>':'')+'</div>';
+ $('form').onsubmit=e=>{e.preventDefault();try{if(action)action(new FormData(e.target));dialog.close();save();render()}catch(error){$('error').textContent=error.message}};
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+}
+const active=(x)=>x.active!==false;
+function slots(month=m){
+ const g=db.months[month],out=[];
+ for(let d=0;d<Q.lengthOf(month);d++)for(const p of g.posts.filter(active))for(const t of p.shifts){
+ const we=Q.weekday(month,d)>=5,normal=t.days==='both'||t.days===(we?'weekend':'weekday');
+ if(!(Q.holiday(month,d)&&t.holiday!=='normal'?t.holiday==='yes':normal))continue;
+ for(let j=0;j<t.count;j++){
+ const id=[d,p.id,t.type,j].join('_'),start=Date.parse(date(month,d))*1+3600000*t.start;
+ out.push({...t,d,id,name:p.name,role:p.role,code:t.type+p.number,who:g.plan[id],startMs:start,endMs:start+t.hours*3600000});
+ }
+ }
+ return out;
+}
+const visible=x=>!service||(service===1)===(x.role==='APS');
+const staff=()=>data().agents.filter(active);
+const previous=month=>ym(Q.date(month,-1)),following=month=>ym(Q.date(month,Q.lengthOf(month)));
+function context(){
+ const list=slots(),near=[previous(m),following(m)].filter(k=>db.months[k]).flatMap(k=>slots(k).filter(x=>x.who));
+ return {list,near};
+}
+function reason(a,x,c){
+ if(!a||!active(a)||!a.roles.includes(x.role))return 'Qualification indisponible';
+ if(a.type!=='both'&&a.type!==x.type)return 'Vacation non autorisée';
+ if(a.only&&(x.start!==6||x.hours!==12))return 'Horaires incompatibles';
+ if(leave(a,x.d)||x.end>24&&leave(a,x.d+1))return 'Congés payés';
+ if(data().rest[a.id+'_'+x.d])return 'Repos';
+ if(a.days!=='both'&&[x.d,...(x.end>24?[x.d+1]:[])].some(d=>(Q.weekday(m,d)>=5)!==(a.days==='weekend')))return 'Jours non autorisés';
+ const day=Q.cycleDay(a,m,x.d);if(day==='R'||day!=='T'&&day!==x.type)return 'Cycle';
+ if(c.list.some(y=>y.id!==x.id&&y.who===a.id&&y.d===x.d))return 'Déjà affecté';
+ const conflict=y=>y.who===a.id&&x.startMs<y.endMs+11*3600000&&y.startMs<x.endMs+11*3600000;
+ if(c.list.some(y=>y.id!==x.id&&conflict(y))||c.near.some(conflict))return 'Repos inférieur à 11 h';
+ return '';
+}
+function set(x,id){x.who=id;if(id)data().plan[x.id]=id;else delete data().plan[x.id]}
+function clean(c){
+ const old=Object.keys(data().plan).length;data().plan={};
+ for(const x of c.list)if(x.who)set(x,reason(staff().find(a=>a.id===x.who),x,c)?null:x.who);
+ return old-Object.keys(data().plan).length;
+}
+function distribute(c,filter=()=>true){
+ const team=staff(),hours=new Map(team.map(a=>[a.id,0]));
+ for(const x of c.list)if(x.who)hours.set(x.who,(hours.get(x.who)||0)+x.hours);
+ const score=(a,x)=>((hours.get(a.id)+x.hours>a.limit)?100:0)+hours.get(a.id)/a.limit+(a.roles.length-1)*.015;
+ let count=0;
+ const jobs=c.list.filter(x=>!x.who&&filter(x)).map(x=>({x,candidates:team.filter(a=>!reason(a,x,c))})).sort((a,b)=>a.candidates.length-b.candidates.length||a.x.d-b.x.d);
+ for(const {x,candidates} of jobs){
+ const a=candidates.filter(a=>(!data().strict||hours.get(a.id)+x.hours<=a.limit)&&!reason(a,x,c)).sort((a,b)=>score(a,x)-score(b,x))[0];
+ if(a){set(x,a.id);hours.set(a.id,hours.get(a.id)+x.hours);count++}
+ }
+ return count;
+}
+const cpRow=(r={})=>'<div class="cpRow">'+field('Du','start',r.start,'date','min="2000-01-01" max="2099-12-31"')+field('Au inclus','end',r.end,'date','min="2000-01-01" max="2099-12-31"')+btn('Retirer','delcp')+'</div>';
+let report='';
+function agent(id){
+ const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
+ modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'</fieldset>'+
+ grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
+ check('Uniquement 06 h – 18 h','only',a.only)+'<fieldset><legend>Congés payés</legend><div id="periods">'+(db.leave[a.id]||[]).map(cpRow).join('')+'</div>'+btn('Ajouter une période de CP','addcp')+'<p class="note">Dates incluses sur tous les mois de cet agent. Les nuits qui empiètent sur les CP sont également bloquées.</p></fieldset>'+
+ '<details '+(a.cycle?'open':'')+'><summary>Cycle de travail</summary>'+grid('<label>Motif facultatif<input name="pattern" maxlength="42" value="'+esc(a.cycle?.pattern||'')+'" placeholder="TTRRTTTRRTTRRR"></label>'+field('Premier jour','anchor',a.cycle?.anchor||m+'-01','date'))+'<small>T = disponible, J = jour, N = nuit, R = repos.</small></details>'+check('Chercher des remplaçants pour les vacations libérées','replace',true)+'<small>Les autres réglages concernent le mois affiché. Ils seront repris lors de la création des mois suivants.</small>',f=>{
+ const name=f.get('name').trim(),qual=roles.filter(r=>f.has(r)),cp=f.getAll('start').map((start,i)=>({start,end:f.getAll('end')[i]})),pattern=f.get('pattern').trim().toUpperCase(),cycle=pattern?{pattern,anchor:f.get('anchor')}:undefined;
+ if(!name||!qual.length||data().agents.some(b=>b.id!==a.id&&b.name.toLowerCase()===name.toLowerCase()))throw Error('Vérifiez le nom unique et les qualifications.');
+ if(!Q.paidLeaveOK(cp))throw Error('Vérifiez les dates et les chevauchements des CP.');
+ if(!Q.cycleOK(cycle))throw Error('Cycle invalide. Saisissez de 2 à 42 lettres T, J, N ou R.');
+ const changed=JSON.stringify(cp)!==JSON.stringify(db.leave[a.id]||[]);
+ Object.assign(a,{name,roles:qual,type:f.has('only')?'J':f.get('type'),only:f.has('only'),days:f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
+ if(!id)data().agents.push(a);db.leave[a.id]=cp;
+ const current=m,lines=[];
+ for(const k of Object.keys(db.months).sort()){
+ if(k!==current&&(!changed||!db.months[k].agents.some(b=>b.id===a.id)))continue;
+ m=k;const c=context(),prior=c.list.filter(x=>x.who===a.id);clean(c);
+ const lost=prior.filter(x=>!x.who);if(f.has('replace'))distribute(c,x=>lost.includes(x));
+ for(const x of lost)lines.push(date(m,x.d)+' · '+x.code+' → '+(staff().find(b=>b.id===x.who)?.name||'À pourvoir'));
+ }
+ m=current;report=lines.length?lines.join('\n'):'Agent enregistré';
+ });
+}
+function days(v,k){return select('Jours',k,v,[['both','Tous les jours'],['weekday','Lundi au vendredi'],['weekend','Samedi et dimanche']])}
+function post(id){
+ const p=data().posts.find(x=>x.id===id)||{id:uid(),number:Math.max(0,...data().posts.map(x=>x.number))+1,role:'APS',shifts:[]};
+ modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"')+select('Qualification requise','role',p.role,roles))+
+ ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J';return '<fieldset><legend>'+t+p.number+' · '+(j?'Jour':'Nuit')+'</legend>'+grid(field('Agents requis (0 = fermé)',t+'count',x?.count??(!id&&j?1:0),'number','min="0" max="30"')+field('Début (h)',t+'start',x?.start??(j?6:18),'number','min="0" max="23"')+field('Fin (h)',t+'end',x?x.end%24:j?18:6,'number','min="0" max="23"')+days(x?.days||'both',t+'days')+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
+ const shifts=[];for(const type of ['J','N']){
+ const count=+f.get(type+'count');if(!count)continue;
+ const start=+f.get(type+'start'),finish=+f.get(type+'end'),end=finish+(finish<=start?24:0),hours=end-start;
+ if(hours>12||type==='J'&&end>24)throw Error('Vérifiez les horaires. Chaque vacation doit durer de 1 à 12 h. Seule la nuit peut dépasser minuit.');
+ shifts.push({count,start,end,hours,type,days:f.get(type+'days'),holiday:f.get(type+'holiday')});
+ }
+ if(!shifts.length||!f.get('name').trim())throw Error('Saisissez un nom et au moins un agent requis.');
+ Object.assign(p,{name:f.get('name').trim(),role:f.get('role'),shifts});if(!id)data().posts.push(p);report=clean(context())+' affectation(s) libérée(s).';
+ });
+}
+const hours=x=>pad(x.start)+' h – '+pad(x.end%24)+' h';
+const badge=x=>'<span class="chip '+(x.type==='J'?'day':'night')+'">'+x.code+'</span>';
+const table=(titles,rows)=>'<div class="scroll"><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function matrix(list){
+ const ds=Array.from({length:Q.lengthOf(m)},(_,d)=>d),dayList=ds.map(d=>list.filter(x=>x.d===d));
+ const team=staff().filter(a=>!service||a.roles.some(role=>visible({role})));
+ return [['Agent',...ds.map(d=>date(m,d)),'Heures'],['À pourvoir',...dayList.map(xs=>xs.filter(x=>!x.who).length),''],...team.map(a=>[a.name,...dayList.map((xs,d)=>xs.find(x=>x.who===a.id)?.code||(leave(a,d)?'CP':data().rest[a.id+'_'+d]||Q.cycleDay(a,m,d)==='R'?'R':'·')),list.reduce((n,x)=>n+(x.who===a.id?x.hours:0),0)])]
+}
+function planning(){
+ const list=slots().filter(visible),filled=list.filter(x=>x.who),rows=matrix(list),titles=rows.shift(),missing=list.filter(x=>!x.who);
+ const stats=[['Agents actifs',staff().length],['Vacations couvertes',filled.length+' / '+list.length],['À pourvoir',missing.length],['Heures affectées',filled.reduce((n,x)=>n+x.hours,0)+' h']];
+ return '<h2>'+monthName(m)+' · '+services[service]+'</h2>'+tools(services.map((v,i)=>btn(v,'service',i,i===service?'active':'')).join(''))+'<div class="stats">'+stats.map(([t,v])=>'<div><small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
+ tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartition automatique','auto','','primary')+btn('Vider la sélection','clear'))+
+ '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+
+ (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
+ (list.length?table(titles.map((t,i)=>i&&i<titles.length-1?'<span title="'+Q.holiday(m,i-1)+'" class="'+(Q.holiday(m,i-1)?'holiday':Q.weekday(m,i-1)>4?'we':'')+'">'+['Lu','Ma','Me','Je','Ve','Sa','Di'][Q.weekday(m,i-1)]+'<br>'+i+(Q.holiday(m,i-1)?' ★':'')+'</span>':t),rows.map((row,j)=>row.map((v,i)=>!i?esc(v):i===row.length-1?v:btn(j?v:v||'✓','day',i-1,'cell '+(!j?v?'warn':'good':v==='CP'?'cp':v[0]==='J'?'day':v[0]==='N'?'night':'')))))+
+ panel('<strong>Légende</strong><p>CP · Congés payés &nbsp; R · Repos &nbsp; ★ · Jour férié &nbsp; · Libre</p>'+data().posts.filter(p=>active(p)&&visible(p)).map(p=>p.shifts.map(x=>badge({...x,code:x.type+p.number})+' '+esc(p.name)+' · '+p.role+' · '+hours(x)+' · '+x.count+' agent(s)').join('<br>')).join('<br>')):'')+
+ (missing.length?'<details><summary>'+missing.length+' vacations à pourvoir</summary>'+missing.map(x=>'<p>'+btn(date(m,x.d)+' · '+x.code+' · '+x.name+' · '+x.role,'day',x.d)+'</p>').join('')+'</details>':'');
+}
+function day(d){
+ const c=context(),xs=c.list.filter(x=>x.d===d&&visible(x)),team=staff();
+ modal(date(m,d)+' · Affectations',xs.map((x,i)=>select(x.code+' · '+esc(x.name)+' · '+hours(x)+' · '+x.role,'job'+i,x.who||'',[['','À pourvoir'],...team.filter(a=>a.roles.includes(x.role)).map(a=>[a.id,a.name])])).join('<br>')+'<p class="note">Les affectations seront vérifiées à la validation. La cible mensuelle peut être dépassée en saisie manuelle.</p><details><summary>Repos individuels</summary>'+team.filter(a=>!leave(a,d)).map(a=>check(esc(a.name),'r'+a.id,data().rest[a.id+'_'+d])).join('')+'</details>',f=>{
+ const before=structuredClone(data());
+ try{
+ for(const a of team)if(!leave(a,d))data().rest[a.id+'_'+d]=f.has('r'+a.id);
+ xs.forEach((x,i)=>set(x,f.get('job'+i)));
+ for(const x of c.list.filter(x=>x.d===d&&x.who)){const a=team.find(a=>a.id===x.who),why=reason(a,x,c);if(why)throw Error(x.code+' · '+a.name+' · '+why)}
+ }catch(error){db.months[m]=before;throw error}
+ });
+}
+function pay(){
+ return table(['Agent','Coeff.','Vacations','Nuit','Dimanche','Férié','Brut estimé'],staff().map(a=>{
+ const rate=P.grid[a.coefficient]/151.67;let total=0,n=0,s=0,f=0;
+ for(const x of slots().filter(x=>x.who===a.id)){const p=P.shiftPremium(m,x.d,x.start,x.end,rate);total+=x.hours;n+=p.night;s+=p.sunday;f+=p.festive}
+ return [esc(a.name),a.coefficient,total+' h',n+' h',s+' h',f+' h',P.euros(P.grid[a.coefficient]+rate*(n*.1+s*.1+f))];
+ }))+'<p>Estimation sur une base mensuelle à temps plein, grille 2026 de la V26. Hors temps partiel, heures supplémentaires, indemnisation des CP et autres ajustements. Les nuits sont comptées au mois de départ.</p>';
+}
+function render(){
+ $('tabs').innerHTML=tabs.map((x,i)=>btn(x,'tab',i,i===tab?'active':'')).join('');
+ const g=data();let html='';
+ if(tab===0)html=planning();
+ if(tab===1||tab===2){
+ const people=tab===1,k=people?'agent':'post',list=people?g.agents:g.posts;
+ html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les modifications concernent le mois affiché et les nouveaux mois créés à partir de celui-ci. Les CP sont communs à tous les mois.</p>'+
+ (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+' · '+a.limit+' h · '+a.coefficient+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):a.shifts.map(x=>'<p>'+badge({...x,code:x.type+a.number})+' '+hours(x)+' · '+x.count+' × '+a.role+' · '+Q.serviceDayLabel(x.days)+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
+ }
+ if(tab===3)html='<h2>Planning annuel · '+m.slice(0,4)+'</h2>'+table(['Mois','Agents','Vacations couvertes','À pourvoir','Heures'],Array.from({length:12},(_,i)=>{
+ const v=m.slice(0,5)+pad(i+1),h=db.months[v],link=btn(monthName(v),'month',v);if(!h)return [link,'À préparer','—','—','—'];
+ const list=slots(v),taken=list.filter(x=>x.who);return [link,h.agents.filter(active).length,taken.length+' / '+list.length,list.length-taken.length,taken.reduce((n,x)=>n+x.hours,0)]
+ }))+'<p>Ouvrez un mois pour le préparer à partir de la dernière équipe enregistrée.</p>';
+ if(tab===4)html='<h2>Salaires · '+monthName(m)+'</h2>'+pay();
+ $('view').innerHTML=(report?panel('<div style="white-space:pre-line" role="status">'+esc(report)+'</div>'):'')+html;report='';
+}
+function download(name,content,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function changeMonth(v){if(!Q.lengthOf(v)){$('month').value=m;return}openMonth(v);tab=0;save();render()}
+$('month').onchange=e=>changeMonth(e.target.value);
+document.onchange=e=>{if(e.target.name==='strict'){data().strict=e.target.checked;save()}};
+document.onclick=e=>{
+ const b=e.target.closest('button[data-act]');if(!b)return;const {act,id}=b.dataset;
+ if(act==='close')return dialog.close();
+ if(act==='addcp')return $('periods').insertAdjacentHTML('beforeend',cpRow());
+ if(act==='delcp')return b.closest('.cpRow').remove();
+ if(act==='agent')return agent(id);
+ if(act==='post')return post(id);
+ if(act==='day')return day(+id);
+ if(act==='prev'||act==='next'||act==='month')return changeMonth(act==='prev'?previous(m):act==='next'?following(m):id);
+ if(act==='print')return window.print();
+ if(act==='tab'){tab=+id;service=0}
+ if(act==='service')service=+id;
+ if(act==='toggle'){
+ const x=(tab===1?data().agents:data().posts).find(a=>a.id===id);
+ return modal((active(x)?'Désactiver ':'Réactiver ')+x.name,'<p>Pour '+monthName(m)+', les vacations incompatibles seront libérées.</p>',()=>{x.active=!active(x);report=clean(context())+' affectation(s) libérée(s).'},'Confirmer');
+ }
+ if(['auto','fill','clear'].includes(act)){
+ if(!staff().length||!slots().some(visible))return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le service sélectionné.</p>');
+ const before=structuredClone(data().plan),c=context(),xs=c.list.filter(visible);
+ if(act!=='fill')xs.forEach(x=>set(x,null));
+ if(act!=='clear')distribute(c,visible);
+ const after=data().plan,proposal=structuredClone(after);data().plan=before;
+ const missing=xs.filter(x=>!x.who).length;
+ return modal(services[service]+' · '+monthName(m),'<p>'+(act==='clear'?'Les vacations de cette sélection seront libérées.':act==='fill'?'Les affectations en place sont conservées.':'La répartition remplacera les affectations de cette sélection, y compris les saisies manuelles.')+'</p><p>'+ (xs.length-missing)+' / '+xs.length+' vacations couvertes · '+missing+' à pourvoir</p><small>Un seul poste par jour, repos de 11 h entre vacations, selon les qualifications et disponibilités saisies.</small>',()=>{data().plan=proposal},'Appliquer');
+ }
+ if(act==='backup')return download('Planning-Pro-'+m+'.json',JSON.stringify(db),'application/json');
+ if(act==='restore')return $('file').click();
+ if(act==='csv')return download('Planning-'+m+'.csv','\uFEFF'+matrix(slots().filter(visible)).map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n'),'text/csv');
+ render();save();
+};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+ const x=JSON.parse(await f.text());
+ const validID=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
+ for(const g of Object.values(x.months)){
+  if(!g.agents.every(a=>validID(a.id)&&Array.isArray(a.roles)&&['both','weekday','weekend'].includes(a.days)&&['both','J','N'].includes(a.type))||
+   !g.posts.every(p=>validID(p.id)&&typeof p.name==='string'&&p.shifts.every(t=>['normal','yes','no'].includes(t.holiday)&&['both','weekday','weekend'].includes(t.days)&&t.hours===t.end-t.start&&t.hours>0&&t.hours<=12&&t.start>=0&&t.start<24))||
+   !Object.values(g.plan).every(v=>g.agents.some(a=>a.id===v)))throw Error();
+ }
+ if(x.version!==1||!Q.lengthOf(x.current)||!x.months[x.current]||!Object.values(x.leave).every(Q.paidLeaveOK))throw Error();
+ for(const [v,g] of Object.entries(x.months)){
+ if(!Q.lengthOf(v)||!g.rest||!g.plan||!g.agents.every(a=>typeof a.name==='string'&&a.roles.every(r=>roles.includes(r))&&Q.cycleOK(a.cycle)&&Object.hasOwn(P.grid,a.coefficient)&&Number.isFinite(a.limit))||!g.posts.every(p=>roles.includes(p.role)&&Number.isInteger(p.number)&&p.shifts.every(t=>['J','N'].includes(t.type)&&[t.start,t.end,t.hours,t.count].every(Number.isInteger)&&t.count>0&&t.count<=30)))throw Error();
+ }
+ modal('Restaurer la sauvegarde','<p>Les '+Object.keys(x.months).length+' mois du fichier remplaceront les données locales de Planning professionnel.</p>',()=>{db=x;blocked=false;openMonth(db.current);tab=0;service=0},'Restaurer');
+ }catch{modal('Fichier non reconnu','<p>Choisissez une sauvegarde JSON de Planning professionnel.</p>')}
+};
+openMonth(m);render();save();
