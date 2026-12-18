@@ -262,9 +262,10 @@ test("Accueil · outils en ligne, ancres et fichiers de présentation",()=>{
   else assert.ok(fs.existsSync(path.join(folder,url.split(/[?#]/)[0])),url);
  }
  const shortcuts=page.split('id="outils"')[1].split('</section>')[0];
- for(const url of ["convention.html","aps.html","../simulateur-ssi/","terrain.html"])
+ for(const url of ["planning/","convention.html","aps.html","../simulateur-ssi/","terrain.html"])
   assert.ok(shortcuts.includes('href="'+url+'"'));
- assert.equal((shortcuts.match(/class="tool /g)||[]).length,4);
+ assert.equal((shortcuts.match(/class="tool /g)||[]).length,5);
+ for(const file of ["index.html","planning.js","style.css"])assert.ok(fs.existsSync(path.join(folder,"planning",file)),file);
 });
 
 test("Site · l’ancien guide renvoie vers les outils sans charger de fiches",()=>{
