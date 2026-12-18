@@ -1,0 +1,49 @@
+"use strict";
+// Les plannings mensuels sont indépendants ; la clé historique garde le mois affiché.
+const NavigationMois=(()=>{
+  const key="calepin.direction.v1";
+  const monthKey=m=>key+".mois."+m;
+  function shiftMonth(month,offset){
+    if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||!Number.isInteger(offset))return null;
+    const [year,m]=month.split("-").map(Number),date=new Date(Date.UTC(year,m-1+offset,1)),y=date.getUTCFullYear();
+    return y>=2000&&y<=2099?y+"-"+String(date.getUTCMonth()+1).padStart(2,"0"):null;
+  }
+  function get(storage,Q,month){
+    if(!Q.lengthOf(month))throw Error("Mois invalide");
+    const raw=storage.getItem(monthKey(month));
+    if(raw===null)return null;
+    let game;
+    try{game=JSON.parse(raw);}catch{throw Error("Le planning enregistré est illisible.");}
+    if(!Q.valid(game)||game.month!==month)throw Error("Le planning enregistré est invalide.");
+    return game;
+  }
+  function save(storage,game){
+    const raw=JSON.stringify(game);
+    // Priorité à la sauvegarde historique utilisée par les anciennes versions.
+    storage.setItem(key,raw);
+    storage.setItem(monthKey(game.month),raw);
+  }
+  function switchTo(storage,Q,P,current,month){
+    if(!Q.lengthOf(month))throw Error("Choisissez un mois valide entre 2000 et 2099.");
+    if(month===current.month)return {game:current,created:false};
+    // Ne jamais changer de mois si le planning actuel ne peut pas être conservé.
+    storage.setItem(monthKey(current.month),JSON.stringify(current));
+    let target=get(storage,Q,month),created=false,source=null;
+    if(!target){
+      // Reprendre de préférence le mois précédent déjà préparé.
+      const previous=shiftMonth(month,-1);
+      source=previous===current.month?current:previous?get(storage,Q,previous):null;
+      source=source||current;
+      const carry=source.month===previous?(source.finish?{energy:source.energy,night:source.night}:Q.view(source,source.plan.length)):null;
+      target=P.projectMonth(Q,source,month,carry,Number(month.replace("-","")));
+      target.freeBudget=!!source.freeBudget;
+      if(!Q.valid(target))throw Error("Impossible de construire un planning valide.");
+      created=true;
+      storage.setItem(monthKey(month),JSON.stringify(target));
+    }
+    storage.setItem(key,JSON.stringify(target));
+    return {game:target,created,source:source?.month};
+  }
+  return {key,monthKey,shiftMonth,get,save,switchTo};
+})();
+if(typeof module!=="undefined")module.exports=NavigationMois;

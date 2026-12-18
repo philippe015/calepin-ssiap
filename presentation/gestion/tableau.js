@@ -78,6 +78,22 @@
     return '<section class="postLegend" aria-label="Légende des postes"><h3>Légende des codes du planning</h3><p>J = jour · N = nuit · le numéro identifie le poste.</p><div class="postLegendGroups">'+
       [0,1].map(period=>{const list=entries.filter(x=>x.period===period);return list.length?'<div><h4>'+icon(period?"moon":"sun")+(period?"Postes de nuit":"Postes de jour")+'</h4><ul>'+list.map(one).join("")+'</ul></div>':"";}).join("")+'</div><div class="monthLegend"><b class="mR">R</b> Repos <b class="mC">C</b> Congé <b class="mA">A</b> Absence <b class="mF">F</b> Formation <b>·</b> Libre <b>–</b> Hors effectif</div></section>';
   }
+  function monthNavigation(){
+    const prev=NavigationMois.shiftMonth(s.month,-1),next=NavigationMois.shiftMonth(s.month,1);
+    return '<div class="monthNavigator" aria-label="Changer le mois du planning"><button data-month-step="-1" '+(prev?"":"disabled")+' aria-label="Mois précédent">‹ <span>Précédent</span></button><label for="planningMonth">Mois du planning<input id="planningMonth" type="month" min="2000-01" max="2099-12" value="'+s.month+'"></label><button id="openPlanningMonth">Ouvrir</button><button data-month-step="1" '+(next?"":"disabled")+' aria-label="Mois suivant"><span>Suivant</span> ›</button><small>Chaque mois est sauvegardé séparément.</small></div>';
+  }
+  function switchPlanningMonth(month){
+    if(setup||!Q.lengthOf(month))return toast("Choisissez un mois valide entre 2000 et 2099.");
+    if(month===s.month)return;
+    let result;
+    try{result=NavigationMois.switchTo(localStorage,Q,Paie,s,month);}
+    catch(error){toast("Changement de mois impossible · "+error.message);return;}
+    s=result.game;Q.initDesk(s);hasGame=true;tab="month";d=s.day;undo=null;underTarget=false;filter=group=-1;quota=100;returnTab="month";
+    const matrix=$("matrix");if(matrix){matrix.scrollLeft=0;matrix.scrollTop=0;}scrollX=scrollY=0;
+    window.history.replaceState(null,"",location.pathname+location.search+"#planning");
+    draw();window.scrollTo(0,0);
+    toast(result.created?"Nouveau planning créé · "+monthName()+" · paramètres repris de "+result.source:"Planning sauvegardé chargé · "+monthName());
+  }
   function month(){
     const readonly=!editable(s.day);
     const coverage=s.plan.map((row,n)=>Q.forecast(s,n));
@@ -95,7 +111,7 @@
           return '<td class="'+cls(n)+'"><button class="mark m'+code+'" data-cell="'+i+'-'+n+'" title="'+title+'" aria-label="'+title+'">'+display+'</button></td>';
         }).join("")+'</tr>';
     }).join("");
-    return '<div class="panel monthly"><div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+'</h2><div class="mActions">'+
+    return '<div class="panel monthly">'+monthNavigation()+'<div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+'</h2><div class="mActions">'+
       (readonly?(undo&&!undo.removal?'<button id="undo">Annuler</button>':'<small>Consultation</small>'):(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
       (!s.finish&&(!s.desk.active||s.day<Q.lastDay(s))?'<button id="completeHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button class="primary" data-auto-distribute>'+icon("auto")+'Répartition automatique</button>':"")+'<button id="csv">CSV</button></div></div>'+
       loadBar()+'<div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
@@ -148,15 +164,21 @@
     const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY).length+'</td>').join("");
     return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)).join(" / ")+'</p>').join("")+'</details>';
   }
+  function mergePreparedMonths(months){
+    return months.map(g=>{
+      if(!setup&&s.month===g.month)return JSON.parse(JSON.stringify(s));
+      try{return NavigationMois.get(localStorage,Q,g.month)||g;}catch{return g;}
+    });
+  }
   function annualDetails(){
     if(!annualMonths.length)return;
     const g=annualMonths[+$("annualMonth").value],reports=annualMonths.map(payRows),all=Paie.total(reports.flat()),rows=reports[+$("annualMonth").value],monthTotal=Paie.total(rows);
     $("annualDetails").innerHTML='<div class="annualStats">'+line("Année · heures planifiées",h(all.hours))+line("Année · brut estimé",Paie.euros(all.gross))+line("Mois · brut estimé",Paie.euros(monthTotal.gross))+line("Année · vacations non pourvues",annualMonths.reduce((n,m)=>n+m.plan.reduce((a,row,d)=>a+Q.slots(m,d).filter(k=>row[k]===Q.EMPTY).length,0),0))+'</div>'+annualGrid(g)+'<h3>Majorations et salaires du mois</h3>'+payTable(rows)+payNote;
   }
   function showAnnual(){
-    let saved=null;try{saved=JSON.parse(localStorage.getItem(annualKey));if(saved?.months?.length===12&&saved.months.every(Q.valid))annualMonths=saved.months;}catch{}
+    let saved=null;try{saved=JSON.parse(localStorage.getItem(annualKey));if(saved?.months?.length===12&&saved.months.every(Q.valid))annualMonths=mergePreparedMonths(saved.months);}catch{}
     const selected=annualMonths[0]?.month.slice(0,4)||(setup?$("newMonth").value:s.month).slice(0,4);
-    show("Planning annuel",'<p>Générez les 12 mois avec les postes, horaires, coefficients et agents actuels. Le mois de campagne déjà commencé est repris s’il appartient à l’année choisie ; les autres mois sont des projections à effectif constant, indépendantes de la campagne. Aucune embauche automatique ; les manques restent visibles. L’activité variable des postes est simulée ; la projection ne modifie pas le planning mensuel.</p><div class="annualControls"><label>Année <input id="annualYear" type="number" min="2000" max="2099" value="'+selected+'"></label><button id="annualGenerate" class="primary">Générer et sauvegarder</button><label>Mois <select id="annualMonth">'+Array.from({length:12},(_,i)=>'<option value="'+i+'">'+new Date(2026,i,1).toLocaleDateString("fr-FR",{month:"long"})+'</option>').join("")+'</select></label><button id="annualCSV" '+(annualMonths.length?"":"disabled")+'>CSV annuel</button></div><p id="annualStatus" role="status">'+(annualMonths.length?"Projection enregistrée / chargée.":"Choisissez une année.")+'</p><div id="annualDetails"></div>');
+    show("Planning annuel",'<p>Générez les 12 mois avec les postes, horaires, coefficients et agents actuels. Les mois préparés et sauvegardés dans le planning mensuel sont repris ; les autres mois sont des projections à effectif constant. Aucune embauche automatique ; les manques restent visibles. L’activité variable des postes est simulée ; la projection ne modifie pas le planning mensuel.</p><div class="annualControls"><label>Année <input id="annualYear" type="number" min="2000" max="2099" value="'+selected+'"></label><button id="annualGenerate" class="primary">Générer et sauvegarder</button><label>Mois <select id="annualMonth">'+Array.from({length:12},(_,i)=>'<option value="'+i+'">'+new Date(2026,i,1).toLocaleDateString("fr-FR",{month:"long"})+'</option>').join("")+'</select></label><button id="annualCSV" '+(annualMonths.length?"":"disabled")+'>CSV annuel</button></div><p id="annualStatus" role="status">'+(annualMonths.length?"Projection enregistrée / chargée.":"Choisissez une année.")+'</p><div id="annualDetails"></div>');
     if(annualMonths.length){$("annualMonth").value=String(Number((setup?$("newMonth").value:s.month).slice(5,7))-1);annualDetails();}
     $("annualMonth").onchange=annualDetails;
     $("annualGenerate").onclick=async()=>{
@@ -165,8 +187,8 @@
       const status=$("annualStatus"),button=$("annualGenerate");button.disabled=true;
       try{
         const result=await Paie.annual(Q,g,year,m=>{status.textContent="Calcul du mois "+m+" / 12…";},!setup);
-        annualMonths=result;
-        let savedOK=true;try{localStorage.setItem(annualKey,JSON.stringify(result.length?{months:result}:null));}catch{savedOK=false;}
+        annualMonths=mergePreparedMonths(result);
+        let savedOK=true;try{localStorage.setItem(annualKey,JSON.stringify(annualMonths.length?{months:annualMonths}:null));}catch{savedOK=false;}
         if(!status.isConnected)return;
         status.textContent=savedOK?"12 mois générés et sauvegardés localement.":"12 mois générés ; sauvegarde indisponible.";
         $("annualCSV").disabled=false;annualDetails();
@@ -255,7 +277,7 @@
   if(location.hash==="#personnel"&&hasGame&&editable(s.day))tab="staff";
   if(s.finish&&tab!=="month")tab="history";
   function save(){
-    try{localStorage.setItem(key,JSON.stringify(s));$("save").innerHTML=icon("check")+" Sauvegarde locale";return true;}
+    try{NavigationMois.save(localStorage,s);$("save").innerHTML=icon("check")+" Sauvegarde locale";return true;}
     catch{$("save").textContent="Sauvegarde indisponible";return false;}
   }
   function toast(msg){
@@ -1351,7 +1373,7 @@
   }
   function guide(){
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
-      '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement la campagne sur ce navigateur. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
+      '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement chaque mois sur ce navigateur. Depuis le planning, utilisez Précédent, Suivant ou le sélecteur de mois pour préparer ou reprendre un autre planning. Les nouveaux mois reprennent les postes et les agents du mois précédent s’il existe ; les affectations et congés des autres mois restent inchangés. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
       '<h3>Traiter les appels</h3><p>Choisissez un agent mobile en poste, un prestataire ou une autre solution. Une mission interne réduit le temps de ronde et consomme de l’énergie supplémentaire. Les points indiqués pour chaque choix se combinent avec le bilan des postes. Un dossier transmis doit être repris le lendemain. Chaque poste vacant coûte aussi 3 points de confiance client.</p>'+
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. « Répartition automatique » reconstruit les vacations à venir à effectif fixe, sans recruter ni engager de renfort, et affiche la couverture par poste. Les cases J1, J2, N1, N2, etc. identifient le poste et la vacation. La légende sous la grille indique les intitulés et les horaires. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
@@ -1403,7 +1425,7 @@
       (report.open?'<p>Vous pouvez ajuster les besoins maintenant ou recruter après le démarrage. La prise de service déléguée peut engager des renforts payants.</p>':'<p>Le planning initial couvre toutes les vacations demandées.</p>')+
       (rules.recruits?.length?'<h3>Agents ajoutés manuellement</h3>'+line("Frais d’embauche",money(rules.recruits.reduce((n,p)=>n+Q.hiring[p.grade],0)))+(initial.freeBudget?'<p class="gold">Budget libre activé pour couvrir les frais d’embauche.</p>':""):"")+
       (proposal?.recruits.length?'<h3>Embauches à temps plein</h3>'+contractSummary(proposal)+(withHiring?'<details><summary>Agents proposés</summary>'+proposal.recruits.map(i=>line(htmlText(Q.nameOf(i,game)),Q.roles[Q.rankOf(i)]+" · "+Q.totals(game,i).hours+" h")).join("")+'</details>':"")+budgetOption(initial,proposal.cost,!withHiring):"")+
-      (hasGame?'<p class="gold">Démarrer remplacera la campagne sauvegardée sur cet appareil.</p>':""),"Démarrer la campagne",()=>{
+      (hasGame?'<p class="gold">Démarrer remplacera le planning enregistré pour ce même mois, s’il existe. Les autres mois restent sauvegardés.</p>':""),"Démarrer la campagne",()=>{
         if($("budgetChoice"))game.freeBudget=$("budgetChoice").checked;
         tab=location.hash==="#personnel"?"staff":location.hash==="#recruter"?"hire":hasGame||location.hash==="#planning"?"month":"desk";
         s=game;hasGame=true;underTarget=false;group=-1;quota=100;scrollX=0;scrollY=0;undo=null;filter=-1;d=0;
@@ -1457,6 +1479,8 @@
       $("discardShifts").onclick=()=>{modal.close();tab=destination;draw();window.scrollTo(0,0);};
       return;
     }
+    if(x.monthStep!==undefined)return switchPlanningMonth(NavigationMois.shiftMonth(s.month,+x.monthStep));
+    if(b.id==="openPlanningMonth")return switchPlanningMonth($("planningMonth").value);
     if(b.id==="annualPlan")return showAnnual();
     if(b.id==="payroll")return showPayroll();
     if(b.id==="agentSettings")return showAgentSettings();
