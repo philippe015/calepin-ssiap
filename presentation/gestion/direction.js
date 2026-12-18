@@ -70,7 +70,26 @@ const Direction=(()=>{
   // gardent leur couverture fixe ou leur activité variable historique.
   const serviceDays=(job,t,id=job.id)=>job.serviceDays?.[t]??(eventJob(id)&&!job.daily?"activity":"both");
   const serviceDayLabel=mode=>({both:"Tous les jours",weekday:"Lundi–vendredi",weekend:"Samedi–dimanche",activity:"Selon activité"})[mode];
+  const date=(month,d)=>new Date(Date.parse(month+"-01T00:00:00Z")+d*86400000);
+  const iso=d=>d.toISOString().slice(0,10);
+  function easter(y){
+    const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+    return new Date(Date.UTC(y,Math.floor(n/31)-1,n%31+1));
+  }
+  const cache=new Map();
+  function holidays(y){
+    if(cache.has(y))return cache.get(y);
+    const result=new Map(Object.entries({"01-01":"Jour de l’an","05-01":"Fête du Travail","05-08":"Victoire 1945","07-14":"Fête nationale","08-15":"Assomption","11-01":"Toussaint","11-11":"Armistice","12-25":"Noël"}).map(([k,v])=>[y+"-"+k,v]));
+    for(const [offset,name] of [[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]])result.set(iso(new Date(+easter(y)+offset*86400000)),name);
+    cache.set(y,result);return result;
+  }
+  const holiday=(month,d)=>{const t=date(month,d);return holidays(t.getUTCFullYear()).get(iso(t))||"";};
+  // Les jours fériés suivent la date de début de vacation.
+  const holidayMode=(job,t)=>job.holidayMode?.[t]??"normal";
+  const holidayLabel=mode=>({normal:"Fériés selon jours habituels",yes:"Fériés planifiés",no:"Fériés non planifiés"})[mode];
   function serviceOn(s,d,job,id,t){
+    const festive=holidayMode(job,t);
+    if(festive!=="normal"&&holiday(s.month,d))return festive==="yes";
     const mode=serviceDays(job,t,id);
     if(mode==="activity")return events[s.calendar[d].event][2].includes(2*id+t);
     const weekend=weekday(s.month,d)>=5;
@@ -132,6 +151,7 @@ const Direction=(()=>{
       (j.name===undefined||typeof j.name==="string")&&
       (j.daily===undefined||typeof j.daily==="boolean")&&
       (j.serviceDays===undefined||Array.isArray(j.serviceDays)&&j.serviceDays.length===2&&j.serviceDays.every(m=>["both","weekday","weekend"].includes(m)||m==="activity"&&eventJob(jobId(j,n))))&&
+      (j.holidayMode===undefined||Array.isArray(j.holidayMode)&&j.holidayMode.length===2&&j.holidayMode.every(m=>["normal","yes","no"].includes(m)))&&
       (j.crew===undefined||crewOK(j.crew))&&(j.savedCrew===undefined||crewOK(j.savedCrew))&&
       !timeProblem(j)&&(!hasShift(j,0)||!hasShift(j,1)||eventJob(jobId(j,n))||j.flex===true||j.stop===j.from&&j.to===j.start))&&
       new Set(r.jobs.map(jobId)).size===r.jobs.length&&
@@ -155,11 +175,11 @@ const Direction=(()=>{
         for(const period of [0,1]){
           if(!hasShift(job,period))continue;
           const k=j*2+period,id=jobId(job,j),code=postCode(s,d,k);
-          const {start,end}=shift(s,d,k),name=jobName(rules,j),schedule=serviceDays(job,period,id);
+          const {start,end}=shift(s,d,k),name=jobName(rules,j),schedule=serviceDays(job,period,id),festive=holidayMode(job,period);
           if(!groups.has(code))groups.set(code,{code,period,id,segments:[]});
           const segments=groups.get(code).segments,last=segments[segments.length-1];
-          if(last&&last.to===d-1&&last.name===name&&last.start===start&&last.end===end&&last.schedule===schedule)last.to=d;
-          else segments.push({name,start,end,schedule,from:d,to:d});
+          if(last&&last.to===d-1&&last.name===name&&last.start===start&&last.end===end&&last.schedule===schedule&&last.festive===festive)last.to=d;
+          else segments.push({name,start,end,schedule,festive,from:d,to:d});
         }
       });
     }
@@ -307,6 +327,7 @@ const Direction=(()=>{
     const unchanged=rules.jobs.length===previous.jobs.length&&rules.jobs.every((job,j)=>{
       const prev=previous.jobs[j];
       return jobId(job,j)===jobId(prev,j)&&[0,1].every(t=>{
+        if(holidayMode(job,t)!==holidayMode(prev,t))return false;
         if(serviceDays(job,t,jobId(job,j))!==serviceDays(prev,t,jobId(prev,j)))return false;
         const before=counts(prev,t);
         return counts(job,t).every((v,g)=>v===before[g]);
@@ -1241,7 +1262,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

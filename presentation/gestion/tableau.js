@@ -78,7 +78,7 @@
     const active=new Set(s.plan.flatMap((row,d)=>Q.slots(s,d).filter(k=>visibleService(d,k)).map(k=>Q.postCode(s,d,k))));
     const entries=Q.postLegend(s).filter(e=>service==="all"||active.has(e.code));
     const one=({code,period,segments})=>'<li><b class="m'+(period?"N":"J")+'">'+code+'</b><div>'+
-      segments.map(({name,start,end,schedule,from,to})=>'<div><strong>'+htmlText(name)+'</strong><small>'+hh(start)+' – '+hh(end)+' · '+Q.serviceDayLabel(schedule)+(from===0&&to===Q.lastDay(s)?"":" · "+(from===to?"le "+(from+1):"du "+(from+1)+" au "+(to+1)))+'</small></div>').join("")+'</div></li>';
+      segments.map(({name,start,end,schedule,festive,from,to})=>'<div><strong>'+htmlText(name)+'</strong><small>'+hh(start)+' – '+hh(end)+' · '+Q.serviceDayLabel(schedule)+' · '+Q.holidayLabel(festive)+(from===0&&to===Q.lastDay(s)?"":" · "+(from===to?"le "+(from+1):"du "+(from+1)+" au "+(to+1)))+'</small></div>').join("")+'</div></li>';
     return '<section class="postLegend" aria-label="Légende des postes"><h3>Légende des codes du planning</h3><p>J = jour · N = nuit · le numéro identifie le poste.</p><div class="postLegendGroups">'+
       [0,1].map(period=>{const list=entries.filter(x=>x.period===period);return list.length?'<div><h4>'+icon(period?"moon":"sun")+(period?"Postes de nuit":"Postes de jour")+'</h4><ul>'+list.map(one).join("")+'</ul></div>':"";}).join("")+'</div><div class="monthLegend"><b class="mR">R</b> Repos <b class="mC">C</b> Congé <b class="mA">A</b> Absence <b class="mF">F</b> Formation <b>·</b> Libre <b>–</b> Hors effectif</div></section>';
   }
@@ -168,7 +168,7 @@
     }).join("")+'</tr>').join("");
     const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY&&Q.serviceMatches(g,d,k,mode)).length+'</td>').join("");
     const codes=new Set(g.plan.flatMap((row,d)=>Q.slots(g,d).filter(k=>Q.serviceMatches(g,d,k,mode)).map(k=>Q.postCode(g,d,k))));
-    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).filter(x=>mode==="all"||codes.has(x.code)).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)).join(" / ")+'</p>').join("")+'</details>';
+    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).filter(x=>mode==="all"||codes.has(x.code)).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)+' · '+Q.holidayLabel(t.festive)).join(" / ")+'</p>').join("")+'</details>';
   }
   function mergePreparedMonths(months){
     return months.map(g=>{
@@ -758,6 +758,8 @@
     row.hidden=!on;
     $("serviceDaysRow"+j+"-"+t).hidden=!on;
     $("serviceDays"+j+"-"+t).disabled=!on;
+    $("holidayModeRow"+j+"-"+t).hidden=!on;
+    $("holidayMode"+j+"-"+t).disabled=!on;
     button.setAttribute("aria-expanded",String(on));
     button.innerHTML=shiftAction(t,on);
     const fields=[...row.querySelectorAll("input")];
@@ -791,6 +793,8 @@
       const p=Q.posts[id]||"Poste "+(id+1);
       const calendar=t=>'<label class="serviceDaysRow" id="serviceDaysRow'+j+'-'+t+'" '+(open[t]?"":"hidden")+'><span>Jours · '+period(t)+'</span><select id="serviceDays'+j+'-'+t+'" aria-label="'+htmlText(Q.jobName(r,j))+' · Jours '+period(t)+'" '+(open[t]?"":"disabled")+'>'+
         ["both","weekday","weekend",...(event?["activity"]:[])].map(mode=>'<option value="'+mode+'" '+(Q.serviceDays(job,t,id)===mode?"selected":"")+'>'+Q.serviceDayLabel(mode)+'</option>').join("")+'</select></label>';
+      const festive=t=>'<label class="serviceDaysRow" id="holidayModeRow'+j+'-'+t+'" '+(open[t]?"":"hidden")+'><span>Jours fériés · '+period(t)+'</span><select id="holidayMode'+j+'-'+t+'" aria-label="'+htmlText(Q.jobName(r,j))+' · Jours fériés '+period(t)+'" '+(open[t]?"":"disabled")+'>'+
+        [["normal","Selon les jours habituels"],["yes","Oui · Toujours planifier"],["no","Non · Ne pas planifier"]].map(([mode,label])=>'<option value="'+mode+'" '+(Q.holidayMode(job,t)===mode?"selected":"")+'>'+label+'</option>').join("")+'</select></label>';
       const row=t=>{
         const values=(!open[t]&&job.savedCrew?.[t])||Q.counts(job,t);
         const clock=t?hours(j,"from",16,23,linked||!open[t])+hours(j,"to",0,10,linked||!open[t]):hours(j,"start",5,10,!open[t])+hours(j,"stop",12,22,linked||!open[t]);
@@ -802,7 +806,7 @@
         '<button type="button" data-original="'+j+'" aria-label="Rétablir le nom '+p+'" title="Rétablir le nom '+p+'" '+(Q.jobName(r,j)===p?"disabled":"")+'>'+icon("reset")+'Nom initial</button></div>'+
         '<div class="shiftSwitches" role="group" aria-labelledby="postName'+j+'-title">'+switches+'</div>'+
         '<div class="crewRow crewHead" '+(open.some(Boolean)?"":"hidden")+'><span>Service</span><span>Début</span><span>Fin</span><span>APS</span><span>SSIAP 1</span><span>SSIAP 2</span></div>'+
-        row(0)+row(1)+'<div class="serviceDaysGrid">'+calendar(0)+calendar(1)+'</div>'+
+        row(0)+row(1)+'<div class="serviceDaysGrid">'+calendar(0)+calendar(1)+festive(0)+festive(1)+'</div>'+
         (!event?'<label class="strict" '+(!both?"hidden":"")+'><input type="checkbox" id="linked'+j+'" '+(linked?"checked":"")+'>Relève automatique après 12 h</label>':"")+
         '<div class="jobFoot"><small>'+(event?"Activité variable":[0,2].includes(id)?"Poste fixe":"Équipe mobile")+'</small>'+
         '<button type="button" class="removePost" data-drop="'+j+'" '+(r.jobs.length===1?"disabled":"")+'>'+icon("cross")+'Retirer le poste</button></div></section>';
@@ -818,7 +822,7 @@
       '<label>Mois de la campagne<input id="newMonth" type="month" min="2000-01" max="2099-12" value="'+currentMonth()+'"></label></div>':
       '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
-      '<p>Pour chaque poste, activez le jour, la nuit ou les deux, puis choisissez les horaires, les qualifications et les jours de prestation. Une nuit est rattachée au jour où elle commence.</p>'+
+      '<p>Pour chaque poste, activez le jour, la nuit ou les deux, puis choisissez les horaires, les qualifications et les jours de prestation et les jours fériés. Le réglage férié peut suivre le calendrier habituel ou le remplacer. Une nuit est rattachée au jour où elle commence, y compris pour ce réglage.</p>'+
       (before?'<div class="modelTools"><button id="mixedModel">Modèle Sûreté + SSIAP · 07 h–19 h</button><small>Exemple générique modifiable, sans données de site réel.</small></div>':'')+'<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
       (before?"":limits)+'<div class="jobsConfig">'+jobCards(r)+'</div>'+
       '<p>Pour les postes à activité variable, « Selon activité » suit les besoins de l’usine ; les autres choix définissent une prestation fixe. Dans le jeu, un SSIAP 2 peut remplacer un SSIAP 1.</p>'+
@@ -845,7 +849,7 @@
         const crew=values.map((a,t)=>$("shiftRow"+j+"-"+t).hidden?[0,0,0]:a);
         const savedCrew=values.map((a,t)=>a===crew[t]?[0,0,0]:a);
         const primary=t=>Math.max(0,crew[t].findIndex(x=>x>0));
-        return {id,name:Q.cleanName($("postName"+j).value),day:primary(0),night:primary(1),crew,...(savedCrew.flat().some(Boolean)?{savedCrew}:{}),flex:!event&&!$("linked"+j).checked,serviceDays:[0,1].map(t=>$("serviceDays"+j+"-"+t).value),
+        return {id,name:Q.cleanName($("postName"+j).value),day:primary(0),night:primary(1),crew,...(savedCrew.flat().some(Boolean)?{savedCrew}:{}),flex:!event&&!$("linked"+j).checked,serviceDays:[0,1].map(t=>$("serviceDays"+j+"-"+t).value),holidayMode:[0,1].map(t=>$("holidayMode"+j+"-"+t).value),
           start:n("start"+j),stop:n("stop"+j),from:n("from"+j),to:n("to"+j)};
       })};
   }
@@ -921,7 +925,7 @@
           else if(on){
             const next=after.jobs[i],oldDays=Q.serviceDays(job,t,Q.jobId(job,j)),newDays=Q.serviceDays(next,t,Q.jobId(next,i));
             const fields=t?["from","to"]:["start","stop"];
-            if(oldDays!==newDays||fields.some(f=>job[f]!==next[f]))services.push(line(htmlText(name),period(t)+" · "+Q.serviceDayLabel(newDays)+" · "+hh(next[fields[0]])+"–"+hh(next[fields[1]])));
+            if(Q.holidayMode(job,t)!==Q.holidayMode(next,t)||oldDays!==newDays||fields.some(f=>job[f]!==next[f]))services.push(line(htmlText(name),period(t)+" · "+Q.serviceDayLabel(newDays)+" · "+Q.holidayLabel(Q.holidayMode(next,t))+" · "+hh(next[fields[0]])+"–"+hh(next[fields[1]])));
           }
         }
       }

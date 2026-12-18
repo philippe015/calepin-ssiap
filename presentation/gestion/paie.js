@@ -6,20 +6,7 @@ const Paie=(()=>{
   const coefficient=(p,rank)=>Object.hasOwn(grid,p?.coefficient)?p.coefficient:defaultCoefficient(rank);
   const euros=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
   const round=n=>Math.round((n+Number.EPSILON)*100)/100;
-  const date=(month,d)=>new Date(Date.parse(month+"-01T00:00:00Z")+d*86400000);
-  const iso=d=>d.toISOString().slice(0,10);
-  function easter(y){
-    const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
-    return new Date(Date.UTC(y,Math.floor(n/31)-1,n%31+1));
-  }
-  const cache=new Map();
-  function holidays(y){
-    if(cache.has(y))return cache.get(y);
-    const result=new Map(Object.entries({"01-01":"Jour de l’an","05-01":"Fête du Travail","05-08":"Victoire 1945","07-14":"Fête nationale","08-15":"Assomption","11-01":"Toussaint","11-11":"Armistice","12-25":"Noël"}).map(([k,v])=>[y+"-"+k,v]));
-    for(const [offset,name] of [[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]])result.set(iso(new Date(+easter(y)+offset*86400000)),name);
-    cache.set(y,result);return result;
-  }
-  const holiday=(month,d)=>{const t=date(month,d);return holidays(t.getUTCFullYear()).get(iso(t))||"";};
+  const {date,holiday,holidays}=typeof module!=="undefined"?require("./direction.js"):Direction;
   const dayClass=(month,d)=>(date(month,d).getUTCDay()===0?" sunday":"")+(holiday(month,d)?" holiday":"");
   function shiftPremium(month,d,start,end,rate){
     let night=0,sunday=0,festive=0,may1=0;
@@ -27,7 +14,7 @@ const Paie=(()=>{
       const day=d+Math.floor(h/24),hour=h%24,t=date(month,day);
       if(hour>=21||hour<6)night++;
       if(t.getUTCDay()===0)sunday++;
-      if(holiday(month,day)){festive++;if(iso(t).endsWith("-05-01"))may1++;}
+      if(holiday(month,day)){festive++;if(t.toISOString().slice(0,10).endsWith("-05-01"))may1++;}
     }
     return {night,sunday,festive,may1,nightPay:night*rate*.1,sundayPay:sunday*rate*.1,holidayPay:festive*rate,nightRest:night*.01};
   }
