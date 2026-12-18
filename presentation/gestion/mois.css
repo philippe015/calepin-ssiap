@@ -114,3 +114,6 @@
 .postLegend li>div>div+div{margin-top:6px}
 .postLegend .monthLegend{padding:12px 0 0;font-size:13px}
 @media(max-width:630px){.postLegend{padding:12px 9px}.postLegend .monthLegend{font-size:12px}.postLegend li{font-size:13px}}
+
+.monthly .mActions [data-auto-distribute]{min-height:36px;white-space:normal}
+@media(max-width:630px){.monthly .mActions [data-auto-distribute]{width:100%;font-size:13px}}

@@ -805,6 +805,78 @@ const Direction=(()=>{
     }));
     return {plan,moves,added,report:loadReport(copy)};
   }
+  // Reconstruction à effectif constant : appariement maximal quotidien, puis
+  // échanges sur le mois. Aucun agent ou renfort n'est créé.
+  function autoDistribute(s,allowExtra=false,rebuildOnly=false){
+    if(s.finish||s.desk?.active&&s.day===lastDay(s))return false;
+    const from=s.day+Number(!!s.desk?.active),strict=s.rules.strict||s.pendingRules?.strict;
+    allowExtra=!!allowExtra&&!strict;
+    const original=loadReport(s),maxExtra=original.excess,monthlySlots=s.plan.reduce((n,row,d)=>n+(d<from?0:slots(s,d).length),0);
+    const effort=monthlySlots*Math.max(1,s.staff.length),variants=effort>50000?1:effort>20000?2:3;
+    const copyPlan=()=>s.plan.map(row=>row.slice());
+    const evaluate=plan=>{
+      const copy={...s,plan},report=loadReport(copy);
+      const eligible=report.people.filter(p=>!leaving(s,p.i));
+      const assigned=new Set(plan.slice(from).flatMap(row=>row.filter(i=>i>=0)));
+      const used=eligible.filter(p=>assigned.has(p.i)).length;
+      const unused=eligible.filter(p=>!assigned.has(p.i)).map(p=>p.i);
+      const fairness=eligible.reduce((n,p)=>n+Math.pow(p.hours/Math.max(1,p.limit),2),0);
+      // Au moins autant de couverture, puis moins de dépassements et une
+      // meilleure utilisation de l'effectif. Les horaires indisponibles priment.
+      return {plan,report,used,unused,score:[report.open,report.vacantHours,report.excess,unused.length,fairness]};
+    };
+    const better=(a,b)=>{for(let n=0;n<a.score.length;n++){const delta=a.score[n]-b.score[n];if(Math.abs(delta)>1e-8)return delta<0;}return false;};
+    let best=rebuildOnly?null:evaluate(copyPlan());
+    const consider=plan=>{
+      const p=evaluate(plan);
+      if(!allowExtra&&p.report.excess>(rebuildOnly?0:maxExtra))return;
+      if(!best||better(p,best))best=p;
+    };
+    if(!rebuildOnly){
+      const plan=copyPlan(),copy={...s,plan};
+      improvePlan(copy,null,true,allowExtra);
+      consider(plan);
+    }
+    for(let variant=0;variant<variants;variant++){
+      const plan=copyPlan(),copy={...s,plan};
+      for(let d=from;d<plan.length;d++)for(const k of slots(s,d))if(plan[d][k]!==TEMP)plan[d][k]=EMPTY;
+      const hours=[],limits=[];
+      for(const i of s.staff){hours[i]=totals(copy,i).hours;limits[i]=target(copy,i);}
+      let a=view(copy,from);
+      for(let d=from;d<plan.length;d++){
+        const row=plan[d],tasks=slots(copy,d).filter(k=>row[k]===EMPTY),options=new Map(),owners=new Map();
+        for(const k of tasks){
+          const duration=shift(copy,d,k).hours;
+          const score=i=>{
+            const over=Math.max(0,hours[i]+duration-limits[i]);
+            const prev=plan[d-1]?.indexOf(i)??-1,rotation=prev<0?0:prev%2===k%2?-0.12:0.18;
+            const tie=((i*17+d*13+k*7+variant*11)%23)/1000;
+            return over*20+hours[i]/Math.max(1,limits[i])+rotation-a.energy[i]*(variant===1?.004:.0015)+(rankOf(i)===grade(k,copy,d)?0:.025)+tie;
+          };
+          options.set(k,s.staff.filter(i=>!row.includes(i)&&!status(copy,d,a,i,k)&&(allowExtra||hours[i]+duration<=limits[i])).sort((i,j)=>score(i)-score(j)));
+        }
+        tasks.sort((k,l)=>options.get(k).length-options.get(l).length||((variant===2?l%2-k%2:k%2-l%2))||k-l);
+        // Déplacer un agent déjà pressenti vers un autre poste le même jour
+        // uniquement si une chaîne d'échanges permet de remplir les deux.
+        function match(k,seen){
+          for(const i of options.get(k)){
+            if(seen.has(i))continue;seen.add(i);
+            if(!owners.has(i)||match(owners.get(i),seen)){owners.set(i,k);return true;}
+          }
+          return false;
+        }
+        for(const k of tasks)match(k,new Set());
+        for(const [i,k] of owners){row[k]=i;hours[i]+=shift(copy,d,k).hours;}
+        a=next(copy,d,a,row);
+      }
+      improvePlan(copy,null,true,allowExtra);
+      consider(plan);
+    }
+    // Un historique déjà au-dessus de sa cible reste évidemment inchangé.
+    if(!best)best=evaluate(copyPlan());
+    const changes=best.plan.reduce((n,row,d)=>n+row.filter((i,k)=>i!==s.plan[d][k]).length,0);
+    return {...best,changes,from,staffCount:s.staff.length,availableCount:s.staff.filter(i=>!leaving(s,i)).length,allowExtra};
+  }
   function personnelCopy(s){
     const copy={...s};
     for(const field of ["staff","energy","worked","joined","quotas"])copy[field]=s[field].slice();
@@ -1058,7 +1130,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
