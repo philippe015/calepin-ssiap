@@ -922,22 +922,22 @@ const Direction=(()=>{
     if(redistribute)s.plan=balance(s,true).plan;
     return true;
   }
-  function staffingPlan(s,quota=100){
-    if(!legal(s,s.day)||![50,75,100].includes(quota))return false;
-    const game=personnelCopy(s);
+  function staffingPlan(s,quota=100,allowActive=false){
+    if(!(allowActive?canAdd(s):legal(s,s.day))||![50,75,100].includes(quota))return false;
+    const game=personnelCopy(s),from=s.day+Number(!!s.desk?.active);
     // Utiliser les heures disponibles dans l’équipe puis remplir un contrat
     // sur l’ensemble du mois avant d’en ouvrir un autre.
     const result=balance(game,true);
     game.plan=result.plan;
-    const tasks=game.plan.map((row,d)=>d<game.day?[]:slots(game,d).map(k=>({
+    const tasks=game.plan.map((row,d)=>d<from?[]:slots(game,d).map(k=>({
       k,g:grade(k,game,d),h:shift(game,d,k).hours
     })));
     // Couvrir d’abord les créneaux imposés. Les dépassements à transférer
     // sont plus souples car il est possible de choisir la date du transfert.
     if(result.report.open){
       const team=[],hours=[];
-      let a=view(game,game.day);
-      for(let d=game.day;d<tasks.length;d++){
+      let a=view(game,from);
+      for(let d=from;d<tasks.length;d++){
         const row=game.plan[d];
         for(const {k,g,h} of tasks[d]){
           if(row[k]!==EMPTY)continue;
@@ -947,14 +947,14 @@ const Direction=(()=>{
             if(dest===null||hours[i]<hours[dest]||hours[i]===hours[dest]&&a.energy[i]>a.energy[dest])dest=i;
           }
           if(dest===null){
-            dest=candidate(game,g);enroll(game,dest,quota);team.push(dest);
+            dest=candidate(game,g);enroll(game,dest,quota);game.joined[dest]=from;team.push(dest);
             hours[dest]=0;a.energy[dest]=100;
           }
           row[k]=dest;hours[dest]+=h;result.added++;
         }
         a=next(game,d,a,row);
       }
-      const transfer=balance(game);
+      const transfer=balance(game,!!game.desk?.active);
       result.moves+=transfer.moves;
       game.plan=result.plan=transfer.plan;
     }
@@ -964,22 +964,22 @@ const Direction=(()=>{
       const work=tasks.map(day=>day.filter(t=>t.g===g||g===0&&t.g===1));
       while(true){
         let agent=null,energy=100,night=false;
-        for(let d=game.day;d<work.length;d++){
+        for(let d=from;d<work.length;d++){
           const row=game.plan[d];
           let choice=null,best=-1;
           for(const t of work[d]){
-            const from=row[t.k];
-            if(from<0||hours[from]<=target(game,from)||agent===null&&t.g!==g)continue;
+            const donor=row[t.k];
+            if(donor<0||hours[donor]<=target(game,donor)||agent===null&&t.g!==g)continue;
             if(agent!==null&&(hours[agent]+t.h>target(game,agent)||night&&t.k%2===0||energy<price(game,agent,t.k,d)))continue;
-            const score=(t.g===g?1000:0)+hours[from]-target(game,from);
+            const score=(t.g===g?1000:0)+hours[donor]-target(game,donor);
             if(score>best){best=score;choice=t;}
           }
           if(!choice){energy=Math.min(100,energy+50);night=false;continue;}
           if(agent===null){
-            agent=candidate(game,g);enroll(game,agent,quota);hours[agent]=0;
+            agent=candidate(game,g);enroll(game,agent,quota);game.joined[agent]=from;hours[agent]=0;
           }
-          const {k,h}=choice,from=row[k];
-          hours[from]-=h;result.moves++;
+          const {k,h}=choice,donor=row[k];
+          hours[donor]-=h;result.moves++;
           row[k]=agent;hours[agent]+=h;
           energy-=price(game,agent,k,d);night=k%2===1;
         }
@@ -993,8 +993,8 @@ const Direction=(()=>{
     const recruits=game.staff.slice(s.staff.length);
     const counts=roles.map((_,g)=>recruits.filter(i=>rankOf(i)===g).length);
     const cost=s.cash-game.cash;
-    const expense=cost+recruits.reduce((n,i)=>n+wage(game,i),0)*(game.plan.length-game.day);
-    return {...result,game,recruits,counts,cost,expense};
+    const expense=cost+recruits.reduce((n,i)=>n+wage(game,i),0)*(game.plan.length-from);
+    return {...result,game,recruits,counts,cost,expense,from};
   }
   // Retour au même matricule : les jours hors effectif restent dans le passé.
   const inactiveAgents=s=>[...new Set([...(s.pendingDepartures||[]),...(s.departures||[]).map(r=>r.i),...(s.excluded||[])])];
@@ -1022,7 +1022,7 @@ const Direction=(()=>{
     if(!canAdd(s)||![50,75,100].includes(quota))return false;
     const from=s.day+Number(!!s.desk?.active),game=personnelCopy(s),p=autoDistribute(s);
     if(!p)return false;
-    game.plan=p.plan;
+    game.plan=p.plan.map(row=>row.slice());
     const hours=game.energy.map((_,i)=>totals(game,i).hours),recruits=[];
     let a=view(game,from),added=0,moves=0;
     for(let d=from;d<game.plan.length;d++){
@@ -1046,7 +1046,19 @@ const Direction=(()=>{
     }
     const counts=roles.map((_,g)=>recruits.filter(i=>rankOf(i)===g).length),cost=s.cash-game.cash;
     const expense=cost+recruits.reduce((n,i)=>n+wage(game,i),0)*(game.plan.length-from);
-    return {game,recruits,counts,cost,expense,from,added:added+p.changes,moves,report:loadReport(game)};
+    let best={game,recruits,counts,cost,expense,from,added:added+p.changes,moves,report:loadReport(game)};
+    // Comparer également l'optimisation qui concentre les heures dans des
+    // contrats complets, et retenir le plus petit effectif à couverture égale.
+    for(const source of [s,{...s,plan:p.plan}]){
+      const alternative=staffingPlan(source,quota,true);
+      if(!alternative||!valid(alternative.game))continue;
+      const a=alternative.report,b=best.report;
+      if(a.open<b.open||a.open===b.open&&(a.excess<b.excess||a.excess===b.excess&&(alternative.recruits.length<best.recruits.length||alternative.recruits.length===best.recruits.length&&alternative.expense<best.expense))){
+        alternative.added+=source===s?0:p.changes;
+        best=alternative;
+      }
+    }
+    return best;
   }
   function recordDepartures(game,ids,day){
     const keep=i=>!ids.includes(i);

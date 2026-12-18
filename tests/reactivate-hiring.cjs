@@ -37,3 +37,7 @@ test("Recrue retirée du brouillon : sauvegarde sans la compter dans l'effectif"
  const draft=S.read(JSON.stringify(S.capture({setup:true,month:"2026-12",seed:84,autoStart:false,rules:r})));
  A(draft);A.equal(draft.rules.inactiveRecruits[0].name,"Agent Test");A.equal(Q.prepare(84,"2026-12",draft.rules).staff.length,Q.initialStaff().length);
 });
+test("Comparer les méthodes pour limiter les embauches à couverture égale",()=>{
+ const s=Q.prepare(1,"2026-12",Q.defaults({})),a=Q.staffingPlan(s),p=Q.completeWithHiring(s);
+ A.equal(p.report.open,0);A.equal(p.report.excess,0);A(p.recruits.length<=a.recruits.length);A(Q.valid(p.game));
+});
