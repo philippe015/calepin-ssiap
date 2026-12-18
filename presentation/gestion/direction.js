@@ -133,6 +133,27 @@ const Direction=(()=>{
     return s.pendingFrom!==undefined&&d>=s.pendingFrom?s.pendingRules:s.rules;
   }
   const postName=(s,d,j)=>jobName(settings(s,d),j);
+  // Les codes suivent le matricule du poste, pas sa position dans la grille :
+  // un retrait ou renumérotage de colonnes ne change pas les autres codes.
+  const postCode=(s,d,k)=>(k%2?"N":"J")+(idAt(settings(s,d),k)+1);
+  function postLegend(s){
+    const groups=new Map();
+    for(let d=0;d<s.plan.length;d++){
+      const rules=settings(s,d);
+      rules.jobs.forEach((job,j)=>{
+        for(const period of [0,1]){
+          if(!hasShift(job,period))continue;
+          const k=j*2+period,id=jobId(job,j),code=postCode(s,d,k);
+          const {start,end}=shift(s,d,k),name=jobName(rules,j);
+          if(!groups.has(code))groups.set(code,{code,period,id,segments:[]});
+          const segments=groups.get(code).segments,last=segments[segments.length-1];
+          if(last&&last.to===d-1&&last.name===name&&last.start===start&&last.end===end)last.to=d;
+          else segments.push({name,start,end,from:d,to:d});
+        }
+      });
+    }
+    return [...groups.values()].sort((a,b)=>a.period-b.period||a.id-b.id);
+  }
   function shift(s,d,k){
     const r=settings(s,d),j=r.jobs[jobIndex(k,r)];
     const start=k%2?j.from:j.start,end=k%2?j.to+24:j.stop;
@@ -1003,7 +1024,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

@@ -96,3 +96,21 @@
   .title{gap:5px}
   .title h1{font-size:14px}
 }
+
+/* Les numéros de postes sont affichés sans modifier les couleurs des vacations. */
+.monthGrid .mark.mJ,.monthGrid .mark.mN{font-weight:750;font-variant-numeric:tabular-nums;padding-inline:3px}
+.postLegend{border-top:1px solid var(--line);padding:16px}
+.postLegend h3{font-size:16px;margin:0 0 5px}
+.postLegend>p{font-size:13px;color:var(--sub);margin:0 0 12px}
+.postLegendGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.postLegendGroups>div{min-width:0;background:#0e1b2b;border:1px solid var(--line);border-radius:10px;padding:12px}
+.postLegend h4{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:7px}
+.postLegend h4 svg{width:17px;height:17px;color:var(--accent)}
+.postLegend ul{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.postLegend li{display:grid;grid-template-columns:minmax(32px,max-content) minmax(0,1fr);align-items:start;gap:8px;font-size:14px}
+.postLegend li>b{border-radius:5px;padding:4px 6px;text-align:center;font-variant-numeric:tabular-nums}
+.postLegend li strong{font-weight:600;overflow-wrap:anywhere}
+.postLegend li small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.postLegend li>div>div+div{margin-top:6px}
+.postLegend .monthLegend{padding:12px 0 0;font-size:13px}
+@media(max-width:630px){.postLegend{padding:12px 9px}.postLegend .monthLegend{font-size:12px}.postLegend li{font-size:13px}}
