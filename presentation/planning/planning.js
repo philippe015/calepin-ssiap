@@ -102,6 +102,7 @@ function weeklySummary(){
 function reason(a,x,c,checkWeek=true){
  if(!a||!active(a)||!a.roles.includes(x.role))return 'Qualification indisponible';
  if(a.type!=='both'&&a.type!==x.type)return 'Vacation non autorisée';
+ if(a.only0714&&(x.type!=='J'||x.start!==7||x.end!==14||Q.weekday(m,x.d)===6))return 'Uniquement 07 h – 14 h du lundi au samedi';
  if(a.only&&(x.start!==6||x.hours!==12))return 'Horaires incompatibles';
  if(leave(a,x.d)||x.end>24&&leave(a,x.d+1))return 'Congés payés';
  if(data().rest[a.id+'_'+x.d])return 'Repos';
@@ -135,15 +136,18 @@ let report='';
 function agent(id){
  const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
  modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'</fieldset>'+
+ select('Horaires autorisés','hoursMode',a.only0714?'0714':a.only?'0618':'free',[['free','Selon les jours et vacations choisis'],['0618','Uniquement 06 h – 18 h'],['0714','Uniquement 07 h – 14 h du lundi au samedi']])+
+ '<small>Un horaire fixe nécessite une vacation du poste aux mêmes heures.</small>'+
  grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
- check('Uniquement 06 h – 18 h','only',a.only)+'<fieldset><legend>Congés payés</legend><div id="periods">'+(db.leave[a.id]||[]).map(cpRow).join('')+'</div>'+btn('Ajouter une période de CP','addcp')+'<p class="note">Dates incluses sur tous les mois de cet agent. Les nuits qui empiètent sur les CP sont également bloquées.</p></fieldset>'+
+ '<fieldset><legend>Congés payés</legend><div id="periods">'+(db.leave[a.id]||[]).map(cpRow).join('')+'</div>'+btn('Ajouter une période de CP','addcp')+'<p class="note">Dates incluses sur tous les mois de cet agent. Les nuits qui empiètent sur les CP sont également bloquées.</p></fieldset>'+
  '<details '+(a.cycle?'open':'')+'><summary>Cycle de travail</summary>'+grid('<label>Motif facultatif<input name="pattern" maxlength="42" value="'+esc(a.cycle?.pattern||'')+'" placeholder="TTRRTTTRRTTRRR"></label>'+field('Premier jour','anchor',a.cycle?.anchor||m+'-01','date'))+'<small>T = disponible, J = jour, N = nuit, R = repos.</small></details>'+check('Chercher des remplaçants pour les vacations libérées','replace',true)+'<small>Les autres réglages concernent le mois affiché. Ils seront repris lors de la création des mois suivants.</small>',f=>{
  const name=f.get('name').trim(),qual=roles.filter(r=>f.has(r)),cp=f.getAll('start').map((start,i)=>({start,end:f.getAll('end')[i]})),pattern=f.get('pattern').trim().toUpperCase(),cycle=pattern?{pattern,anchor:f.get('anchor')}:undefined;
  if(!name||!qual.length||data().agents.some(b=>b.id!==a.id&&b.name.toLowerCase()===name.toLowerCase()))throw Error('Vérifiez le nom unique et les qualifications.');
  if(!Q.paidLeaveOK(cp))throw Error('Vérifiez les dates et les chevauchements des CP.');
  if(!Q.cycleOK(cycle))throw Error('Cycle invalide. Saisissez de 2 à 42 lettres T, J, N ou R.');
  const changed=JSON.stringify(cp)!==JSON.stringify(db.leave[a.id]||[]);
- Object.assign(a,{name,roles:qual,type:f.has('only')?'J':f.get('type'),only:f.has('only'),days:f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
+ const only=f.get('hoursMode')==='0618',only0714=f.get('hoursMode')==='0714';
+ Object.assign(a,{name,roles:qual,type:only||only0714?'J':f.get('type'),only,only0714,days:only0714?'both':f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
  if(!id)data().agents.push(a);db.leave[a.id]=cp;
  const current=m,lines=[];
  for(const k of Object.keys(db.months).sort()){
@@ -154,6 +158,14 @@ function agent(id){
  }
  m=current;report=lines.length?lines.join('\n'):'Agent enregistré';
  });
+ const controls=$('form').elements,mode=controls?.namedItem('hoursMode');
+ if(mode){
+  mode.onchange=()=>{
+   controls.namedItem('type').closest('label').style.display=mode.value==='free'?'':'none';
+   controls.namedItem('days').closest('label').style.display=mode.value==='0714'?'none':'';
+  };
+  mode.onchange();
+ }
 }
 function days(v,k){return select('Jours',k,v,[['both','Tous les jours'],['weekday','Lundi au vendredi'],['weekend','Samedi et dimanche']])}
 function post(id){
@@ -251,7 +263,7 @@ function render(){
  if(tab===1||tab===2){
  const people=tab===1,k=people?'agent':'post',list=people?g.agents:g.posts;
  html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les modifications concernent le mois affiché et les nouveaux mois créés à partir de celui-ci. Les CP sont communs à tous les mois.</p>'+
- (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+' · '+a.limit+' h · '+a.coefficient+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):(active(a)?positions().filter(x=>x.postId===a.id):positions({posts:[{...a,active:true}]})).map(x=>'<p>'+(active(a)?badge(x):x.type==='J'?'Jour':'Nuit')+' '+hours(x)+' · '+x.role+' · '+Q.serviceDayLabel(x.days)+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
+ (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+(a.only0714?' · 07 h – 14 h du lundi au samedi':a.only?' · 06 h – 18 h':'')+' · '+a.limit+' h · '+a.coefficient+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):(active(a)?positions().filter(x=>x.postId===a.id):positions({posts:[{...a,active:true}]})).map(x=>'<p>'+(active(a)?badge(x):x.type==='J'?'Jour':'Nuit')+' '+hours(x)+' · '+x.role+' · '+Q.serviceDayLabel(x.days)+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
  }
  if(tab===3)html='<h2>Planning annuel · '+m.slice(0,4)+'</h2>'+table(['Mois','Agents','Vacations couvertes','À pourvoir','Heures'],Array.from({length:12},(_,i)=>{
  const v=m.slice(0,5)+pad(i+1),h=db.months[v],link=btn(monthName(v),'month',v);if(!h)return [link,'À préparer','—','—','—'];
