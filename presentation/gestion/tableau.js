@@ -32,7 +32,7 @@
   const first=i=>htmlText(rawName(i).split(" ")[0]);
   const currentPrefs=i=>setup?(draftAgentPrefs[i]||Q.defaultPrefs(Q.rankOf(i))):Q.agentPrefs(s,i,Math.max(s.joined[i]??0,s.day+Number(!!s.desk.active&&!s.finish)));
   const qualification=i=>currentPrefs(i).qualifications.map(g=>Q.roles[g]).join(" + ");
-  const prefsSummary=p=>availability(p)+" · "+({both:"Semaine et week-end",weekday:"Sans week-end",weekend:"Week-end uniquement"}[p.weekend])+(p.hours==="0618"?" · 06 h–18 h":"");
+  const prefsSummary=p=>availability(p)+" · "+({both:"Semaine et week-end",weekday:"Sans week-end",weekend:"Week-end uniquement"}[p.weekend])+(p.hours==="0618"?" · 06 h–18 h":"")+(p.cycle?" · Cycle "+p.cycle.pattern.length+" j":"");
   const availability=p=>({day:"Jour uniquement",night:"Nuit uniquement",both:"Jour et nuit"}[p.availability]);
   const period=k=>k%2?"Nuit":"Jour";
   // Le CSV reçoit le texte original. Les fragments HTML et leurs attributs sont échappés.
@@ -66,13 +66,17 @@
   const monthName=()=>formatDate(0,{month:"long",year:"numeric"});
   const editable=n=>!s.finish&&!s.desk.active&&n>=s.day;
   const staffOrder=()=>s.staff.slice().sort((i,j)=>Q.rankOf(i)-Q.rankOf(j)||i-j);
-  let excluded=[],draftRecruits=[],inactiveRecruits=[],draftAgentPrefs={},underTarget=false,group=-1,scrollX=0,scrollY=0;
+  let excluded=[],draftRecruits=[],inactiveRecruits=[],draftAgentPrefs={},underTarget=false,group=-1,service="all",scrollX=0,scrollY=0;
   function assignment(n,i,raw=false){
     const k=s.plan[n].indexOf(i);
     return k<0?labels[Q.mark(s,n,i)]:Q.postCode(s,n,k)+" · "+period(k)+" · "+(raw?postText(k,n):post(k,n))+" · "+times(n,k)+" · "+Q.roles[Q.grade(k,s,n)];
   }
+  const serviceNames={all:"Tous les services",surete:"Sûreté · APS",ssiap:"Sécurité incendie · SSIAP"};
+  const visibleService=(d,k)=>Q.serviceMatches(s,d,k,service);
+  const relevantAgent=i=>service==="all"||s.plan.some((row,d)=>{const k=row.indexOf(i);return k>=0&&visibleService(d,k);})||currentPrefs(i).qualifications.some(g=>service==="surete"?g===2:g!==2);
   function monthlyLegend(){
-    const entries=Q.postLegend(s);
+    const active=new Set(s.plan.flatMap((row,d)=>Q.slots(s,d).filter(k=>visibleService(d,k)).map(k=>Q.postCode(s,d,k))));
+    const entries=Q.postLegend(s).filter(e=>service==="all"||active.has(e.code));
     const one=({code,period,segments})=>'<li><b class="m'+(period?"N":"J")+'">'+code+'</b><div>'+
       segments.map(({name,start,end,schedule,from,to})=>'<div><strong>'+htmlText(name)+'</strong><small>'+hh(start)+' – '+hh(end)+' · '+Q.serviceDayLabel(schedule)+(from===0&&to===Q.lastDay(s)?"":" · "+(from===to?"le "+(from+1):"du "+(from+1)+" au "+(to+1)))+'</small></div>').join("")+'</div></li>';
     return '<section class="postLegend" aria-label="Légende des postes"><h3>Légende des codes du planning</h3><p>J = jour · N = nuit · le numéro identifie le poste.</p><div class="postLegendGroups">'+
@@ -96,29 +100,29 @@
   }
   function month(){
     const readonly=!editable(s.day);
-    const coverage=s.plan.map((row,n)=>Q.forecast(s,n));
+    const serviceData=Q.serviceReport(s,service),coverage=serviceData.days;
     const vacancies=coverage.reduce((a,f,n)=>a+(n<s.day||s.finish?0:f.missing.length),0);
     const filled=coverage.reduce((a,f)=>a+f.hits,0),all=coverage.reduce((a,f)=>a+f.count,0);
     const firstGap=coverage.findIndex((f,n)=>n>=s.day&&f.missing.length);
     const cls=n=>Paie.dayClass(s.month,n)+" "+(Q.weekday(s.month,n)>=5?"weekend ":"")+(n===s.day?"today ":"")+(n<s.history.length?"past":"");
     const headers=s.plan.map((row,n)=>'<th scope="col" class="'+cls(n)+'"><button data-date="'+n+'" title="'+htmlText(dateLabel(s,n))+'" aria-label="'+htmlText(dateLabel(s,n))+'"><small>'+shortDays[Q.weekday(s.month,n)]+'</small>'+(n+1)+(Paie.holiday(s.month,n)?' ★':'')+'</button></th>').join("");
-    const gaps=coverage.map((f,n)=>'<td class="'+cls(n)+'"><button data-date="'+n+'" class="'+(f.missing.length?"gap":"green")+'" aria-label="'+fullDate(n)+' · '+f.missing.length+' postes vacants">'+(f.missing.length?f.missing.length:icon("check"))+'</button></td>').join("");
-    const rows=staffOrder().filter(i=>group<0||currentPrefs(i).qualifications.includes(group)).map(i=>{
-      const t=Q.totals(s,i);
-      return '<tr><th scope="row"><button data-stats="'+i+'" title="'+agentName(i)+'"><span>'+first(i)+'<small>'+qualification(i)+'</small></span><b class="'+(t.extra?"gold":"")+'">'+t.hours+' h<small>'+(t.extra?"+"+t.extra+" h":t.night+" N")+'</small></b></button></th>'+
+    const gaps=coverage.map((f,n)=>'<td class="'+cls(n)+'"><button data-date="'+n+'" class="'+(f.missing.length?"gap":"green")+'" title="'+f.missing.map(k=>Q.postCode(s,n,k)).join(", ")+'" aria-label="'+fullDate(n)+' · '+f.missing.length+' postes vacants">'+(f.missing.length?f.missing.length:icon("check"))+'</button></td>').join("");
+    const rows=staffOrder().filter(i=>relevantAgent(i)&&(group<0||currentPrefs(i).qualifications.includes(group))).map(i=>{
+      const t=Q.totals(s,i),shown=serviceData.people[i]||0;
+      return '<tr><th scope="row"><button data-stats="'+i+'" title="'+agentName(i)+'"><span class="screenName">'+first(i)+'<small>'+qualification(i)+'</small></span><span class="printName">'+agentName(i)+'<small>'+qualification(i)+'</small></span><b class="'+(t.extra?"gold":"")+'">'+(service==='all'?t.hours:shown)+' h<small>'+(service!=='all'?'Total '+t.hours+' h':t.extra?"+"+t.extra+" h":t.night+" N")+'</small></b></button></th>'+
         s.plan.map((row,n)=>{
-          const code=Q.mark(s,n,i),k=row.indexOf(i),display=k>=0?Q.postCode(s,n,k):code,title=agentName(i)+" · "+fullDate(n)+" · "+assignment(n,i);
-          return '<td class="'+cls(n)+'"><button class="mark m'+code+'" data-cell="'+i+'-'+n+'" title="'+title+'" aria-label="'+title+'">'+display+'</button></td>';
+          const code=Q.mark(s,n,i),k=row.indexOf(i),other=k>=0&&!visibleService(n,k),display=other?"↔":k>=0?Q.postCode(s,n,k):code,title=agentName(i)+" · "+fullDate(n)+" · "+(other?"Autre service · ":"")+assignment(n,i);
+          return '<td class="'+cls(n)+'"><button class="mark '+(other?'mOther':'m'+code)+'" data-cell="'+i+'-'+n+'" title="'+title+'" aria-label="'+title+'">'+display+'</button></td>';
         }).join("")+'</tr>';
     }).join("");
-    return '<div class="panel monthly">'+monthNavigation()+'<div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+'</h2><div class="mActions">'+
+    return '<div class="panel monthly">'+monthNavigation()+'<div class="serviceTabs" role="group" aria-label="Planning par service">'+Object.entries(serviceNames).map(([v,label])=>'<button data-service="'+v+'" aria-pressed="'+(service===v)+'">'+label+'</button>').join("")+'</div><div class="monthTop"><h2>'+icon("calendar")+' '+monthName()+' · '+serviceNames[service]+'</h2><div class="mActions">'+
       (readonly?(undo&&!undo.removal?'<button id="undo">Annuler</button>':'<small>Consultation</small>'):(undo&&!undo.removal?'<button id="undo">Annuler</button>':'')+'<button id="complete" '+(vacancies?"":"disabled")+'>'+icon("auto")+'Compléter le mois</button><button id="clearMonth">Vider</button>')+
-      (!s.finish&&(!s.desk.active||s.day<Q.lastDay(s))?'<button id="completeHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button class="primary" data-auto-distribute>'+icon("auto")+'Répartition automatique</button>':"")+'<button id="csv">CSV</button></div></div>'+
-      loadBar()+'<div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
+      (!s.finish&&(!s.desk.active||s.day<Q.lastDay(s))?'<button id="completeHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button class="primary" data-auto-distribute>'+icon("auto")+'Répartition automatique</button>':"")+'<button id="csv">CSV</button><button id="printMonth">Imprimer / PDF</button></div></div>'+
+      loadBar()+'<div class="serviceTotals"><b>'+h(serviceData.hours)+' agents</b><span>'+h(serviceData.requiredHours)+' demandées</span><span>'+h(serviceData.reliefHours)+' renforts</span>'+(service!=="all"?'<small>↔ Affectation dans l’autre service. Les outils de répartition s’appliquent à l’équipe commune.</small>':'')+'</div><div class="monthFilters"><div class="filters">'+["Tous",...Q.roles].map((r,i)=>'<button data-group="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+r+'</button>').join("")+'</div>'+
       '<div class="coverage"><b>'+filled+' / '+all+' postes</b>'+(vacancies?'<button class="gap" data-date="'+firstGap+'">'+vacancies+' à pourvoir</button>':'<b class="green">'+(s.finish?"Bilan":"Complet")+'</b>')+'</div></div>'+
 
       '<div class="mTools"><button data-jump="-7" aria-label="Reculer de sept colonnes">‹ 7 j</button><button id="jumpNow">Jour '+(s.day+1)+'</button><button data-jump="7" aria-label="Avancer de sept colonnes">7 j ›</button><span>Dimanche bleu · férié orange ★ · Touchez une date pour les postes.</span></div>'+
-      '<div id="matrix" tabindex="0" aria-label="Planning mensuel défilant"><table class="monthGrid"><thead><tr><th scope="col">Agent · Heures</th>'+headers+'</tr><tr><th scope="row">À pourvoir</th>'+gaps+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div id="matrix" tabindex="0" aria-label="Planning mensuel défilant"><table class="monthGrid"><thead><tr><th scope="col">Agent · Heures</th>'+headers+'</tr><tr><th scope="row">À pourvoir</th>'+gaps+'</tr><tr><th scope="row">Heures agents</th>'+coverage.map((r,n)=>'<td class="'+cls(n)+'">'+r.hours+'</td>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
       monthlyLegend()+'<div class="monthBottom"><span>'+(readonly?"Planning en consultation.":'Touchez une case pour la modifier ou un prénom pour consulter le détail des heures.')+' Les heures en orange dépassent la cible. Chaque nuit est comptée à la date de départ.'+(s.legacy?' Partie historique de 30 jours rattachée à novembre 2026.':'')+'</span>'+
       '<button id="backPC">'+(s.finish?"Bilan":"PC site")+' '+icon("right")+'</button></div></div>';
   }
@@ -155,14 +159,16 @@
   }
   const annualKey=key+".annual";
   let annualMonths=[];
-  function annualGrid(g){
+  const annualAgent=(g,i,mode)=>mode==="all"||g.plan.some((row,d)=>{const k=row.indexOf(i);return k>=0&&Q.serviceMatches(g,d,k,mode);})||Q.agentPrefs(g,i,Q.lastDay(g)).qualifications.some(x=>mode==="surete"?x===2:x!==2);
+  function annualGrid(g,mode="all"){
     const heads=g.plan.map((_,d)=>'<th class="'+Paie.dayClass(g.month,d)+'" title="'+htmlText(dateLabel(g,d))+'"><small>'+shortDays[Q.weekday(g.month,d)]+'</small><br>'+(d+1)+(Paie.holiday(g.month,d)?' ★':'')+'</th>').join("");
-    const body=Paie.roster(g).map(i=>'<tr><th>'+htmlText(Q.nameOf(i,g))+'</th>'+g.plan.map((row,d)=>{
-      const k=row.indexOf(i),code=Q.mark(g,d,i);
-      return '<td class="'+Paie.dayClass(g.month,d)+'"><span class="m'+code+'">'+(k<0?code:Q.postCode(g,d,k))+'</span></td>';
+    const body=Paie.roster(g).filter(i=>annualAgent(g,i,mode)).map(i=>'<tr><th>'+htmlText(Q.nameOf(i,g))+'</th>'+g.plan.map((row,d)=>{
+      const k=row.indexOf(i),code=Q.mark(g,d,i),other=k>=0&&!Q.serviceMatches(g,d,k,mode);
+      return '<td class="'+Paie.dayClass(g.month,d)+'"><span class="'+(other?"mOther":"m"+code)+'">'+(other?"↔":k<0?code:Q.postCode(g,d,k))+'</span></td>';
     }).join("")+'</tr>').join("");
-    const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY).length+'</td>').join("");
-    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)).join(" / ")+'</p>').join("")+'</details>';
+    const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY&&Q.serviceMatches(g,d,k,mode)).length+'</td>').join("");
+    const codes=new Set(g.plan.flatMap((row,d)=>Q.slots(g,d).filter(k=>Q.serviceMatches(g,d,k,mode)).map(k=>Q.postCode(g,d,k))));
+    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).filter(x=>mode==="all"||codes.has(x.code)).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)).join(" / ")+'</p>').join("")+'</details>';
   }
   function mergePreparedMonths(months){
     return months.map(g=>{
@@ -172,15 +178,15 @@
   }
   function annualDetails(){
     if(!annualMonths.length)return;
-    const g=annualMonths[+$("annualMonth").value],reports=annualMonths.map(payRows),all=Paie.total(reports.flat()),rows=reports[+$("annualMonth").value],monthTotal=Paie.total(rows);
-    $("annualDetails").innerHTML='<div class="annualStats">'+line("Année · heures planifiées",h(all.hours))+line("Année · brut estimé",Paie.euros(all.gross))+line("Mois · brut estimé",Paie.euros(monthTotal.gross))+line("Année · vacations non pourvues",annualMonths.reduce((n,m)=>n+m.plan.reduce((a,row,d)=>a+Q.slots(m,d).filter(k=>row[k]===Q.EMPTY).length,0),0))+'</div>'+annualGrid(g)+'<h3>Majorations et salaires du mois</h3>'+payTable(rows)+payNote;
+    const g=annualMonths[+$("annualMonth").value],mode=$("annualService").value,reports=annualMonths.map(payRows),all=Paie.total(reports.flat()),rows=reports[+$("annualMonth").value],monthTotal=Paie.total(rows),services=annualMonths.map(m=>Q.serviceReport(m,mode));
+    $("annualDetails").innerHTML='<div class="annualStats">'+line("Année · heures agents du service",h(services.reduce((n,r)=>n+r.hours,0)))+line("Année · brut tous services",Paie.euros(all.gross))+line("Mois · brut tous services",Paie.euros(monthTotal.gross))+line("Année · vacations non pourvues",services.reduce((n,r)=>n+r.days.reduce((a,d)=>a+d.missing.length,0),0))+'</div>'+annualGrid(g,mode)+'<h3>Majorations et salaires du mois · tous services</h3>'+payTable(rows)+payNote;
   }
   function showAnnual(){
     let saved=null;try{saved=JSON.parse(localStorage.getItem(annualKey));if(saved?.months?.length===12&&saved.months.every(Q.valid))annualMonths=mergePreparedMonths(saved.months);}catch{}
     const selected=annualMonths[0]?.month.slice(0,4)||(setup?$("newMonth").value:s.month).slice(0,4);
-    show("Planning annuel",'<p>Générez les 12 mois avec les postes, horaires, coefficients et agents actuels. Les mois préparés et sauvegardés dans le planning mensuel sont repris ; les autres mois sont des projections à effectif constant. Aucune embauche automatique ; les manques restent visibles. L’activité variable des postes est simulée ; la projection ne modifie pas le planning mensuel.</p><div class="annualControls"><label>Année <input id="annualYear" type="number" min="2000" max="2099" value="'+selected+'"></label><button id="annualGenerate" class="primary">Générer et sauvegarder</button><label>Mois <select id="annualMonth">'+Array.from({length:12},(_,i)=>'<option value="'+i+'">'+new Date(2026,i,1).toLocaleDateString("fr-FR",{month:"long"})+'</option>').join("")+'</select></label><button id="annualCSV" '+(annualMonths.length?"":"disabled")+'>CSV annuel</button></div><p id="annualStatus" role="status">'+(annualMonths.length?"Projection enregistrée / chargée.":"Choisissez une année.")+'</p><div id="annualDetails"></div>');
+    show("Planning annuel",'<p>Générez les 12 mois avec les postes, horaires, coefficients et agents actuels. Les mois préparés et sauvegardés dans le planning mensuel sont repris ; les autres mois sont des projections à effectif constant. Aucune embauche automatique ; les manques restent visibles. L’activité variable des postes est simulée ; la projection ne modifie pas le planning mensuel.</p><div class="annualControls"><label>Année <input id="annualYear" type="number" min="2000" max="2099" value="'+selected+'"></label><button id="annualGenerate" class="primary">Générer et sauvegarder</button><label>Mois <select id="annualMonth">'+Array.from({length:12},(_,i)=>'<option value="'+i+'">'+new Date(2026,i,1).toLocaleDateString("fr-FR",{month:"long"})+'</option>').join("")+'</select></label><label>Service <select id="annualService">'+Object.entries(serviceNames).map(([v,label])=>'<option value="'+v+'" '+(v===service?"selected":"")+'>'+label+'</option>').join("")+'</select></label><button id="annualCSV" '+(annualMonths.length?"":"disabled")+'>CSV annuel</button></div><p id="annualStatus" role="status">'+(annualMonths.length?"Projection enregistrée / chargée.":"Choisissez une année.")+'</p><div id="annualDetails"></div>');
     if(annualMonths.length){$("annualMonth").value=String(Number((setup?$("newMonth").value:s.month).slice(5,7))-1);annualDetails();}
-    $("annualMonth").onchange=annualDetails;
+    $("annualMonth").onchange=$("annualService").onchange=annualDetails;
     $("annualGenerate").onclick=async()=>{
       const year=Number($("annualYear").value),g=planningTemplate();
       if(!g||!Number.isInteger(year)||year<2000||year>2099){$("annualStatus").textContent="Vérifiez l’année (2000–2099) et les paramètres.";return;}
@@ -196,6 +202,12 @@
       finally{button.disabled=false;}
     };
     $("annualCSV").onclick=()=>{
+      const mode=$("annualService").value;
+      if(mode!=="all"){
+        const rows=[["Mois","Agent",...Array.from({length:31},(_,d)=>"Jour "+(d+1)),"Heures service","Heures tous services"]];
+        for(const g of annualMonths){const r=Q.serviceReport(g,mode);for(const i of Paie.roster(g).filter(i=>annualAgent(g,i,mode)))rows.push([g.month,safeCSVName(Q.nameOf(i,g)),...Array.from({length:31},(_,d)=>{if(d>=g.plan.length)return "";const k=g.plan[d].indexOf(i);return k<0?Q.mark(g,d,i):Q.serviceMatches(g,d,k,mode)?Q.postCode(g,d,k):"Autre service";}),r.people[i]||0,Q.totals(g,i).hours]);}
+        downloadCSV("Planning-annuel-"+mode+"-"+annualMonths[0].month.slice(0,4)+".csv",rows);return;
+      }
       const rows=[["Mois","Agent",...Array.from({length:31},(_,d)=>"Jour "+(d+1)),...payrollColumns]];
       for(const g of annualMonths)for(const r of payRows(g))rows.push([g.month,safeCSVName(r.name),...Array.from({length:31},(_,d)=>{if(d>=g.plan.length)return "";const k=g.plan[d].indexOf(r.i);return k<0?Q.mark(g,d,r.i):Q.postCode(g,d,k);}),...payrollValues(r)]);
       downloadCSV("Planning-annuel-"+annualMonths[0].month.slice(0,4)+".csv",rows);
@@ -217,8 +229,8 @@
     const readOnly=!editable(n)||["–","F","A"].includes(code);
     const base='<p>'+qualification(i)+' · '+assignment(n,i)+'</p>';
     if(readOnly)return show(title,base+'<p>Cette case est en consultation.</p>');
-    const a=Q.view(s,n),locked=code==="R"||code==="C";
-    const choices=locked?"":Q.slots(s,n).filter(j=>Q.compatible(i,j,s,n)&&j!==k).map(j=>{
+    const a=Q.view(s,n),cycleRest=Q.cycleDay(Q.agentPrefs(s,i,n),s.month,n)==="R",locked=code==="R"||code==="C";
+    const choices=locked?"":Q.slots(s,n).filter(j=>Q.compatible(i,j,s,n)&&j!==k&&visibleService(n,j)).map(j=>{
       const who=row[j],reason=Q.status(s,n,a,i,j)||(k>=0&&who>=0?Q.status(s,n,a,who,k):"");
       const desc=reason|| (who===-1?"À pourvoir":who===-2?"Remplacer le renfort":(k<0?"Remplacer ":"Permuter avec ")+first(who));
       return '<button class="pick" data-place="'+j+'" '+(reason?"disabled":"")+'><span class="m'+(j%2?"N":"J")+'">'+(j%2?"N":"J")+'</span><span>'+post(j,n)+'<small>'+period(j)+' · '+times(n,j)+'</small></span><strong>'+desc+'</strong></button>';
@@ -226,7 +238,7 @@
     show(title,base+'<div class="choices">'+(k>=0?'<button id="release">Libérer la vacation</button>':'')+(locked?'<button id="unblock">Rendre disponible</button>':'')+'</div>'+
       '<div class="timeOff"><label>Jusqu’au <select id="through">'+s.plan.map((_,j)=>j<n?"":'<option value="'+j+'">'+fullDate(j)+'</option>').join("")+'</select></label>'+
       '<div class="choices"><button data-off="R">Fixer un repos</button><button data-off="C">Poser un congé</button></div></div>'+
-      (locked?'<p>Rendez cet agent disponible pour lui attribuer une vacation.</p>':'<h3>Affecter à un poste</h3>'+choices)+
+      (cycleRest?'<p>Repos imposé par le cycle. Modifiez le cycle dans Paramètres agents si nécessaire.</p>':locked?'<p>Rendez cet agent disponible pour lui attribuer une vacation.</p>':'<h3>Affecter à un poste</h3>'+choices)+
       '<button class="inspect" id="inspect">Voir les postes de cette journée '+icon("right")+'</button>');
     const apply=fn=>{modal.close();d=n;change(fn);};
     $("inspect").onclick=()=>{modal.close();openDate(n);};
@@ -252,6 +264,12 @@
     }else show(fullDate(n),roster(s.plan[n],false,n));
   }
   function exportMonth(){
+    if(service!=="all"){
+      const report=Q.serviceReport(s,service),rows=[["Agent","Qualification",...s.plan.map((_,n)=>fullDate(n)+" "+s.month.slice(0,4)),"Heures service","Heures tous services"]];
+      Paie.roster(s).filter(relevantAgent).forEach(i=>rows.push([safeCSVName(rawName(i)),qualification(i),...s.plan.map((row,n)=>{const k=row.indexOf(i);return k>=0&&!visibleService(n,k)?"Autre service":assignment(n,i,true);}),report.people[i]||0,Q.totals(s,i).hours]));
+      rows.push(["Vacations à pourvoir","",...report.days.map(r=>r.missing.length)],["Heures agents","",...report.days.map(r=>r.hours)]);
+      downloadCSV("Planning-"+service+"-"+s.month+".csv",rows);return;
+    }
     const totals=["Jour","Nuit","Week-end","Heures de vacation","Heures réalisées","Cible mensuelle","Heures supplémentaires","Contrat (%)"];
     const rows=[["Agent","Qualification",...s.plan.map((_,n)=>fullDate(n)+" "+s.month.slice(0,4)),...totals]];
     const former=(s.departures||[]).filter(r=>r.day>s.joined[r.i]);
@@ -801,12 +819,21 @@
       '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
       '<p>Pour chaque poste, activez le jour, la nuit ou les deux, puis choisissez les horaires, les qualifications et les jours de prestation. Une nuit est rattachée au jour où elle commence.</p>'+
-      '<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
+      (before?'<div class="modelTools"><button id="mixedModel">Modèle Sûreté + SSIAP · 07 h–19 h</button><small>Exemple générique modifiable, sans données de site réel.</small></div>':'')+'<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
       (before?"":limits)+'<div class="jobsConfig">'+jobCards(r)+'</div>'+
       '<p>Pour les postes à activité variable, « Selon activité » suit les besoins de l’usine ; les autres choix définissent une prestation fixe. Dans le jeu, un SSIAP 2 peut remplacer un SSIAP 1.</p>'+
       (before?limits+'<div class="hireBox"><label class="strict"><input id="autoStart" type="checkbox">Recruter avant le démarrage pour éviter les heures supplémentaires</label><small>La simulation complète les postes vacants et propose des contrats à temps plein. Vous vérifierez les effectifs et les coûts avant de confirmer.</small></div>':"")+'<div id="ruleError" role="alert" class="red"></div><div class="prepActions">'+
       (before?(hasGame?'<button id="cancelSetup">Reprendre ma partie</button>':"")+'<button id="prepareHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button id="prepareExact" class="primary">'+icon("auto")+'Répartition automatique</button><button id="prepare">Vérifier le planning '+icon("right")+'</button>':
       '<small id="pendingShifts" role="status"></small><button id="restoreRules">Valeurs initiales</button><button id="reviewRules" class="primary">Vérifier et appliquer</button>')+'</div></div>';
+  }
+  function mixedModel(){
+    const r=readRules();
+    const make=(id,name,grade,dayOnly=false,start=7,stop=19,mode="both")=>{
+      const day=[0,0,0],night=[0,0,0];day[grade]=1;if(!dayOnly)night[grade]=1;
+      return {id,name,day:grade,night:grade,crew:[day,night],start,stop,from:19,to:7,flex:dayOnly,serviceDays:[mode,"both"]};
+    };
+    r.jobs=[make(0,"Chef d’équipe incendie",0),make(1,"Opérateur incendie",1),make(2,"Chef de poste sûreté",2),make(3,"Opérateur sûreté",2),make(6,"Accueil et badges",2,true,9,16,"weekday")];
+    show("Appliquer le modèle mixte ?",'<p>Les postes du brouillon seront remplacés par cinq prestations génériques Sûreté et SSIAP. Les agents, leurs paramètres et les plannings sauvegardés ne changent pas.</p>',"Appliquer",()=>{renderPosts(r);toast("Modèle mixte chargé · ajustez vos besoins");});
   }
   function readRules(){
     const n=id=>$(id).value===""?NaN:Number($(id).value);
@@ -1104,18 +1131,22 @@
   }
   function controlsPrefs(p,prefix="pref",qualifications=true,rank=p.qualifications[0]){
     const select=(name,options,value)=>'<select id="'+prefix+name+'">'+options.map(([k,label])=>'<option value="'+k+'" '+(k===value?"selected":"")+'>'+label+'</option>').join("")+'</select>';
+    const anchor=p.cycle?.anchor||(setup?$("newMonth")?.value:s.month)+"-01",pattern=p.cycle?.pattern||"TTRRTTTRRTTRRR";
     return (qualifications?'<fieldset class="agentQualifications"><legend>Qualifications autorisées</legend>'+[2,1,0].map(g=>'<label class="strict"><input type="checkbox" id="'+prefix+'Grade'+g+'" '+(p.qualifications.includes(g)?"checked":"")+'>'+Q.roles[g]+'</label>').join("")+'</fieldset>':"")+
       '<label>Vacation'+select("Availability",[["both","Jour et nuit"],["day","Jour uniquement"],["night","Nuit uniquement"]],p.availability)+'</label>'+
       '<label>Jours de travail'+select("Weekend",[["both","Semaine et week-end"],["weekday","Du lundi au vendredi"],["weekend","Week-end uniquement"]],p.weekend)+'</label>'+
-      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>'+ '<label>Coefficient salarial · CCN 1351'+select("Coefficient",Object.entries(Paie.grid).map(([c,v])=>[c+"",c.replace("AM","Maîtrise ").replace(/^E/,"Exploitation ")+" · "+Paie.euros(v)+" / mois"]),Paie.coefficient(p,rank))+'</label><small>Grille 2026 · selon l’emploi réellement exercé, pas le diplôme seul.</small>';
+      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>'+ '<label>Coefficient salarial · CCN 1351'+select("Coefficient",Object.entries(Paie.grid).map(([c,v])=>[c+"",c.replace("AM","Maîtrise ").replace(/^E/,"Exploitation ")+" · "+Paie.euros(v)+" / mois"]),Paie.coefficient(p,rank))+'</label><small>Grille 2026 · selon l’emploi réellement exercé, pas le diplôme seul.</small>'+ '<label>Cycle de travail'+select("Cycle",[["free","Sans cycle imposé"],["223","2-2-3 (14 jours)"],["custom","Cycle personnalisé"]],p.cycle?(p.cycle.pattern==="TTRRTTTRRTTRRR"?"223":"custom"):"free")+'</label><div id="'+prefix+'CycleFields" class="cycleFields"><label>Premier jour du cycle<input type="date" id="'+prefix+'Anchor" value="'+htmlText(anchor)+'"></label><label>Motif du cycle<input type="text" id="'+prefix+'Pattern" maxlength="42" value="'+htmlText(pattern)+'"></label><small>T = travail (jour ou nuit), J = jour, N = nuit, R = repos. De 2 à 42 jours. Le motif continue d’un mois à l’autre ; le travail autorisé n’est pas une affectation garantie.</small></div>';
   }
   function readPrefs(prefix,grades){
-    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value,coefficient:$(prefix+"Coefficient").value};
+    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value,coefficient:$(prefix+"Coefficient").value,...($(prefix+"Cycle").value==="free"?{}:{cycle:{anchor:$(prefix+"Anchor").value,pattern:$(prefix+"Cycle").value==="223"?"TTRRTTTRRTTRRR":$(prefix+"Pattern").value.toUpperCase().replace(/\s/g,"")}})};
   }
   function linkPrefs(prefix){
     const availability=$(prefix+"Availability"),hours=$(prefix+"Hours");
     const sync=()=>{if(hours.value==="0618")availability.value="day";availability.disabled=hours.value==="0618";};
     hours.onchange=sync;sync();
+    const cycle=$(prefix+"Cycle"),pattern=$(prefix+"Pattern");
+    const syncCycle=()=>{$(prefix+"CycleFields").hidden=cycle.value==="free";pattern.disabled=cycle.value!=="custom";if(cycle.value==="223")pattern.value="TTRRTTTRRTTRRR";};
+    cycle.onchange=syncCycle;syncCycle();
   }
   function showAgentSettings(){
     if(!setup&&!Q.canAdd(s))return show("Paramètres agents","<p>La campagne est terminée.</p>");
@@ -1136,7 +1167,7 @@
     linkPrefs("pref");
     $("ok").onclick=()=>{
       const prefs=readPrefs("pref");
-      if(!Q.prefsOK(prefs)){$("prefsError").textContent="Sélectionnez au moins une qualification.";return;}
+      if(!Q.prefsOK(prefs)){$("prefsError").textContent="Vérifiez les qualifications et le motif / la date du cycle.";return;}
       if(setup){
         if(draft)draftRecruits[j]={...p,options:prefs};else draftAgentPrefs={...draftAgentPrefs,[i]:prefs};
         initialCount();saveDraft(readRules());modal.close();toast("Paramètres de "+name+" enregistrés");return;
@@ -1505,6 +1536,7 @@
       const id=Number(b.closest("section").dataset.jobId);
       input.value=Q.posts[id]||"Poste "+(id+1);syncName(input);updateCrew();input.focus();return;
     }
+    if(b.id==="mixedModel")return mixedModel();
     if(b.id==="prepareExact")return prepare(true);
     if(b.id==="prepareHire")return prepare(false,true);
     if(b.id==="prepare")return prepare();
@@ -1515,6 +1547,8 @@
     if(x.tab==="month"||b.id==="toMonth"){tab="month";draw();return;}
     if(x.tab==="history"||b.id==="backPC"){tab=x.tab|| (s.finish?"history":"desk");draw();window.scrollTo(0,0);return;}
     if(b.id==="csv")return exportMonth();
+    if(b.id==="printMonth"){window.print();return;}
+    if(x.service!==undefined&&Object.hasOwn(serviceNames,x.service)){service=x.service;group=-1;draw();return;}
     if(x.group!=null){group=+x.group;draw();$("matrix").scrollTop=0;return;}
     if(x.stats!=null)return agentSummary(+x.stats);
     if(x.cell){const [i,n]=x.cell.split("-").map(Number);return editCell(i,n);}
@@ -1544,7 +1578,7 @@
       if($("withMoves"))$("withMoves").onclick=()=>{modal.close();redistribute();};
       return;
     }
-    if(b.id==="clearMonth")return show("Vider le planning ?",'<p>Les affectations et les renforts seront retirés du '+fullDate(s.day)+' à la fin du mois. Les repos fixés, congés et absences resteront en place.</p>',"Vider",()=>change(()=>{s.plan.slice(s.day).forEach(row=>row.fill(-1));return [];}));
+    if(b.id==="clearMonth")return show("Vider le planning ?",'<p>Les affectations et les renforts de « '+serviceNames[service]+' » seront retirés du '+fullDate(s.day)+' à la fin du mois. Les repos fixés, congés et absences resteront en place.</p>',"Vider",()=>change(()=>{s.plan.forEach((row,n)=>{if(n>=s.day)row.forEach((_,k)=>{if(Q.need(s,n,k)&&visibleService(n,k))row[k]=Q.EMPTY;});});return [];}));
     if(b.id==="delegate")return startDuty(true);
     if(b.id==="manual"||b.id==="manage"){d=s.day;tab=b.id==="manual"?"planning":"month";draw();window.scrollTo(0,0);return;}
     if(x.decision!=null)return takeDecision(+x.decision,+x.agent);

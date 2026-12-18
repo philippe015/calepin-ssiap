@@ -171,8 +171,40 @@ const Direction=(()=>{
     return {start,end,hours:end-start,role:roleAt(j,k,span(r))};
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
+  // Cycle calendaire : J/N imposent une vacation, T autorise jour ou nuit,
+  // R interdit une nouvelle prise de poste. La phase ne redémarre pas au 1er du mois.
+  function cycleOK(c){
+    if(c===undefined)return true;
+    if(!c||typeof c.pattern!=="string"||!/^[TJNR]{2,42}$/.test(c.pattern)||!/[TJN]/.test(c.pattern)||!/^20\d\d-\d\d-\d\d$/.test(c.anchor))return false;
+    const date=new Date(c.anchor+"T00:00:00Z");
+    return !isNaN(+date)&&date.toISOString().slice(0,10)===c.anchor;
+  }
+  function cycleDay(p,month,d){
+    if(!p.cycle||!cycleOK(p.cycle)||!month)return "T";
+    const delta=Math.round((Date.parse(month+"-01T00:00:00Z")-Date.parse(p.cycle.anchor+"T00:00:00Z"))/86400000)+d;
+    const n=p.cycle.pattern.length;
+    return p.cycle.pattern[(delta%n+n)%n];
+  }
+  const serviceOf=(s,d,k)=>grade(k,s,d)===2?"surete":"ssiap";
+  const serviceMatches=(s,d,k,service)=>service==="all"||serviceOf(s,d,k)===service;
+  function serviceReport(s,service="all"){
+    const people={};
+    const days=s.plan.map((row,d)=>{
+      const r={count:0,hits:0,missing:[],hours:0,requiredHours:0,reliefHours:0};
+      for(const k of slots(s,d)){
+        if(!serviceMatches(s,d,k,service))continue;
+        const duration=shift(s,d,k).hours,i=row[k];
+        r.count++;r.requiredHours+=duration;
+        if(i===EMPTY)r.missing.push(k);
+        else {r.hits++;if(i===TEMP)r.reliefHours+=duration;
+          else {r.hours+=duration;people[i]=(people[i]||0)+duration;}}
+      }
+      return r;
+    });
+    return {days,people,hours:days.reduce((n,r)=>n+r.hours,0),requiredHours:days.reduce((n,r)=>n+r.requiredHours,0),reliefHours:days.reduce((n,r)=>n+r.reliefHours,0)};
+  }
   const defaultPrefs=(grade,aps=false,availability="both")=>({qualifications:grade===0?[0,1,...(aps?[2]:[])]:grade===1?[1,...(aps?[2]:[])]:[2],availability,weekend:"both",hours:"any"});
-  const prefsOK=p=>!!p&&Array.isArray(p.qualifications)&&p.qualifications.length>0&&p.qualifications.length<=3&&new Set(p.qualifications).size===p.qualifications.length&&p.qualifications.every(g=>[0,1,2].includes(g))&&["both","day","night"].includes(p.availability)&&["both","weekday","weekend"].includes(p.weekend)&&["any","0618"].includes(p.hours)&&(p.hours!=="0618"||p.availability==="day")&&(p.coefficient===undefined||/^(E(?:120|130|140|150|160|175|190|210|230|250)|AM(?:150|160|170|185|200|215|235|255|275))$/.test(p.coefficient));
+  const prefsOK=p=>!!p&&cycleOK(p.cycle)&&Array.isArray(p.qualifications)&&p.qualifications.length>0&&p.qualifications.length<=3&&new Set(p.qualifications).size===p.qualifications.length&&p.qualifications.every(g=>[0,1,2].includes(g))&&["both","day","night"].includes(p.availability)&&["both","weekday","weekend"].includes(p.weekend)&&["any","0618"].includes(p.hours)&&(p.hours!=="0618"||p.availability==="day")&&(p.coefficient===undefined||/^(E(?:120|130|140|150|160|175|190|210|230|250)|AM(?:150|160|170|185|200|215|235|255|275))$/.test(p.coefficient));
   const draftPrefsOK=p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&Object.entries(p).every(([key,value])=>String(Number(key))===key&&initialStaff().includes(Number(key))&&prefsOK(value));
   function agentPrefs(s,i,d=s?.day??0){
     const versions=s?.agentPrefs?.[i]||[];
@@ -184,6 +216,7 @@ const Direction=(()=>{
   function shiftRestriction(i,k,s,d=s?.day){
     const p=agentPrefs(s,i,d),night=k%2===1;
     if(p.availability!=="both"&&p.availability!==(night?"night":"day"))return "Indisponible sur cette vacation";
+    const c=cycleDay(p,s.month,d);if(c==="R")return "Repos du cycle";if(c==="J"&&night||c==="N"&&!night)return "Vacation incompatible avec le cycle";
     if(p.weekend==="both"&&p.hours==="any")return "";
     const {start,end}=shift(s,d,k),weekend=p.weekend!=="both"&&weekday(s.month,d)>=5,nextWeekend=p.weekend!=="both"&&weekday(s.month,d+1)>=5;
     // Une nuit qui traverse minuit doit respecter les deux jours concernés.
@@ -606,6 +639,7 @@ const Direction=(()=>{
     if(c.leave.includes(i))return "C";
     if(c.rest.includes(i))return "R";
     if((d===s.day&&!s.finish?s.course:s.history[d]?.course)?.includes(i))return "F";
+    if(cycleDay(agentPrefs(s,i,d),s.month,d)==="R")return "R";
     return d<s.history.length||d===s.day&&s.desk.active?"R":"·";
   }
   function block(s,d,end,i,code){
@@ -1207,7 +1241,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

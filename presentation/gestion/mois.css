@@ -140,3 +140,33 @@ dialog:has(.payTable),dialog:has(.annualControls){width:min(96vw,1150px)}
 .monthNavigator input{font:inherit;min-height:42px;background:#1c3046;color:var(--ice);border:1px solid #37526a;border-radius:8px;padding:6px 9px;color-scheme:dark}
 .monthNavigator small{color:var(--sub);font-size:12px;margin-left:auto}
 @media(max-width:650px){.monthNavigator{padding:10px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.monthNavigator label{grid-row:1;grid-column:1/3;display:flex;flex-direction:column;align-items:stretch;gap:3px}.monthNavigator #openPlanningMonth{grid-row:1;grid-column:3;align-self:end}.monthNavigator [data-month-step="-1"]{grid-row:2;grid-column:1}.monthNavigator [data-month-step="1"]{grid-row:2;grid-column:3}.monthNavigator small{grid-row:2;grid-column:2;text-align:center;margin:0;font-size:10px}.monthNavigator input{width:100%;min-width:0;box-sizing:border-box}.monthNavigator button{padding:5px;min-width:0;font-size:12px}}
+.serviceTabs{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:#101d2d}
+.serviceTabs button{flex:1;min-width:130px;min-height:42px;font-size:13px}
+.serviceTabs button[aria-pressed="true"]{background:#164940;border-color:#3b9c88;color:#aaf5db}
+.serviceTotals{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:9px 16px;font-size:13px;color:var(--sub);border-bottom:1px solid var(--line)}
+.serviceTotals b{color:var(--accent)}.serviceTotals small{flex:1 1 100%}
+.monthGrid .mOther{background:#344152;color:#b7c7d9}
+.printName{display:none}
+.cycleFields[hidden]{display:none}
+.cycleFields{background:#132437;border:1px solid #334b64;border-radius:9px;padding:10px;margin:8px 0}
+.modelTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.modelTools small{color:var(--sub)}
+@media print {
+  @page{size:A4 landscape;margin:8mm}
+  body{background:#fff!important;color:#172032!important}
+  header,footer,.title,.gameTools,#departureBanner,#metrics,#toast,.monthNavigator,.serviceTabs,.mActions,.loadBar,.monthFilters,.mTools,.monthBottom,dialog,.modelTools{display:none!important}
+  body main.wrap{max-width:none!important;width:100%!important;padding:0!important}
+  .monthly,.monthTop,.serviceTotals,.postLegend{background:white!important;color:#172032!important;border:0!important;box-shadow:none!important;padding:4px!important}
+  #matrix{overflow:visible!important;max-height:none!important}
+  .monthGrid{width:100%;table-layout:fixed;font-size:7px;white-space:normal;--fixed:100px;--day:15px}
+  .monthGrid thead,.monthGrid tr>th:first-child{position:static!important;box-shadow:none!important}
+  .monthGrid tr>th:first-child{width:114px;min-width:114px;background:#f0f3f7!important;color:#172032!important}
+  .monthGrid td,.monthGrid th{background:#fff!important;color:#172032!important;border:1px solid #c5ccd5!important;padding:0!important;min-width:0}
+  .monthGrid .weekend,.monthGrid .sunday{background:#e5edf6!important}.monthGrid .holiday{background:#ffe8b1!important}
+  .monthGrid button{font-size:7px!important;min-height:19px!important;color:#172032!important;line-height:1.1}
+  .monthGrid .mJ{background:#fff0a6!important}.monthGrid .mN{background:#ccd5ff!important}.monthGrid .mC{background:#c7efdc!important}.monthGrid .mOther{background:#e7e7e7!important}
+  .monthGrid tbody th small,.monthGrid tbody th b{font-size:6px!important;color:#172032!important}
+  .monthGrid tbody th button{padding:1px!important}.screenName{display:none!important}.printName{display:block!important}
+  .postLegendGroups li,.postLegendGroups strong,.postLegendGroups small,.postLegend h3,.postLegend h4{color:#172032!important}
+  .postLegend{break-inside:avoid}.monthGrid tr{break-inside:avoid}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
