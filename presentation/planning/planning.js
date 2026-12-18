@@ -31,14 +31,22 @@ function modal(title,body,action,ok='Enregistrer'){
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
 }
 const active=(x)=>x.active!==false;
+// Les anciennes sauvegardes associaient une seule qualification à tout le poste.
+function crew(p,t){
+ return t.crew??roles.map(r=>r===p.role?t.count:0);
+}
+function crewText(p,t,filtered=false){
+ return crew(p,t).map((n,i)=>n&&(!filtered||visible({role:roles[i]}))?n+' × '+roles[i]:'').filter(Boolean).join(' · ');
+}
 function slots(month=m){
  const g=db.months[month],out=[];
  for(let d=0;d<Q.lengthOf(month);d++)for(const p of g.posts.filter(active))for(const t of p.shifts){
  const we=Q.weekday(month,d)>=5,normal=t.days==='both'||t.days===(we?'weekend':'weekday');
  if(!(Q.holiday(month,d)&&t.holiday!=='normal'?t.holiday==='yes':normal))continue;
- for(let j=0;j<t.count;j++){
- const id=[d,p.id,t.type,j].join('_'),start=Date.parse(date(month,d))*1+3600000*t.start;
- out.push({...t,d,id,name:p.name,role:p.role,code:t.type+p.number,who:g.plan[id],startMs:start,endMs:start+t.hours*3600000});
+ const numbers=crew(p,t);
+ for(const [index,role] of roles.entries())for(let j=0;j<numbers[index];j++){
+ const id=[d,p.id,t.type,j].join('_')+(role===p.role?'':'_q'+index),start=Date.parse(date(month,d))*1+3600000*t.start;
+ out.push({...t,d,id,name:p.name,role,code:t.type+p.number,who:g.plan[id],startMs:start,endMs:start+t.hours*3600000});
  }
  }
  return out;
@@ -109,16 +117,19 @@ function agent(id){
 function days(v,k){return select('Jours',k,v,[['both','Tous les jours'],['weekday','Lundi au vendredi'],['weekend','Samedi et dimanche']])}
 function post(id){
  const p=data().posts.find(x=>x.id===id)||{id:uid(),number:Math.max(0,...data().posts.map(x=>x.number))+1,role:'APS',shifts:[]};
- modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"')+select('Qualification requise','role',p.role,roles))+
- ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J';return '<fieldset><legend>'+t+p.number+' · '+(j?'Jour':'Nuit')+'</legend>'+grid(field('Agents requis (0 = fermé)',t+'count',x?.count??(!id&&j?1:0),'number','min="0" max="30"')+field('Début (h)',t+'start',x?.start??(j?6:18),'number','min="0" max="23"')+field('Fin (h)',t+'end',x?x.end%24:j?18:6,'number','min="0" max="23"')+days(x?.days||'both',t+'days')+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
+ modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"'))+
+ '<p class="note">Indiquez le nombre d’agents par qualification. Laissez les trois effectifs à zéro pour fermer la vacation.</p>'+
+ ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):[0,0,0];return '<fieldset><legend>'+t+p.number+' · '+(j?'Jour':'Nuit')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (h)',t+'start',x?.start??(j?6:18),'number','min="0" max="23"')+field('Fin (h)',t+'end',x?x.end%24:j?18:6,'number','min="0" max="23"')+days(x?.days||'both',t+'days')+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
  const shifts=[];for(const type of ['J','N']){
- const count=+f.get(type+'count');if(!count)continue;
+ const crew=roles.map((_,i)=>Number(f.get(type+'q'+i))),count=crew.reduce((n,v)=>n+v,0);
+ if(crew.some(v=>!Number.isInteger(v)||v<0||v>30))throw Error('Chaque effectif doit être un entier entre 0 et 30.');
+ if(!count)continue;
  const start=+f.get(type+'start'),finish=+f.get(type+'end'),end=finish+(finish<=start?24:0),hours=end-start;
  if(hours>12||type==='J'&&end>24)throw Error('Vérifiez les horaires. Chaque vacation doit durer de 1 à 12 h. Seule la nuit peut dépasser minuit.');
- shifts.push({count,start,end,hours,type,days:f.get(type+'days'),holiday:f.get(type+'holiday')});
+ shifts.push({count,crew,start,end,hours,type,days:f.get(type+'days'),holiday:f.get(type+'holiday')});
  }
  if(!shifts.length||!f.get('name').trim())throw Error('Saisissez un nom et au moins un agent requis.');
- Object.assign(p,{name:f.get('name').trim(),role:f.get('role'),shifts});if(!id)data().posts.push(p);report=clean(context())+' affectation(s) libérée(s).';
+ Object.assign(p,{name:f.get('name').trim(),shifts});if(!id)data().posts.push(p);report=clean(context())+' affectation(s) libérée(s).';
  });
 }
 const hours=x=>pad(x.start)+' h – '+pad(x.end%24)+' h';
@@ -137,7 +148,7 @@ function planning(){
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  (list.length?table(titles.map((t,i)=>i&&i<titles.length-1?'<span title="'+Q.holiday(m,i-1)+'" class="'+(Q.holiday(m,i-1)?'holiday':Q.weekday(m,i-1)>4?'we':'')+'">'+['Lu','Ma','Me','Je','Ve','Sa','Di'][Q.weekday(m,i-1)]+'<br>'+i+(Q.holiday(m,i-1)?' ★':'')+'</span>':t),rows.map((row,j)=>row.map((v,i)=>!i?esc(v):i===row.length-1?v:btn(j?v:v||'✓','day',i-1,'cell '+(!j?v?'warn':'good':v==='CP'?'cp':v[0]==='J'?'day':v[0]==='N'?'night':'')))))+
- panel('<strong>Légende</strong><p>CP · Congés payés &nbsp; R · Repos &nbsp; ★ · Jour férié &nbsp; · Libre</p>'+data().posts.filter(p=>active(p)&&visible(p)).map(p=>p.shifts.map(x=>badge({...x,code:x.type+p.number})+' '+esc(p.name)+' · '+p.role+' · '+hours(x)+' · '+x.count+' agent(s)').join('<br>')).join('<br>')):'')+
+ panel('<strong>Légende</strong><p>CP · Congés payés &nbsp; R · Repos &nbsp; ★ · Jour férié &nbsp; · Libre</p>'+data().posts.filter(active).flatMap(p=>p.shifts.filter(x=>crewText(p,x,true)).map(x=>badge({...x,code:x.type+p.number})+' '+esc(p.name)+' · '+hours(x)+' · '+crewText(p,x,true))).join('<br>')):'')+
  (missing.length?'<details><summary>'+missing.length+' vacations à pourvoir</summary>'+missing.map(x=>'<p>'+btn(date(m,x.d)+' · '+x.code+' · '+x.name+' · '+x.role,'day',x.d)+'</p>').join('')+'</details>':'');
 }
 function day(d){
@@ -165,7 +176,7 @@ function render(){
  if(tab===1||tab===2){
  const people=tab===1,k=people?'agent':'post',list=people?g.agents:g.posts;
  html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les modifications concernent le mois affiché et les nouveaux mois créés à partir de celui-ci. Les CP sont communs à tous les mois.</p>'+
- (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+' · '+a.limit+' h · '+a.coefficient+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):a.shifts.map(x=>'<p>'+badge({...x,code:x.type+a.number})+' '+hours(x)+' · '+x.count+' × '+a.role+' · '+Q.serviceDayLabel(x.days)+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
+ (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+' · '+a.limit+' h · '+a.coefficient+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):a.shifts.map(x=>'<p>'+badge({...x,code:x.type+a.number})+' '+hours(x)+' · '+crewText(a,x)+' · '+Q.serviceDayLabel(x.days)+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
  }
  if(tab===3)html='<h2>Planning annuel · '+m.slice(0,4)+'</h2>'+table(['Mois','Agents','Vacations couvertes','À pourvoir','Heures'],Array.from({length:12},(_,i)=>{
  const v=m.slice(0,5)+pad(i+1),h=db.months[v],link=btn(monthName(v),'month',v);if(!h)return [link,'À préparer','—','—','—'];
@@ -222,7 +233,7 @@ $('file').onchange=async e=>{
  }
  if(x.version!==1||!Q.lengthOf(x.current)||!x.months[x.current]||!Object.values(x.leave).every(Q.paidLeaveOK))throw Error();
  for(const [v,g] of Object.entries(x.months)){
- if(!Q.lengthOf(v)||!g.rest||!g.plan||!g.agents.every(a=>typeof a.name==='string'&&a.roles.every(r=>roles.includes(r))&&Q.cycleOK(a.cycle)&&Object.hasOwn(P.grid,a.coefficient)&&Number.isFinite(a.limit))||!g.posts.every(p=>roles.includes(p.role)&&Number.isInteger(p.number)&&p.shifts.every(t=>['J','N'].includes(t.type)&&[t.start,t.end,t.hours,t.count].every(Number.isInteger)&&t.count>0&&t.count<=30)))throw Error();
+ if(!Q.lengthOf(v)||!g.rest||!g.plan||!g.agents.every(a=>typeof a.name==='string'&&a.roles.every(r=>roles.includes(r))&&Q.cycleOK(a.cycle)&&Object.hasOwn(P.grid,a.coefficient)&&Number.isFinite(a.limit))||!g.posts.every(p=>roles.includes(p.role)&&Number.isInteger(p.number)&&p.shifts.every(t=>['J','N'].includes(t.type)&&[t.start,t.end,t.hours,t.count].every(Number.isInteger)&&t.count>0&&(t.crew===undefined?t.count<=30:Array.isArray(t.crew)&&t.crew.length===roles.length&&t.crew.every(n=>Number.isInteger(n)&&n>=0&&n<=30)&&t.crew.reduce((a,b)=>a+b,0)===t.count))))throw Error();
  }
  modal('Restaurer la sauvegarde','<p>Les '+Object.keys(x.months).length+' mois du fichier remplaceront les données locales de Planning professionnel.</p>',()=>{db=x;blocked=false;openMonth(db.current);tab=0;service=0},'Restaurer');
  }catch{modal('Fichier non reconnu','<p>Choisissez une sauvegarde JSON de Planning professionnel.</p>')}
