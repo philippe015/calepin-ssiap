@@ -66,6 +66,16 @@ const Direction=(()=>{
   const jobId=(job,j)=>job.id??j;
   const indexOfId=(r,id)=>r.jobs.findIndex((job,j)=>jobId(job,j)===id);
   const eventJob=id=>id===4||id===5;
+  // Calendrier indépendant pour chaque vacation. Les anciennes sauvegardes
+  // gardent leur couverture fixe ou leur activité variable historique.
+  const serviceDays=(job,t,id=job.id)=>job.serviceDays?.[t]??(eventJob(id)&&!job.daily?"activity":"both");
+  const serviceDayLabel=mode=>({both:"Tous les jours",weekday:"Lundi–vendredi",weekend:"Samedi–dimanche",activity:"Selon activité"})[mode];
+  function serviceOn(s,d,job,id,t){
+    const mode=serviceDays(job,t,id);
+    if(mode==="activity")return events[s.calendar[d].event][2].includes(2*id+t);
+    const weekend=weekday(s.month,d)>=5;
+    return mode==="both"||(mode==="weekday"?!weekend:mode==="weekend"&&weekend);
+  }
   const span=r=>2*r.jobs.length;
   const stride=posts.length*2,maxCrew=10;
   const jobIndex=(k,r)=>Math.floor(k%(r?span(r):stride)/2);
@@ -121,6 +131,7 @@ const Direction=(()=>{
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
       (j.name===undefined||typeof j.name==="string")&&
       (j.daily===undefined||typeof j.daily==="boolean")&&
+      (j.serviceDays===undefined||Array.isArray(j.serviceDays)&&j.serviceDays.length===2&&j.serviceDays.every(m=>["both","weekday","weekend"].includes(m)||m==="activity"&&eventJob(jobId(j,n))))&&
       (j.crew===undefined||crewOK(j.crew))&&(j.savedCrew===undefined||crewOK(j.savedCrew))&&
       !timeProblem(j)&&(!hasShift(j,0)||!hasShift(j,1)||eventJob(jobId(j,n))||j.flex===true||j.stop===j.from&&j.to===j.start))&&
       new Set(r.jobs.map(jobId)).size===r.jobs.length&&
@@ -144,11 +155,11 @@ const Direction=(()=>{
         for(const period of [0,1]){
           if(!hasShift(job,period))continue;
           const k=j*2+period,id=jobId(job,j),code=postCode(s,d,k);
-          const {start,end}=shift(s,d,k),name=jobName(rules,j);
+          const {start,end}=shift(s,d,k),name=jobName(rules,j),schedule=serviceDays(job,period,id);
           if(!groups.has(code))groups.set(code,{code,period,id,segments:[]});
           const segments=groups.get(code).segments,last=segments[segments.length-1];
-          if(last&&last.to===d-1&&last.name===name&&last.start===start&&last.end===end)last.to=d;
-          else segments.push({name,start,end,from:d,to:d});
+          if(last&&last.to===d-1&&last.name===name&&last.start===start&&last.end===end&&last.schedule===schedule)last.to=d;
+          else segments.push({name,start,end,schedule,from:d,to:d});
         }
       });
     }
@@ -262,7 +273,8 @@ const Direction=(()=>{
     // Un changement de nom seul ne doit pas combler les trous entre deux agents.
     const unchanged=rules.jobs.length===previous.jobs.length&&rules.jobs.every((job,j)=>{
       const prev=previous.jobs[j];
-      return jobId(job,j)===jobId(prev,j)&&!!job.daily===!!prev.daily&&[0,1].every(t=>{
+      return jobId(job,j)===jobId(prev,j)&&[0,1].every(t=>{
+        if(serviceDays(job,t,jobId(job,j))!==serviceDays(prev,t,jobId(prev,j)))return false;
         const before=counts(prev,t);
         return counts(job,t).every((v,g)=>v===before[g]);
       });
@@ -298,7 +310,7 @@ const Direction=(()=>{
     const r=settings(s,d),j=r.jobs[jobIndex(k,r)];
     if(!j||roleAt(j,k,span(r))<0)return false;
     const id=idAt(r,k);
-    return !eventJob(id)||j.daily===true||events[s.calendar[d].event][2].includes(2*id+k%2);
+    return serviceOn(s,d,j,id,k%2);
   };
   function slots(s,d){
     const r=settings(s,d),keys=range(width(r)).filter(k=>need(s,d,k));
@@ -1130,7 +1142,8 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
+
 
