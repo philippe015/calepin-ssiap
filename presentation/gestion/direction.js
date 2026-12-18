@@ -115,7 +115,7 @@ const Direction=(()=>{
     const between=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
     const crewOK=crew=>Array.isArray(crew)&&crew.length===2&&crew.every(a=>
       Array.isArray(a)&&a.length===roles.length&&a.every(x=>between(x,0,maxCrew)));
-    return !!r&&(r.recruits===undefined||profileListOK(r.recruits))&&(r.excluded===undefined||exclusionsOK(r.excluded))&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
+    return !!r&&(r.agentSettings===undefined||draftPrefsOK(r.agentSettings))&&(r.recruits===undefined||profileListOK(r.recruits))&&(r.excluded===undefined||exclusionsOK(r.excluded))&&between(r.target,48,240)&&between(r.rate,0,40)&&typeof r.strict==="boolean"&&
       Array.isArray(r.jobs)&&r.jobs.length>0&&r.jobs.every((j,n)=>j&&
       (j.id!==undefined||r.jobs.length===posts.length)&&between(jobId(j,n),0,Number.MAX_SAFE_INTEGER-1)&&between(j.day,0,2)&&between(j.night,0,2)&&
       between(j.start,5,10)&&between(j.stop,12,22)&&between(j.from,16,23)&&between(j.to,0,10)&&
@@ -160,10 +160,40 @@ const Direction=(()=>{
     return {start,end,hours:end-start,role:roleAt(j,k,span(r))};
   }
   const grade=(k,s,d=s?.day)=>s?shift(s,d,k).role:gradesNeeded[jobIndex(k)];
-  const qualified=(i,g,s)=>rankOf(i)===g||(rankOf(i)===0&&g===1)||(g===2&&s?.profiles?.[i]?.aps===true);
-  const availableShift=(i,k,s)=>!s?.profiles?.[i]||s.profiles[i].availability==="both"||s.profiles[i].availability===(k%2?"night":"day");
-  const compatible=(i,k,s,d=s?.day)=>qualified(i,grade(k,s,d),s);
-  const profileOK=p=>!!p&&typeof p.name==="string"&&p.name===cleanName(p.name)&&p.name.length>0&&p.name.length<=60&&!/[\u0000-\u001f\u007f]/u.test(p.name)&&[0,1,2].includes(p.grade)&&[50,75,100].includes(p.quota)&&["both","day","night"].includes(p.availability)&&typeof p.aps==="boolean"&&(p.grade!==2||!p.aps);
+  const defaultPrefs=(grade,aps=false,availability="both")=>({qualifications:grade===0?[0,1,...(aps?[2]:[])]:grade===1?[1,...(aps?[2]:[])]:[2],availability,weekend:"both",hours:"any"});
+  const prefsOK=p=>!!p&&Array.isArray(p.qualifications)&&p.qualifications.length>0&&p.qualifications.length<=3&&new Set(p.qualifications).size===p.qualifications.length&&p.qualifications.every(g=>[0,1,2].includes(g))&&["both","day","night"].includes(p.availability)&&["both","weekday","weekend"].includes(p.weekend)&&["any","0618"].includes(p.hours)&&(p.hours!=="0618"||p.availability==="day");
+  const draftPrefsOK=p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&Object.entries(p).every(([key,value])=>String(Number(key))===key&&initialStaff().includes(Number(key))&&prefsOK(value));
+  function agentPrefs(s,i,d=s?.day??0){
+    const versions=s?.agentPrefs?.[i]||[];
+    for(let n=versions.length-1;n>=0;n--)if(versions[n].from<=d)return versions[n].prefs;
+    const profile=s?.profiles?.[i];
+    return profile?.options||defaultPrefs(rankOf(i),profile?.aps,profile?.availability);
+  }
+  const qualified=(i,g,s,d=s?.day)=>agentPrefs(s,i,d).qualifications.includes(g);
+  function shiftRestriction(i,k,s,d=s?.day){
+    const p=agentPrefs(s,i,d),night=k%2===1;
+    if(p.availability!=="both"&&p.availability!==(night?"night":"day"))return "Indisponible sur cette vacation";
+    if(p.weekend==="both"&&p.hours==="any")return "";
+    const {start,end}=shift(s,d,k),weekend=p.weekend!=="both"&&weekday(s.month,d)>=5,nextWeekend=p.weekend!=="both"&&weekday(s.month,d+1)>=5;
+    // Une nuit qui traverse minuit doit respecter les deux jours concernés.
+    if(p.weekend==="weekday"&&(weekend||end>24&&nextWeekend))return "Week-end non travaillé";
+    if(p.weekend==="weekend"&&(!weekend||end>24&&!nextWeekend))return "Travail le week-end uniquement";
+    if(p.hours==="0618"&&(start<6||end>18))return "Horaires autorisés : 06 h–18 h";
+    return "";
+  }
+  const availableShift=(i,k,s,d=s?.day)=>!shiftRestriction(i,k,s,d);
+  const compatible=(i,k,s,d=s?.day)=>qualified(i,grade(k,s,d),s,d);
+  function updateAgentPrefs(s,i,p,redistribute=true){
+    if(!canAdd(s)||!s.staff.includes(i)||leaving(s,i)||!prefsOK(p))return false;
+    const from=Math.max(s.joined[i],s.day+Number(!!s.desk?.active));
+    if(from>lastDay(s))return false;
+    const history=(s.agentPrefs?.[i]||[]).filter(v=>v.from<from);
+    s.agentPrefs={...s.agentPrefs,[i]:[...history,{from,prefs:{...p,qualifications:p.qualifications.slice()}}]};
+    const removed=reconcile(s,from);
+    if(redistribute)s.plan=balance(s,true).plan;
+    return {from,removed};
+  }
+  const profileOK=p=>!!p&&typeof p.name==="string"&&p.name===cleanName(p.name)&&p.name.length>0&&p.name.length<=60&&!/[\u0000-\u001f\u007f]/u.test(p.name)&&[0,1,2].includes(p.grade)&&[50,75,100].includes(p.quota)&&["both","day","night"].includes(p.availability)&&typeof p.aps==="boolean"&&(p.grade!==2||!p.aps)&&(p.options===undefined||prefsOK(p.options));
   const profileListOK=a=>Array.isArray(a)&&a.every(profileOK);
   const canAdd=s=>!s.finish&&s.day+Number(!!s.desk?.active)<=lastDay(s);
   function addAgent(s,p,redistribute=true){
@@ -278,13 +308,14 @@ const Direction=(()=>{
   function prepare(seed,month,rules){
     if(!lengthOf(month)||!rulesOK(rules))return false;
     const game=create(seed,month);
-    const {excluded=[],recruits=[],...jobs}=rules;
+    const {excluded=[],recruits=[],agentSettings={},...jobs}=rules;
     game.rules=jobs;
     if(excluded.length){
       game.excluded=excluded.slice();
       game.staff=game.staff.filter(i=>!excluded.includes(i));
       for(const day of game.calendar)day.absent=day.absent.filter(i=>!excluded.includes(i));
     }
+    game.agentPrefs=Object.fromEntries(Object.entries(agentSettings).filter(([i])=>game.staff.includes(+i)).map(([i,prefs])=>[i,[{from:0,prefs:{...prefs,qualifications:prefs.qualifications.slice()}}]]));
     const size=width(rules);
     game.plan=game.calendar.map(()=>Array(size).fill(EMPTY));
     if(recruits.length){
@@ -480,7 +511,7 @@ const Direction=(()=>{
     if(d===s.day&&s.course.includes(i))return "Formation";
     if(k!=null){
       if(!compatible(i,k,s,d))return "Autre spécialité";
-      if(!availableShift(i,k,s))return "Indisponible sur cette vacation";
+      const restriction=shiftRestriction(i,k,s,d);if(restriction)return restriction;
       if(k%2===0&&a.night.includes(i))return "Repos après nuit";
       if(a.energy[i]<price(s,i,k,d))return "Fatigue";
     }
@@ -648,7 +679,7 @@ const Direction=(()=>{
       }
     }
     const owner=t=>plan[t.d][t.k];
-    const matches=(i,t)=>qualified(i,t.g,game)&&availableShift(i,t.k,game);
+    const matches=(i,t)=>qualified(i,t.g,game,t.d)&&availableShift(i,t.k,game,t.d);
     const free=(i,t)=>matches(i,t)&&!status(game,t.d,null,i);
     // Rejouer le repos et la fatigue de cet agent, y compris après un échange
     // entre deux dates. Toutes ses autres vacations doivent rester possibles.
@@ -1000,6 +1031,9 @@ const Direction=(()=>{
     const roster=s.staff.concat(out.map(r=>r.i),s.excluded||[]);
     if(!ids(roster)||roster.length<14||s.energy.length!==roster.reduce((n,i)=>Math.max(n,i+1),names.length))return false;
     if(s.profiles!==undefined&&(!s.profiles||typeof s.profiles!=="object"||Array.isArray(s.profiles)||!Object.entries(s.profiles).every(([key,p])=>{const i=Number(key);return String(i)===key&&roster.includes(i)&&known(s,i)&&profileOK(p)&&rankOf(i)===p.grade&&p.quota===s.quotas?.[i];})))return false;
+    if(s.agentPrefs!==undefined&&(!s.agentPrefs||typeof s.agentPrefs!=="object"||Array.isArray(s.agentPrefs)||!Object.entries(s.agentPrefs).every(([key,versions])=>{
+      const i=Number(key);return String(i)===key&&known(s,i)&&Array.isArray(versions)&&versions.length>0&&versions.every((v,n)=>v&&Number.isInteger(v.from)&&v.from>=s.joined[i]&&v.from<=lastDay(s)&&(!n||v.from>versions[n-1].from)&&prefsOK(v.prefs));
+    })))return false;
     if(s.pendingFrom!==undefined&&(!s.pendingRules||s.pendingFrom!==s.day+1))return false;
     if(s.pendingRules!==undefined&&(!s.desk?.active||s.day>=size-1||!rulesOK(s.pendingRules)))return false;
     if(!rulesOK(s.rules)||!Array.isArray(s.quotas)||s.quotas.length!==s.energy.length||!s.quotas.every(v=>[50,75,100].includes(v)))return false;
@@ -1014,7 +1048,7 @@ const Direction=(()=>{
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==width(settings(s,d))||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
-        (need(s,d,k)&&(i===TEMP||employed(s,i,d)&&compatible(i,k,s,d)&&availableShift(i,k,s)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
+        (need(s,d,k)&&(i===TEMP||employed(s,i,d)&&compatible(i,k,s,d)&&availableShift(i,k,s,d)&&(d<s.day||s.finish||!status(s,d,a,i,k))))))return false;
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
@@ -1024,7 +1058,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

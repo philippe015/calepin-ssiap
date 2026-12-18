@@ -30,7 +30,9 @@
   const rawName=i=>Q.nameOf(i,setup?null:s);
   const agentName=i=>htmlText(rawName(i));
   const first=i=>htmlText(rawName(i).split(" ")[0]);
-  const qualification=i=>Q.roles[Q.rankOf(i)]+(!setup&&s.profiles?.[i]?.aps?" + APS":"");
+  const currentPrefs=i=>setup?(draftAgentPrefs[i]||Q.defaultPrefs(Q.rankOf(i))):Q.agentPrefs(s,i,Math.max(s.joined[i]??0,s.day+Number(!!s.desk.active&&!s.finish)));
+  const qualification=i=>currentPrefs(i).qualifications.map(g=>Q.roles[g]).join(" + ");
+  const prefsSummary=p=>availability(p)+" · "+({both:"Semaine et week-end",weekday:"Sans week-end",weekend:"Week-end uniquement"}[p.weekend])+(p.hours==="0618"?" · 06 h–18 h":"");
   const availability=p=>({day:"Jour uniquement",night:"Nuit uniquement",both:"Jour et nuit"}[p.availability]);
   const period=k=>k%2?"Nuit":"Jour";
   // Le CSV reçoit le texte original. Les fragments HTML et leurs attributs sont échappés.
@@ -64,7 +66,7 @@
   const monthName=()=>formatDate(0,{month:"long",year:"numeric"});
   const editable=n=>!s.finish&&!s.desk.active&&n>=s.day;
   const staffOrder=()=>s.staff.slice().sort((i,j)=>Q.rankOf(i)-Q.rankOf(j)||i-j);
-  let excluded=[],draftRecruits=[],underTarget=false,group=-1,scrollX=0,scrollY=0;
+  let excluded=[],draftRecruits=[],draftAgentPrefs={},underTarget=false,group=-1,scrollX=0,scrollY=0;
   function assignment(n,i,raw=false){
     const k=s.plan[n].indexOf(i);
     return k<0?labels[Q.mark(s,n,i)]:Q.postCode(s,n,k)+" · "+period(k)+" · "+(raw?postText(k,n):post(k,n))+" · "+times(n,k)+" · "+Q.roles[Q.grade(k,s,n)];
@@ -85,7 +87,7 @@
     const cls=n=>(Q.weekday(s.month,n)>=5?"weekend ":"")+(n===s.day?"today ":"")+(n<s.history.length?"past":"");
     const headers=s.plan.map((row,n)=>'<th scope="col" class="'+cls(n)+'"><button data-date="'+n+'" title="'+fullDate(n)+'" aria-label="'+fullDate(n)+'"><small>'+shortDays[Q.weekday(s.month,n)]+'</small>'+(n+1)+'</button></th>').join("");
     const gaps=coverage.map((f,n)=>'<td class="'+cls(n)+'"><button data-date="'+n+'" class="'+(f.missing.length?"gap":"green")+'" aria-label="'+fullDate(n)+' · '+f.missing.length+' postes vacants">'+(f.missing.length?f.missing.length:icon("check"))+'</button></td>').join("");
-    const rows=staffOrder().filter(i=>group<0||Q.rankOf(i)===group).map(i=>{
+    const rows=staffOrder().filter(i=>group<0||currentPrefs(i).qualifications.includes(group)).map(i=>{
       const t=Q.totals(s,i);
       return '<tr><th scope="row"><button data-stats="'+i+'" title="'+agentName(i)+'"><span>'+first(i)+'<small>'+qualification(i)+'</small></span><b class="'+(t.extra?"gold":"")+'">'+t.hours+' h<small>'+(t.extra?"+"+t.extra+" h":t.night+" N")+'</small></b></button></th>'+
         s.plan.map((row,n)=>{
@@ -372,8 +374,8 @@
   }
   function initialCount(){
     const team=Q.initialStaff().filter(i=>!excluded.includes(i));
-    $("initialCount").textContent=(team.length+draftRecruits.length)+" agents disponibles · "+[2,1,0].map(g=>(team.filter(i=>Q.rankOf(i)===g).length+draftRecruits.filter(p=>p.grade===g).length)+" "+Q.roles[g]).join(", ");
-    if($("draftRecruits"))$("draftRecruits").innerHTML=draftRecruits.map((p,j)=>'<div class="row"><span>'+htmlText(p.name)+' · '+Q.roles[p.grade]+(p.aps?' + APS':'')+' · '+p.quota+' % · '+availability(p)+'</span><button data-draft-remove="'+j+'" aria-label="Retirer '+htmlText(p.name)+'">Retirer</button></div>').join("");
+    $("initialCount").textContent=(team.length+draftRecruits.length)+" agents disponibles · qualifications : "+[2,1,0].map(g=>(team.filter(i=>currentPrefs(i).qualifications.includes(g)).length+draftRecruits.filter(p=>(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)).qualifications.includes(g)).length)+" "+Q.roles[g]).join(", ");
+    if($("draftRecruits"))$("draftRecruits").innerHTML=draftRecruits.map((p,j)=>'<div class="row"><span>'+htmlText(p.name)+' · '+(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)).qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+p.quota+' % · '+prefsSummary(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability))+'</span><button data-draft-remove="'+j+'" aria-label="Retirer '+htmlText(p.name)+'">Retirer</button></div>').join("");
   }
   function chooseDepartures(){
     if(!setup&&(s.finish||s.desk.active&&s.day===Q.lastDay(s))){
@@ -406,7 +408,7 @@
       let shown=0;
       for(const box of boxes){
         const i=+box.value;
-        const visible=(g<0||g===Q.rankOf(i))&&clean(rawName(i)).includes(search);
+        const visible=(g<0||currentPrefs(i).qualifications.includes(g))&&clean(rawName(i)).includes(search);
         box.parentElement.hidden=!visible;
         if(visible)shown++;
       }
@@ -459,7 +461,7 @@
   }
   function personnel(){
     const row=s.plan[s.day];
-    const people=s.staff.filter(i=>filter<0||Q.rankOf(i)===filter).map(i=>{
+    const people=s.staff.filter(i=>filter<0||currentPrefs(i).qualifications.includes(filter)).map(i=>{
       const t=Q.totals(s,i);
       return {i,t,gap:t.limit-t.hours};
     });
@@ -469,10 +471,10 @@
       const k=row.indexOf(i),why=Q.status(s,s.day,s,i),trained=s.trained.includes(i);
       const what=k>=0?post(k)+" · "+times(s.day,k):why||"Repos";
       const train=trained?'<span class="green">Formé</span>':why==="Formation"?"En formation":'<button data-train="'+i+'" '+(why||k>=0||!s.freeBudget&&s.cash<Q.training?"disabled":"")+'>Former</button>';
-      return '<tr><th>'+badge(i)+'<div>'+agentName(i)+'<small>'+qualification(i)+' · '+s.quotas[i]+' %'+(s.profiles?.[i]?' · '+availability(s.profiles[i]):'')+'</small></div></th><td class="'+(why?"gold":k<0?"green":"")+'">'+what+'</td><td>'+s.energy[i]+' %</td>'+
+      return '<tr><th>'+badge(i)+'<div>'+agentName(i)+'<small>'+qualification(i)+' · '+s.quotas[i]+' %'+' · '+prefsSummary(currentPrefs(i))+'</small></div></th><td class="'+(why?"gold":k<0?"green":"")+'">'+what+'</td><td>'+s.energy[i]+' %</td>'+
         '<td><b>'+t.hours+' / '+t.limit+' h</b><small class="'+(gap>0?"gold":gap<0?"red":"green")+'">'+(gap>0?gap+" h à prévoir":gap<0?(-gap)+" h en plus":"Cible atteinte")+'</small></td>'+
         '<td>'+money(Q.wage(s,i))+'</td><td><div class="agentActions">'+train+
-        '<button data-remove="'+i+'" aria-label="Retirer '+agentName(i)+'">Retirer</button></div></td></tr>';
+        '<button data-agent-settings="'+i+'" aria-label="Paramètres de '+agentName(i)+'">Paramètres</button><button data-remove="'+i+'" aria-label="Retirer '+agentName(i)+'">Retirer</button></div></td></tr>';
     }).join("");
     const archive=(s.departures||[]).map(r=>line(agentName(r.i)+" · départ J"+(r.day+1),Q.totals(s,r.i).done+" h réalisées")).join("");
     return '<div class="panel report personnel"><h2>Personnel · Jour '+(s.day+1)+'</h2>'+
@@ -682,7 +684,7 @@
   }
   function readRules(){
     const n=id=>$(id).value===""?NaN:Number($(id).value);
-    return {...(setup&&excluded.length?{excluded:excluded.slice()}:{}),...(setup&&draftRecruits.length?{recruits:draftRecruits.map(p=>({...p}))}:{}),target:n("limit"),rate:n("rate"),strict:$("strict").checked,
+    return {...(setup&&excluded.length?{excluded:excluded.slice()}:{}),...(setup&&draftRecruits.length?{recruits:draftRecruits.map(p=>({...p}))}:{}),...(setup&&Object.keys(draftAgentPrefs).length?{agentSettings:draftAgentPrefs}:{}),target:n("limit"),rate:n("rate"),strict:$("strict").checked,
       jobs:[...document.querySelectorAll(".jobsConfig [data-job-id]")].map((section,j)=>{
         const id=Number(section.dataset.jobId),event=Q.eventJob(id);
         // Seuls les effectifs actifs alimentent le planning et les embauches.
@@ -932,6 +934,50 @@
         '<button data-hire="'+i+'">Recruter · '+money(Q.hiring[Q.rankOf(i)])+'</button></div>').join("")+
       '</div></div>';
   }
+  function controlsPrefs(p,prefix="pref",qualifications=true){
+    const select=(name,options,value)=>'<select id="'+prefix+name+'">'+options.map(([k,label])=>'<option value="'+k+'" '+(k===value?"selected":"")+'>'+label+'</option>').join("")+'</select>';
+    return (qualifications?'<fieldset class="agentQualifications"><legend>Qualifications autorisées</legend>'+[2,1,0].map(g=>'<label class="strict"><input type="checkbox" id="'+prefix+'Grade'+g+'" '+(p.qualifications.includes(g)?"checked":"")+'>'+Q.roles[g]+'</label>').join("")+'</fieldset>':"")+
+      '<label>Vacation'+select("Availability",[["both","Jour et nuit"],["day","Jour uniquement"],["night","Nuit uniquement"]],p.availability)+'</label>'+
+      '<label>Jours de travail'+select("Weekend",[["both","Semaine et week-end"],["weekday","Du lundi au vendredi"],["weekend","Week-end uniquement"]],p.weekend)+'</label>'+
+      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>';
+  }
+  function readPrefs(prefix,grades){
+    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value};
+  }
+  function linkPrefs(prefix){
+    const availability=$(prefix+"Availability"),hours=$(prefix+"Hours");
+    const sync=()=>{if(hours.value==="0618")availability.value="day";availability.disabled=hours.value==="0618";};
+    hours.onchange=sync;sync();
+  }
+  function showAgentSettings(){
+    if(!setup&&!Q.canAdd(s))return show("Paramètres agents","<p>La campagne est terminée.</p>");
+    const ids=setup?Q.initialStaff().filter(i=>!excluded.includes(i)):s.staff.filter(i=>!Q.leaving(s,i));
+    const rows=ids.map(i=>({id:i,name:rawName(i),prefs:currentPrefs(i)}));
+    if(setup)draftRecruits.forEach((p,j)=>rows.push({id:"draft-"+j,name:p.name,prefs:p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)}));
+    if(!rows.length)return show("Paramètres agents","<p>Aucun agent dans l’équipe.</p>");
+    show("Paramètres agents",'<p>Sélectionnez un agent pour régler ses qualifications, jours et horaires de travail.</p><input id="settingsSearch" type="search" placeholder="Rechercher un agent" aria-label="Rechercher un agent"><div class="agentSettingsList">'+rows.map(({id,name,prefs})=>'<button class="settingsRow" data-settings-choice="'+id+'"><span><b>'+htmlText(name)+'</b><small>'+prefs.qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+prefsSummary(prefs)+'</small></span>'+icon("pencil")+'</button>').join("")+'</div>');
+    const buttons=[...$("content").querySelectorAll("[data-settings-choice]")];
+    $("settingsSearch").oninput=()=>{const q=$("settingsSearch").value.toLocaleLowerCase("fr");buttons.forEach((b,j)=>{b.hidden=!rows[j].name.toLocaleLowerCase("fr").includes(q);});};
+    buttons.forEach(b=>b.onclick=()=>{modal.close();editAgentSettings(b.dataset.settingsChoice);});
+  }
+  function editAgentSettings(id){
+    const draft=setup&&String(id).startsWith("draft-"),j=draft?Number(String(id).slice(6)):-1,i=Number(id),p=draft?draftRecruits[j]:null;
+    if(draft&&!p||!draft&&(setup?!Q.initialStaff().includes(i):!Q.canAdd(s)||!s.staff.includes(i)||Q.leaving(s,i)))return;
+    const original=draft?(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)):currentPrefs(i),name=draft?p.name:rawName(i);
+    show("Paramètres · "+htmlText(name),'<p>'+(setup?"Appliqué dès le premier jour de la campagne.":s.desk.active?"La journée en cours est conservée. Les nouveaux paramètres s’appliqueront à la prochaine relève.":"Appliqué aux vacations à venir ; les journées clôturées restent intactes.")+'</p><div class="hireBox">'+controlsPrefs(original)+'</div>'+(setup?"":'<label class="strict"><input id="prefsBalance" type="checkbox" checked>Rééquilibrer automatiquement le planning</label>')+'<p class="red" id="prefsError" role="alert"></p>',"Enregistrer",()=>{});
+    linkPrefs("pref");
+    $("ok").onclick=()=>{
+      const prefs=readPrefs("pref");
+      if(!Q.prefsOK(prefs)){$("prefsError").textContent="Sélectionnez au moins une qualification.";return;}
+      if(setup){
+        if(draft)draftRecruits[j]={...p,options:prefs};else draftAgentPrefs={...draftAgentPrefs,[i]:prefs};
+        initialCount();saveDraft(readRules());modal.close();toast("Paramètres de "+name+" enregistrés");return;
+      }
+      const copy=JSON.parse(JSON.stringify(s)),result=Q.updateAgentPrefs(copy,i,prefs,$("prefsBalance").checked);
+      if(!result||!Q.valid(copy)){$("prefsError").textContent="Impossible d’appliquer les paramètres. Le planning actuel est conservé.";return;}
+      modal.close();s=copy;undo=null;refreshTeam();toast("Paramètres enregistrés · "+result.removed.length+" vacation(s) réexaminée(s)");
+    };
+  }
   function addAgentForm(){
     if(!setup&&!Q.canAdd(s))return show("Ajouter un agent","<p>La campagne est terminée ou il ne reste plus de vacations modifiables.</p>");
     const future=setup?"L’agent intégrera l’équipe de départ.":s.desk.active?"L’agent intégrera l’équipe à la prochaine relève.":"L’agent sera disponible immédiatement.";
@@ -939,9 +985,13 @@
       '<label>Qualification principale<select id="newAgentGrade"><option value="2">APS</option><option value="1">SSIAP 1</option><option value="0">SSIAP 2</option></select></label>'+
       '<label class="strict" id="multiAgent" hidden><input type="checkbox" id="newAgentAPS">Également qualifié APS</label>'+
       '<label>Contrat<select id="newAgentQuota"><option value="100">Temps plein (100 %)</option><option value="75">Temps partiel (75 %)</option><option value="50">Temps partiel (50 %)</option></select></label>'+
-      '<label>Disponibilité<select id="newAgentAvailability"><option value="both">Jour et nuit</option><option value="day">Jour uniquement</option><option value="night">Nuit uniquement</option></select></label>'+
+      controlsPrefs(Q.defaultPrefs(2),"newAgent",false)+
       '<p id="newAgentCost"></p></div>'+(setup?"":'<label class="strict"><input id="newAgentBalance" type="checkbox" checked>Rééquilibrer le planning et couvrir les vacations disponibles</label><label class="strict"><input id="newAgentBudget" type="checkbox" '+(s.freeBudget?"checked":"")+'>Budget libre (ajouter même à découvert)</label>')+'<p class="red" id="newAgentError" role="alert"></p>',"Ajouter l’agent",()=>{});
-    const getProfile=()=>({name:Q.cleanName($("newAgentName").value),grade:+$("newAgentGrade").value,quota:+$("newAgentQuota").value,availability:$("newAgentAvailability").value,aps:+$("newAgentGrade").value!==2&&$("newAgentAPS").checked});
+    const getProfile=()=>{
+      const grade=+$("newAgentGrade").value,aps=grade!==2&&$("newAgentAPS").checked,options=readPrefs("newAgent",Q.defaultPrefs(grade,aps).qualifications);
+      return {name:Q.cleanName($("newAgentName").value),grade,quota:+$("newAgentQuota").value,availability:options.availability,aps,options};
+    };
+    linkPrefs("newAgent");
     const update=()=>{
       const p=getProfile(),target=setup?Number($("limit").value):(s.pendingRules||s.rules).target;
       $("multiAgent").hidden=p.grade===2;
@@ -1111,6 +1161,7 @@
       const initial=draft||startingRules();
       excluded=(initial.excluded||[]).slice();
       draftRecruits=(initial.recruits||[]).map(p=>({...p}));
+      draftAgentPrefs={...initial.agentSettings};
       $("screen").innerHTML=config(true,initial);
       if(changesInPosts(Q.defaults({}),readRules()).structure)document.querySelector(".rules").classList.add("structural");
       updateCrew();
@@ -1159,7 +1210,7 @@
       '<h3>Planifier le mois</h3><p>Touchez une case pour choisir un agent ou un renfort. « Compléter » répartit les agents disponibles sans toucher à vos choix ni engager de renfort. Les cases barrées d’un tiret sont inactives. Le planning mensuel affiche les heures et les nuits par agent. Les cases J1, J2, N1, N2, etc. identifient le poste et la vacation. La légende sous la grille indique les intitulés et les horaires. Touchez une date pour gérer les postes, une case pour affecter un agent ou poser un congé. « Compléter le mois » préserve vos choix, les repos fixés et les congés, sans embaucher de renfort. La flèche de redémarrage permet de préparer une nouvelle campagne. Seule la journée en cours peut être validée.</p>'+
       '<h3>Organiser les repos</h3><p>Une seule vacation par agent et par jour. Un SSIAP 2 peut remplacer un SSIAP 1. Une vacation de 12 h coûte 30 points le jour et 35 la nuit. Le coût diminue pour les vacations courtes. Après une nuit, la vacation de jour suivante est indisponible. Repos, formation et absence rendent 50 points. La formation réduit la dépense de 6 points dès le lendemain.</p>'+
       '<h3>Réduire les effectifs</h3><p>Utilisez « Retirer des agents » en haut de l’écran pour cocher un ou plusieurs noms. Avant le démarrage, décochez un nom pour réintégrer cet agent. En service, les départs prennent effet le lendemain. Dans Personnel, choisissez « Sous la cible » pour afficher en premier les agents auxquels il manque le plus d’heures. « Retirer » ouvre une simulation. Contrôlez les vacations libres avant de confirmer. Vous pouvez annuler le dernier retrait avant toute autre modification ou actualisation de la page. Les heures réalisées restent dans le bilan des départs et le CSV.</p>'+
-      '<h3>Ajouter un agent</h3><p>Le bouton en haut de l’écran permet de saisir son nom, sa qualification, son contrat et ses disponibilités. Vous pouvez l’utiliser avant de démarrer ou en cours de campagne. En service, la recrue commence à la prochaine relève.</p><h3>Recruter sans plafond</h3><p>Une nouvelle candidature de même qualification apparaît après chaque embauche. Dans Recruter, « Simuler les embauches » répartit les vacations restantes entre les agents disponibles et ajoute des contrats si nécessaire. Vous pouvez aussi cocher cette option avant de démarrer. Les heures déjà travaillées sont conservées. En budget libre, les coûts restent comptabilisés et un découvert ne met plus fin à la campagne. Les objectifs de qualité sont maintenus.</p><h3>Limiter les heures supplémentaires</h3><p>Dans Planning, ouvrez « Effectifs et horaires ». Les heures de vacation dépassant la cible mensuelle génèrent un coût de jeu. « Répartir le mois » cherche des échanges entre agents pour couvrir les places libres et répartir les heures selon les contrats, sans créer de dépassement. Vérifiez le détail avant d’appliquer, puis comparez les contrats dans Recruter si nécessaire. Les jours clôturés ne sont jamais recalculés.</p>'+
+      '<h3>Ajouter un agent</h3><p>Le bouton en haut de l’écran permet de saisir son nom, sa qualification, son contrat et ses disponibilités. « Paramètres agents » permet de modifier les qualifications autorisées, le travail de jour/nuit, le week-end ou la plage 06 h–18 h de chaque agent. Vous pouvez l’utiliser avant de démarrer ou en cours de campagne. En service, la recrue commence à la prochaine relève.</p><h3>Recruter sans plafond</h3><p>Une nouvelle candidature de même qualification apparaît après chaque embauche. Dans Recruter, « Simuler les embauches » répartit les vacations restantes entre les agents disponibles et ajoute des contrats si nécessaire. Vous pouvez aussi cocher cette option avant de démarrer. Les heures déjà travaillées sont conservées. En budget libre, les coûts restent comptabilisés et un découvert ne met plus fin à la campagne. Les objectifs de qualité sont maintenus.</p><h3>Limiter les heures supplémentaires</h3><p>Dans Planning, ouvrez « Effectifs et horaires ». Les heures de vacation dépassant la cible mensuelle génèrent un coût de jeu. « Répartir le mois » cherche des échanges entre agents pour couvrir les places libres et répartir les heures selon les contrats, sans créer de dépassement. Vérifiez le détail avant d’appliquer, puis comparez les contrats dans Recruter si nécessaire. Les jours clôturés ne sont jamais recalculés.</p>'+
       '<h3>Équilibrer les comptes</h3><p>Chaque jour, le site rapporte '+money(s.legacy?1630:2290)+' pour huit vacations. Chaque vacation en plus ou en moins fait varier la recette de 135 €. Vous payez les salaires, 25 € par nuit travaillée en interne et 150 € de frais fixes. Les renforts sont facturés à la vacation.</p>'+
       '<p>Tout poste vacant coûte 190 € et 8 points sur sa jauge, ou 14 au PC incendie d’origine, même renommé. Une spécialité entièrement couverte gagne 2 points. Les règles et montants sont fictifs.</p>');
   }
@@ -1248,6 +1299,8 @@
       $("discardShifts").onclick=()=>{modal.close();tab=destination;draw();window.scrollTo(0,0);};
       return;
     }
+    if(b.id==="agentSettings")return showAgentSettings();
+    if(x.agentSettings!=null)return editAgentSettings(x.agentSettings);
     if(b.id==="addAgent"||b.id==="manualRecruit")return addAgentForm();
     if(x.draftRemove!=null&&setup){draftRecruits.splice(+x.draftRemove,1);initialCount();saveDraft(readRules());return;}
     if(b.id==="removeAgents")return chooseDepartures();

@@ -335,3 +335,14 @@
 #multiAgent[hidden]{display:none}
 #modal .hireBox>label:not(.strict){display:grid;gap:5px;margin-bottom:12px}
 #modal .hireBox>label:not(.strict)>input,#modal .hireBox>label:not(.strict)>select{width:100%}
+
+#agentSettings{min-height:42px;font-size:14px}
+.agentSettingsList{display:grid;gap:7px;max-height:50vh;overflow:auto;margin-top:10px}
+.settingsRow{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;min-height:48px;padding:9px 12px}
+.settingsRow[hidden]{display:none}
+.settingsRow small{display:block;font-weight:400;font-size:12px;margin-top:3px}
+.settingsRow>span{min-width:0;overflow-wrap:anywhere}
+.agentQualifications{border:1px solid var(--line);border-radius:8px;padding:10px;margin:0 0 14px}
+.agentQualifications legend{font-size:14px;font-weight:650;padding:0 6px}
+#modal .agentQualifications .strict{margin:5px 0}
+@media(max-width:1150px){#agentSettings{width:100%}}
