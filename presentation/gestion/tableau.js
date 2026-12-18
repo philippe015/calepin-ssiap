@@ -54,7 +54,7 @@
     return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0");
   }
   const shortDays=["Lu","Ma","Me","Je","Ve","Sa","Di"];
-  const labels={"·":"Libre",R:"Repos",C:"Congé",A:"Absence",F:"Formation","–":"Hors effectif",J:"Jour",N:"Nuit"};
+  const labels={"·":"Libre",R:"Repos",C:"Congé",CP:"Congés payés",A:"Absence",F:"Formation","–":"Hors effectif",J:"Jour",N:"Nuit"};
   const monthDate=n=>new Date(s.month+"-01T12:00:00Z").getTime()+n*86400000;
   const formatDate=(n,options)=>new Date(monthDate(n)).toLocaleDateString("fr-FR",{...options,timeZone:"UTC"});
   const dateLabels=new Map();
@@ -80,7 +80,7 @@
     const one=({code,period,segments})=>'<li><b class="m'+(period?"N":"J")+'">'+code+'</b><div>'+
       segments.map(({name,start,end,schedule,festive,from,to})=>'<div><strong>'+htmlText(name)+'</strong><small>'+hh(start)+' – '+hh(end)+' · '+Q.serviceDayLabel(schedule)+' · '+Q.holidayLabel(festive)+(from===0&&to===Q.lastDay(s)?"":" · "+(from===to?"le "+(from+1):"du "+(from+1)+" au "+(to+1)))+'</small></div>').join("")+'</div></li>';
     return '<section class="postLegend" aria-label="Légende des postes"><h3>Légende des codes du planning</h3><p>J = jour · N = nuit · le numéro identifie le poste.</p><div class="postLegendGroups">'+
-      [0,1].map(period=>{const list=entries.filter(x=>x.period===period);return list.length?'<div><h4>'+icon(period?"moon":"sun")+(period?"Postes de nuit":"Postes de jour")+'</h4><ul>'+list.map(one).join("")+'</ul></div>':"";}).join("")+'</div><div class="monthLegend"><b class="mR">R</b> Repos <b class="mC">C</b> Congé <b class="mA">A</b> Absence <b class="mF">F</b> Formation <b>·</b> Libre <b>–</b> Hors effectif</div></section>';
+      [0,1].map(period=>{const list=entries.filter(x=>x.period===period);return list.length?'<div><h4>'+icon(period?"moon":"sun")+(period?"Postes de nuit":"Postes de jour")+'</h4><ul>'+list.map(one).join("")+'</ul></div>':"";}).join("")+'</div><div class="monthLegend"><b class="mR">R</b> Repos <b class="mC">C</b> Congé <b class="mCP">CP</b> Congés payés <b class="mA">A</b> Absence <b class="mF">F</b> Formation <b>·</b> Libre <b>–</b> Hors effectif</div></section>';
   }
   function monthNavigation(){
     const prev=NavigationMois.shiftMonth(s.month,-1),next=NavigationMois.shiftMonth(s.month,1);
@@ -168,7 +168,7 @@
     }).join("")+'</tr>').join("");
     const gaps=g.plan.map((row,d)=>'<td class="'+Paie.dayClass(g.month,d)+'">'+Q.slots(g,d).filter(k=>row[k]===Q.EMPTY&&Q.serviceMatches(g,d,k,mode)).length+'</td>').join("");
     const codes=new Set(g.plan.flatMap((row,d)=>Q.slots(g,d).filter(k=>Q.serviceMatches(g,d,k,mode)).map(k=>Q.postCode(g,d,k))));
-    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).filter(x=>mode==="all"||codes.has(x.code)).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)+' · '+Q.holidayLabel(t.festive)).join(" / ")+'</p>').join("")+'</details>';
+    return '<div class="payScroll"><table class="monthGrid annualGrid"><thead><tr><th>Agent</th>'+heads+'</tr><tr><th>À pourvoir</th>'+gaps+'</tr></thead><tbody>'+body+'</tbody></table></div><p>Dimanche en bleu · jour férié en orange ★ · R repos · A absence · C congé · CP congés payés · F formation · · libre · – hors effectif.</p><details><summary>Légende des postes</summary>'+Q.postLegend(g).filter(x=>mode==="all"||codes.has(x.code)).map(x=>'<p><b>'+x.code+'</b> · '+x.segments.map(t=>htmlText(t.name)+' · '+hh(t.start)+' – '+hh(t.end)+' · '+Q.serviceDayLabel(t.schedule)+' · '+Q.holidayLabel(t.festive)).join(" / ")+'</p>').join("")+'</details>';
   }
   function mergePreparedMonths(months){
     return months.map(g=>{
@@ -219,7 +219,7 @@
     show(agentName(i),'<p>'+qualification(i)+' · '+monthName()+'</p>'+
       line("Heures de vacation",t.hours+" h")+line("Dont heures réalisées",t.done+" h")+line("Cible · "+s.quotas[i]+" %",t.limit+" h")+line("Heures supplémentaires",t.extra+" h",t.extra?"gold":"green")+line("Vacations de jour",t.day)+line("Vacations de nuit",t.night)+
       line("Dont samedi et dimanche",t.weekend+" vacations")+payTable([{name:rawName(i),...Paie.report(Q,s,i)}])+payNote+
-      line("Congés",s.plan.filter((_,n)=>Q.mark(s,n,i)==="C").length+" j")+
+      line("Congés",s.plan.filter((_,n)=>Q.mark(s,n,i)==="C").length+" j")+line("CP · jours calendaires",s.plan.filter((_,n)=>Q.mark(s,n,i)==="CP").length+" j")+
       '<p>Les vacations de nuit sont rattachées au jour de prise de poste. Les heures de formation ne sont pas incluses.</p>'+
       s.plan.map((row,n)=>row.includes(i)?line(formatDate(n,{day:"2-digit",weekday:"short"}),assignment(n,i)):"").join(""),
       !s.finish&&s.day+Number(s.desk.active)<=Q.lastDay(s)&&s.staff.includes(i)&&!Q.leaving(s,i)?"Retirer cet agent":null,()=>reviewDeparture(i));
@@ -228,6 +228,7 @@
     const row=s.plan[n],k=row.indexOf(i),code=Q.mark(s,n,i),title=first(i)+" · "+fullDate(n);
     const readOnly=!editable(n)||["–","F","A"].includes(code);
     const base='<p>'+qualification(i)+' · '+assignment(n,i)+'</p>';
+    if(code==="CP"){show(title,base+'<p>Congés payés programmés. Modifiez les périodes dans les paramètres de l’agent.</p>'+(!readOnly?'<button id="editCP">Modifier les congés payés</button>':""));if($("editCP"))$("editCP").onclick=()=>{modal.close();editAgentSettings(i);};return;}
     if(readOnly)return show(title,base+'<p>Cette case est en consultation.</p>');
     const a=Q.view(s,n),cycleRest=Q.cycleDay(Q.agentPrefs(s,i,n),s.month,n)==="R",locked=code==="R"||code==="C";
     const choices=locked?"":Q.slots(s,n).filter(j=>Q.compatible(i,j,s,n)&&j!==k&&visibleService(n,j)).map(j=>{
@@ -1133,16 +1134,20 @@
         '<button data-hire="'+i+'">Recruter · '+money(Q.hiring[Q.rankOf(i)])+'</button></div>').join("")+
       '</div></div>';
   }
+  function leaveRow(r={start:"",end:""}){
+    return '<div class="cpPeriod"><label>Du (inclus)<input type="date" class="cpStart" min="2000-01-01" max="2099-12-31" value="'+htmlText(r.start)+'"></label><label>Au (inclus)<input type="date" class="cpEnd" min="2000-01-01" max="2099-12-31" value="'+htmlText(r.end)+'"></label><button type="button" class="cpRemove" aria-label="Supprimer cette période de congés">Supprimer</button></div>';
+  }
   function controlsPrefs(p,prefix="pref",qualifications=true,rank=p.qualifications[0]){
     const select=(name,options,value)=>'<select id="'+prefix+name+'">'+options.map(([k,label])=>'<option value="'+k+'" '+(k===value?"selected":"")+'>'+label+'</option>').join("")+'</select>';
     const anchor=p.cycle?.anchor||(setup?$("newMonth")?.value:s.month)+"-01",pattern=p.cycle?.pattern||"TTRRTTTRRTTRRR";
     return (qualifications?'<fieldset class="agentQualifications"><legend>Qualifications autorisées</legend>'+[2,1,0].map(g=>'<label class="strict"><input type="checkbox" id="'+prefix+'Grade'+g+'" '+(p.qualifications.includes(g)?"checked":"")+'>'+Q.roles[g]+'</label>').join("")+'</fieldset>':"")+
       '<label>Vacation'+select("Availability",[["both","Jour et nuit"],["day","Jour uniquement"],["night","Nuit uniquement"]],p.availability)+'</label>'+
       '<label>Jours de travail'+select("Weekend",[["both","Semaine et week-end"],["weekday","Du lundi au vendredi"],["weekend","Week-end uniquement"]],p.weekend)+'</label>'+
-      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>'+ '<label>Coefficient salarial · CCN 1351'+select("Coefficient",Object.entries(Paie.grid).map(([c,v])=>[c+"",c.replace("AM","Maîtrise ").replace(/^E/,"Exploitation ")+" · "+Paie.euros(v)+" / mois"]),Paie.coefficient(p,rank))+'</label><small>Grille 2026 · selon l’emploi réellement exercé, pas le diplôme seul.</small>'+ '<label>Cycle de travail'+select("Cycle",[["free","Sans cycle imposé"],["223","2-2-3 (14 jours)"],["custom","Cycle personnalisé"]],p.cycle?(p.cycle.pattern==="TTRRTTTRRTTRRR"?"223":"custom"):"free")+'</label><div id="'+prefix+'CycleFields" class="cycleFields"><label>Premier jour du cycle<input type="date" id="'+prefix+'Anchor" value="'+htmlText(anchor)+'"></label><label>Motif du cycle<input type="text" id="'+prefix+'Pattern" maxlength="42" value="'+htmlText(pattern)+'"></label><small>T = travail (jour ou nuit), J = jour, N = nuit, R = repos. De 2 à 42 jours. Le motif continue d’un mois à l’autre ; le travail autorisé n’est pas une affectation garantie.</small></div>';
+      '<label>Horaires autorisés'+select("Hours",[["any","Tous les horaires du poste"],["0618","Uniquement de 06 h à 18 h"]],p.hours)+'</label>'+ '<label>Coefficient salarial · CCN 1351'+select("Coefficient",Object.entries(Paie.grid).map(([c,v])=>[c+"",c.replace("AM","Maîtrise ").replace(/^E/,"Exploitation ")+" · "+Paie.euros(v)+" / mois"]),Paie.coefficient(p,rank))+'</label><small>Grille 2026 · selon l’emploi réellement exercé, pas le diplôme seul.</small>'+ '<label>Cycle de travail'+select("Cycle",[["free","Sans cycle imposé"],["223","2-2-3 (14 jours)"],["custom","Cycle personnalisé"]],p.cycle?(p.cycle.pattern==="TTRRTTTRRTTRRR"?"223":"custom"):"free")+'</label><div id="'+prefix+'CycleFields" class="cycleFields"><label>Premier jour du cycle<input type="date" id="'+prefix+'Anchor" value="'+htmlText(anchor)+'"></label><label>Motif du cycle<input type="text" id="'+prefix+'Pattern" maxlength="42" value="'+htmlText(pattern)+'"></label><small>T = travail (jour ou nuit), J = jour, N = nuit, R = repos. De 2 à 42 jours. Le motif continue d’un mois à l’autre ; le travail autorisé n’est pas une affectation garantie.</small></div>'+
+      '<fieldset class="cpSettings"><legend>Congés payés (CP)</legend><div id="'+prefix+'CPPeriods">'+(p.paidLeave||[]).map(leaveRow).join("")+'</div><button type="button" id="'+prefix+'CPAdd">'+icon("plus")+'Ajouter une période de CP</button><small>Dates incluses, même sur plusieurs mois. Aucune vacation pendant ces dates, y compris une nuit qui se termine pendant les CP. Le nombre de jours calendaires n’est pas un solde légal de congés.</small></fieldset>';
   }
   function readPrefs(prefix,grades){
-    return {qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value,coefficient:$(prefix+"Coefficient").value,...($(prefix+"Cycle").value==="free"?{}:{cycle:{anchor:$(prefix+"Anchor").value,pattern:$(prefix+"Cycle").value==="223"?"TTRRTTTRRTTRRR":$(prefix+"Pattern").value.toUpperCase().replace(/\s/g,"")}})};
+    return {paidLeave:[...$(prefix+"CPPeriods").querySelectorAll(".cpPeriod")].map(row=>({start:row.querySelector(".cpStart").value,end:row.querySelector(".cpEnd").value})).sort((a,b)=>a.start.localeCompare(b.start)),qualifications:grades||[0,1,2].filter(g=>$(prefix+"Grade"+g).checked),availability:$(prefix+"Availability").value,weekend:$(prefix+"Weekend").value,hours:$(prefix+"Hours").value,coefficient:$(prefix+"Coefficient").value,...($(prefix+"Cycle").value==="free"?{}:{cycle:{anchor:$(prefix+"Anchor").value,pattern:$(prefix+"Cycle").value==="223"?"TTRRTTTRRTTRRR":$(prefix+"Pattern").value.toUpperCase().replace(/\s/g,"")}})};
   }
   function linkPrefs(prefix){
     const availability=$(prefix+"Availability"),hours=$(prefix+"Hours");
@@ -1151,6 +1156,9 @@
     const cycle=$(prefix+"Cycle"),pattern=$(prefix+"Pattern");
     const syncCycle=()=>{$(prefix+"CycleFields").hidden=cycle.value==="free";pattern.disabled=cycle.value!=="custom";if(cycle.value==="223")pattern.value="TTRRTTTRRTTRRR";};
     cycle.onchange=syncCycle;syncCycle();
+    const list=$(prefix+"CPPeriods");
+    list.onclick=e=>{if(e.target.closest(".cpRemove"))e.target.closest(".cpPeriod").remove();};
+    $(prefix+"CPAdd").onclick=()=>{if(list.children.length>=100)return;list.insertAdjacentHTML("beforeend",leaveRow());list.lastElementChild.querySelector(".cpStart").focus();};
   }
   function showAgentSettings(){
     if(!setup&&!Q.canAdd(s))return show("Paramètres agents","<p>La campagne est terminée.</p>");
@@ -1158,7 +1166,7 @@
     const rows=ids.map(i=>({id:i,name:rawName(i),prefs:currentPrefs(i)}));
     if(setup)draftRecruits.forEach((p,j)=>rows.push({id:"draft-"+j,name:p.name,prefs:p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)}));
     if(!rows.length)return show("Paramètres agents","<p>Aucun agent dans l’équipe.</p>");
-    show("Paramètres agents",'<p>Sélectionnez un agent pour régler ses qualifications, jours, horaires et coefficient salarial.</p><input id="settingsSearch" type="search" placeholder="Rechercher un agent" aria-label="Rechercher un agent"><div class="agentSettingsList">'+rows.map(({id,name,prefs})=>'<button class="settingsRow" data-settings-choice="'+id+'"><span><b>'+htmlText(name)+'</b><small>'+prefs.qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+prefsSummary(prefs)+' · '+(prefs.coefficient||Paie.defaultCoefficient(prefs.qualifications[0]))+'</small></span>'+icon("pencil")+'</button>').join("")+'</div>');
+    show("Paramètres agents",'<p>Sélectionnez un agent pour régler ses qualifications, jours, horaires, coefficient salarial et congés payés.</p><input id="settingsSearch" type="search" placeholder="Rechercher un agent" aria-label="Rechercher un agent"><div class="agentSettingsList">'+rows.map(({id,name,prefs})=>'<button class="settingsRow" data-settings-choice="'+id+'"><span><b>'+htmlText(name)+'</b><small>'+prefs.qualifications.map(g=>Q.roles[g]).join(" + ")+' · '+prefsSummary(prefs)+' · '+(prefs.paidLeave?.length?prefs.paidLeave.length+" période(s) CP · ":"")+(prefs.coefficient||Paie.defaultCoefficient(prefs.qualifications[0]))+'</small></span>'+icon("pencil")+'</button>').join("")+'</div>');
     const buttons=[...$("content").querySelectorAll("[data-settings-choice]")];
     $("settingsSearch").oninput=()=>{const q=$("settingsSearch").value.toLocaleLowerCase("fr");buttons.forEach((b,j)=>{b.hidden=!rows[j].name.toLocaleLowerCase("fr").includes(q);});};
     buttons.forEach(b=>b.onclick=()=>{modal.close();editAgentSettings(b.dataset.settingsChoice);});
@@ -1167,10 +1175,11 @@
     const draft=setup&&String(id).startsWith("draft-"),j=draft?Number(String(id).slice(6)):-1,i=Number(id),p=draft?draftRecruits[j]:null;
     if(draft&&!p||!draft&&(setup?!Q.initialStaff().includes(i):!Q.canAdd(s)||!s.staff.includes(i)||Q.leaving(s,i)))return;
     const original=draft?(p.options||Q.defaultPrefs(p.grade,p.aps,p.availability)):currentPrefs(i),name=draft?p.name:rawName(i);
-    show("Paramètres · "+htmlText(name),'<p>'+(setup?"Appliqué dès le premier jour de la campagne.":s.desk.active?"La journée en cours est conservée. Les nouveaux paramètres s’appliqueront à la prochaine relève.":"Appliqué aux vacations à venir ; les journées clôturées restent intactes.")+'</p><div class="hireBox">'+controlsPrefs(original,"pref",true,draft?p.grade:Q.rankOf(i))+'</div>'+(setup?"":'<label class="strict"><input id="prefsBalance" type="checkbox" checked>Rééquilibrer automatiquement le planning</label>')+'<p class="red" id="prefsError" role="alert"></p>',"Enregistrer",()=>{});
+    show("Paramètres · "+htmlText(name),'<p>'+(setup?"Appliqué dès le premier jour de la campagne.":s.desk.active?"La journée en cours est conservée. Les nouveaux paramètres s’appliqueront à la prochaine relève.":"Appliqué aux vacations à venir ; les journées clôturées restent intactes.")+'</p><div class="hireBox">'+controlsPrefs(original,"pref",true,draft?p.grade:Q.rankOf(i))+'</div>'+(setup?"":'<label class="strict"><input id="prefsBalance" type="checkbox" checked>Redistribuer les vacations et rechercher les remplaçants automatiquement</label>')+'<p class="red" id="prefsError" role="alert"></p>',"Enregistrer",()=>{});
     linkPrefs("pref");
     $("ok").onclick=()=>{
       const prefs=readPrefs("pref");
+      if(!Q.paidLeaveOK(prefs.paidLeave)){$("prefsError").textContent="Congés payés : dates valides, début avant ou égal à la fin, sans chevauchement.";return;}
       if(!Q.prefsOK(prefs)){$("prefsError").textContent="Vérifiez les qualifications et le motif / la date du cycle.";return;}
       if(setup){
         if(draft)draftRecruits[j]={...p,options:prefs};else draftAgentPrefs={...draftAgentPrefs,[i]:prefs};
@@ -1178,7 +1187,25 @@
       }
       const copy=JSON.parse(JSON.stringify(s)),result=Q.updateAgentPrefs(copy,i,prefs,$("prefsBalance").checked);
       if(!result||!Q.valid(copy)){$("prefsError").textContent="Impossible d’appliquer les paramètres. Le planning actuel est conservé.";return;}
-      modal.close();s=copy;undo=null;refreshTeam();toast("Paramètres enregistrés · "+result.removed.length+" vacation(s) réexaminée(s)");
+      const cpChanged=JSON.stringify(original.paidLeave||[])!==JSON.stringify(prefs.paidLeave);
+      const redistribute=$("prefsBalance").checked;
+      modal.close();s=copy;undo=null;refreshTeam();
+      if(cpChanged){
+        let sync={updated:0,failed:0};
+        try{
+          sync=NavigationMois.syncPaidLeave(localStorage,Q,s,i,prefs.paidLeave,redistribute);
+          const cached=JSON.parse(localStorage.getItem(annualKey)||"null");
+          if(cached?.months?.length===12&&cached.months.every(Q.valid)){
+            cached.months.forEach(g=>NavigationMois.applyPaidLeave(Q,s,g,i,prefs.paidLeave,redistribute));
+            annualMonths=mergePreparedMonths(cached.months);localStorage.setItem(annualKey,JSON.stringify({months:annualMonths}));
+          }
+        }catch{sync.failed++;}
+        const vac=result.removed.filter(r=>r.i===i),remaining=vac.filter(r=>s.plan[r.d][r.k]===Q.EMPTY).length;
+        show("Congés payés enregistrés",'<p>'+vac.length+' vacation(s) libérée(s) · '+(vac.length-remaining)+' couverte(s) · '+remaining+' à pourvoir.</p>'+
+          (vac.length?'<h3>Remplacements du mois</h3>'+vac.map(r=>line(fullDate(r.d)+' · '+post(r.k,r.d)+' · '+period(r.k),s.plan[r.d][r.k]>=0?agentName(s.plan[r.d][r.k]):s.plan[r.d][r.k]===Q.TEMP?"Renfort":"À pourvoir",s.plan[r.d][r.k]===Q.EMPTY?"red":"green")).join(""):"")+
+          '<p>'+sync.updated+' autre(s) mois sauvegardé(s) actualisé(s). '+(sync.failed?"Certains mois n’ont pas pu être enregistrés. Vérifiez-les manuellement.":"Les périodes sont reprises dans les futurs mois générés.")+'</p>'+
+          (remaining?'<p>Utilisez « Compléter avec embauches » pour les vacations encore vacantes.</p>':""));
+      }else toast("Paramètres enregistrés · "+result.removed.length+" vacation(s) réexaminée(s)");
     };
   }
   function addAgentForm(){
@@ -1205,6 +1232,7 @@
     update();
     $("ok").onclick=()=>{
       const p=getProfile(),error=$("newAgentError");
+      if(!Q.paidLeaveOK(p.options.paidLeave)){error.textContent="Vérifiez les dates des congés payés : périodes valides et sans chevauchement.";return;}
       if(!Q.profileOK(p)){error.textContent="Saisissez un nom valide de 1 à 60 caractères."; $("newAgentName").focus();return;}
       if(setup){
         const r=readRules();

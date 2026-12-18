@@ -170,3 +170,13 @@ dialog:has(.payTable),dialog:has(.annualControls){width:min(96vw,1150px)}
   .postLegend{break-inside:avoid}.monthGrid tr{break-inside:avoid}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+.mCP{color:#a7f3d0;background:#125d4a;font-weight:750}
+.cpSettings{border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0;min-width:0}
+.cpSettings legend{font-weight:650;padding:0 6px}
+.cpSettings small{display:block;margin-top:8px}
+.cpPeriod{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.cpPeriod label{min-width:0}
+.cpPeriod input{box-sizing:border-box;width:100%;min-width:0}
+.cpPeriod button{grid-column:1/-1;justify-self:start}
+@media print{.monthGrid .mCP{background:#a8e5d0!important;color:#153e30!important}}

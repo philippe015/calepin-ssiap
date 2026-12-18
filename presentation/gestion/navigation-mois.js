@@ -44,6 +44,29 @@ const NavigationMois=(()=>{
     storage.setItem(key,JSON.stringify(target));
     return {game:target,created,source:source?.month};
   }
-  return {key,monthKey,shiftMonth,get,save,switchTo};
+  // Synchroniser uniquement les CP, sans écraser les autres réglages d'un mois.
+  function applyPaidLeave(Q,source,target,i,periods,redistribute){
+    if(target.month<=source.month||!Q.canAdd(target)||!target.staff.includes(i)||Q.leaving(target,i)||Q.nameOf(i,target)!==Q.nameOf(i,source))return false;
+    const from=Math.max(target.joined[i],target.day+Number(!!target.desk.active));
+    const prefs=Q.agentPrefs(target,i,from);
+    if(JSON.stringify(prefs.paidLeave||[])===JSON.stringify(periods))return false;
+    const result=Q.updateAgentPrefs(target,i,{...prefs,paidLeave:periods},redistribute);
+    if(!result||!Q.valid(target))throw Error("Congés non appliqués au mois "+target.month);
+    return result;
+  }
+  function syncPaidLeave(storage,Q,source,i,periods,redistribute){
+    let updated=0,failed=0;
+    const keys=Array.from({length:storage.length||0},(_,n)=>storage.key(n)).filter(k=>k?.startsWith(key+".mois."));
+    for(const k of keys){
+      const month=k.slice((key+".mois.").length);
+      if(month<=source.month)continue;
+      try{
+        const g=get(storage,Q,month);
+        if(g&&applyPaidLeave(Q,source,g,i,periods,redistribute)){storage.setItem(k,JSON.stringify(g));updated++;}
+      }catch{failed++;}
+    }
+    return {updated,failed};
+  }
+  return {key,monthKey,shiftMonth,get,save,switchTo,applyPaidLeave,syncPaidLeave};
 })();
 if(typeof module!=="undefined")module.exports=NavigationMois;
