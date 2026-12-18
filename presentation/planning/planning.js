@@ -119,14 +119,14 @@ function clean(c,checkWeek=false){
  for(const x of c.list)if(x.who)set(x,reason(staff().find(a=>a.id===x.who),x,c,checkWeek)?null:x.who);
  return old-Object.keys(data().plan).length;
 }
-function distribute(c,filter=()=>true){
+function distribute(c,filter=()=>true,extra=false){
  const team=staff(),hours=new Map(team.map(a=>[a.id,0]));
  for(const x of c.list)if(x.who)hours.set(x.who,(hours.get(x.who)||0)+x.hours);
- const score=(a,x)=>((hours.get(a.id)+x.hours>a.limit)?100:0)+hours.get(a.id)/a.limit+(a.roles.length-1)*.015;
+ const score=(a,x)=>extra&&hours.get(a.id)+x.hours>a.limit?100+hours.get(a.id)+x.hours-a.limit:((hours.get(a.id)+x.hours>a.limit)?100:0)+hours.get(a.id)/a.limit+(a.roles.length-1)*.015;
  let count=0;
  const jobs=c.list.filter(x=>!x.who&&filter(x)).map(x=>({x,candidates:team.filter(a=>!reason(a,x,c))})).sort((a,b)=>a.candidates.length-b.candidates.length||a.x.d-b.x.d);
  for(const {x,candidates} of jobs){
- const a=candidates.filter(a=>(!data().strict||hours.get(a.id)+x.hours<=a.limit)&&!reason(a,x,c)).sort((a,b)=>score(a,x)-score(b,x))[0];
+ const a=candidates.filter(a=>(extra||!data().strict||hours.get(a.id)+x.hours<=a.limit)&&!reason(a,x,c)).sort((a,b)=>score(a,x)-score(b,x))[0];
  if(a){set(x,a.id);hours.set(a.id,hours.get(a.id)+x.hours);count++}
  }
  return count;
@@ -227,11 +227,35 @@ function exportRows(){
  rows.forEach((row,i)=>row.splice(1,0,i===0?'Qualifications':i===1?'':team[i-2].roles.join(' / ')));
  return [...rows,[],['Code','Poste','Qualification','Horaires'],...positions().filter(visible).map(x=>[x.code,x.name,x.role,hours(x)])];
 }
+function extraPreview(){
+ const c=context(),gaps=c.list.filter(x=>visible(x)&&!x.who);
+ if(!gaps.length)return modal('Heures supplémentaires','<p>Aucune vacation à pourvoir dans cette sélection.</p>');
+ const original=data().plan,proposal={...original};
+ data().plan=proposal;
+ try{distribute(c,visible,true)}finally{data().plan=original}
+ const added=gaps.filter(x=>x.who),left=gaps.length-added.length;
+ if(!added.length)return modal('Heures supplémentaires','<p>Aucun agent disponible et qualifié pour les '+left+' vacations restantes avec les contraintes actuelles.</p>');
+ const rows=[];
+ for(const a of staff()){
+  const jobs=added.filter(x=>x.who===a.id);
+  if(!jobs.length)continue;
+  const total=c.list.reduce((n,x)=>n+(x.who===a.id?x.hours:0),0);
+  const delta=jobs.reduce((n,x)=>n+x.hours,0);
+  rows.push([esc(a.name),delta+' h',total+' h',Number(Math.max(0,total-a.limit).toFixed(2))+' h']);
+ }
+ const summary=added.length+' vacation(s) ajoutée(s) · '+left+' à pourvoir';
+ modal('Heures supplémentaires · '+services[service]+' · '+monthName(m),
+  '<p>'+summary+'</p><p>Les affectations existantes sont conservées. La cible mensuelle peut être dépassée pour cette opération. Le plafond de 48 h par semaine et les repos restent obligatoires.</p>'+
+  table(['Agent','Ajout','Total mensuel','Au-delà de la cible'],rows)+
+  '<small>Totaux tous services confondus. Le dépassement de cible ne détermine pas les majorations de paie.</small>'+
+  '<details><summary>Voir les vacations proposées</summary>'+added.map(x=>'<p>'+date(m,x.d)+' · '+esc(x.code)+' · '+esc(x.name)+' · '+hours(x)+' → '+esc(staff().find(a=>a.id===x.who).name)+'</p>').join('')+'</details>',
+  ()=>{data().plan=proposal;report=summary},'Appliquer');
+}
 function planning(){
  const list=slots().filter(visible),filled=list.filter(x=>x.who),missing=list.filter(x=>!x.who);
  const stats=[['Agents actifs',roster().length],['Vacations couvertes',filled.length+' / '+list.length],['À pourvoir',missing.length],['Heures affectées',filled.reduce((n,x)=>n+x.hours,0)+' h']];
  return '<h2>'+monthName(m)+' · '+services[service]+'</h2>'+tools(services.map((v,i)=>btn(v,'service',i,i===service?'active':'')).join(''))+'<div class="stats">'+stats.map(([t,v])=>'<div><small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
- tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartition automatique','auto','','primary')+btn('Vider la sélection','clear'))+
+ tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartir en heures supplémentaires','extra')+btn('Répartition automatique','auto','','primary')+btn('Vider la sélection','clear'))+
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+weeklySummary()+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  (list.length?monthlyGrid(list)+legend():'')+
@@ -295,6 +319,7 @@ document.onclick=e=>{
  const x=(tab===1?data().agents:data().posts).find(a=>a.id===id);
  return modal((active(x)?'Désactiver ':'Réactiver ')+x.name,'<p>Pour '+monthName(m)+', les vacations incompatibles seront libérées.</p>',()=>{x.active=!active(x);report=clean(context())+' affectation(s) libérée(s).'},'Confirmer');
  }
+ if(act==='extra')return extraPreview();
  if(['auto','fill','clear'].includes(act)){
  if(!staff().length||!slots().some(visible))return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le service sélectionné.</p>');
  const before=structuredClone(data().plan),c=context(),xs=c.list.filter(visible);
