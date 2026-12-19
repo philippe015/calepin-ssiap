@@ -56,6 +56,41 @@ function positions(g=data()){
  }
  return out;
 }
+// Les identifiants et dates restent en heure civile. Les durées utilisent les instants réels à Paris.
+const parisClock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
+const offsetCache=new Map();
+function parisOffset(utc){
+ const key=Math.floor(utc/HOUR);
+ if(!offsetCache.has(key))offsetCache.set(key,(Number(parisClock.formatToParts(key*HOUR).find(v=>v.type==='hour').value)-(key%24)+24)%24*HOUR);
+ return offsetCache.get(key);
+}
+function instant(wall){
+ // Lors du retour à l'heure d'hiver, retenir la première occurrence de 02:xx.
+ const early=wall-2*HOUR;
+ if(parisOffset(early)===2*HOUR)return early;
+ const late=wall-HOUR;
+ if(parisOffset(late)===HOUR)return late;
+ // Borne de tranche horaire dans l'heure sautée.
+ return Math.floor(late/HOUR)*HOUR;
+}
+function elapsedShift(t,startMs){
+ const endMs=startMs+minutes(t.hours)*60000;
+ const begin=instant(startMs),finish=instant(endMs),pause=(t.pause||0)*60000;
+ const from=t.pauseOffset==null?begin+Math.floor((finish-begin-pause)/120000)*60000:instant(startMs+t.pauseOffset*60000);
+ const nonexistent=v=>instant(v)+parisOffset(instant(v))!==v;
+ const invalid=nonexistent(startMs)||nonexistent(endMs)||pause>=finish-begin||
+  (pause>0&&(from+pause>finish||t.pauseOffset!=null&&nonexistent(startMs+t.pauseOffset*60000)));
+ return {startMs,endMs,begin,finish,from,until:from+pause,invalid,hours:Math.max(0,finish-begin-pause)/HOUR};
+}
+function paidSpan(x,from,to){
+ const start=Math.max(from,x.begin),end=Math.min(to,x.finish);
+ return Math.max(0,end-start)-Math.max(0,Math.min(x.until,end)-Math.max(x.from,start));
+}
+function clockNotice(list){
+ const affected=list.filter(x=>x.invalid||minutes(x.hours)!==minutes(paidHours(x)));
+ if(!affected.length)return '';
+ return '<p class="note">Changement d’heure à Paris · '+affected.map(x=>shortDate(x.startMs)+' '+x.code+' · '+(x.invalid?'Horaire ou pause à corriger':duration(x.hours)+' payées')).join(' / ')+'</p>';
+}
 function slots(month=m){
  const g=db.months[month],out=[],places=positions(g);
  for(let d=0;d<Q.lengthOf(month);d++){
@@ -64,7 +99,7 @@ function slots(month=m){
    const normal=t.days==='both'||(t.days==='monSat'&&weekday<6)||t.days===(we?'weekend':'weekday');
    if(!(holiday&&t.holiday!=='normal'?t.holiday==='yes':normal))continue;
    const id=d+'_'+t.suffix,start=midnight+60000*minutes(t.start);
-   out.push({...t,hours:paidHours(t),d,id,who:g.plan[id],startMs:start,endMs:start+minutes(t.hours)*60000});
+   out.push({...t,...elapsedShift(t,start),d,id,who:g.plan[id]});
   }
  }
  return out;
@@ -88,6 +123,7 @@ function context(){
 const HOUR=3600000,WEEK=168*HOUR,WEEK_LIMIT=48;
 const monday=ms=>Math.floor((ms+72*HOUR)/WEEK)*WEEK-72*HOUR;
 function inWeek(x,w){
+ if(x.begin!==undefined)return paidSpan(x,instant(w),instant(w+WEEK))/HOUR;
  const overlap=(a,b)=>Math.max(0,Math.min(b,w+WEEK)-Math.max(a,w));
  const gross=overlap(x.startMs,x.endMs);
  if(!gross||!x.pause)return gross/HOUR;
@@ -134,6 +170,7 @@ function exceptionLabel(x){
  return [e.period?(x.type==='N'?'Nuit exceptionnelle':'Jour exceptionnel'):'',e.role?'Qualification '+x.role+' à vérifier':'',e.rest?'Repos planifié levé':''].filter(Boolean).join(' · ');
 }
 function reason(a,x,c,checkWeek=true){
+ if(x.invalid)return 'Changement d’heure · vérifiez les horaires et la pause';
  const e=a&&x.who===a.id?exceptionFor(x):null;
  if(!a||!active(a)||(!e?.role&&!qualified(a,x.role)))return 'Qualification indisponible';
  if(a.blockWeekend||a.blockHoliday){
@@ -155,7 +192,7 @@ function reason(a,x,c,checkWeek=true){
  if(a.days!=='both'&&[x.d,...(x.end>24?[x.d+1]:[])].some(d=>(Q.weekday(m,d)>=5)!==(a.days==='weekend')))return 'Jours non autorisés';
  const day=Q.cycleDay(a,m,x.d);if(day==='R'?!e?.rest:day!=='T'&&day!==x.type)return 'Cycle';
  if(c.list.some(y=>y.id!==x.id&&y.who===a.id&&y.d===x.d))return 'Déjà affecté';
- const conflict=y=>y.who===a.id&&x.startMs<y.endMs+11*3600000&&y.startMs<x.endMs+11*3600000;
+ const conflict=y=>y.who===a.id&&(x.begin??x.startMs)<(y.finish??y.endMs)+11*HOUR&&(y.begin??y.startMs)<(x.finish??x.endMs)+11*HOUR;
  if(c.list.some(y=>y.id!==x.id&&conflict(y))||c.near.some(conflict))return 'Repos inférieur à 11 h';
  return checkWeek?weeklyConflict(a,x,c):'';
 }
@@ -338,7 +375,7 @@ function post(id){
  Object.assign(p,{name:f.get('name').trim(),shifts});if(!id)data().posts.push(p);report=clean(context(),true)+' affectation(s) libérée(s).';
  });
 }
-const hours=x=>clock(x.start)+' – '+clock(x.end)+(x.pause?' · Pause non payée '+x.pause+' min · '+duration(paidHours(x))+' payées':'');
+const hours=x=>clock(x.start)+' – '+clock(x.end)+(x.pause?' · Pause non payée '+x.pause+' min':'')+(x.pause||x.begin!==undefined&&minutes(x.hours)!==minutes(paidHours(x))?' · '+duration(x.begin===undefined?paidHours(x):x.hours)+' payées':'');
 const badge=x=>'<span class="chip '+(x.type==='J'?'day':'night')+'">'+x.code+'</span>';
 const table=(titles,rows)=>'<div class="scroll"><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function matrix(list){
@@ -447,9 +484,101 @@ function reviewAutomatic(extra=false,correct=false){
  db.months[m]=trial;
  try{automaticPreview(extra,info)}finally{db.months[m]=source}
 }
+// Ne proposer un changement du mois précédent que pour la semaine commune.
+// La simulation se fait sur des créneaux temporaires, jamais sur les plans enregistrés.
+function boundarySwap(){
+ const current=m,prior=previous(m);
+ if(!db.months[prior]||Q.weekday(m,0)===0)return null;
+ const c=context(),w=monday(+Q.date(m,0)),team=staff(),strict=data().strict;
+ const gaps=c.list.filter(x=>!x.who&&monday(x.startMs)===w);
+ if(!gaps.length)return null;
+ const total=(list,id)=>list.reduce((n,x)=>n+(x.who===id?minutes(x.hours):0),0);
+ let best=null;
+ for(const x of gaps)for(const y of c.near){
+  if(y.startMs>=+Q.date(m,0)||!inWeek(y,w))continue;
+  const a=team.find(t=>t.id===y.who);
+  if(!a||!qualified(a,x.role))continue;
+  const projected=total(c.list,a.id)+minutes(x.hours);
+  if(strict&&projected>minutes(a.limit))continue;
+  const without={list:c.list,near:c.near.filter(z=>z!==y)};
+  if(reason(a,x,without))continue;
+  try{
+   m=prior;
+   const pc=context(),source=pc.list.find(z=>z.id===y.id);
+   if(!source||source.who!==a.id||exceptionFor(source))continue;
+   for(const b of staff()){
+    if(a.id===b.id||reason(b,source,pc))continue;
+    const next=total(pc.list,b.id)+minutes(source.hours);
+    if(data().strict&&next>minutes(b.limit))continue;
+    const score=next-minutes(b.limit)+projected-minutes(a.limit);
+    if(!best||score<best.score)best={score,current,prior,x,y,a,b,projected,next};
+   }
+  }finally{m=current}
+ }
+ return best;
+}
+function swapPreview(){
+ const move=boundarySwap();
+ if(!move)return modal('Semaine à cheval sur deux mois','<p>Aucun échange simple compatible trouvé. Les deux mois restent inchangés.</p>');
+ const {current,prior,x,y,a,b,projected,next}=move;
+ const details='<p>Pour couvrir '+x.code+' le '+shortDate(x.startMs)+', une vacation du mois précédent doit changer de titulaire.</p>'+
+  '<p><b>'+shortDate(y.startMs)+' · '+y.code+'</b> · '+esc(a.name)+' → '+esc(b.name)+' ('+duration(next/60)+' sur '+monthName(prior)+')</p>'+
+  '<p><b>'+shortDate(x.startMs)+' · '+x.code+'</b> · '+esc(a.name)+' ('+duration(projected/60)+' sur '+monthName(current)+')</p>'+
+  '<small>Les totaux indiqués incluent les changements proposés. Les qualifications, les repos et le plafond hebdomadaire sont vérifiés.</small>'+
+  check('Je confirme les deux modifications, y compris celle du mois précédent','bothMonths',false);
+ modal('Échange entre deux mois',details,f=>{
+  if(!f.has('bothMonths'))throw Error('Confirmez les deux changements pour continuer.');
+  db.months[prior].plan[y.id]=b.id;
+  db.months[current].plan[x.id]=a.id;
+  report='Vacations mises à jour · '+shortDate(y.startMs)+' '+y.code+' et '+shortDate(x.startMs)+' '+x.code;
+ },'Appliquer aux deux mois');
+}
+// Optimisation facultative. Chaque transfert réduit la dispersion des écarts
+// sans augmenter les dépassements cumulés et sans découvrir une vacation.
+function balancePlan(){
+ const c=context(),team=staff(),old=data().plan,plan={...old};
+ const totals=new Map(team.map(a=>[a.id,0]));
+ for(const x of c.list)if(x.who)totals.set(x.who,totals.get(x.who)+minutes(x.hours));
+ const before=new Map(totals);
+ data().plan=plan;
+ try{
+  for(let pass=0;pass<12;pass++){
+   let best=null;
+   for(const x of c.list){
+    if(!x.who||exceptionFor(x)||plan[x.id]!==old[x.id])continue;
+    const a=team.find(t=>t.id===x.who);
+    if(!a)continue;
+    const h=minutes(x.hours),surplus=totals.get(a.id)-minutes(a.limit);
+    if(surplus<=0)continue;
+    for(const b of team){
+     const gap=minutes(b.limit)-totals.get(b.id);
+     if(surplus+gap<=h||data().strict&&gap<h||!qualified(b,x.role))continue;
+     const gain=h*(surplus+gap-h);
+     if((best&&gain<=best.gain)||reason(b,x,c))continue;
+     best={x,a,b,h,gain};
+    }
+   }
+   if(!best)break;
+   const {x,a,b,h}=best;
+   set(x,b.id);totals.set(a.id,totals.get(a.id)-h);totals.set(b.id,totals.get(b.id)+h);
+  }
+ }finally{data().plan=old}
+ const changes=c.list.filter(x=>x.who&&x.who!==old[x.id]);
+ return {plan,before,totals,changes};
+}
+function balancePreview(){
+ const {plan,before,totals,changes}=balancePlan(),team=staff();
+ if(!changes.length)return modal('Équilibrer les heures','<p>Aucun transfert simple ne réduit les écarts avec les contraintes actuelles. Le planning reste inchangé.</p>');
+ const name=id=>esc(team.find(a=>a.id===id).name);
+ const rows=team.filter(a=>before.get(a.id)!==totals.get(a.id)).map(a=>[name(a.id),duration(before.get(a.id)/60),duration(totals.get(a.id)/60),duration(a.limit)]);
+ modal('Équilibrer les heures · '+monthName(m),'<p>'+changes.length+' changement(s) proposé(s). La couverture et les exceptions sont conservées. Les saisies manuelles ordinaires peuvent changer.</p>'+
+  table(['Agent','Avant','Après','Cible'],rows)+'<ul>'+changes.map(x=>'<li>'+shortDate(x.startMs)+' '+x.code+' · '+name(data().plan[x.id])+' → '+name(x.who)+'</li>').join('')+'</ul>',
+  ()=>{data().plan=plan;report=changes.length+' vacation(s) réattribuée(s) sans perte de couverture.'},'Appliquer');
+}
 function automaticPreview(extra=false,review=''){
  const proposedPosts=data().posts;
  const initial=context(),current=indicators(initial),original=data().plan;
+ if(initial.list.length&&!current.gaps.length)return modal('Planning complet · '+monthName(m),'<p>Les '+current.covered+' vacations sont couvertes. Les affectations sont conservées.</p><p>Pour étudier une autre organisation, utilisez « Comparer les rythmes » ou « Équilibrer les heures ».</p>'+btn('Équilibrer les heures','balance'));
  if(!staff().length||!initial.list.length)return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le site.</p>');
  const candidates=[];
  try{
@@ -466,18 +595,19 @@ function automaticPreview(extra=false,review=''){
  }finally{data().plan=original}
  const viable=candidates.filter(r=>r.covered>=current.covered&&r.changed.length);
  viable.sort((a,b)=>b.covered-a.covered||a.over-b.over||a.changed.length-b.changed.length||a.longRuns-b.longRuns||a.switches-b.switches);
- const best=viable.find(r=>r.covered>current.covered||r.over<current.over||!current.gaps.length);
+ const best=viable.find(r=>r.covered>current.covered||r.over<current.over);
  const allowMore=data().strict&&!extra&&(best||current).gaps.length;
  const next=allowMore?'<p>Les cibles mensuelles limitent les nouvelles affectations.</p>'+btn('Simuler avec heures supplémentaires',review?'simulateRoles':'autoExtra','extra'):'';
  const who=id=>esc(staff().find(a=>a.id===id)?.name||'À pourvoir');
  const title=siteName()+' · '+monthName(m);
  const summary=review+'<p>Planning actuel · '+current.covered+' / '+initial.list.length+' vacations couvertes</p>';
- if(!best)return modal(title,summary+'<p>Aucune amélioration trouvée avec ces contraintes. Votre planning est conservé.</p>'+next);
+ const swap=!review&&current.gaps.length&&boundarySwap()?btn('Voir un échange entre deux mois','boundary'):'';
+ if(!best)return modal(title,summary+'<p>Aucune amélioration trouvée sur ce seul mois. Votre planning est conservé.</p>'+swap+next);
  const moves=best.changed.map(x=>'<li>'+shortDate(x.startMs)+' · '+x.code+' · '+who(original[x.id])+' → '+who(x.who)+'</li>').join('');
  const confirm=extra&&data().strict;
  modal(title,summary+'<p class="good">Proposition · '+best.covered+' / '+initial.list.length+' vacations couvertes · '+best.gaps.length+' à pourvoir</p>'+
   '<p>Les exceptions confirmées sont conservées. Vérifiez les changements avant validation, y compris les affectations manuelles.</p>'+
-  '<details '+(best.changed.length<=6?'open':'')+'><summary>'+best.changed.length+' changement(s)</summary><ul>'+moves+'</ul></details>'+
+  swap+'<details '+(best.changed.length<=6?'open':'')+'><summary>'+best.changed.length+' changement(s)</summary><ul>'+moves+'</ul></details>'+
   '<p>Dépassements cumulés des cibles mensuelles · '+duration(current.over/60)+' → '+duration(best.over/60)+'</p>'+
   (review?check('Je confirme les qualifications de poste proposées pour ce mois','acceptRoles',false):'')+
   (confirm?check('Autoriser les dépassements de cible pour cette proposition uniquement','allowExtra',false):'')+
@@ -570,7 +700,7 @@ function rhythmPanel(list,missing){
  }
  return '<section class="coach"><div><strong>Conseil de planification</strong><p>'+esc(advice)+'</p></div><div class="coachBtns">'+
  btn('Comparer les rythmes','rhythms',missing.length?'fill':'rebuild','primary')+
- (lead?btn('Examiner '+lead.code+' · '+shortDate(lead.startMs),'gap',lead.id):'')+'</div></section>';
+ (lead?btn('Examiner '+lead.code+' · '+shortDate(lead.startMs),'gap',lead.id):btn('Équilibrer les heures','balance'))+'</div></section>';
 }
 function rhythmDialog(rebuild){
  const old=data().plan,now=indicators(context()),results=compareRhythms(rebuild);
@@ -615,7 +745,7 @@ function planning(){
  const list=slots(),filled=list.filter(x=>x.who),missing=list.filter(x=>!x.who);
  const stats=[['Agents actifs',staff().length],['Vacations couvertes',filled.length+' / '+list.length],['À pourvoir',missing.length],['Heures affectées',duration(filled.reduce((n,x)=>n+x.hours,0))]];
  return '<div class="bar between siteHeading"><div><small>'+monthName(m)+'</small><h2>'+esc(siteName())+'</h2></div>'+btn(db.siteName?'Modifier le nom du site':'Nommer le site','site')+'</div>'+'<div class="stats">'+stats.map(([t,v])=>'<div><small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
- rhythmPanel(list,missing)+tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartir en heures supplémentaires','extra')+btn('Répartition automatique','auto','','primary')+btn('Vider le mois','clear'))+
+ clockNotice(list)+rhythmPanel(list,missing)+tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartir en heures supplémentaires','extra')+btn('Répartition automatique','auto','','primary')+btn('Vider le mois','clear'))+
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+weeklySummary()+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  filled.filter(exceptionFor).map(x=>'<p class="warn">⚠ '+date(m,x.d)+' · '+x.code+' · '+esc(staff().find(a=>a.id===x.who)?.name||'')+' · '+exceptionLabel(x)+'</p>').join('')+
@@ -657,12 +787,13 @@ function day(d){
 }
 function timedPremium(x,rate){
  const result={night:0,sunday:0,festive:0};
- const end=minutes(x.end),pauseStart=x.pause?minutes(x.start)+breakOffset(x):end;
+ const end=minutes(x.end),midnight=+Q.date(m,x.d);
+ const span=x.begin===undefined?elapsedShift({...x,hours:(end-minutes(x.start))/60},midnight+minutes(x.start)*60000):x;
  for(let t=minutes(x.start);t<end;){
   const hour=Math.floor(t/60),next=Math.min(end,(hour+1)*60);
-  const excluded=Math.max(0,Math.min(next,pauseStart+(x.pause||0))-Math.max(t,pauseStart));
+  const paid=paidSpan(span,instant(midnight+t*60000),instant(midnight+next*60000))/60000;
   const p=P.shiftPremium(m,x.d,hour,hour+1,rate);
-  for(const key of Object.keys(result))result[key]+=p[key]*(next-t-excluded);
+  for(const key of Object.keys(result))result[key]+=p[key]*paid;
   t=next;
  }
  for(const key of Object.keys(result))result[key]/=60;
@@ -710,6 +841,8 @@ document.onclick=e=>{
  if(act==='prev'||act==='next'||act==='month')return changeMonth(act==='prev'?previous(m):act==='next'?following(m):id);
  if(act==='print')return window.print();
  if(act==='tab'){tab=+id}
+ if(act==='balance')return balancePreview();
+ if(act==='boundary')return swapPreview();
  if(act==='site')return editSite();
  if(act==='toggle'){
  const x=(tab===1?data().agents:data().posts).find(a=>a.id===id);
@@ -785,7 +918,7 @@ function printMonth(){
  });
  const stamp=new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'});
  const keys=places.map(x=>'<div class="'+(x.type==='N'?'nkey':'')+'"><b>'+x.code+'</b> · '+esc(x.name)+' · '+esc(x.role)+' · '+hours(x)+'</div>');
- const tail='<div class="tail">J · Jour &nbsp; N · Nuit &nbsp; CP · Congés payés &nbsp; R · Repos &nbsp; † · Férié &nbsp; * · Exception manuelle, vérifier les habilitations  &nbsp; | &nbsp; Totaux du site sur toutes les pages. Nuits au jour de départ.</div>';
+ const tail='<div class="tail">'+clockNotice(list).replace('<p class="note">','').replace('</p>','<br>')+'J · Jour &nbsp; N · Nuit &nbsp; CP · Congés payés &nbsp; R · Repos &nbsp; † · Férié &nbsp; * · Exception manuelle, vérifier les habilitations  &nbsp; | &nbsp; Totaux du site sur toutes les pages. Nuits au jour de départ.</div>';
  const lines=places.reduce((n,x,i)=>i%3?n:n+Math.max(...places.slice(i,i+3).map(t=>Math.ceil((t.name.length+28+(t.pause?45:0))/52))),0);
  const capacity=Math.max(1,Math.min(14,15-Math.ceil(lines/3)-(team.some(a=>a.name.length>49)?2:0)));
  const pages=Math.max(1,Math.ceil(rows.length/capacity)),size=Math.ceil(rows.length/pages);
