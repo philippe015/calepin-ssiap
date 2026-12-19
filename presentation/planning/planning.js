@@ -381,6 +381,73 @@ function exportRows(){
  if(exceptions.length)rows.push([],['Date','Code','Agent','Exception manuelle'],...exceptions.map(x=>[date(m,x.d),x.code,staff().find(a=>a.id===x.who)?.name,exceptionLabel(x)]));
  return [...(db.siteName?[['Site',siteName(),'Mois',m],[]]:[]),...rows,[],['Code','Poste','Qualification','Horaires'],...positions().map(x=>[x.code,x.name,x.role,hours(x)])];
 }
+// Ne déplacer un agent déjà planifié que si sa vacation peut être reprise immédiatement.
+function improveCoverage(c,extra){
+ const team=staff(),totals=new Map(team.map(a=>[a.id,0]));
+ for(const x of c.list)if(x.who)totals.set(x.who,totals.get(x.who)+minutes(x.hours));
+ const allowed=(a,delta)=>extra||!data().strict||delta<=0||totals.get(a.id)+delta<=minutes(a.limit);
+ for(const x of c.list.filter(x=>!x.who)){
+  let best=null;
+  for(const y of c.list){
+   if(y.d!==x.d||!y.who||exceptionFor(y))continue;
+   const a=team.find(t=>t.id===y.who),delta=minutes(x.hours)-minutes(y.hours);
+   if(!a||!qualified(a,x.role)||!allowed(a,delta))continue;
+   set(y,null);
+   if(!reason(a,x,c)){
+    for(const b of team){
+     if(b===a||!allowed(b,minutes(y.hours))||reason(b,y,c))continue;
+     const score=totals.get(b.id)+minutes(y.hours)-minutes(b.limit);
+     if(!best||score<best.score)best={y,a,b,delta,score};
+    }
+   }
+   set(y,a.id);
+  }
+  if(best){
+   const {y,a,b,delta}=best;
+   set(x,a.id);set(y,b.id);
+   totals.set(a.id,totals.get(a.id)+delta);
+   totals.set(b.id,totals.get(b.id)+minutes(y.hours));
+  }
+ }
+}
+function automaticPreview(extra=false){
+ const initial=context(),current=indicators(initial),original=data().plan;
+ if(!staff().length||!initial.list.length)return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le site.</p>');
+ const candidates=[];
+ try{
+  for(const pattern of [null,...rhythms.map(r=>r.pattern)]){
+   const plan={...original};data().plan=plan;
+   const c=context();
+   if(pattern!==null)for(const x of c.list)if(!exceptionFor(x))set(x,null);
+   distribute(c,undefined,extra,pattern||'');
+   improveCoverage(c,extra);
+   const changed=c.list.filter(x=>(original[x.id]||null)!==(x.who||null));
+   candidates.push({plan,changed,...indicators(c)});
+   if(pattern===null&&current.covered&&c.list.length===current.covered+changed.filter(x=>!original[x.id]).length&&changed.length)break;
+  }
+ }finally{data().plan=original}
+ const viable=candidates.filter(r=>r.covered>=current.covered&&r.changed.length);
+ viable.sort((a,b)=>b.covered-a.covered||a.over-b.over||a.changed.length-b.changed.length||a.longRuns-b.longRuns||a.switches-b.switches);
+ const best=viable.find(r=>r.covered>current.covered||r.over<current.over||!current.gaps.length);
+ const allowMore=data().strict&&!extra&&(best||current).gaps.length;
+ const next=allowMore?'<p>Les cibles mensuelles limitent les nouvelles affectations.</p>'+btn('Simuler avec heures supplémentaires','autoExtra'):'';
+ const who=id=>esc(staff().find(a=>a.id===id)?.name||'À pourvoir');
+ const title=siteName()+' · '+monthName(m);
+ const summary='<p>Planning actuel · '+current.covered+' / '+initial.list.length+' vacations couvertes</p>';
+ if(!best)return modal(title,summary+'<p>Aucune amélioration trouvée avec ces contraintes. Votre planning est conservé.</p>'+next);
+ const moves=best.changed.map(x=>'<li>'+shortDate(x.startMs)+' · '+x.code+' · '+who(original[x.id])+' → '+who(x.who)+'</li>').join('');
+ const confirm=extra&&data().strict;
+ modal(title,summary+'<p class="good">Proposition · '+best.covered+' / '+initial.list.length+' vacations couvertes · '+best.gaps.length+' à pourvoir</p>'+
+  '<p>Les exceptions confirmées sont conservées. Vérifiez les changements avant validation, y compris les affectations manuelles.</p>'+
+  '<details '+(best.changed.length<=6?'open':'')+'><summary>'+best.changed.length+' changement(s)</summary><ul>'+moves+'</ul></details>'+
+  '<p>Dépassements cumulés des cibles mensuelles · '+duration(current.over/60)+' → '+duration(best.over/60)+'</p>'+
+  (confirm?check('Autoriser les dépassements de cible pour cette proposition uniquement','allowExtra',false):'')+
+  '<small>Maximum 48 h par semaine. Les qualifications, les repos et les disponibilités sont vérifiés.</small>'+next,
+  f=>{
+   if(confirm&&!f.has('allowExtra'))throw Error('Confirmez les dépassements de cible pour appliquer cette proposition.');
+   data().plan=best.plan;report=best.covered+' vacations couvertes · '+best.gaps.length+' à pourvoir';
+  },'Appliquer');
+}
 function extraPreview(){
  const c=context(),gaps=c.list.filter(x=>!x.who);
  if(!gaps.length)return modal('Heures supplémentaires','<p>Aucune vacation à pourvoir ce mois-ci.</p>');
@@ -388,7 +455,7 @@ function extraPreview(){
  data().plan=proposal;
  try{distribute(c,undefined,true)}finally{data().plan=original}
  const added=gaps.filter(x=>x.who),left=gaps.length-added.length;
- if(!added.length)return modal('Heures supplémentaires','<p>Aucun agent disponible et qualifié pour les '+left+' vacations restantes avec les contraintes actuelles.</p>');
+ if(!added.length)return modal('Heures supplémentaires','<p>Aucun agent disponible et qualifié pour les '+left+' vacations restantes avec les contraintes actuelles.</p>'+btn('Rechercher des permutations','autoExtra'));
  const rows=[];
  for(const a of staff()){
   const jobs=added.filter(x=>x.who===a.id);
@@ -609,7 +676,8 @@ document.onclick=e=>{
  if(act==='rhythms')return rhythmDialog(id==='rebuild');
  if(act==='gap')return explainGap(id);
  if(act==='extra')return extraPreview();
- if(['auto','fill','clear'].includes(act)){
+ if(act==='auto'||act==='autoExtra')return automaticPreview(act==='autoExtra');
+ if(['fill','clear'].includes(act)){
  if(!staff().length||!slots().length)return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le site.</p>');
  const before=structuredClone(data().plan),c=context(),xs=c.list;
  const proposal={...before};data().plan=proposal;
@@ -618,7 +686,7 @@ document.onclick=e=>{
   if(act!=='clear')distribute(c);
  }finally{data().plan=before}
  const missing=xs.filter(x=>!x.who).length;
- return modal(siteName()+' · '+monthName(m),'<p>'+(act==='clear'?'Les vacations du mois seront libérées.':act==='fill'?'Les affectations en place sont conservées.':'La répartition remplacera les affectations du mois, y compris les saisies manuelles.')+'</p><p>'+ (xs.length-missing)+' / '+xs.length+' vacations couvertes · '+missing+' à pourvoir</p><small>48 h maximum par semaine, un seul poste par jour, repos de 11 h entre vacations, selon les qualifications et disponibilités saisies.</small>',()=>{data().plan=proposal},'Appliquer');
+ return modal(siteName()+' · '+monthName(m),'<p>'+(act==='clear'?'Les vacations du mois seront libérées.':'Les affectations en place sont conservées.')+'</p><p>'+ (xs.length-missing)+' / '+xs.length+' vacations couvertes · '+missing+' à pourvoir</p><small>48 h maximum par semaine, un seul poste par jour, repos de 11 h entre vacations, selon les qualifications et disponibilités saisies.</small>',()=>{data().plan=proposal},'Appliquer');
  }
  if(act==='backup')return download('Planning-Pro-'+m+'.json',JSON.stringify(db),'application/json');
  if(act==='restore')return $('file').click();
