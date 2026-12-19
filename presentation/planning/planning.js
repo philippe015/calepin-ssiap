@@ -157,8 +157,8 @@ function clean(c,checkWeek=false){
  for(const x of c.list)if(x.who)set(x,reason(staff().find(a=>a.id===x.who),x,c,checkWeek)?null:x.who);
  return old-Object.keys(data().plan).length;
 }
-function distribute(c,filter=()=>true,extra=false){
- const team=staff().map(a=>({a,list:c.list.filter(x=>x.who===a.id),near:c.near.filter(x=>x.who===a.id),options:0}));
+function distribute(c,filter=()=>true,extra=false,pattern=""){
+ const team=staff().map((a,i)=>({a,phase:Math.floor(i/2)+(i%2)*Math.floor(pattern.length/2),list:c.list.filter(x=>x.who===a.id),near:c.near.filter(x=>x.who===a.id),options:0}));
  const jobs=c.list.filter(x=>!x.who&&filter(x)).map(x=>{
   const pool=team.filter(p=>!reason(p.a,x,p));
   for(const p of pool)p.options++;
@@ -172,7 +172,7 @@ function distribute(c,filter=()=>true,extra=false){
   const h=total(p),over=minutes(h+x.hours)/60-p.a.limit;
   const load=p.list.reduce((n,y)=>n+Number(x.type==='N'&&y.type==='N')+
    Number(kinds[x.d][0]&&kinds[y.d][0])+Number(kinds[x.d][1]&&kinds[y.d][1]),0);
-  return (over>0?100+over:h/p.a.limit)+load*.035+p.options/Math.max(1,jobs.length)*.04;
+  return rhythmPenalty(p,x,pattern)+(over>0?100+over:h/p.a.limit)+load*.035+p.options/Math.max(1,jobs.length)*.04;
  }
  function put(p,x){p.list.push(x);set(x,p.a.id)}
  function place(job,allowExtra,depth,visited,budget){
@@ -402,11 +402,109 @@ function extraPreview(){
   '<details><summary>Voir les vacations proposées</summary>'+added.map(x=>'<p>'+date(m,x.d)+' · '+esc(x.code)+' · '+esc(x.name)+' · '+hours(x)+' → '+esc(staff().find(a=>a.id===x.who).name)+'</p>').join('')+'</details>',
   ()=>{data().plan=proposal;report=summary},'Appliquer');
 }
+// Les rythmes orientent le classement des candidats, sans modifier leurs disponibilités.
+const rhythms=[
+ {name:'Équilibré',desc:'Répartir les heures, les nuits et les dimanches.',pattern:''},
+ {name:'2 jours / 2 repos',desc:'Deux jours travaillés, puis deux jours de repos.',pattern:'TTRR'},
+ {name:'Alternance 2 et 3 jours',desc:'Sur 14 jours, alterner les blocs de travail et les repos longs.',pattern:'TTRRTTTRRTTRRR'}
+];
+function rhythmPenalty(p,x,pattern){
+ if(!pattern||p.a.cycle?.pattern)return 0;
+ const index=Math.floor(x.startMs/(24*HOUR))+p.phase;
+ const preferred=pattern[index%pattern.length]==='T';
+ const consecutive=p.list.filter(y=>Math.abs(x.d-y.d)===1);
+ return (preferred?0:.65)+(consecutive.some(y=>y.type!==x.type)?.18:0);
+}
+function indicators(c){
+ const chosen=c.list.filter(visible),gaps=chosen.filter(x=>!x.who);
+ const agents=new Set(chosen.map(x=>x.who));
+ let over=0,longest=0,longRuns=0,switches=0;
+ for(const a of staff().filter(a=>agents.has(a.id)||a.roles.some(role=>visible({role})))){
+  const work=c.list.filter(x=>x.who===a.id);
+  over+=Math.max(0,work.reduce((s,x)=>s+minutes(x.hours),0)-minutes(a.limit));
+  let run=0,last=null;
+  for(const x of work){
+   run=last&&x.d===last.d+1?run+1:1;
+   if(last&&x.type!==last.type)switches++;
+   if(run>3)longRuns++;
+   longest=Math.max(longest,run);
+   last=x;
+  }
+ }
+ return {gaps,covered:chosen.length-gaps.length,over,longest,longRuns,switches};
+}
+function compareRhythms(rebuild){
+ const original=data().plan,results=[];
+ try{
+  for(const rhythm of rhythms){
+   const plan={...original};data().plan=plan;
+   const c=context();
+   if(rebuild)for(const x of c.list)if(visible(x)&&!exceptionFor(x))set(x,null);
+   distribute(c,visible,false,rhythm.pattern);
+   const changed=c.list.filter(x=>visible(x)&&(original[x.id]||null)!==(x.who||null));
+   results.push({rhythm,plan,changed,...indicators(c)});
+  }
+ }finally{data().plan=original}
+ return results.sort((a,b)=>a.gaps.length-b.gaps.length||a.over-b.over||a.longRuns-b.longRuns||a.switches-b.switches||a.changed.length-b.changed.length);
+}
+function rhythmPanel(list,missing){
+ if(!list.length||!staff().length)return '';
+ const lead=missing[0];
+ let advice='Toutes les vacations sont couvertes. Comparez les rythmes avant de modifier les affectations.';
+ if(lead){
+  const count=staff().filter(a=>qualified(a,lead.role)).length;
+  const need=missing.filter(x=>x.role===lead.role&&x.type===lead.type).length;
+  advice=count?need+' vacation'+(need>1?'s':'')+' de '+(lead.type==='J'?'jour':'nuit')+' en '+lead.role+' à couvrir. Vérifiez les disponibilités pour '+lead.code+' le '+shortDate(lead.startMs)+'.':
+   'Aucun agent actif qualifié pour '+lead.code+'. Vérifiez les fiches ou prévoyez un renfort '+lead.role+'.';
+ }
+ return '<section class="coach"><div><strong>Conseil de planification</strong><p>'+esc(advice)+'</p></div><div class="coachBtns">'+
+ btn('Comparer les rythmes','rhythms',missing.length?'fill':'rebuild','primary')+
+ (lead?btn('Examiner '+lead.code+' · '+shortDate(lead.startMs),'gap',lead.id):'')+'</div></section>';
+}
+function rhythmDialog(rebuild){
+ const old=data().plan,now=indicators(context()),results=compareRhythms(rebuild);
+ const best=results[0];
+ const same=results.every(r=>Object.keys(r.plan).length===Object.keys(best.plan).length&&Object.keys(r.plan).every(id=>r.plan[id]===best.plan[id]));
+ const worse=best.covered<now.covered;
+ const advice=worse?'Gardez le planning actuel. Même le meilleur essai laisserait '+best.gaps.length+' vacations à pourvoir, contre '+now.gaps.length+' actuellement.':
+  !best.changed.length?'Conservez les affectations actuelles.'+(now.gaps.length?' Consultez « Pourquoi ? » pour les vacations restantes.':''):
+  same?'Les trois rythmes donnent les mêmes affectations avec ces contraintes.':
+  'Choix conseillé · '+best.rhythm.name+' — '+best.covered+' vacations couvertes sur '+(now.covered+now.gaps.length)+'.';
+ const who=id=>esc(staff().find(a=>a.id===id)?.name||'À pourvoir');
+ const cards=results.map((r,i)=>{
+  const pattern=r.rhythm.pattern;
+  const strip=Array.from(pattern,c=>'<i class="'+(c==='T'?'on':'')+'">'+c+'</i>').join('');
+  return '<label class="rhythm"><input type="radio" name="pace" value="'+i+'" '+(i===0?'checked':'')+'><span><b>'+r.rhythm.name+'</b>'+
+   (!i&&!worse&&!same&&best.changed.length?'<em>Conseillé</em>':'')+'<small>'+r.rhythm.desc+'</small>'+(strip?'<span class="strip">'+strip+'</span>':'')+
+   '<span class="figures">'+r.gaps.length+' à pourvoir · '+duration(r.over/60)+' au-delà des cibles · '+r.longest+' j consécutifs max. · '+r.switches+' alternances jour/nuit</span></span></label>';
+ }).join('');
+ const details=results.map((r,i)=>{
+  const change=r.changed.map(x=>'<li>'+shortDate(x.startMs)+' · '+x.code+' · '+who(old[x.id])+' → '+who(x.who)+'</li>').join('');
+  const gaps=r.gaps.slice(0,5).map(x=>shortDate(x.startMs)+' '+x.code+' ('+x.role+')').join(', ');
+  return '<div class="paceDetails pace'+i+'"><strong>'+r.covered+' vacations couvertes, contre '+now.covered+' actuellement.</strong>'+
+   (r.covered<now.covered?'<p class="warn">Cette proposition réduit la couverture.</p>':'')+
+   (gaps?'<p>À pourvoir · '+esc(gaps)+(r.gaps.length>5?'…':'')+'</p>':'')+
+   (change?'<details><summary>Vérifier les changements ('+r.changed.length+')</summary><ul>'+change+'</ul></details>':'<p>Aucun changement avec ce choix.</p>')+'</div>';
+ }).join('');
+ modal('Choisir un rythme','<p>'+monthName(m)+' · '+services[service]+'</p>'+
+  '<div class="paceMode"><strong>'+(rebuild?'Recalcul du service':'Compléter uniquement')+'</strong><p>'+(rebuild?'Les affectations du service peuvent changer, y compris les saisies manuelles. Les exceptions confirmées sont conservées.':'Les affectations actuelles sont conservées.')+'</p>'+
+  (now.covered&&now.gaps.length?btn(rebuild?'Conserver les affectations':'Simuler aussi une nouvelle répartition','rhythms',rebuild?'fill':'rebuild'):'')+'</div>'+
+  '<p class="'+(worse?'warn':'good')+'">'+esc(advice)+'</p><small>'+(data().strict?'Cibles mensuelles bloquées pour les nouvelles affectations.':'Dépassements des cibles mensuelles autorisés.')+'</small>'+
+  '<p class="note">Priorité à la couverture, puis aux dépassements de cible, aux séries de plus de trois jours et aux changements jour/nuit. Les indicateurs des agents incluent tous leurs services du mois.</p>'+
+  '<div class="paces">'+cards+details+'</div>'+(results.some(r=>r.covered<now.covered)?check('J’accepte de couvrir moins de vacations avec ce choix','acceptLoss',false):'')+'<small>T = travail, R = repos. Les rythmes sont indicatifs. Les cycles individuels, les congés, les repos et les 48 h par semaine restent prioritaires.</small>',
+  f=>{
+   const r=results[Number(f.get('pace'))];
+   if(!r)throw Error('Choisissez un rythme.');
+   if(r.covered<now.covered&&!f.has('acceptLoss'))throw Error('Cette proposition laisse plus de vacations libres. Confirmez la baisse de couverture ou annulez.');
+   data().plan=r.plan;
+   report=r.rhythm.name+' · '+r.changed.length+' modification(s) · '+r.gaps.length+' à pourvoir';
+  },'Appliquer le choix');
+}
 function planning(){
  const list=slots().filter(visible),filled=list.filter(x=>x.who),missing=list.filter(x=>!x.who);
  const stats=[['Agents actifs',roster().length],['Vacations couvertes',filled.length+' / '+list.length],['À pourvoir',missing.length],['Heures affectées',duration(filled.reduce((n,x)=>n+x.hours,0))]];
  return '<h2>'+monthName(m)+' · '+services[service]+'</h2>'+tools(services.map((v,i)=>btn(v,'service',i,i===service?'active':'')).join(''))+'<div class="stats">'+stats.map(([t,v])=>'<div><small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
- tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartir en heures supplémentaires','extra')+btn('Répartition automatique','auto','','primary')+btn('Vider la sélection','clear'))+
+ rhythmPanel(list,missing)+tools(btn('Ajouter un agent','agent')+btn('Ajouter un poste','post')+btn('Compléter les vacations','fill')+btn('Répartir en heures supplémentaires','extra')+btn('Répartition automatique','auto','','primary')+btn('Vider la sélection','clear'))+
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+weeklySummary()+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  filled.filter(exceptionFor).map(x=>'<p class="warn">⚠ '+date(m,x.d)+' · '+x.code+' · '+esc(staff().find(a=>a.id===x.who)?.name||'')+' · '+exceptionLabel(x)+'</p>').join('')+
@@ -506,6 +604,7 @@ document.onclick=e=>{
  const x=(tab===1?data().agents:data().posts).find(a=>a.id===id);
  return modal((active(x)?'Désactiver ':'Réactiver ')+x.name,'<p>Pour '+monthName(m)+', les vacations incompatibles seront libérées.</p>',()=>{x.active=!active(x);report=clean(context())+' affectation(s) libérée(s).'},'Confirmer');
  }
+ if(act==='rhythms')return rhythmDialog(id==='rebuild');
  if(act==='gap')return explainGap(id);
  if(act==='extra')return extraPreview();
  if(['auto','fill','clear'].includes(act)){
