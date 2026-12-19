@@ -58,7 +58,7 @@ function slots(month=m){
    const normal=t.days==='both'||(t.days==='monSat'&&weekday<6)||t.days===(we?'weekend':'weekday');
    if(!(holiday&&t.holiday!=='normal'?t.holiday==='yes':normal))continue;
    const id=d+'_'+t.suffix,start=midnight+60000*minutes(t.start);
-   out.push({...t,d,id,who:g.plan[id],startMs:start,endMs:start+minutes(t.hours)*60000});
+   out.push({...t,hours:paidHours(t),d,id,who:g.plan[id],startMs:start,endMs:start+minutes(t.hours)*60000});
   }
  }
  return out;
@@ -73,7 +73,13 @@ function context(){
 // Heures de planning, sur la même horloge civile que les vacations.
 const HOUR=3600000,WEEK=168*HOUR,WEEK_LIMIT=48;
 const monday=ms=>Math.floor((ms+72*HOUR)/WEEK)*WEEK-72*HOUR;
-const inWeek=(x,w)=>Math.max(0,Math.min(x.endMs,w+WEEK)-Math.max(x.startMs,w))/HOUR;
+function inWeek(x,w){
+ const overlap=(a,b)=>Math.max(0,Math.min(b,w+WEEK)-Math.max(a,w));
+ const gross=overlap(x.startMs,x.endMs);
+ if(!gross||!x.pause)return gross/HOUR;
+ const start=x.startMs+breakOffset(x)*60000;
+ return (gross-overlap(start,start+x.pause*60000))/HOUR;
+}
 const shortDate=ms=>new Date(ms).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
 const weekLabel=w=>shortDate(w)+' – '+shortDate(w+WEEK-24*HOUR);
 function weeklyConflict(a,x,c){
@@ -96,7 +102,7 @@ function weeklySummary(){
   weeks.forEach((w,i)=>line[i]=minutes(line[i]+inWeek(x,w))/60);
  }
  const excess=[...totals.values()].flat().filter(h=>h>WEEK_LIMIT).length;
- const note='<p class="note">Maximum 48 h par agent du lundi au dimanche, tous services confondus. Les nuits du dimanche sont réparties à minuit. Les mois voisins enregistrés sont inclus.</p>';
+ const note='<p class="note">Pauses non payées déduites. Maximum 48 h par agent du lundi au dimanche, tous services confondus. Les nuits du dimanche sont réparties à minuit. Les mois voisins enregistrés sont inclus.</p>';
  if(!team.length)return note;
  return note+'<details '+(excess?'open':'')+'><summary>Heures par semaine · tous les services'+(excess?' · <b class="warn">'+excess+' dépassement(s) à corriger</b>':'')+'</summary>'+
  (excess?'<p class="warn">Vérifiez les affectations existantes. Relancez la répartition pour tous les services ou modifiez les vacations concernées.</p>':'')+
@@ -126,7 +132,7 @@ function reason(a,x,c,checkWeek=true){
   if(source.type!==x.type||source.start!==x.start||source.end!==x.end)return 'Horaire autorisé · '+hours(source);
  }
  if(a.only0714&&(x.type!=='J'||x.start!==7||x.end!==14||Q.weekday(m,x.d)===6))return 'Uniquement 07 h – 14 h du lundi au samedi';
- if(a.only&&(x.start!==6||x.hours!==12))return 'Horaires incompatibles';
+ if(a.only&&(x.start!==6||x.end!==18))return 'Horaires incompatibles';
  if(leave(a,x.d)||x.end>24&&leave(a,x.d+1))return 'Congés payés';
  if(!e?.rest&&data().rest[a.id+'_'+x.d])return 'Repos';
  if(a.days!=='both'&&[x.d,...(x.end>24?[x.d+1]:[])].some(d=>(Q.weekday(m,d)>=5)!==(a.days==='weekend')))return 'Jours non autorisés';
@@ -281,11 +287,23 @@ function readTime(v){
  const [h,min]=v.split(':').map(Number);
  return h*60+min;
 }
+// Les postes gardent leur amplitude. Les vacations comptabilisent les minutes payées.
+const spanMinutes=x=>minutes(x.end)-minutes(x.start);
+const paidHours=x=>(spanMinutes(x)-(x.pause||0))/60;
+const breakOffset=x=>x.pauseOffset??Math.floor((spanMinutes(x)-x.pause)/2);
+function validPause(x){
+ const n=x.pause??0;
+ return Number.isInteger(n)&&n>=0&&n<spanMinutes(x)&&
+  (x.pauseOffset==null||Number.isInteger(x.pauseOffset)&&x.pauseOffset>=0&&x.pauseOffset+n<=spanMinutes(x));
+}
 function post(id){
  const p=data().posts.find(x=>x.id===id)||{id:uid(),number:Math.max(0,...data().posts.map(x=>x.number))+1,role:'APS',shifts:[]};
  modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"'))+
- '<p class="note">Indiquez le nombre d’agents par qualification. Laissez les trois effectifs à zéro pour fermer la vacation.</p>'+
- ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):[0,0,0];return '<fieldset><legend>'+(j?'Jour · J':'Nuit · N')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (hh:mm)',t+'start',clock(x?.start??(j?6:18)),'time','step="60"')+field('Fin (hh:mm)',t+'end',clock(x?.end??(j?18:6)),'time','step="60"')+days(x?.days||'both',t+'days',true)+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
+ '<p class="note">Indiquez le nombre d’agents par qualification. Laissez les trois effectifs à zéro pour fermer la vacation. Une pause de 0 minute ne change rien. Sans heure précisée, la pause est centrée sur la vacation pour le calcul des heures et majorations.</p>'+
+ ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):[0,0,0];return '<fieldset><legend>'+(j?'Jour · J':'Nuit · N')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (hh:mm)',t+'start',clock(x?.start??(j?6:18)),'time','step="60"')+field('Fin (hh:mm)',t+'end',clock(x?.end??(j?18:6)),'time','step="60"')+
+ field('Pause non payée (min)',t+'pause',x?.pause??0,'number','min="0" max="719" step="1" inputmode="numeric"')+
+ '<label>Début de pause (facultatif)<input type="time" step="60" name="'+t+'pauseStart" value="'+(x?.pauseOffset!=null?clock(x.start+x.pauseOffset/60):'')+'"></label>'+
+ days(x?.days||'both',t+'days',true)+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
  const shifts=[];for(const type of ['J','N']){
  const crew=roles.map((_,i)=>Number(f.get(type+'q'+i))),count=crew.reduce((n,v)=>n+v,0);
  if(crew.some(v=>!Number.isInteger(v)||v<0||v>30))throw Error('Chaque effectif doit être un entier entre 0 et 30.');
@@ -293,13 +311,16 @@ function post(id){
  const begin=readTime(f.get(type+'start')),finish=readTime(f.get(type+'end'));
  const stop=finish+(finish<=begin?1440:0),start=begin/60,end=stop/60,hours=(stop-begin)/60;
  if(hours<1||hours>12||type==='J'&&end>24)throw Error('Vérifiez les horaires. Chaque vacation doit durer de 1 à 12 h. Seule la nuit peut dépasser minuit.');
- shifts.push({count,crew,start,end,hours,type,days:f.get(type+'days'),holiday:f.get(type+'holiday')});
+ const pause=Number(f.get(type+'pause')||0),at=f.get(type+'pauseStart');
+ const pauseOffset=pause&&at?(readTime(at)-begin+1440)%1440:null;
+ if(!validPause({start,end,pause,pauseOffset}))throw Error((type==='J'?'Jour':'Nuit')+' · La pause doit être plus courte que la vacation et entièrement comprise dans ses horaires.');
+ shifts.push({count,crew,start,end,hours,pause,pauseOffset,type,days:f.get(type+'days'),holiday:f.get(type+'holiday')});
  }
  if(!shifts.length||!f.get('name').trim())throw Error('Saisissez un nom et au moins un agent requis.');
  Object.assign(p,{name:f.get('name').trim(),shifts});if(!id)data().posts.push(p);report=clean(context(),true)+' affectation(s) libérée(s).';
  });
 }
-const hours=x=>clock(x.start)+' – '+clock(x.end);
+const hours=x=>clock(x.start)+' – '+clock(x.end)+(x.pause?' · Pause non payée '+x.pause+' min · '+duration(paidHours(x))+' payées':'');
 const badge=x=>'<span class="chip '+(x.type==='J'?'day':'night')+'">'+x.code+'</span>';
 const table=(titles,rows)=>'<div class="scroll"><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function roster(){
@@ -416,22 +437,23 @@ function day(d){
 }
 function timedPremium(x,rate){
  const result={night:0,sunday:0,festive:0};
- const end=minutes(x.end);
+ const end=minutes(x.end),pauseStart=x.pause?minutes(x.start)+breakOffset(x):end;
  for(let t=minutes(x.start);t<end;){
   const hour=Math.floor(t/60),next=Math.min(end,(hour+1)*60);
+  const excluded=Math.max(0,Math.min(next,pauseStart+(x.pause||0))-Math.max(t,pauseStart));
   const p=P.shiftPremium(m,x.d,hour,hour+1,rate);
-  for(const key of Object.keys(result))result[key]+=p[key]*(next-t);
+  for(const key of Object.keys(result))result[key]+=p[key]*(next-t-excluded);
   t=next;
  }
  for(const key of Object.keys(result))result[key]/=60;
  return result;
 }
 function pay(){
- return table(['Agent','Coeff.','Vacations','Nuit','Dimanche','Férié','Brut estimé'],staff().map(a=>{
- const rate=P.grid[a.coefficient]/151.67;let total=0,n=0,s=0,f=0;
- for(const x of slots().filter(x=>x.who===a.id)){const p=timedPremium(x,rate);total+=x.hours;n+=p.night;s+=p.sunday;f+=p.festive}
- return [esc(a.name),a.coefficient,duration(total),duration(n),duration(s),duration(f),P.euros(P.grid[a.coefficient]+rate*(n*.1+s*.1+f))];
- }))+'<p>Estimation sur une base mensuelle à temps plein, grille 2026 de la V26. Hors temps partiel, heures supplémentaires, indemnisation des CP et autres ajustements. Les nuits sont comptées au mois de départ.</p>';
+ return table(['Agent','Coeff.','Heures payées','Pauses non payées','Nuit','Dimanche','Férié','Brut estimé'],staff().map(a=>{
+ const rate=P.grid[a.coefficient]/151.67;let total=0,n=0,s=0,f=0,pauses=0;
+ for(const x of slots().filter(x=>x.who===a.id)){const p=timedPremium(x,rate);total+=x.hours;pauses+=x.pause||0;n+=p.night;s+=p.sunday;f+=p.festive}
+ return [esc(a.name),a.coefficient,duration(total),duration(pauses/60),duration(n),duration(s),duration(f),P.euros(P.grid[a.coefficient]+rate*(n*.1+s*.1+f))];
+ }))+'<p>Estimation sur une base mensuelle à temps plein, grille 2026 de la V26. Hors temps partiel, heures supplémentaires, indemnisation des CP et autres ajustements. Les nuits sont comptées au mois de départ. Les pauses non payées sont exclues des heures et des majorations. La base mensuelle reste fixe.</p>';
 }
 function render(){
  const prev=document.querySelector('.schedule'),left=prev?.scrollLeft||0,top=prev?.scrollTop||0;
@@ -498,7 +520,7 @@ $('file').onchange=async e=>{
  const validID=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
  for(const g of Object.values(x.months)){
   if(!g.agents.every(a=>validID(a.id)&&(a.shiftRef===undefined||typeof a.shiftRef==='string'&&a.shiftRef[0]===a.type&&validID(a.shiftRef.slice(1)))&&Array.isArray(a.roles)&&['both','weekday','weekend'].includes(a.days)&&['both','J','N'].includes(a.type))||
-   !g.posts.every(p=>validID(p.id)&&typeof p.name==='string'&&p.shifts.every(t=>['normal','yes','no'].includes(t.holiday)&&['both','weekday','weekend','monSat'].includes(t.days)&&minutes(t.hours)===minutes(t.end)-minutes(t.start)&&t.hours>=1&&(t.type!=='J'||t.end<=24)&&t.hours<=12&&t.start>=0&&t.start<24))||
+   !g.posts.every(p=>validID(p.id)&&typeof p.name==='string'&&p.shifts.every(t=>['normal','yes','no'].includes(t.holiday)&&['both','weekday','weekend','monSat'].includes(t.days)&&validPause(t)&&minutes(t.hours)===minutes(t.end)-minutes(t.start)&&t.hours>=1&&(t.type!=='J'||t.end<=24)&&t.hours<=12&&t.start>=0&&t.start<24))||
    !Object.values(g.plan).every(v=>g.agents.some(a=>a.id===v)))throw Error();
  }
  if(x.version!==1||!Q.lengthOf(x.current)||!x.months[x.current]||!Object.values(x.leave).every(Q.paidLeaveOK))throw Error();
@@ -525,7 +547,7 @@ function printMonth(){
  days.map(d=>'<th class="'+cols[d]+'">'+['Lu','Ma','Me','Je','Ve','Sa','Di'][Q.weekday(m,d)]+'<br>'+pad(d+1)+(Q.holiday(m,d)?'†':'')+'</th>').join('')+'<th>Heures</th></tr></thead><tbody>';
  const gaps=list.filter(x=>!x.who);
  const openRow=row('sum','À pourvoir','Vacations',d=>[byDay[d].filter(x=>!x.who).length||'–','open'],gaps.length);
- const totalRow=row('sum','Heures affectées','Service',d=>[total(byDay[d].filter(x=>x.who))],total(list.filter(x=>x.who)));
+ const totalRow=row('sum','Heures payées','Service',d=>[total(byDay[d].filter(x=>x.who))],total(list.filter(x=>x.who)));
  const rows=team.map(a=>{
   const jobs=all.filter(x=>x.who===a.id);
   return row('person',esc(a.name),a.roles.map(esc).join('<br>'),d=>{
@@ -539,7 +561,7 @@ function printMonth(){
  const stamp=new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'});
  const keys=places.map(x=>'<div class="'+(x.type==='N'?'nkey':'')+'"><b>'+x.code+'</b> · '+esc(x.name)+' · '+esc(x.role)+' · '+hours(x)+'</div>');
  const tail='<div class="tail">J · Jour &nbsp; N · Nuit &nbsp; CP · Congés payés &nbsp; R · Repos &nbsp; † · Férié &nbsp; * · Exception manuelle, vérifier les habilitations '+(service?' &nbsp; ↔ · Autre service':'')+' &nbsp; | &nbsp; Totaux du service sur toutes les pages. Nuits au jour de départ.</div>';
- const lines=places.reduce((n,x,i)=>i%3?n:n+Math.max(...places.slice(i,i+3).map(t=>Math.ceil((t.name.length+28)/52))),0);
+ const lines=places.reduce((n,x,i)=>i%3?n:n+Math.max(...places.slice(i,i+3).map(t=>Math.ceil((t.name.length+28+(t.pause?45:0))/52))),0);
  const capacity=Math.max(1,Math.min(14,15-Math.ceil(lines/3)-(team.some(a=>a.name.length>49)?2:0)));
  const pages=Math.max(1,Math.ceil(rows.length/capacity)),size=Math.ceil(rows.length/pages);
  return Array.from({length:pages},(_,i)=>'<section class="sheet"><div class="mast"><span>CALEPIN SSIAP<br><strong>'+services[service]+'</strong></span><b>Planning · '+monthName(m)+'</b><span>Page '+(i+1)+' / '+pages+'<br>Édité le '+stamp+'</span></div>'+header+openRow+rows.slice(i*size,(i+1)*size).join('')+totalRow+'</tbody></table><div class="keys">'+keys.join('')+'</div>'+tail+'</section>').join('');
