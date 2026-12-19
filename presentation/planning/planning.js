@@ -120,6 +120,11 @@ function reason(a,x,c,checkWeek=true){
   }
  }
  if(a.type!=='both'&&a.type!==x.type)return 'Vacation non autorisée';
+ if(a.shiftRef){
+  const source=linkedShift(a.shiftRef);
+  if(!source)return 'Horaire de référence indisponible · modifier la fiche agent';
+  if(source.type!==x.type||source.start!==x.start||source.end!==x.end)return 'Horaire autorisé · '+hours(source);
+ }
  if(a.only0714&&(x.type!=='J'||x.start!==7||x.end!==14||Q.weekday(m,x.d)===6))return 'Uniquement 07 h – 14 h du lundi au samedi';
  if(a.only&&(x.start!==6||x.hours!==12))return 'Horaires incompatibles';
  if(leave(a,x.d)||x.end>24&&leave(a,x.d+1))return 'Congés payés';
@@ -196,11 +201,32 @@ function explainGap(id){
 }
 const cpRow=(r={})=>'<div class="cpRow">'+field('Du','start',r.start,'date','min="2000-01-01" max="2099-12-31"')+field('Au inclus','end',r.end,'date','min="2000-01-01" max="2099-12-31"')+btn('Retirer','delcp')+'</div>';
 let report='';
+// La référence reste stable si la numérotation J/N change.
+function linkedShift(ref){
+ const post=data().posts.find(p=>active(p)&&p.id===ref.slice(1));
+ return post?.shifts.find(t=>t.type===ref[0]);
+}
+function scheduleOptions(a){
+ const options=[['free','Selon les jours et vacations choisis']];
+ const groups=new Map();
+ for(const x of positions()){
+  const ref=x.type+x.postId;
+  if(!groups.has(ref))groups.set(ref,{x,last:x.code});
+  groups.get(ref).last=x.code;
+ }
+ for(const [ref,{x,last}] of groups){
+  const codes=x.code===last?last:x.code+' à '+last;
+  options.push([ref,hours(x)+' · '+codes+' · '+x.name]);
+ }
+ if(a.shiftRef&&!groups.has(a.shiftRef))options.push([a.shiftRef,'Horaire indisponible · choisir un autre créneau']);
+ options.push(['0618','Fixe · 06:00 – 18:00'],['0714','Fixe · 07:00 – 14:00 du lundi au samedi']);
+ return options;
+}
 function agent(id){
  const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
  modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'</fieldset>'+
- select('Horaires autorisés','hoursMode',a.only0714?'0714':a.only?'0618':'free',[['free','Selon les jours et vacations choisis'],['0618','Uniquement 06 h – 18 h'],['0714','Uniquement 07 h – 14 h du lundi au samedi']])+
- '<small>Un horaire fixe nécessite une vacation du poste aux mêmes heures.</small>'+
+ select('Horaires autorisés','hoursMode',a.shiftRef||(a.only0714?'0714':a.only?'0618':'free'),scheduleOptions(a))+
+ '<small id="scheduleHint" aria-live="polite" style="overflow-wrap:anywhere"></small>'+
  grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
  '<fieldset><legend>Jours bloqués</legend>'+
  check('Bloquer les jours fériés','blockHoliday',a.blockHoliday)+
@@ -214,9 +240,12 @@ function agent(id){
  if(!Q.cycleOK(cycle))throw Error('Cycle invalide. Saisissez de 2 à 42 lettres T, J, N ou R.');
  const changed=JSON.stringify(cp)!==JSON.stringify(db.leave[a.id]||[]);
  const only=f.get('hoursMode')==='0618',only0714=f.get('hoursMode')==='0714';
+ const modeValue=f.get('hoursMode')||'free';
+ const shiftRef=['free','0618','0714'].includes(modeValue)?undefined:modeValue;
+ if(shiftRef&&!linkedShift(shiftRef)&&a.shiftRef!==shiftRef)throw Error('Sélectionnez un horaire disponible.');
  const blockWeekend=f.has('blockWeekend'),blockHoliday=f.has('blockHoliday');
  if(blockWeekend&&!only0714&&f.get('days')==='weekend')throw Error('Le week-end est bloqué. Dans « Jours », choisissez « Tous les jours » ou « Lundi au vendredi ».');
- Object.assign(a,{name,roles:qual,blockWeekend,blockHoliday,type:only||only0714?'J':f.get('type'),only,only0714,days:only0714?'both':f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
+ Object.assign(a,{name,roles:qual,blockWeekend,blockHoliday,shiftRef,type:shiftRef?shiftRef[0]:only||only0714?'J':f.get('type'),only,only0714,days:only0714?'both':f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
  if(!id)data().agents.push(a);db.leave[a.id]=cp;
  const current=m,lines=[];
  for(const k of Object.keys(db.months).sort()){
@@ -230,6 +259,10 @@ function agent(id){
  const controls=$('form').elements,mode=controls?.namedItem('hoursMode');
  if(mode){
   mode.onchange=()=>{
+   const source=linkedShift(mode.value);
+   $('scheduleHint').textContent=source?mode.selectedOptions[0].textContent+' · Les horaires suivent les modifications de ce poste. Les autres postes aux mêmes heures restent possibles selon les jours et qualifications autorisés.':
+    mode.value==='free'?'Choisissez un créneau du mois ou définissez les jours et vacations ci-dessous.':
+    ['0618','0714'].includes(mode.value)?'Cet horaire fixe ne suit pas les modifications des postes.':'Aucune affectation possible tant que cet horaire est indisponible.';
    controls.namedItem('type').closest('label').style.display=mode.value==='free'?'':'none';
    controls.namedItem('days').closest('label').style.display=mode.value==='0714'?'none':'';
   };
@@ -408,7 +441,7 @@ function render(){
  if(tab===1||tab===2){
  const people=tab===1,k=people?'agent':'post',list=people?g.agents:g.posts;
  html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les modifications concernent le mois affiché et les nouveaux mois créés à partir de celui-ci. Les CP sont communs à tous les mois.</p>'+
- (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+(a.only0714?' · 07 h – 14 h du lundi au samedi':a.only?' · 06 h – 18 h':'')+' · '+a.limit+' h · '+a.coefficient+(a.blockHoliday?' · Fériés bloqués':'')+(a.blockWeekend?' · Week-ends bloqués':'')+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):(active(a)?positions().filter(x=>x.postId===a.id):positions({posts:[{...a,active:true}]})).map(x=>'<p>'+(active(a)?badge(x):x.type==='J'?'Jour':'Nuit')+' '+hours(x)+' · '+x.role+' · '+(x.days==='monSat'?'Lundi au samedi':Q.serviceDayLabel(x.days))+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
+ (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+(a.shiftRef?' · '+esc(scheduleOptions(a).find(([ref])=>ref===a.shiftRef)[1]):a.only0714?' · 07 h – 14 h du lundi au samedi':a.only?' · 06 h – 18 h':'')+' · '+a.limit+' h · '+a.coefficient+(a.blockHoliday?' · Fériés bloqués':'')+(a.blockWeekend?' · Week-ends bloqués':'')+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):(active(a)?positions().filter(x=>x.postId===a.id):positions({posts:[{...a,active:true}]})).map(x=>'<p>'+(active(a)?badge(x):x.type==='J'?'Jour':'Nuit')+' '+hours(x)+' · '+x.role+' · '+(x.days==='monSat'?'Lundi au samedi':Q.serviceDayLabel(x.days))+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
  }
  if(tab===3)html='<h2>Planning annuel · '+m.slice(0,4)+'</h2>'+table(['Mois','Agents','Vacations couvertes','À pourvoir','Heures'],Array.from({length:12},(_,i)=>{
  const v=m.slice(0,5)+pad(i+1),h=db.months[v],link=btn(monthName(v),'month',v);if(!h)return [link,'À préparer','—','—','—'];
@@ -464,7 +497,7 @@ $('file').onchange=async e=>{
  const x=JSON.parse(await f.text());
  const validID=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
  for(const g of Object.values(x.months)){
-  if(!g.agents.every(a=>validID(a.id)&&Array.isArray(a.roles)&&['both','weekday','weekend'].includes(a.days)&&['both','J','N'].includes(a.type))||
+  if(!g.agents.every(a=>validID(a.id)&&(a.shiftRef===undefined||typeof a.shiftRef==='string'&&a.shiftRef[0]===a.type&&validID(a.shiftRef.slice(1)))&&Array.isArray(a.roles)&&['both','weekday','weekend'].includes(a.days)&&['both','J','N'].includes(a.type))||
    !g.posts.every(p=>validID(p.id)&&typeof p.name==='string'&&p.shifts.every(t=>['normal','yes','no'].includes(t.holiday)&&['both','weekday','weekend','monSat'].includes(t.days)&&minutes(t.hours)===minutes(t.end)-minutes(t.start)&&t.hours>=1&&(t.type!=='J'||t.end<=24)&&t.hours<=12&&t.start>=0&&t.start<24))||
    !Object.values(g.plan).every(v=>g.agents.some(a=>a.id===v)))throw Error();
  }
