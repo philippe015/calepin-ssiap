@@ -7,7 +7,7 @@ const dualRole='SSIAP2APS';
 function qualified(a,role){
  if(a.roles.includes(role))return true;
  if(role===dualRole)return a.roles.includes('APS')&&a.roles.includes('SSIAP 2');
- return (role==='APS'||role==='SSIAP 2')&&a.roles.includes(dualRole);
+ return role==='APS'&&a.roles.includes(dualRole);
 }
 const roles=['APS','SSIAP 1','SSIAP 2',dualRole],services=['Tous les services','Sûreté','Incendie'],tabs=['Planning','Agents et CP','Postes','Année','Salaires'];
 let db={version:1,months:{},leave:{}},m=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}).slice(0,7),tab=0,service=0,blocked=false;
@@ -69,7 +69,7 @@ function slots(month=m){
  }
  return out;
 }
-const visible=x=>!service||x.role===dualRole||(service===1)===(x.role==='APS');
+const visible=x=>!service||(service===1)===(x.role==='APS'||x.role===dualRole);
 const staff=()=>data().agents.filter(active);
 const previous=month=>ym(Q.date(month,-1)),following=month=>ym(Q.date(month,Q.lengthOf(month)));
 function context(){
@@ -102,7 +102,7 @@ function weeklyConflict(a,x,c){
 function weeklySummary(){
  const c=context(),weeks=[];
  for(let w=monday(+Q.date(m,0));w<+Q.date(m,Q.lengthOf(m));w+=WEEK)weeks.push(w);
- const team=staff(),totals=new Map(team.map(a=>[a.id,weeks.map(()=>0)]));
+ const team=roster(),totals=new Map(team.map(a=>[a.id,weeks.map(()=>0)]));
  for(const x of [...c.near,...c.list]){
   const line=totals.get(x.who);if(!line)continue;
   weeks.forEach((w,i)=>line[i]=minutes(line[i]+inWeek(x,w))/60);
@@ -240,7 +240,7 @@ function scheduleOptions(a){
 }
 function agent(id){
  const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
- modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'<small>SSIAP2APS regroupe APS et SSIAP 2. Les deux cases séparées donnent les mêmes possibilités.</small></fieldset>'+
+ modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'<small>SSIAP2APS relève de la sûreté uniquement. Pour affecter aussi cet agent en incendie, cochez sa qualification incendie séparément.</small></fieldset>'+
  select('Horaires autorisés','hoursMode',a.shiftRef||(a.only0714?'0714':a.only?'0618':'free'),scheduleOptions(a))+
  '<small id="scheduleHint" aria-live="polite" style="overflow-wrap:anywhere"></small>'+
  grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
@@ -309,7 +309,7 @@ function validPause(x){
 function post(id){
  const p=data().posts.find(x=>x.id===id)||{id:uid(),number:Math.max(0,...data().posts.map(x=>x.number))+1,role:'APS',shifts:[]};
  modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"'))+
- '<p class="note">Indiquez le nombre d’agents par qualification. SSIAP2APS exige un seul agent cumulant APS et SSIAP 2. Laissez tous les effectifs à zéro pour fermer la vacation. Une pause de 0 minute ne change rien. Sans heure précisée, la pause est centrée sur la vacation pour le calcul des heures et majorations.</p>'+
+ '<p class="note">Indiquez le nombre d’agents par qualification. SSIAP2APS est un poste de sûreté pour un agent ayant la double qualification APS et SSIAP 2. Laissez tous les effectifs à zéro pour fermer la vacation. Une pause de 0 minute ne change rien. Sans heure précisée, la pause est centrée sur la vacation pour le calcul des heures et majorations.</p>'+
  ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):roles.map(()=>0);return '<fieldset><legend>'+(j?'Jour · J':'Nuit · N')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (hh:mm)',t+'start',clock(x?.start??(j?6:18)),'time','step="60"')+field('Fin (hh:mm)',t+'end',clock(x?.end??(j?18:6)),'time','step="60"')+
  field('Pause non payée (min)',t+'pause',x?.pause??0,'number','min="0" max="719" step="1" inputmode="numeric"')+
  '<label>Début de pause (facultatif)<input type="time" step="60" name="'+t+'pauseStart" value="'+(x?.pauseOffset!=null?clock(x.start+x.pauseOffset/60):'')+'"></label>'+
@@ -410,8 +410,7 @@ function planning(){
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+weeklySummary()+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  filled.filter(exceptionFor).map(x=>'<p class="warn">⚠ '+date(m,x.d)+' · '+x.code+' · '+esc(staff().find(a=>a.id===x.who)?.name||'')+' · '+exceptionLabel(x)+'</p>').join('')+
- (service&&list.some(x=>x.role===dualRole)?'<p class="note">Les vacations SSIAP2APS figurent dans les deux services. Le planning global les compte une seule fois.</p>':'')+
- (list.length?monthlyGrid(list)+legend():'')+
+ (list.length?monthlyGrid(list)+legend():service?panel('Aucune vacation pour ce service ce mois-ci.'):'')+
  (missing.length?'<details><summary>'+missing.length+' vacations à pourvoir</summary>'+missing.map(x=>'<p>'+btn('Affecter · '+date(m,x.d)+' · '+x.code+' · '+x.name+' · '+x.role,'day',x.d)+' '+btn('Pourquoi ?','gap',x.id)+'</p>').join('')+'</details>':'');
 }
 function day(d){
