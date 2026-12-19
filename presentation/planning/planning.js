@@ -3,7 +3,13 @@ const Q=Direction,P=Paie,$=id=>document.getElementById(id),dialog=document.query
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const uid=()=>crypto.randomUUID(),pad=n=>String(n).padStart(2,'0'),ym=d=>d.toISOString().slice(0,7),date=(m,d)=>Q.date(m,d).toISOString().slice(0,10);
 const monthName=m=>Q.date(m,0).toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'});
-const roles=['APS','SSIAP 1','SSIAP 2'],services=['Tous les services','Sûreté','Incendie'],tabs=['Planning','Agents et CP','Postes','Année','Salaires'];
+const dualRole='SSIAP2APS';
+function qualified(a,role){
+ if(a.roles.includes(role))return true;
+ if(role===dualRole)return a.roles.includes('APS')&&a.roles.includes('SSIAP 2');
+ return (role==='APS'||role==='SSIAP 2')&&a.roles.includes(dualRole);
+}
+const roles=['APS','SSIAP 1','SSIAP 2',dualRole],services=['Tous les services','Sûreté','Incendie'],tabs=['Planning','Agents et CP','Postes','Année','Salaires'];
 let db={version:1,months:{},leave:{}},m=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}).slice(0,7),tab=0,service=0,blocked=false;
 try{const raw=localStorage.getItem(key);if(raw){db=JSON.parse(raw);m=db.current}}catch{blocked=true}
 function openMonth(v){
@@ -36,7 +42,7 @@ function modal(title,body,action,ok='Enregistrer'){
 const active=(x)=>x.active!==false;
 // Les anciennes sauvegardes associaient une seule qualification à tout le poste.
 function crew(p,t){
- return t.crew??roles.map(r=>r===p.role?t.count:0);
+ return roles.map((r,i)=>t.crew?(t.crew[i]??0):(r===p.role?t.count:0));
 }
 // Numérotation avant filtrage : une place garde son code tous les jours du mois.
 function positions(g=data()){
@@ -63,7 +69,7 @@ function slots(month=m){
  }
  return out;
 }
-const visible=x=>!service||(service===1)===(x.role==='APS');
+const visible=x=>!service||x.role===dualRole||(service===1)===(x.role==='APS');
 const staff=()=>data().agents.filter(active);
 const previous=month=>ym(Q.date(month,-1)),following=month=>ym(Q.date(month,Q.lengthOf(month)));
 function context(){
@@ -118,7 +124,7 @@ function exceptionLabel(x){
 }
 function reason(a,x,c,checkWeek=true){
  const e=a&&x.who===a.id?exceptionFor(x):null;
- if(!a||!active(a)||(!e?.role&&!a.roles.includes(x.role)))return 'Qualification indisponible';
+ if(!a||!active(a)||(!e?.role&&!qualified(a,x.role)))return 'Qualification indisponible';
  if(a.blockWeekend||a.blockHoliday){
   for(let d=x.d;d<=x.d+(x.end>24?1:0);d++){
    if(a.blockWeekend&&Q.weekday(m,d)>=5)return 'Week-end bloqué · '+date(m,d);
@@ -197,7 +203,7 @@ function distribute(c,filter=()=>true,extra=false){
 function explainGap(id){
  const c=context(),x=c.list.find(y=>y.id===id&&!y.who);
  if(!x)return;
- const rows=staff().filter(a=>a.roles.includes(x.role)).map(a=>{
+ const rows=staff().filter(a=>qualified(a,x.role)).map(a=>{
   const h=c.list.reduce((n,y)=>n+(y.who===a.id?y.hours:0),0);
   const why=reason(a,x,c)||(minutes(h+x.hours)/60>a.limit&&data().strict?'Cible mensuelle dépassée · possible en supplément':'Disponible');
   return [esc(a.name),esc(why)];
@@ -230,7 +236,7 @@ function scheduleOptions(a){
 }
 function agent(id){
  const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
- modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'</fieldset>'+
+ modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'<small>SSIAP2APS regroupe APS et SSIAP 2. Les deux cases séparées donnent les mêmes possibilités.</small></fieldset>'+
  select('Horaires autorisés','hoursMode',a.shiftRef||(a.only0714?'0714':a.only?'0618':'free'),scheduleOptions(a))+
  '<small id="scheduleHint" aria-live="polite" style="overflow-wrap:anywhere"></small>'+
  grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
@@ -299,8 +305,8 @@ function validPause(x){
 function post(id){
  const p=data().posts.find(x=>x.id===id)||{id:uid(),number:Math.max(0,...data().posts.map(x=>x.number))+1,role:'APS',shifts:[]};
  modal(id?'Paramètres du poste':'Ajouter un poste',grid(field('Nom du poste','name',p.name,'text','maxlength="60"'))+
- '<p class="note">Indiquez le nombre d’agents par qualification. Laissez les trois effectifs à zéro pour fermer la vacation. Une pause de 0 minute ne change rien. Sans heure précisée, la pause est centrée sur la vacation pour le calcul des heures et majorations.</p>'+
- ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):[0,0,0];return '<fieldset><legend>'+(j?'Jour · J':'Nuit · N')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (hh:mm)',t+'start',clock(x?.start??(j?6:18)),'time','step="60"')+field('Fin (hh:mm)',t+'end',clock(x?.end??(j?18:6)),'time','step="60"')+
+ '<p class="note">Indiquez le nombre d’agents par qualification. SSIAP2APS exige un seul agent cumulant APS et SSIAP 2. Laissez tous les effectifs à zéro pour fermer la vacation. Une pause de 0 minute ne change rien. Sans heure précisée, la pause est centrée sur la vacation pour le calcul des heures et majorations.</p>'+
+ ['J','N'].map(t=>{const x=p.shifts.find(z=>z.type===t),j=t==='J',counts=x?crew(p,x):roles.map(()=>0);return '<fieldset><legend>'+(j?'Jour · J':'Nuit · N')+'</legend><strong>Qualifications des agents</strong><div class="crew">'+roles.map((r,i)=>field(r,t+'q'+i,counts[i],'number','min="0" max="30" inputmode="numeric" aria-label="'+r+' · '+(j?'Jour':'Nuit')+'"')).join('')+'</div>'+grid(field('Début (hh:mm)',t+'start',clock(x?.start??(j?6:18)),'time','step="60"')+field('Fin (hh:mm)',t+'end',clock(x?.end??(j?18:6)),'time','step="60"')+
  field('Pause non payée (min)',t+'pause',x?.pause??0,'number','min="0" max="719" step="1" inputmode="numeric"')+
  '<label>Début de pause (facultatif)<input type="time" step="60" name="'+t+'pauseStart" value="'+(x?.pauseOffset!=null?clock(x.start+x.pauseOffset/60):'')+'"></label>'+
  days(x?.days||'both',t+'days',true)+select('Jours fériés',t+'holiday',x?.holiday||'normal',[['normal','Calendrier habituel'],['yes','Toujours planifier'],['no','Ne pas planifier']]))+'</fieldset>'}).join('')+'<small>Les nuits sont rattachées au jour de départ. Les affectations incompatibles seront libérées.</small>',f=>{
@@ -400,15 +406,16 @@ function planning(){
  '<div class="tools">'+check('Bloquer les dépassements de la cible mensuelle','strict',data().strict)+'</div>'+weeklySummary()+
  (!staff().length||!data().posts.some(active)?panel('<h3>Préparer votre planning</h3><p>Ajoutez vos agents et vos postes, puis lancez la répartition automatique. Vous pouvez aussi affecter les vacations en touchant une date.</p>'):'')+
  filled.filter(exceptionFor).map(x=>'<p class="warn">⚠ '+date(m,x.d)+' · '+x.code+' · '+esc(staff().find(a=>a.id===x.who)?.name||'')+' · '+exceptionLabel(x)+'</p>').join('')+
+ (service&&list.some(x=>x.role===dualRole)?'<p class="note">Les vacations SSIAP2APS figurent dans les deux services. Le planning global les compte une seule fois.</p>':'')+
  (list.length?monthlyGrid(list)+legend():'')+
  (missing.length?'<details><summary>'+missing.length+' vacations à pourvoir</summary>'+missing.map(x=>'<p>'+btn('Affecter · '+date(m,x.d)+' · '+x.code+' · '+x.name+' · '+x.role,'day',x.d)+' '+btn('Pourquoi ?','gap',x.id)+'</p>').join('')+'</details>':'');
 }
 function day(d){
  const xs=slots().filter(x=>x.d===d&&visible(x)),team=staff();
  const fields=xs.map((x,i)=>{
-  const options=team.filter(a=>!x.who||x.who===a.id||a.roles.includes(x.role)).map(a=>{
+  const options=team.filter(a=>!x.who||x.who===a.id||qualified(a,x.role)).map(a=>{
    const rest=data().rest[a.id+'_'+d]||Q.cycleDay(a,m,d)==='R';
-   return [a.id,a.name+' · '+a.roles.join(' / ')+(a.roles.includes(x.role)?'':' · ⚠ qualification à vérifier')+(rest?' · Repos':'')];
+   return [a.id,a.name+' · '+a.roles.join(' / ')+(qualified(a,x.role)?'':' · ⚠ qualification à vérifier')+(rest?' · Repos':'')];
   });
   return select(x.code+' · '+esc(x.name)+' · '+hours(x)+' · '+x.role,'job'+i,x.who||'',[['','À pourvoir'],...options])+
    (!x.who?check('Confirmer une exception de repos planifié ou de qualification pour '+x.code,'except'+i,false):
@@ -426,7 +433,7 @@ function day(d){
   set(x,id);
   if(!id||original.who)return;
   const a=team.find(t=>t.id===id);
-  const role=!a.roles.includes(x.role),rest=!!data().rest[id+'_'+d]||Q.cycleDay(a,m,d)==='R';
+  const role=!qualified(a,x.role),rest=!!data().rest[id+'_'+d]||Q.cycleDay(a,m,d)==='R';
   if(!role&&!rest)return;
   if(!f.has('except'+i))throw Error(x.code+' · '+a.name+' · Cochez la confirmation pour cette exception.');
   data().exceptions[x.id]={id,role,rest,required:x.role,start:x.start,end:x.end};
@@ -525,7 +532,7 @@ $('file').onchange=async e=>{
  }
  if(x.version!==1||!Q.lengthOf(x.current)||!x.months[x.current]||!Object.values(x.leave).every(Q.paidLeaveOK))throw Error();
  for(const [v,g] of Object.entries(x.months)){
- if(!Q.lengthOf(v)||!g.rest||!g.plan||!g.agents.every(a=>typeof a.name==='string'&&a.roles.every(r=>roles.includes(r))&&Q.cycleOK(a.cycle)&&Object.hasOwn(P.grid,a.coefficient)&&Number.isFinite(a.limit))||!g.posts.every(p=>roles.includes(p.role)&&Number.isInteger(p.number)&&p.shifts.every(t=>['J','N'].includes(t.type)&&[t.start,t.end,t.hours].every(minuteAligned)&&Number.isInteger(t.count)&&t.count>0&&(t.crew===undefined?t.count<=30:Array.isArray(t.crew)&&t.crew.length===roles.length&&t.crew.every(n=>Number.isInteger(n)&&n>=0&&n<=30)&&t.crew.reduce((a,b)=>a+b,0)===t.count))))throw Error();
+ if(!Q.lengthOf(v)||!g.rest||!g.plan||!g.agents.every(a=>typeof a.name==='string'&&a.roles.every(r=>roles.includes(r))&&Q.cycleOK(a.cycle)&&Object.hasOwn(P.grid,a.coefficient)&&Number.isFinite(a.limit))||!g.posts.every(p=>roles.includes(p.role)&&Number.isInteger(p.number)&&p.shifts.every(t=>['J','N'].includes(t.type)&&[t.start,t.end,t.hours].every(minuteAligned)&&Number.isInteger(t.count)&&t.count>0&&(t.crew===undefined?t.count<=30:Array.isArray(t.crew)&&[3,roles.length].includes(t.crew.length)&&t.crew.every(n=>Number.isInteger(n)&&n>=0&&n<=30)&&t.crew.reduce((a,b)=>a+b,0)===t.count))))throw Error();
  }
  modal('Restaurer la sauvegarde','<p>Les '+Object.keys(x.months).length+' mois du fichier remplaceront les données locales de Planning professionnel.</p>',()=>{db=x;blocked=false;openMonth(db.current);tab=0;service=0},'Restaurer');
  }catch{modal('Fichier non reconnu','<p>Choisissez une sauvegarde JSON de Planning professionnel.</p>')}
