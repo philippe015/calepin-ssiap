@@ -118,9 +118,12 @@ function exceptionFor(x){
  const e=data().exceptions?.[x.id];
  return e&&x.who&&e.id===x.who&&e.required===x.role&&e.start===x.start&&e.end===x.end?e:null;
 }
+function oppositeShift(a,x){
+ return a.type!=='both'&&a.type!==x.type&&!a.shiftRef&&!a.only&&!a.only0714;
+}
 function exceptionLabel(x){
  const e=exceptionFor(x);
- return [e.role?'Qualification '+x.role+' à vérifier':'',e.rest?'Repos planifié levé':''].filter(Boolean).join(' · ');
+ return [e.period?(x.type==='N'?'Nuit exceptionnelle':'Jour exceptionnel'):'',e.role?'Qualification '+x.role+' à vérifier':'',e.rest?'Repos planifié levé':''].filter(Boolean).join(' · ');
 }
 function reason(a,x,c,checkWeek=true){
  const e=a&&x.who===a.id?exceptionFor(x):null;
@@ -131,7 +134,7 @@ function reason(a,x,c,checkWeek=true){
    if(a.blockHoliday&&Q.holiday(m,d))return 'Jour férié bloqué · '+Q.holiday(m,d);
   }
  }
- if(a.type!=='both'&&a.type!==x.type)return 'Vacation non autorisée';
+ if(a.type!=='both'&&a.type!==x.type&&!(e?.period&&oppositeShift(a,x)))return a.type==='J'?'Jour uniquement':'Nuit uniquement';
  if(a.shiftRef){
   const source=linkedShift(a.shiftRef);
   if(!source)return 'Horaire de référence indisponible · modifier la fiche agent';
@@ -205,7 +208,8 @@ function explainGap(id){
  if(!x)return;
  const rows=staff().filter(a=>qualified(a,x.role)).map(a=>{
   const h=c.list.reduce((n,y)=>n+(y.who===a.id?y.hours:0),0);
-  const why=reason(a,x,c)||(minutes(h+x.hours)/60>a.limit&&data().strict?'Cible mensuelle dépassée · possible en supplément':'Disponible');
+  const change=oppositeShift(a,x);
+  const why=reason(change?{...a,type:'both'}:a,x,c)||(change?(a.type==='J'?'Jour uniquement':'Nuit uniquement')+' · exception manuelle à confirmer':'')||(minutes(h+x.hours)/60>a.limit&&data().strict?'Cible mensuelle dépassée · possible en supplément':'Disponible');
   return [esc(a.name),esc(why)];
  });
  modal(x.code+' · '+date(m,x.d),'<p>'+esc(x.name)+' · '+esc(x.role)+' · '+hours(x)+'</p>'+
@@ -415,10 +419,10 @@ function day(d){
  const fields=xs.map((x,i)=>{
   const options=team.filter(a=>!x.who||x.who===a.id||qualified(a,x.role)).map(a=>{
    const rest=data().rest[a.id+'_'+d]||Q.cycleDay(a,m,d)==='R';
-   return [a.id,a.name+' · '+a.roles.join(' / ')+(qualified(a,x.role)?'':' · ⚠ qualification à vérifier')+(rest?' · Repos':'')];
+   return [a.id,a.name+' · '+a.roles.join(' / ')+(qualified(a,x.role)?'':' · ⚠ qualification à vérifier')+(rest?' · Repos':'')+(oppositeShift(a,x)?(a.type==='J'?' · Jour uniquement':' · Nuit uniquement'):'')];
   });
   return select(x.code+' · '+esc(x.name)+' · '+hours(x)+' · '+x.role,'job'+i,x.who||'',[['','À pourvoir'],...options])+
-   (!x.who?check('Confirmer une exception de repos planifié ou de qualification pour '+x.code,'except'+i,false):
+   (!x.who?check('Confirmer une exception jour/nuit, de repos planifié ou de qualification pour '+x.code,'except'+i,false):
    exceptionFor(x)?'<small class="warn">⚠ '+exceptionLabel(x)+'</small>':'');
  }).join('<br>');
  modal(date(m,d)+' · Affectations',fields+
@@ -434,9 +438,10 @@ function day(d){
   if(!id||original.who)return;
   const a=team.find(t=>t.id===id);
   const role=!qualified(a,x.role),rest=!!data().rest[id+'_'+d]||Q.cycleDay(a,m,d)==='R';
-  if(!role&&!rest)return;
-  if(!f.has('except'+i))throw Error(x.code+' · '+a.name+' · Cochez la confirmation pour cette exception.');
-  data().exceptions[x.id]={id,role,rest,required:x.role,start:x.start,end:x.end};
+  const period=oppositeShift(a,x);
+  if(!role&&!rest&&!period)return;
+  if(!f.has('except'+i))throw Error(x.code+' · '+a.name+' · '+(period?(a.type==='J'?'Jour uniquement. ':'Nuit uniquement. '):'')+'Cochez la confirmation pour cette exception.');
+  data().exceptions[x.id]={id,role,rest,period,required:x.role,start:x.start,end:x.end};
  });
  for(const x of c.list.filter(x=>x.d===d&&x.who)){const a=team.find(a=>a.id===x.who),why=reason(a,x,c);if(why)throw Error(x.code+' · '+a.name+' · '+why)}
  }catch(error){db.months[m]=before;throw error}
