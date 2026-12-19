@@ -302,8 +302,8 @@ function explainGap(id){
 const cpRow=(r={})=>'<div class="cpRow">'+field('Du','start',r.start,'date','min="2000-01-01" max="2099-12-31"')+field('Au inclus','end',r.end,'date','min="2000-01-01" max="2099-12-31"')+btn('Retirer','delcp')+'</div>';
 let report=migratedLocal?migrationNote:'';
 // La référence reste stable si la numérotation J/N change.
-function linkedShift(ref){
- const post=data().posts.find(p=>active(p)&&p.id===ref.slice(1));
+function linkedShift(ref,g=data()){
+ const post=g.posts.find(p=>active(p)&&p.id===ref.slice(1));
  return post?.shifts.find(t=>t.type===ref[0]);
 }
 function scheduleOptions(a){
@@ -322,39 +322,114 @@ function scheduleOptions(a){
  options.push(['0618','Fixe · 06:00 – 18:00'],['0714','Fixe · 07:00 – 14:00 du lundi au samedi']);
  return options;
 }
-function agent(id){
+// N’appliquer que les disponibilités. Chaque mois garde ses contrats, cycles et affectations compatibles.
+function availability(a){
+ return {shiftRef:a.shiftRef,only:!!a.only,only0714:!!a.only0714,type:a.type,days:a.days,blockWeekend:!!a.blockWeekend,blockHoliday:!!a.blockHoliday};
+}
+// Tenter un échange le même jour avant de chercher un remplaçant libre.
+function exchangeLinkedShift(a,x,c){
+ if(!a.shiftRef||data().exceptions?.[x.id])return;
+ const fits=(b,job)=>!reason(b,job,c)&&(!data().strict||
+  c.list.reduce((n,y)=>n+(y.who===b.id?minutes(y.hours):0),minutes(job.hours))<=minutes(b.limit));
+ for(const y of c.list){
+  if(y.d!==x.d||y.type+y.postId!==a.shiftRef||!y.who||y.who===a.id||exceptionFor(y)||!fits(a,y))continue;
+  const other=staff().find(t=>t.id===y.who);
+  if(!other)continue;
+  set(y,null);
+  if(fits(other,x)){
+   set(y,a.id);set(x,other.id);return y;
+  }
+  set(y,other.id);
+ }
+}
+function saveAgent(a,values,cp,carry,replace){
+ const current=m,original=db,changed=JSON.stringify(cp)!==JSON.stringify(db.leave[a.id]||[]);
+ const prefs=availability(values),updated=[],skipped=[],lines=[];
+ let released=0,unfilled=0,swaps=0;
+ // Préparer les changements sur une copie pour pouvoir annuler sans altérer la sauvegarde.
+ if(carry)db=structuredClone(db);
+ try{
+  const target=data().agents.find(b=>b.id===a.id);
+  if(target)Object.assign(target,values);
+  else data().agents.push({...a,...values});
+  db.leave[a.id]=cp;
+  for(const k of Object.keys(db.months).sort()){
+   const g=db.months[k],b=g.agents.find(t=>t.id===a.id);
+   if(!b)continue;
+   const copy=carry&&k>current&&JSON.stringify(availability(b))!==JSON.stringify(prefs);
+   const unavailable=copy&&prefs.shiftRef&&!linkedShift(prefs.shiftRef,g);
+   if(unavailable)skipped.push(monthName(k));
+   else if(copy){Object.assign(b,prefs);updated.push(monthName(k))}
+   if(k!==current&&!changed&&(!copy||unavailable))continue;
+   m=k;
+   const c=context(),lost=c.list.filter(x=>x.who===a.id&&reason(b,x,c,false));
+   for(const x of lost)set(x,null);
+   if(replace&&lost.length){
+    if(carry&&k>=current)for(const x of lost){
+     const y=exchangeLinkedShift(b,x,c);
+     if(y){swaps++;lines.push(date(m,y.d)+' · '+y.code+' → '+b.name)}
+    }
+    distribute(c,x=>lost.includes(x));
+   }
+   if(k>=current){released+=lost.length;unfilled+=lost.filter(x=>!x.who).length}
+   for(const x of lost)lines.push(date(m,x.d)+' · '+x.code+' → '+(staff().find(t=>t.id===x.who)?.name||'À pourvoir'));
+  }
+  const summary=[];
+  if(updated.length)summary.push('Disponibilités de '+values.name+' reprises sur '+updated.join(', ')+'.');
+  if(skipped.length)summary.push('Horaire indisponible, réglages conservés pour '+skipped.join(', ')+'.');
+  if(carry&&(summary.length||swaps)){
+   if(released)summary.push('Sur le mois affiché et les suivants, '+released+' vacation(s) incompatibles, '+swaps+' échange(s) le même jour et '+unfilled+' vacation(s) laissées à pourvoir.');
+   if(!window.confirm(summary.join('\n')+'\nConfirmer les modifications ?'))throw Error('Aucune modification enregistrée. Décochez le report pour modifier ce mois uniquement.');
+  }
+  report=[...summary,...lines].join('\n')||'Agent enregistré';
+ }catch(error){db=original;throw error}
+ finally{m=current}
+}
+// Les anciens mois préparés avant l’ajout des blocages peuvent avoir perdu le lien au poste.
+function priorSchedule(a){
+ if(a.shiftRef||a.only||a.only0714||a.blockWeekend!=null||a.blockHoliday!=null)return;
+ for(const k of Object.keys(db.months).filter(k=>k<m).sort().reverse()){
+  const b=db.months[k].agents.find(t=>t.id===a.id);
+  if(!b||!active(b)||a.type!==b.type||a.days!==b.days)return;
+  if(b.shiftRef&&linkedShift(b.shiftRef))return {k,b};
+  if(b.only||b.only0714||b.shiftRef||b.blockWeekend!=null||b.blockHoliday!=null)return;
+ }
+}
+function scheduleRecovery(){
+ return staff().map(a=>{
+  const prior=priorSchedule(a);
+  if(!prior)return '';
+  const label=scheduleOptions(prior.b).find(([ref])=>ref===prior.b.shiftRef)[1];
+  return panel('<b>'+esc(a.name)+'</b> · Horaire de '+monthName(prior.k)+' absent de cette fiche. '+esc(label)+' '+btn('Reprendre les réglages','recover',a.id));
+ }).join('');
+}
+function agent(id,recover=false){
  const a=data().agents.find(x=>x.id===id)||{id:uid(),roles:['APS'],days:'both',type:'both',limit:152,coefficient:'E120'};
+ const prior=recover&&priorSchedule(a);
+ const settings=prior?{...a,...availability(prior.b)}:a;
+ const future=id&&Object.keys(db.months).some(k=>k>m&&db.months[k].agents.some(t=>t.id===a.id));
  modal(id?'Paramètres de l’agent':'Ajouter un agent',field('Nom ou identifiant','name',a.name,'text','maxlength="60"')+'<fieldset><legend>Qualifications autorisées</legend>'+tools(roles.map(r=>check(r,r,a.roles.includes(r))).join(''))+'</fieldset>'+
- select('Horaires autorisés','hoursMode',a.shiftRef||(a.only0714?'0714':a.only?'0618':'free'),scheduleOptions(a))+
+ select('Horaires autorisés','hoursMode',settings.shiftRef||(settings.only0714?'0714':settings.only?'0618':'free'),scheduleOptions(settings))+
  '<small id="scheduleHint" aria-live="polite" style="overflow-wrap:anywhere"></small>'+
  grid(select('Vacations','type',a.type,[['both','Jour et nuit'],['J','Jour'],['N','Nuit']])+days(a.days,'days')+field('Cible mensuelle (h)','limit',a.limit,'number','min="1" max="240" step="0.01"')+select('Coefficient indicatif','coeff',a.coefficient,Object.keys(P.grid)))+
  '<fieldset><legend>Jours bloqués</legend>'+
- check('Bloquer les jours fériés','blockHoliday',a.blockHoliday)+
- check('Bloquer les week-ends (samedi et dimanche)','blockWeekend',a.blockWeekend)+
+ check('Bloquer les jours fériés','blockHoliday',settings.blockHoliday)+
+ check('Bloquer les week-ends (samedi et dimanche)','blockWeekend',settings.blockWeekend)+
  '<small>Ces blocages sont prioritaires sur les horaires et les règles du poste. Ils incluent les nuits qui empiètent sur un jour bloqué.</small></fieldset>'+
+ (future?check('Reporter les horaires, jours et blocages sur les mois suivants déjà préparés','carry',true)+'<small>Vous pourrez confirmer les mois concernés avant l’enregistrement. Avec la recherche de remplaçants, un échange le même jour sur le poste choisi est proposé en priorité.</small>':'')+
  '<fieldset><legend>Congés payés</legend><div id="periods">'+(db.leave[a.id]||[]).map(cpRow).join('')+'</div>'+btn('Ajouter une période de CP','addcp')+'<p class="note">Dates incluses sur tous les mois de cet agent. Les nuits qui empiètent sur les CP sont également bloquées.</p></fieldset>'+
- '<details '+(a.cycle?'open':'')+'><summary>Cycle de travail</summary>'+grid('<label>Motif facultatif<input name="pattern" maxlength="42" value="'+esc(a.cycle?.pattern||'')+'" placeholder="TTRRTTTRRTTRRR"></label>'+field('Premier jour','anchor',a.cycle?.anchor||m+'-01','date'))+'<small>T = disponible, J = jour, N = nuit, R = repos.</small></details>'+check('Chercher des remplaçants pour les vacations libérées','replace',true)+'<small>Les autres réglages concernent le mois affiché. Ils seront repris lors de la création des mois suivants.</small>',f=>{
+ '<details '+(a.cycle?'open':'')+'><summary>Cycle de travail</summary>'+grid('<label>Motif facultatif<input name="pattern" maxlength="42" value="'+esc(a.cycle?.pattern||'')+'" placeholder="TTRRTTTRRTTRRR"></label>'+field('Premier jour','anchor',a.cycle?.anchor||m+'-01','date'))+'<small>T = disponible, J = jour, N = nuit, R = repos.</small></details>'+check('Chercher des remplaçants pour les vacations libérées','replace',true)+'<small>Chaque nouveau mois reprend la fiche du dernier mois préparé qui le précède.</small>',f=>{
  const name=f.get('name').trim(),qual=roles.filter(r=>f.has(r)),cp=f.getAll('start').map((start,i)=>({start,end:f.getAll('end')[i]})),pattern=f.get('pattern').trim().toUpperCase(),cycle=pattern?{pattern,anchor:f.get('anchor')}:undefined;
  if(!name||!qual.length||data().agents.some(b=>b.id!==a.id&&b.name.toLowerCase()===name.toLowerCase()))throw Error('Vérifiez le nom unique et les qualifications.');
  if(!Q.paidLeaveOK(cp))throw Error('Vérifiez les dates et les chevauchements des CP.');
  if(!Q.cycleOK(cycle))throw Error('Cycle invalide. Saisissez de 2 à 42 lettres T, J, N ou R.');
- const changed=JSON.stringify(cp)!==JSON.stringify(db.leave[a.id]||[]);
  const only=f.get('hoursMode')==='0618',only0714=f.get('hoursMode')==='0714';
  const modeValue=f.get('hoursMode')||'free';
  const shiftRef=['free','0618','0714'].includes(modeValue)?undefined:modeValue;
  if(shiftRef&&!linkedShift(shiftRef)&&a.shiftRef!==shiftRef)throw Error('Sélectionnez un horaire disponible.');
  const blockWeekend=f.has('blockWeekend'),blockHoliday=f.has('blockHoliday');
  if(blockWeekend&&!only0714&&f.get('days')==='weekend')throw Error('Le week-end est bloqué. Dans « Jours », choisissez « Tous les jours » ou « Lundi au vendredi ».');
- Object.assign(a,{name,roles:qual,blockWeekend,blockHoliday,shiftRef,type:shiftRef?shiftRef[0]:only||only0714?'J':f.get('type'),only,only0714,days:only0714?'both':f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')});
- if(!id)data().agents.push(a);db.leave[a.id]=cp;
- const current=m,lines=[];
- for(const k of Object.keys(db.months).sort()){
- if(k!==current&&(!changed||!db.months[k].agents.some(b=>b.id===a.id)))continue;
- m=k;const c=context(),prior=c.list.filter(x=>x.who===a.id);clean(c);
- const lost=prior.filter(x=>!x.who);if(f.has('replace'))distribute(c,x=>lost.includes(x));
- for(const x of lost)lines.push(date(m,x.d)+' · '+x.code+' → '+(staff().find(b=>b.id===x.who)?.name||'À pourvoir'));
- }
- m=current;report=lines.length?lines.join('\n'):'Agent enregistré';
+ saveAgent(a,{name,roles:qual,blockWeekend,blockHoliday,shiftRef,type:shiftRef?shiftRef[0]:only||only0714?'J':f.get('type'),only,only0714,days:only0714?'both':f.get('days'),limit:+f.get('limit'),cycle,coefficient:f.get('coeff')},cp,f.has('carry'),f.has('replace'));
  });
  const controls=$('form').elements,mode=controls?.namedItem('hoursMode');
  if(mode){
@@ -810,7 +885,7 @@ function render(){
  if(tab===0)html=planning();
  if(tab===1||tab===2){
  const people=tab===1,k=people?'agent':'post',list=people?g.agents:g.posts;
- html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les modifications concernent le mois affiché et les nouveaux mois créés à partir de celui-ci. Les CP sont communs à tous les mois.</p>'+
+ html='<div class="bar between"><h2>'+tabs[tab]+' · '+monthName(m)+'</h2>'+btn(people?'Ajouter un agent':'Ajouter un poste',k,'','primary')+'</div><p class="note">Les nouveaux mois reprennent les paramètres du mois précédent. '+(people?'Les horaires, jours et blocages peuvent aussi être reportés sur les mois déjà préparés. Les CP sont communs à tous les mois.':'')+'</p>'+
  (list.length?list.map(a=>panel('<div class="bar between"><strong>'+esc(a.name)+(active(a)?'':' · Inactif')+'</strong>'+tools(btn('Paramètres',k,a.id)+btn(active(a)?'Désactiver':'Réactiver','toggle',a.id))+'</div>'+(people?'<p>'+a.roles.join(' / ')+(a.shiftRef?' · '+esc(scheduleOptions(a).find(([ref])=>ref===a.shiftRef)[1]):a.only0714?' · 07 h – 14 h du lundi au samedi':a.only?' · 06 h – 18 h':'')+' · '+a.limit+' h · '+a.coefficient+(a.blockHoliday?' · Fériés bloqués':'')+(a.blockWeekend?' · Week-ends bloqués':'')+'</p>'+ (db.leave[a.id]||[]).map(r=>'<span class="chip cp">CP</span> '+r.start+' → '+r.end).join('<br>'):(active(a)?positions().filter(x=>x.postId===a.id):positions({posts:[{...a,active:true}]})).map(x=>'<p>'+(active(a)?badge(x):x.type==='J'?'Jour':'Nuit')+' '+hours(x)+' · '+x.role+' · '+(x.days==='monSat'?'Lundi au samedi':Q.serviceDayLabel(x.days))+' · '+Q.holidayLabel(x.holiday)+'</p>').join('')))).join(''):panel('Aucun élément enregistré pour ce mois.'));
  }
  if(tab===3)html='<h2>Planning annuel · '+m.slice(0,4)+'</h2>'+table(['Mois','Agents','Vacations couvertes','À pourvoir','Heures'],Array.from({length:12},(_,i)=>{
@@ -818,6 +893,7 @@ function render(){
  const list=slots(v),taken=list.filter(x=>x.who);return [link,h.agents.filter(active).length,taken.length+' / '+list.length,list.length-taken.length,compact(taken.reduce((n,x)=>n+x.hours,0))]
  }))+'<p>Ouvrez un mois pour le préparer à partir de la dernière équipe enregistrée.</p>';
  if(tab===4)html='<h2>Salaires · '+monthName(m)+'</h2>'+pay();
+ if(tab===0||tab===1)html=scheduleRecovery()+html;
  $('view').innerHTML=(report?panel('<div style="white-space:pre-line" role="status">'+esc(report)+'</div>'):'')+html;report='';
  const current=document.querySelector('.schedule');if(current){current.scrollLeft=left;current.scrollTop=top;}
 }
@@ -832,7 +908,7 @@ document.onclick=e=>{
  if(act==='close')return dialog.close();
  if(act==='addcp')return $('periods').insertAdjacentHTML('beforeend',cpRow());
  if(act==='delcp')return b.closest('.cpRow').remove();
- if(act==='agent')return agent(id);
+ if(act==='agent'||act==='recover')return agent(id,act==='recover');
  if(act==='post')return post(id);
  if(act==='day')return day(+id);
  if(act==='prev'||act==='next'||act==='month')return changeMonth(act==='prev'?previous(m):act==='next'?following(m):id);
