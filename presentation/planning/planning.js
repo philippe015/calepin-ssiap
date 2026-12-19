@@ -410,7 +410,45 @@ function improveCoverage(c,extra){
   }
  }
 }
-function automaticPreview(extra=false){
+// Ne suggérer une correction que pour un poste identique au mois précédent,
+// si le besoin sans candidat est entièrement vacant et la substitution non ambiguë.
+function qualificationReview(){
+ const prior=db.months[previous(m)],team=staff(),changes=[];
+ if(!prior)return changes;
+ const list=slots();
+ for(const post of data().posts.filter(active)){
+  const old=prior.posts.find(p=>p.id===post.id&&active(p)&&p.name===post.name);
+  if(!old)continue;
+  for(const shift of post.shifts){
+   const last=old.shifts.find(t=>t.type===shift.type&&t.count===shift.count);
+   if(!last)continue;
+   const now=crew(post,shift),then=crew(old,last);
+   if(now.some((v,i)=>i<2&&v!==then[i]))continue;
+   const from=now[2]===0?3:2,to=5-from;
+   if(!now[from]||now[to]||then[from]||then[to]!==now[from])continue;
+   if(team.some(a=>qualified(a,roles[from]))||!team.some(a=>qualified(a,roles[to])))continue;
+   const xs=list.filter(x=>x.postId===post.id&&x.type===shift.type&&x.role===roles[from]);
+   if(!xs.length||xs.some(x=>x.who))continue;
+   changes.push({id:post.id,type:shift.type,crew:then,label:post.name+' · '+[...new Set(xs.map(x=>x.code))].join(', ')+' · '+roles[from]+' → '+roles[to]+' ('+xs.length+' vacations)'});
+  }
+ }
+ return changes;
+}
+function reviewAutomatic(extra=false,correct=false){
+ const changes=qualificationReview();
+ if(!changes.length)return automaticPreview(extra);
+ const info='<p>Aucun agent actif ne possède la qualification demandée pour ces vacations. En '+monthName(previous(m))+', le même poste avait un autre réglage.</p>'+
+  '<ul>'+changes.map(x=>'<li>'+esc(x.label)+'</li>').join('')+'</ul>';
+ if(!correct)return modal('Qualifications à vérifier · '+monthName(m),info+
+  '<p>Vérifiez les besoins du site avant de reprendre ces qualifications. La simulation concerne uniquement le mois affiché.</p>'+
+  tools(btn('Simuler avec les qualifications précédentes','simulateRoles',extra?'extra':'','primary')+btn('Garder les qualifications actuelles','keepRoles',extra?'extra':'')));
+ const source=data(),trial=structuredClone(source);
+ for(const change of changes)trial.posts.find(p=>p.id===change.id).shifts.find(t=>t.type===change.type).crew=change.crew;
+ db.months[m]=trial;
+ try{automaticPreview(extra,info)}finally{db.months[m]=source}
+}
+function automaticPreview(extra=false,review=''){
+ const proposedPosts=data().posts;
  const initial=context(),current=indicators(initial),original=data().plan;
  if(!staff().length||!initial.list.length)return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le site.</p>');
  const candidates=[];
@@ -430,10 +468,10 @@ function automaticPreview(extra=false){
  viable.sort((a,b)=>b.covered-a.covered||a.over-b.over||a.changed.length-b.changed.length||a.longRuns-b.longRuns||a.switches-b.switches);
  const best=viable.find(r=>r.covered>current.covered||r.over<current.over||!current.gaps.length);
  const allowMore=data().strict&&!extra&&(best||current).gaps.length;
- const next=allowMore?'<p>Les cibles mensuelles limitent les nouvelles affectations.</p>'+btn('Simuler avec heures supplémentaires','autoExtra'):'';
+ const next=allowMore?'<p>Les cibles mensuelles limitent les nouvelles affectations.</p>'+btn('Simuler avec heures supplémentaires',review?'simulateRoles':'autoExtra','extra'):'';
  const who=id=>esc(staff().find(a=>a.id===id)?.name||'À pourvoir');
  const title=siteName()+' · '+monthName(m);
- const summary='<p>Planning actuel · '+current.covered+' / '+initial.list.length+' vacations couvertes</p>';
+ const summary=review+'<p>Planning actuel · '+current.covered+' / '+initial.list.length+' vacations couvertes</p>';
  if(!best)return modal(title,summary+'<p>Aucune amélioration trouvée avec ces contraintes. Votre planning est conservé.</p>'+next);
  const moves=best.changed.map(x=>'<li>'+shortDate(x.startMs)+' · '+x.code+' · '+who(original[x.id])+' → '+who(x.who)+'</li>').join('');
  const confirm=extra&&data().strict;
@@ -441,10 +479,13 @@ function automaticPreview(extra=false){
   '<p>Les exceptions confirmées sont conservées. Vérifiez les changements avant validation, y compris les affectations manuelles.</p>'+
   '<details '+(best.changed.length<=6?'open':'')+'><summary>'+best.changed.length+' changement(s)</summary><ul>'+moves+'</ul></details>'+
   '<p>Dépassements cumulés des cibles mensuelles · '+duration(current.over/60)+' → '+duration(best.over/60)+'</p>'+
+  (review?check('Je confirme les qualifications de poste proposées pour ce mois','acceptRoles',false):'')+
   (confirm?check('Autoriser les dépassements de cible pour cette proposition uniquement','allowExtra',false):'')+
   '<small>Maximum 48 h par semaine. Les qualifications, les repos et les disponibilités sont vérifiés.</small>'+next,
   f=>{
+   if(review&&!f.has('acceptRoles'))throw Error('Confirmez les qualifications requises avant de les appliquer.');
    if(confirm&&!f.has('allowExtra'))throw Error('Confirmez les dépassements de cible pour appliquer cette proposition.');
+   if(review)data().posts=proposedPosts;
    data().plan=best.plan;report=best.covered+' vacations couvertes · '+best.gaps.length+' à pourvoir';
   },'Appliquer');
 }
@@ -455,6 +496,7 @@ function extraPreview(){
  data().plan=proposal;
  try{distribute(c,undefined,true)}finally{data().plan=original}
  const added=gaps.filter(x=>x.who),left=gaps.length-added.length;
+ if(!added.length&&qualificationReview().length)return reviewAutomatic(true);
  if(!added.length)return modal('Heures supplémentaires','<p>Aucun agent disponible et qualifié pour les '+left+' vacations restantes avec les contraintes actuelles.</p>'+btn('Rechercher des permutations','autoExtra'));
  const rows=[];
  for(const a of staff()){
@@ -676,13 +718,17 @@ document.onclick=e=>{
  if(act==='rhythms')return rhythmDialog(id==='rebuild');
  if(act==='gap')return explainGap(id);
  if(act==='extra')return extraPreview();
- if(act==='auto'||act==='autoExtra')return automaticPreview(act==='autoExtra');
- if(['fill','clear'].includes(act)){
+ if(act==='auto'||act==='autoExtra')return reviewAutomatic(act==='autoExtra');
+ if(act==='simulateRoles')return reviewAutomatic(id==='extra',true);
+ if(act==='keepRoles')return automaticPreview(id==='extra');
+ if(act==='fill'&&qualificationReview().length)return modal('Vacations sans agent qualifié','<p>Vérifiez les qualifications qui ont changé depuis le mois précédent.</p>'+tools(btn('Vérifier les postes','auto')+btn('Compléter sans modifier les postes','fillOnly')));
+
+ if(['fill','fillOnly','clear'].includes(act)){
  if(!staff().length||!slots().length)return modal('Planning à préparer','<p>Ajoutez un agent et un poste actif pour le site.</p>');
  const before=structuredClone(data().plan),c=context(),xs=c.list;
  const proposal={...before};data().plan=proposal;
  try{
-  if(act!=='fill')xs.forEach(x=>set(x,null));
+  if(act==='clear')xs.forEach(x=>set(x,null));
   if(act!=='clear')distribute(c);
  }finally{data().plan=before}
  const missing=xs.filter(x=>!x.who).length;
