@@ -452,3 +452,42 @@ $('file').onchange=async e=>{
  }catch{modal('Fichier non reconnu','<p>Choisissez une sauvegarde JSON de Planning professionnel.</p>')}
 };
 openMonth(m);render();save();
+
+// Feuilles A4 indépendantes du défilement de la grille à l’écran.
+function printMonth(){
+ const all=slots(),list=all.filter(visible),team=roster(),places=positions().filter(visible);
+ const days=Array.from({length:Q.lengthOf(m)},(_,d)=>d);
+ const byDay=days.map(d=>list.filter(x=>x.d===d));
+ const total=xs=>xs.reduce((n,x)=>n+x.hours,0);
+ const cols=days.map(d=>Q.holiday(m,d)?'fest':Q.weekday(m,d)>=5?'off':'');
+ const row=(cls,label,role,cell,end)=>'<tr class="'+cls+'"><td class="who"><b>'+label+'</b></td><td class="role">'+role+'</td>'+days.map(d=>{
+  const [value,style='']=cell(d);
+  return '<td class="'+cols[d]+' '+style+'">'+value+'</td>';
+ }).join('')+'<td><b>'+end+'</b></td></tr>';
+ const header='<table><colgroup><col style="width:39mm"><col style="width:18mm"><col span="'+days.length+'"><col style="width:12mm"></colgroup><thead><tr><th>Agent</th><th>Qualification</th>'+
+ days.map(d=>'<th class="'+cols[d]+'">'+['Lu','Ma','Me','Je','Ve','Sa','Di'][Q.weekday(m,d)]+'<br>'+pad(d+1)+(Q.holiday(m,d)?'†':'')+'</th>').join('')+'<th>Heures</th></tr></thead><tbody>';
+ const gaps=list.filter(x=>!x.who);
+ const openRow=row('sum','À pourvoir','Vacations',d=>[byDay[d].filter(x=>!x.who).length||'–','open'],gaps.length);
+ const totalRow=row('sum','Heures affectées','Service',d=>[total(byDay[d].filter(x=>x.who))],total(list.filter(x=>x.who)));
+ const rows=team.map(a=>{
+  const jobs=all.filter(x=>x.who===a.id);
+  return row('person',esc(a.name),a.roles.map(esc).join('<br>'),d=>{
+   const x=jobs.find(y=>y.d===d);
+   if(x&&!visible(x))return ['↔'];
+   if(x)return ['<b>'+x.code+(exceptionFor(x)?'*':'')+'</b><br>'+pad(x.start)+':00<br>'+pad(x.end%24)+':00','shift '+(x.type==='J'?'dayJob':'nightJob')];
+   if(leave(a,d))return ['CP','leave'];
+   return [data().rest[a.id+'_'+d]||Q.cycleDay(a,m,d)==='R'?'R':''];
+  },total(jobs.filter(visible)));
+ });
+ const stamp=new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'});
+ const keys=places.map(x=>'<div class="'+(x.type==='N'?'nkey':'')+'"><b>'+x.code+'</b> · '+esc(x.name)+' · '+esc(x.role)+' · '+hours(x)+'</div>');
+ const tail='<div class="tail">J · Jour &nbsp; N · Nuit &nbsp; CP · Congés payés &nbsp; R · Repos &nbsp; † · Férié &nbsp; * · Exception manuelle, vérifier les habilitations '+(service?' &nbsp; ↔ · Autre service':'')+' &nbsp; | &nbsp; Totaux du service sur toutes les pages. Nuits au jour de départ.</div>';
+ const lines=places.reduce((n,x,i)=>i%3?n:n+Math.max(...places.slice(i,i+3).map(t=>Math.ceil((t.name.length+28)/52))),0);
+ const capacity=Math.max(1,Math.min(14,15-Math.ceil(lines/3)-(team.some(a=>a.name.length>49)?2:0)));
+ const pages=Math.max(1,Math.ceil(rows.length/capacity)),size=Math.ceil(rows.length/pages);
+ return Array.from({length:pages},(_,i)=>'<section class="sheet"><div class="mast"><span>CALEPIN SSIAP<br><strong>'+services[service]+'</strong></span><b>Planning · '+monthName(m)+'</b><span>Page '+(i+1)+' / '+pages+'<br>Édité le '+stamp+'</span></div>'+header+openRow+rows.slice(i*size,(i+1)*size).join('')+totalRow+'</tbody></table><div class="keys">'+keys.join('')+'</div>'+tail+'</section>').join('');
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('beforeprint',()=>{$('paper').innerHTML=tab===0?printMonth():''});
+ window.addEventListener('afterprint',()=>{$('paper').innerHTML=''});
+}

@@ -28,3 +28,35 @@ input,select,button{color-scheme:dark;background:#182639;color:inherit;font:inhe
 .keyRow .chip{min-width:42px;text-align:center}
 @media(max-width:600px){.schedule{--name:clamp(142px,44vw,188px)}.schedule .identity{display:block;padding:6px}.identity strong{font-size:14px}.identity b{display:block;text-align:left;color:#89ebd8;margin-top:3px}.identity b small{display:inline;margin-left:8px}.schedule td{min-width:37px}.schedule .cell{min-height:43px}}
 @media print{.schedule{--name:145px;overflow:visible;max-height:none}.schedule thead,.schedule tr>th:first-child{position:static;color:black;background:white}.schedule td,.schedule th,.schedule button,.schedule small,.schedule .identity strong,.keyRow small,.keyRow .chip{font-size:8px!important;min-width:0;min-height:0;color:#000!important;padding:1px;background:white!important}.schedule .identity{padding:1px}.schedule .identity b{display:block}.schedule tr>th:first-child{width:var(--name);min-width:var(--name);max-width:var(--name)}.keyRow{font-size:9px;padding:1px}}
+
+#paper{display:none}
+@page{size:A4 landscape;margin:8mm}
+@media print{
+ body:has(#paper:not(:empty))>main,body:has(#paper:not(:empty))>header{display:none!important}
+ #paper{display:block;color:#142233;font:8pt/1.15 Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #paper .sheet+.sheet{break-before:page}
+ #paper .mast{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5pt solid #244264;padding-bottom:2mm;margin-bottom:2mm}
+ #paper .mast b{font-size:14pt;text-transform:capitalize}
+ #paper .mast span:last-child{text-align:right}
+ #paper table{border-collapse:collapse;table-layout:fixed;font:7pt/1.08 Arial,sans-serif;font-variant-numeric:tabular-nums}
+ #paper td,#paper th{width:auto;min-width:0;border:.5pt solid #8793a2;white-space:normal;background:white!important;color:#101c2b!important;text-align:center;padding:.45mm 0;overflow-wrap:anywhere}
+ #paper th,#paper .sum td{font-weight:bold;background:#e7edf3!important;height:7mm}
+ #paper .person td{height:10mm}
+ #paper .who{text-align:left;padding:0 1mm;font-size:8pt}
+ #paper .role{font-size:6.5pt}
+ #paper .off{background:#d5d9df!important}
+ #paper .fest{background:#f6d6cb!important}
+ #paper .dayJob{background:#fff39a!important}
+ #paper .nightJob{background:#acbdfa!important}
+ #paper .dayJob.off,#paper .dayJob.fest{background:#e5d865!important}
+ #paper .nightJob.off,#paper .nightJob.fest{background:#899ee9!important}
+ #paper .leave{background:#ccefdc!important}
+ #paper .open{color:#902d13!important;font-weight:bold}
+ #paper .shift{font-size:6pt;white-space:nowrap;line-height:1.08}
+ #paper .shift b{font-size:7pt}
+ #paper .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:1mm 3mm;font-size:7pt;margin-top:2mm}
+ #paper .keys div{border-left:3pt solid #e3bd21;padding-left:1mm;overflow-wrap:anywhere;break-inside:avoid}
+ #paper .keys div.nkey{border-color:#627fd8}
+ #paper .tail{margin-top:2mm;padding-top:1.5mm;border-top:.6pt solid #62748b;font-size:7pt}
+ #paper tr{break-inside:avoid}
+}
