@@ -655,3 +655,23 @@ details.rollReport summary{cursor:pointer;color:var(--accent)}
 details.work33>summary{color:#78f3d9;background:#12352f;padding:12px;cursor:pointer;font-size:13px;font-weight:650}
 details.work33>.work33{margin:0;border:none}
 details.work33>.work33>header{display:none}
+/* Registre des prestataires et pass temporaires */
+.pass34,.visit34{background:#0b1828;border:1px solid #2e4862;border-radius:12px;overflow:hidden;font-size:14px;overflow-wrap:anywhere;margin:12px 0}
+.pass34{padding:12px;display:grid;gap:6px;border-left:3px solid #60dad0}
+.pass34 span{display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:700}
+.pass34 small,.step34 small,.area34{color:#aac4dd;font-size:13px}
+.pass34 p,.step34 p{white-space:pre-wrap;border-left:2px solid #60dad0;padding-left:9px;margin:6px 0}
+.visit34 header,.state34{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px}
+.visit34 header{background:#172a41;color:white}
+.visit34 header strong{color:#87f2dd;font:700 13px monospace;white-space:nowrap;letter-spacing:1px}
+.area34{margin:0 12px 10px}
+.step34{display:grid;grid-template-columns:30% minmax(0,1fr);align-items:start;gap:11px;padding:12px;border-top:1px solid #233b53;font-size:13px;color:#b8cde0;line-height:1.4}
+.step34 .thumb32{width:100%;height:auto;aspect-ratio:3/2}
+.step34 b{display:block;color:white;margin:3px 0}
+.options34{margin:10px 0}.options34 label{display:flex;align-items:center;gap:6px;font-size:14px}
+.sum34{margin:14px 0}
+#visitSearch{width:100%;border:1px solid #37526d;border-radius:10px;font:inherit;font-size:16px;background:#0a1626;color:#edf6ff;padding:11px 12px}
+#visitSearch:focus-visible{outline:2px solid #60dad0;outline-offset:1px}
+#visitSearch::placeholder{color:#9cb7ce}
+.options34 input{height:18px;width:18px;accent-color:var(--accent)}
+.state34 span{flex:none}

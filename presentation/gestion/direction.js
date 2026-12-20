@@ -629,7 +629,83 @@ const Direction=(()=>{
     return a.task==="fault"&&b.task==="verify"&&a.issue===faultIndex(d)&&a.issue===b.issue&&
       a.time===clockAt(faultTime(d))&&b.time===clockAt(verifyTime(faultTime(d),a.option));
   }
+  // Scénarios fictifs. L'identifiant de visite est la journée de service d'origine.
+  const trades=[
+    ["Froid industriel","Quai nord","Le frigoriste vient contrôler le groupe froid du quai. Le responsable logistique attend le technicien."],
+    ["Nettoyage","Bâtiment administratif","L’équipe de nettoyage intervient dans les bureaux. La responsable des locaux confirme le créneau."],
+    ["Électricité","Atelier 2","L’électricien doit faire un relevé avec le responsable de l’atelier. L’intervention est inscrite au registre."],
+    ["Topographie","Zone de travaux","La géomètre rejoint le chef de chantier pour relever les limites de la zone de travaux."],
+    ["Informatique","Bâtiment administratif","Le technicien informatique vient remplacer un poste de travail avec son référent sur place."],
+    ["Transport","Portail poids lourds","Le chauffeur annonce un enlèvement de nuit. Le quai confirme la réservation du camion."],
+    ["Entretien des sols","Entrepôt","Un prestataire apporte une autolaveuse. Le magasinier a réservé une allée pour son intervention."],
+    ["Métrologie","Atelier 1","La technicienne vient contrôler les appareils de mesure avec le responsable qualité."]
+  ];
+  const access=m=>["entry","exit","badge"].includes(m.task);
+  const badgeNumber=d=>"V-"+String(d+1).padStart(3,"0");
+  const exitTime=d=>1450+10*(d%4);
+  const badgeDue=(s,d=s.day)=>s.history[d-1]?.records?.find(r=>r.task==="exit"&&r.option===2);
+  const missingPass=(s,d)=>s.desk.deck[d]%8===0;
+  function visitTask(task,visit,final,missing=task==="badge"){
+    const trade=visit%trades.length,[name,zone,reason]=trades[trade],badge=badgeNumber(visit);
+    const start=task==="entry",audit=task==="badge",night=!audit;
+    const time=clockAt(start?1175+5*(visit%4):audit?460:exitTime(visit));
+    const base={task,visit,trade,final,time,r:1,key:"Sûreté",zone,night,follow:audit,missing,
+      place:audit?"PC sûreté":"Accueil visiteurs",duration:start?25:audit?20:15};
+    if(start){
+      const result="Accès validé par le référent. Badge "+badge+" remis pour le secteur "+zone+". Sortie prévue à "+clockAt(exitTime(visit))+" le lendemain.";
+      return {...base,title:"Arrivée · "+name,call:reason+" Vérifiez l’autorisation avec le référent avant toute remise de badge.",
+        choices:[
+          {label:"Confier le contrôle et l’accompagnement à un APS",fee:0,trust:1,quality:1,effort:6,result},
+          {label:"Faire intervenir la permanence pour l’accueil et l’accompagnement",fee:75,trust:1,quality:1,effort:0,result},
+          {label:"Reporter la visite et prévenir le référent",fee:0,trust:-2,quality:0,effort:0,result:"Visite reportée. Le prestataire reste hors site. Aucun badge délivré."}
+        ]};
+    }
+    if(audit){
+      const result="Le référent a confirmé le départ. Perte enregistrée et badge "+badge+" définitivement invalidé.";
+      return {...base,title:"Suivi du badge "+badge+" · "+name,call:"Le prestataire est sorti sans rendre son badge. Le PC de nuit a suspendu les droits. Vérifiez le registre et faites confirmer la déclaration de perte.",
+        choices:[
+          {label:"Confier le rapprochement du registre à un APS",fee:0,trust:1,quality:1,effort:4,result},
+          {label:"Demander la clôture au responsable de permanence",fee:45,trust:1,quality:1,effort:0,result}
+        ]};
+    }
+    const result=missing?"Départ confirmé. Badge "+badge+" invalidé et perte consignée avec le référent.":"Départ enregistré. Badge "+badge+" restitué et désactivé.";
+    const choices=[
+      {label:missing?"Faire vérifier le départ et consigner la perte par un APS":"Faire enregistrer la restitution par un APS",fee:0,trust:1,quality:1,effort:4,result},
+      {label:"Confier la clôture à la permanence",fee:55,trust:1,quality:1,effort:0,result}
+    ];
+    if(missing&&!final)choices.push({label:"Suspendre le badge et transmettre le suivi à 07:40",fee:0,trust:0,quality:-1,effort:0,handover:true,
+      result:"Sortie enregistrée. Badge "+badge+" suspendu immédiatement. La relève doit clôturer la déclaration à partir de 07:40."});
+    return {...base,title:(missing?"Badge manquant":"Départ")+" · "+name,
+      call:"Le prestataire se présente à la sortie après son intervention. "+(missing?"Le badge "+badge+" manque à la sortie. Les droits sont suspendus dès le signalement. Il reste à traiter la déclaration de perte.":"Le badge "+badge+" est présenté à l’accueil. Vérifiez sa restitution et confirmez la sortie."),choices};
+  }
+  function visitHistory(s,records,d){
+    const list=records.filter(access),due=badgeDue(s,d);
+    if(due){
+      const a=list.shift();
+      if(a?.task!=="badge"||a.visit!==d-1)return false;
+    }
+    if(!list.length)return true;
+    const [a,b]=list;
+    return a.task==="entry"&&a.visit===d&&(a.option===2?list.length===1:list.length===2&&b.task==="exit"&&b.visit===d);
+  }
+  function visitRegister(s){
+    const days=s.history.slice();
+    if(s.desk.active)days.push(outcome(s));
+    const now=s.desk.active?(nextCheckpoint(s)?.at??deskTime(s)?.at??1785):Infinity;
+    return days.flatMap(({records=[]},d)=>{
+      const entry=records.find(r=>r.task==="entry");
+      if(!entry)return [];
+      const exit=records.find(r=>r.task==="exit"),audit=days[d+1]?.records?.find(r=>r.task==="badge");
+      const last=audit||exit||entry,end=serviceMinute(last.time)+last.duration;
+      const active=s.desk.active&&d+Number(!!audit)===s.day&&now<end;
+      const state=entry.option===2?"refused":audit?(active?"checking":"lost"):exit?
+        (exit.option===2?"pending":active?"checking":exit.missing?"lost":"returned"):active?"entering":"inside";
+      const cost=[entry,exit,audit].reduce((total,r)=>total+(r?describe(r).choices[r.option].fee:0),0);
+      return [{d,entry,exit,audit,state,cost,badge:entry.option===2?null:badgeNumber(d),due:clockAt(exitTime(d))}];
+    });
+  }
   function describe(r){
+    if(access(r))return visitTask(r.task,r.visit,r.final,r.missing);
     if(technical(r))return maintenanceTask(r.task,r.issue,r.time,r.option);
     if(isRadio(r))return radioTask(r.task,r.route,r.time,r.patrol,r.final);
     if(r.task)return fieldTask(r.task,r.route,r.time,r.alert,r.final);
@@ -646,6 +722,11 @@ const Direction=(()=>{
     if(m.task==="activity")return 80+m.event;
     if(m.task==="attendance")return m.delay<0?92:m.delay>0?93:m.relief?94:m.period?63:31;
     if(m.task==="round")return 64+m.route;
+    if(access(m)){
+      const trade=m.visit%trades.length;
+      return (m.task==="entry"?144:m.task==="badge"?168:m.missing?160:152)+trade;
+    }
+    if(Number.isInteger(m.route)&&circuits[m.route]&&isRadio(m))return (m.task==="radio"?128:136)+m.route;
     if(technical(m))return 96+m.issue+(m.task==="verify"?8:0);
     if(Number.isInteger(m.route)&&circuits[m.route]){
       if(m.task==="finding")return 112+m.route;
@@ -674,12 +755,12 @@ const Direction=(()=>{
       const pending=d+1===s.day&&!s.finish?t.pending:f.pending;
       for(const [j,source] of records.entries()){
         const m=describe(source),choice=m.choices[source.option];
-        if(!choice?.delay&&!choice?.pending)continue;
+        if(!choice?.delay&&!choice?.pending&&!choice?.handover)continue;
         const carry=!!choice.delay;
-        const isMatch=r=>carry?r.follow&&!r.task&&r.id===m.id:r.task==="review"&&r.route===m.route&&r.alert===(m.task==="finding");
+        const isMatch=r=>choice.handover?r.task==="badge"&&r.visit===d:carry?r.follow&&!r.task&&r.id===m.id:r.task==="review"&&r.route===m.route&&r.alert===(m.task==="finding");
         const response=next.find(isMatch);
         const position=(pending||[]).findIndex(p=>p.route===m.route&&p.alert===(m.task==="finding"));
-        const due=response?describe(response).time:carry?"06:20":position===1?"07:05":"06:35";
+        const due=response?describe(response).time:choice.handover?"07:40":carry?"06:20":position===1?"07:05":"06:35";
         const end=response?serviceMinute(due)+(response.duration||0):null;
         const status=response?(d+1<s.history.length||now>=end?"closed":"assigned"):
           s.finish||d+1<s.history.length?"open":d===s.day?"sending":"waiting";
@@ -747,10 +828,19 @@ const Direction=(()=>{
   function schedule(s){
     const t=s.desk,list=[];
     for(let i=0,m;(m=callAt(s,i));i++)list.push(m);
-    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance)return list;
+    const due=badgeDue(s);
+    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance&&!t.visits&&!due)return list;
     for(const m of list)m.duration=Math.min(1785-serviceMinute(m.time),m.follow?25:30+10*(m.id%3));
     const final=s.day===lastDay(s);
     for(const [i,p] of (t.pending||[]).entries())list.push(fieldTask("review",p.route,i?"07:05":"06:35",p.alert,final));
+    if(due)list.push(visitTask("badge",s.day-1,false));
+    // L’accueil a lieu avant la panne et les rondes. Seule une admission crée une sortie.
+    if(t.visits){
+      const arrival=visitTask("entry",s.day,final);
+      list.push(arrival);list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+      const rec=t.records[list.indexOf(arrival)];
+      if(rec&&rec.option!==2)list.push(visitTask("exit",s.day,final,missingPass(s,s.day)));
+    }
     // Le signalement précède les rondes. Son suivi est ajouté après la décision, avant
     // de calculer les indices des rondes et de leurs éventuels rappels radio.
     if(t.maintenance&&s.day%2===0){
@@ -794,7 +884,7 @@ const Direction=(()=>{
     return list;
   }
   function dossier(s,index=s.desk.records.length){
-    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance?schedule(s)[index]||null:callAt(s,index);
+    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance||s.desk.visits||badgeDue(s)?schedule(s)[index]||null:callAt(s,index);
   }
   // Appel des équipes. La journée et la nuit ont chacune leur propre validation.
   function rollTime(s,d,p){
@@ -1114,7 +1204,7 @@ const Direction=(()=>{
       fees+=choice.fee;trust+=choice.trust;q[m.r]+=choice.quality;
       if(choice.delay)carry=m.id;
       if(choice.pending)pending.push({route:m.route,alert:m.task==="finding"});
-      const ref=technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
+      const ref=access(m)?{task:m.task,visit:m.visit,time:m.time,final:m.final,missing:m.missing}:technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
       if(isRadio(m)){
         ref.patrol=m.patrol;
         ref.failed=rec.option===2&&t.deck[s.day]%3===0;
@@ -1145,15 +1235,20 @@ const Direction=(()=>{
         (r.who===null||Number.isInteger(r.who)&&r.who>=TEMP&&r.who<s.energy.length)&&(r.relay===null||typeof r.relay==="boolean"))))return false;
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
-       !handoff(t)||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
+       !handoff(t)||(t.visits!==undefined&&typeof t.visits!=="boolean")||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
        (t.double!==undefined&&typeof t.double!=="boolean")||
-       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)+(t.visits?2:0)+Number(!!badgeDue(s))||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
       (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&Number.isInteger(r.d)&&r.d>=0&&r.d<s.calendar.length&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
     const historyRecord=(r,d)=>{
       if(!validRecord(r,d)||typeof r.follow!=="boolean"||r.duration!==undefined&&(!Number.isInteger(r.duration)||r.duration<1||r.duration>60))return false;
+      if(access(r)){
+        if(!Number.isInteger(r.visit)||r.visit<0||r.visit!==d-Number(r.task==="badge")||r.final!==(r.visit===lastDay(s)))return false;
+        const m=describe(r);
+        return r.missing===(r.task!=="entry"&&missingPass(s,r.visit))&&m.time===r.time&&m.follow===r.follow&&m.duration===r.duration&&!!m.choices[r.option];
+      }
       if(technical(r))return Number.isInteger(r.issue)&&!!faults[r.issue]&&!r.follow&&typeof r.time==="string"&&
         r.duration===describe(r).duration&&!!describe(r).choices[r.option];
       if(r.task===undefined)return id(r.id)&&(!r.follow||r.option!==2);
@@ -1170,8 +1265,8 @@ const Direction=(()=>{
       return alerts.every((r,i)=>r.patrol===round.agent&&(r.agent===null||r.agent!==r.patrol)&&
         serviceMinute(r.time)===serviceMinute(round.time)+20+i*5&&r.duration===(i?20:25));
     }
-    if(!s.history.every((h,d)=>handoff(h)&&(!h.records||Array.isArray(h.records)&&h.records.length<=12&&
-      h.records.every(r=>historyRecord(r,d))&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!technical(r)),d))))return false;
+    if(!s.history.every((h,d)=>handoff(h)&&((!h.records&&!badgeDue(s,d))||Array.isArray(h.records)&&h.records.length<=15&&
+      h.records.every(r=>historyRecord(r,d))&&visitHistory(s,h.records,d)&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!access(r)&&!technical(r)),d))))return false;
     if(t.pauseMode!==undefined&&typeof t.pauseMode!=="boolean"||
       !pausesOK(s,s.day,t.pauses,t.sheets)||t.pauses?.length&&(!t.active||!t.pauseMode)||
       !s.history.every((h,d)=>pausesOK(s,d,h.pauses,h.sheets)))return false;
@@ -1824,7 +1919,7 @@ const Direction=(()=>{
     return {income,penalty,payroll,premiums,temp,overtime,extraHours,net,missing,loss,count:keys.length,hits:keys.length-missing.length};
   }
   function advance(s){
-    if(s.finish||s.desk?.active&&(dossier(s)||nextCheckpoint(s)))return false;
+    if(s.finish||(!s.desk?.active&&badgeDue(s))||s.desk?.active&&(dossier(s)||nextCheckpoint(s)))return false;
     initDesk(s);
     const d=s.day,row=s.plan[d],f=outcome(s),t=s.desk;
     s.cash+=f.net;s.ratings=f.ratings.slice();t.client=f.client;
@@ -1904,7 +1999,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
