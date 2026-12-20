@@ -355,3 +355,42 @@
 @media(max-width:420px){.serviceDaysGrid{grid-template-columns:minmax(0,1fr)}}
 #reactivateAgents{min-height:42px;font-size:14px}
 @media(max-width:1150px){#reactivateAgents{width:100%}}
+
+/* Le PC laisse la place aux appels et aux choix de terrain. */
+.pcActions{display:none}
+.pcFocus .pcActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.pcFocus .pcActions:not(:has([aria-expanded=true]))+.gameTools{display:none}
+#toolsToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#journal{color:#8ed0ff;border-color:#30537b;background:#122942}
+.doubleDuty{display:flex;align-items:flex-start;gap:11px;padding:13px;border-radius:12px;background:#112d36;border:1px solid #29505b;margin:14px 0;cursor:pointer}
+.doubleDuty input{width:19px;height:19px;flex:none;accent-color:var(--accent);margin:2px 0}
+.doubleDuty b{color:#95f8dc}
+.doubleDuty small{display:block;color:#c2d7e7;margin-top:3px;line-height:1.45}
+.serviceSteps{display:flex;list-style:none;padding:0;margin:0;background:#0e1929;border-block:1px solid var(--line);font-size:13px;font-weight:700}
+.serviceSteps li{display:flex;gap:9px;justify-content:center;align-items:center;color:var(--sub);padding:11px 3px;flex:1}
+.serviceSteps small{display:block;color:inherit;font-weight:500}
+.serviceSteps [aria-current]{background:#152e4c;box-shadow:inset 0 -3px var(--blue);color:#a7d6ff}
+.serviceSteps .done{color:var(--accent)}
+.journalFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.journalFilters input,.journalFilters select{min-width:0;width:100%;padding:10px;background:#0b1524;color:var(--ice);border:1px solid #3c526e;border-radius:8px;font:inherit}
+.journalFilters input{grid-column:1/-1}
+.journalActions{margin:16px 0;gap:6px;flex-wrap:wrap;color:var(--accent)}
+.logItem{border-top:1px solid var(--line);padding-top:12px;margin:12px 0}
+.logItem>small{color:var(--blue);font-weight:650}
+.logItem>small svg{margin-right:5px}
+@media(max-width:600px){
+  .pcFocus .pcActions button{flex:auto;font-size:12px;padding:8px 6px;gap:5px}
+  .serviceSteps li{gap:4px;font-size:12px}
+  .serviceSteps svg{width:15px}
+  .serviceSteps li:first-child:nth-last-child(4),.serviceSteps li:first-child:nth-last-child(4)~li{flex-direction:column;text-align:center;padding:6px 0}
+  .journalActions{font-size:12px}
+}
+@media print{.pcFocus .pcActions{display:none}}
+.setup .pcActions #journal{display:none}
+.setup .pcActions{margin:8px 0}
+.playNow{background:#102637;border:1px solid #26475e;border-radius:12px;padding:14px;margin:14px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.playNow small{display:block;color:#bcd3e8;margin-top:4px}
+.playNow b{color:#a7d6ff}
+.playNow button{flex-shrink:0}
+.option p.red{color:var(--red)}
+@media(max-width:680px){.playNow{flex-direction:column;align-items:stretch}}

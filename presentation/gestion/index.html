@@ -9,12 +9,12 @@
 <link rel="icon" type="image/svg+xml" href="insigne.svg">
 <link rel="stylesheet" href="direction.css?pc=26">
 <link rel="stylesheet" href="mois.css?pc=26">
-<link rel="stylesheet" href="postes.css?pc=26">
-<script defer src="direction.js?pc=26"></script>
+<link rel="stylesheet" href="postes.css?pc=27">
+<script defer src="direction.js?pc=27"></script>
 <script defer src="sauvegarde.js?pc=26"></script>
 <script defer src="paie.js?pc=26"></script>
 <script defer src="navigation-mois.js?pc=26"></script>
-<script defer src="tableau.js?pc=26"></script>
+<script defer src="tableau.js?pc=27"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -35,7 +35,11 @@
 <main class="wrap">
   <noscript>Activez JavaScript pour jouer.</noscript>
   <div class="title"><h1>Usine <span>· 5 hectares</span></h1><div id="day"></div></div>
-  <div class="gameTools">
+  <div class="pcActions">
+    <button id="toolsToggle" aria-expanded="false" aria-controls="gameTools"><i data-icon="team"></i>Gestion et sauvegardes<i data-icon="down"></i></button>
+    <button id="journal"><i data-icon="calendar"></i>Main courante</button>
+  </div>
+  <div class="gameTools" id="gameTools">
   <div class="archiveTools" role="group" aria-label="Sauvegardes">
     <button id="manualSave"><i data-icon="disk"></i>Sauvegarder</button>
     <button id="manualLoad"><i data-icon="folder"></i>Charger</button>

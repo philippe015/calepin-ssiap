@@ -453,7 +453,39 @@ const Direction=(()=>{
     ["00:30",0,"Atelier d’essais","Essais reportés","Le chef de ligne souhaite utiliser le créneau libéré pour une visite de préparation des prochaines opérations.","Repérer les lieux avec le chef de ligne","Mobiliser le coordinateur de maintenance","Maintenir le programme initial de l’équipe",2],
     ["16:25",1,"Poste de garde","Retours de fin de mois","Les entreprises extérieures reviennent ensemble restituer leurs badges. L’accueil demande du soutien pour le comptage.","Renforcer le point de restitution","Commander un appui administratif","Étaler les restitutions sur plusieurs créneaux",1],
     ["17:30",0,"Direction de l’usine","Visite de fin de contrat","Le client souhaite revoir le parcours des rondes avec l’équipe avant la réunion de renouvellement.","Organiser la visite avec le responsable du site","Faire venir le responsable régional","Présenter uniquement le bilan écrit",2],
-    ["14:40",1,"Accueil","Relève du prestataire","Deux entreprises se succèdent pour l’entretien du site. Le responsable demande un état des lieux contradictoire du matériel en prêt.","Accompagner le pointage avec les deux responsables","Faire venir le coordinateur du prestataire","Réserver le pointage à la relève du matin",0]
+    ["14:40",1,"Accueil","Relève du prestataire","Deux entreprises se succèdent pour l’entretien du site. Le responsable demande un état des lieux contradictoire du matériel en prêt.","Accompagner le pointage avec les deux responsables","Faire venir le coordinateur du prestataire","Réserver le pointage à la relève du matin",0],
+    // Chaque appel complète le dossier de même rang sur l’autre vacation.
+    ["22:10",0,"Quai nord","Ronde après le déchargement","Le quai vient de fermer. Le responsable confirme que les circulations sont dégagées mais deux secteurs ont le même numéro sur le plan de ronde.","Faire relever les deux repères par le rondier","Commander un relevé au bureau d’études","Annoter le plan avec le chef de quai par radio",3],
+    ["14:35",1,"Accueil visiteurs","Deux entreprises homonymes","Deux équipes de chantier portent le même nom. Les référents doivent rapprocher les convocations avant l’accueil.","Faire vérifier les références avec les deux responsables","Demander le renfort du service achats","Espacer les deux accueils",1],
+    ["00:50",1,"Parking ouest","Navette introuvable","Les salariés attendent sous l’abri. Le transporteur vient d’annoncer un changement de point de départ.","Détacher une patrouille pour guider le groupe","Commander une navette dédiée","Coordonner un passage devant l’abri avec le régulateur",3],
+    ["09:10",0,"Quai nord","Soucis de repérage","Un exercice sur plan est prévu au quai. Les participants ne trouvent pas les nouveaux numéros d’allées.","Recenser les repères avec les équipes","Faire intervenir le chargé de formation","Maintenir l’exercice en salle",2],
+    ["20:45",1,"Poste de garde","Visiteurs encore inscrits","Les accompagnateurs confirment les départs. Deux lignes du registre restent ouvertes après une panne de tablette.","Faire rapprocher les bons papier et les signatures","Faire intervenir le support du registre","Recouper les horaires avec les référents au téléphone",3],
+    ["11:20",0,"Vestiaires","Visite de sensibilisation","Les équipes de nettoyage demandent un passage supplémentaire pour découvrir les consignes affichées dans la nouvelle aile.","Organiser un parcours commenté","Commander une séance de formation","Inscrire le groupe à la prochaine session",2],
+    ["02:25",0,"Atelier","Journal de maintenance","Un technicien a renseigné ses contrôles à l’heure de son siège. Le PC a besoin d’une chronologie en heure locale.","Faire recouper les heures avec le technicien","Faire éditer un relevé par la permanence technique","Reconstituer la chronologie avec l’astreinte au téléphone",3],
+    ["13:40",1,"Magasin d’outillage","Retrait de matériel","Le magasin prépare quatre caisses. Deux bons de retrait portent le même numéro et le départ du transporteur approche.","Accompagner le pointage avec le magasinier","Faire venir le gestionnaire des stocks","Réserver un départ plus tardif",1],
+    ["23:30",1,"Patrouille","Minibus de remplacement","Le transporteur remplace les deux minibus d’équipes par un seul car. Les salariés sont répartis sur deux points d’attente.","Guider les groupes vers le point convenu","Réserver un second véhicule","Fixer deux arrêts par radio avec le transporteur",3],
+    ["19:55",0,"Bâtiment administratif","Réunion prolongée","La dernière délégation termine sa visite. Le client demande une présentation du rôle des équipes de nuit.","Mobiliser un rondier pour la présentation","Commander une intervention au formateur","Programmer la présentation à la visite suivante",2],
+    ["15:15",1,"Entrepôt","Démonstration de pointage","Les responsables d’équipe demandent à voir le nouvel outil de suivi des tournées avant son déploiement.","Préparer une démonstration avec la patrouille","Inviter le prestataire à présenter son outil","Maintenir la démonstration prévue la semaine prochaine",2],
+    ["08:55",0,"Bâtiment de production","Effectifs de l’exercice","Deux chefs de ligne ont transmis des listes de participants qui se recoupent. Le coordinateur prépare les groupes de l’exercice.","Rapprocher les deux listes avec les chefs de ligne","Confier le contrôle au coordinateur externe","Réunir les référents en conférence téléphonique",3],
+    ["01:15",1,"Entrepôt","Étiquettes en double","Deux palettes portent le même identifiant. Le magasinier a suspendu leur sortie et souhaite faire constater l’écart.","Participer au constat sur le quai","Faire venir le contrôleur logistique","Reporter le chargement à la prochaine rotation",1],
+    ["10:40",0,"Salle de formation","Support de visite","Le service formation demande une relecture des photos d’un parcours d’accueil avant impression.","Faire comparer les photos au parcours réel","Commander une validation au formateur","Reporter le tirage au prochain comité",2],
+    ["16:10",1,"Accueil technique","Créneaux superposés","Deux mainteneurs sont convoqués en même temps avec le même accompagnateur. La production attend leurs interventions.","Rechercher un deuxième référent sur place","Commander un accompagnement supplémentaire","Faire valider un ordre de passage par les ateliers",3],
+    ["04:15",0,"Réserve","Lot de chasubles","Les chasubles dédiées aux exercices ont été redistribuées. Le responsable veut un inventaire avant son arrivée.","Faire recompter les lots par secteur","Confier le comptage au magasinier d’astreinte","Conserver l’inventaire à la date initiale",2],
+    ["09:45",1,"Accueil visiteurs","Groupe scolaire avancé","Le car du groupe de visiteurs est arrivé tôt. Les accompagnateurs attendent l’ouverture de la salle d’accueil.","Aider le référent à organiser les groupes","Réserver un espace d’accueil supplémentaire","Maintenir la visite à l’heure initiale",1],
+    ["21:05",0,"Quais","Relevé de fin de travaux","La maintenance a clôturé ses contrôles. Les photos du dossier ne précisent pas à quel quai elles correspondent.","Refaire le relevé avec le chef de quai","Faire revenir le conducteur de travaux","Faire identifier les clichés à distance par la maintenance",3],
+    ["03:35",1,"Entrée du personnel","Retour des badges de prêt","Les badges sont désactivés et rangés. Le client demande un décompte par société avant la relève.","Organiser le pointage avec le chef d’équipe","Faire éditer un rapport par le prestataire","Conserver le décompte global convenu",2],
+    ["12:50",0,"Local technique","Tournée pédagogique","Un technicien propose de montrer les nouveaux repères du bâtiment aux agents de jour avant sa pause.","Envoyer le rondier relever les repères","Commander une séance supplémentaire","Maintenir la séance commune aux deux équipes",2],
+    ["00:10",0,"Ronde incendie","Horloges décalées","Le PC reçoit deux rapports de ronde décalés de dix minutes. Le chef de poste veut retrouver l’heure exacte de chaque passage.","Recouper les relevés sur les deux terminaux","Solliciter le support de permanence","Comparer les horodatages avec le PC par radio",3],
+    ["15:50",1,"Poste de garde","Permutation de véhicules","Un prestataire a changé de véhicule. La validation du nouveau dossier d’accueil est en attente chez son référent.","Faire coordonner les échanges avec le référent","Mobiliser la permanence administrative","Reprogrammer l’arrivée en fin de journée",1],
+    ["22:55",1,"Quais","Retour de contenants","Le client souhaite faire compter les bacs vides avant le départ du dernier camion. Le chauffeur dispose déjà du bon de retour.","Faire constater le nombre de bacs au quai","Commander un contrôle au gestionnaire de parc","Conserver le comptage à réception",2],
+    ["14:20",0,"Atelier","Changement de groupe","Le planning de production a changé. Deux groupes doivent permuter leur créneau de sensibilisation.","Organiser les groupes avec le chef de ligne","Réserver une séance complémentaire","Valider le nouvel ordre avec les encadrants par téléphone",3],
+    ["10:05",0,"Entrepôt","Nouveau plan de visite","Le service formation prépare une visite de l’entrepôt. Il souhaite vérifier les légendes du plan pédagogique.","Faire relire le plan sur place par le rondier","Commander une révision au dessinateur","Conserver le parcours déjà validé",2],
+    ["02:50",1,"Portail sud","Départ de chantier","Les intervenants doivent restituer leurs badges ensemble. Leur chef d’équipe vient de signaler deux horaires de départ distincts.","Créer deux points de collecte avec la patrouille","Faire venir un agent d’accueil supplémentaire","Organiser deux collectes successives au portail",1],
+    ["18:40",0,"Salle de réunion","Maquette de l’exercice","Un formateur souhaite tester sa maquette de simulation avec un agent du site avant la séance de demain.","Détacher un agent pour participer au test","Faire intervenir le responsable pédagogique","Conserver le test prévu avant la séance",2],
+    ["11:55",1,"Atelier d’essais","Liste des observateurs","L’équipe de recherche annonce des observateurs supplémentaires. Le référent doit confirmer leur rattachement avant l’accueil.","Aider le référent à rapprocher les invitations","Faire intervenir le secrétariat de permanence","Scinder les invitations en deux groupes",1],
+    ["04:55",0,"PC incendie","Bilan des exercices","Le client demande les durées des derniers exercices. Deux fiches mentionnent seulement les heures de début et de fin.","Confier le rapprochement des journaux au rondier","Solliciter le responsable qualité","Reconstituer les durées au PC avec le coordinateur",3],
+    ["23:50",1,"PC sûreté","Dernière transmission","La direction veut présenter les faits marquants du mois à l’équipe de nuit. Les notes des deux équipes sont prêtes.","Charger la patrouille de réunir les témoignages","Commander un bilan au coordinateur de nuit","Présenter uniquement la synthèse déjà validée",2],
+    ["01:45",0,"Atelier 1","Passation entre prestataires","Les deux prestataires ont signé le relevé de fin de visite. Leurs exemplaires utilisent des noms de zones différents.","Faire confirmer les correspondances sur place","Mandater le coordinateur du chantier","Rapprocher les appellations par radio avec l’atelier",3]
   ];
   function initDesk(s){
     if(s.desk)return;
@@ -469,10 +501,15 @@ const Direction=(()=>{
     }
     s.desk={deck,client:80,active:false,records:[],carry:null};
   }
+  const baseCount=31;
+  const nightCase=id=>+cases[id][0].slice(0,2)>=18||+cases[id][0].slice(0,2)<6;
   function dossier(s,index=s.desk.records.length){
     const t=s.desk,follow=t.carry!==null&&index===0;
-    if(index>=1+Number(t.carry!==null))return null;
-    const id=follow?t.carry:t.deck[s.day];
+    const slot=index-Number(t.carry!==null);
+    if(slot>=(t.double?2:1))return null;
+    // Le premier tableau garde ses identifiants historiques, même en cours de campagne.
+    const base=t.deck[s.day];
+    const id=follow?t.carry:base+(t.double&&nightCase(base)!==(slot===1)?baseCount:0);
     const [hour,r,place,title,call,internal,external,alternative,type]=cases[id];
     const time=follow?"06:20":hour;
     const night=+time.slice(0,2)>=18||+time.slice(0,2)<6;
@@ -487,6 +524,7 @@ const Direction=(()=>{
     if(!follow){
       if(type===0)choices.push({label:alternative,fee:0,trust:-1,quality:0,effort:0,delay:true,result:"Le client attend un retour. La relève devra reprendre ce dossier demain à 06 h 20."});
       if(type===1)choices.push({label:alternative,fee:45,trust:-3,quality:0,effort:0,result:"Le client accepte le décalage. Le retard entraîne une retenue sur la prestation."});
+      if(type===3)choices.push({label:alternative,fee:night?95:70,trust:1,quality:-2,effort:0,result:"La coordination à distance a abouti. Le PC a consacré une partie de sa vacation au rapprochement des informations."});
       if(type===2)choices.push({label:alternative,fee:0,trust:-2,quality:1,effort:0,result:"L’équipe conserve sa tournée. Le client regrette que sa demande complémentaire n’ait pas été retenue."});
     }
     return {id,time,r,key,place,title,call:follow?"Le dossier de la veille reste ouvert. Le client attend un retour documenté avant la réunion du matin.":call,follow,night,choices};
@@ -547,13 +585,14 @@ const Direction=(()=>{
     const id=i=>Number.isInteger(i)&&i>=0&&i<cases.length;
     const validRecord=(r,d=s.day)=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
       (r.option===0?employed(s,r.agent,d):r.agent===null);
-    if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(id)||new Set(t.deck).size!==s.calendar.length||
+    if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
-       !(t.carry===null||id(t.carry))||!Array.isArray(t.records)||t.records.length>1+Number(t.carry!==null)||
+       (t.double!==undefined&&typeof t.double!=="boolean")||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>1+Number(!!t.double)+Number(t.carry!==null)||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
-      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&id(r.d)&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
+      (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&Number.isInteger(r.d)&&r.d>=0&&r.d<s.calendar.length&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
     if(!s.history.every((h,d)=>!h.records||Array.isArray(h.records)&&h.records.every(r=>validRecord(r,d)&&id(r.id)&&(!r.follow||r.option!==2)&&typeof r.follow==="boolean")))return false;
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
