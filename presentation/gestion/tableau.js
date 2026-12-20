@@ -2,6 +2,7 @@
 (()=>{
   const Q=Direction, $=id=>document.getElementById(id);
   const icons={
+    monitor:"M3 4h18v13H3zM12 17v4m-5 0h10M3 10h18M12 4v13",
     zoom:"M15 15l6 6M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M7 10h6M10 7v6",
     disk:"M4 3h12l5 5v13H3V3h1 M8 3v6h8V3 M7 21v-8h10v8",
     download:"M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6",
@@ -1313,7 +1314,7 @@
   }
   function picture32(index){
     const sheet=Math.floor(index/16),x=index%4,y=Math.floor(index/4)%4;
-    return '<span class="picture32" aria-hidden="true" style="background-image:url(scenes-'+sheet+'.webp?v=34);background-position:'+x*100/3+'% '+y*100/3+'%"></span>';
+    return '<span class="picture32" aria-hidden="true" style="background-image:url(scenes-'+sheet+'.webp?v=37);background-position:'+x*100/3+'% '+y*100/3+'%"></span>';
   }
   function thumbnail(m,title,kind="mini32"){
     const idx=Q.sceneFor(m);
@@ -1323,13 +1324,14 @@
   function enlarge(button){
     const view=$("sceneView"),idx=+button.dataset.scene;
     view.innerHTML='<div class="row"><h2 id="sceneTitle">'+htmlText(button.getAttribute("aria-label").slice(11))+'</h2><button aria-label="Fermer" id="sceneClose">'+icon("cross")+'</button></div><div class="full32">'+picture32(idx)+'</div>';
-    if(idx>=176&&idx<192){
+    const bank=idx>=208?208:176;
+    if(idx>=bank&&idx<bank+16){
       const swap=document.createElement("button"),title=$("sceneTitle").textContent;
-      let ref=idx<184;
+      let ref=idx<bank+8;
       swap.id="swap36";swap.textContent=ref?"Voir l’alerte":"Voir la référence";
       swap.onclick=()=>{
         ref=!ref;
-        view.querySelector(".full32").innerHTML=picture32((ref?176:184)+idx%8);
+        view.querySelector(".full32").innerHTML=picture32(bank+(ref?0:8)+idx%8);
         $("sceneTitle").textContent=title.split(" · ")[0]+(ref?" · Référence":" · Alerte");
         swap.textContent=ref?"Voir l’alerte":"Voir la référence";
       };
@@ -1389,7 +1391,115 @@
       draw();toast("Ordre des contrôles mis à jour.");
     }
   });
-  const videoMode=(on,id="videoDuty")=>'<label class="doubleDuty"><input id="'+id+'" type="checkbox" '+(on?"checked":"")+'><span><b>Veille vidéo</b><small>Comparez les images de huit secteurs, organisez une levée de doute et suivez le dossier à la relève. Environ une nuit sur deux.</small></span></label>';
+  const videoMode=(on,id="videoDuty",extended=true)=>'<label class="doubleDuty"><input id="'+id+'" type="checkbox" '+(on?"checked":"")+'><span><b>Veille vidéo</b><small>Comparez les images et organisez les contrôles avec les équipes APS et SSIAP.</small></span></label>'+
+    '<label class="doubleDuty extension37"><input id="'+id+'Plus" type="checkbox" '+(extended?"checked ":"")+(on?"":"disabled")+'><span><b>Caméras 09 à 16</b><small>Une alerte chaque nuit sur 16 secteurs. Décochez pour garder les 8 premiers secteurs et environ une alerte tous les deux jours.</small></span></label>';
+  const labels37={alert:"À examiner",sent:"En route",report:"Retour reçu",pending:"Relève à 08:05",checking:"Contrôle en cours",closed:"Clôturé",unfinished:"Non clôturé"};
+  const open37=x=>x&&x.state!=="closed";
+  const stage37=x=>x?.morning?"inspection":x?.received?"field":x?"camera":"reference";
+  const when37=(x,at)=>stamp32({d:x.d,at});
+  const owner37=r=>r.agent!=null?rawName(r.agent):r.option===2?"PC site":"Permanence";
+  const pinKey="quart-de-nuit.cameras.1";
+  let pins=new Set();
+  try{
+    const ids=JSON.parse(localStorage.getItem(pinKey)||"[]");
+    if(Array.isArray(ids))pins=new Set(ids.filter(i=>Number.isInteger(i)&&i>=0&&i<16));
+  }catch{}
+  function wallButton(){
+    const feeds=Q.videoWall(s),items=feeds.flatMap(f=>f.cases);
+    const ready=items.find(x=>x.ready),open=items.filter(open37);
+    const text=ready?feeds[ready.sector].tag+" · "+labels37[ready.state]:open.length?open.length+" à suivre":"16 vues";
+    return '<button class="gear32 wallLink37" data-wall>'+icon("monitor")+' Mur de caméras <b class="'+(open.length?"gold":"green")+'">'+text+'</b></button>';
+  }
+  function exportVideo(feeds){
+    const rows=[["Caméra","Secteur","Équipe","Date et heure","État du dossier","Étape","Intervenant","Décision","Frais EUR","Observation","Compte rendu"]];
+    for(const f of feeds)for(const x of f.cases){
+      const base=[f.tag,f.place,f.r?"APS":"SSIAP"];
+      if(!x.alert)rows.push([...base,when37(x,Q.serviceMinute(x.time)),labels37[x.state],"Alerte","","","","",""]);
+      for(const r of [x.alert,x.field,x.morning].filter(Boolean)){
+        const m=Q.describe(r),c=m.choices[r.option],d=x.d+Number(r.task==="inspection");
+        rows.push([...base,stamp32({d,at:Q.serviceMinute(m.time)}),labels37[x.state],m.title,safeCSVName(owner37(r)),c.label,c.fee,safeCSVName(r.note||""),resultText(r,d,m,c,true)]);
+      }
+    }
+    downloadCSV("Videosurveillance-"+s.month+".csv",rows);
+  }
+  function wallDesk(){
+    const feeds=Q.videoWall(s),items=feeds.flatMap(f=>f.cases);
+    let filter="all",visible=feeds,scroll=0;
+    const top=f=>f.cases[0],priority=f=>top(f)?.ready?0:open37(top(f))?1:pins.has(f.sector)?2:3;
+    const amount=items.filter(open37).length;
+    const tile=f=>{
+      const x=top(f),idx=Q.sceneFor({task:stage37(x),sector:f.sector});
+      return '<button data-feed="'+f.sector+'" class="feed37 '+(x?.ready?"alert37":open37(x)?"open37":"")+'">'+
+        '<span class="frame37">'+picture32(idx)+'<strong>'+f.tag+'</strong>'+(pins.has(f.sector)?'<i aria-label="Favori">★</i>':"")+
+        (x?'<small>'+when37(x,Q.serviceMinute(x.time)).slice(0,5)+' · '+x.time+'</small>':"")+'</span>'+
+        '<b>'+f.place+'</b><span class="state37">'+(x?labels37[x.state]:"Référence")+'</span></button>';
+    };
+    function grid(focus){
+      $("wallBody").innerHTML='<div class="wallSummary37"><span>16 secteurs · simulation</span><strong>'+items.length+' alerte'+(items.length===1?"":"s")+'</strong></div>'+
+        '<div class="wallFilters37" role="group" aria-label="Filtrer les caméras">'+
+        [["all","Toutes"],["open","À suivre · "+amount],["pins","Favoris · "+pins.size],["log","Historique"]].map(([key,title])=>'<button data-camfilter="'+key+'" aria-pressed="'+(filter===key)+'">'+title+'</button>').join("")+'</div>'+
+        '<div class="screen37" id="wallTiles"></div><div class="wallFoot37"><small>Vues illustrées de référence ou du dernier événement. La consultation ne fait pas avancer le quart.</small><button id="camCSV">'+icon("download")+' CSV</button></div>';
+      const refresh=()=>{
+        visible=feeds.filter(f=>filter==="all"||(filter==="open"?open37(top(f)):filter==="pins"?pins.has(f.sector):f.cases.length)).sort((a,b)=>priority(a)-priority(b)||a.sector-b.sector);
+        document.querySelectorAll("[data-camfilter]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.camfilter===filter));
+        $("wallTiles").innerHTML=visible.length?visible.map(tile).join(""):'<p>'+(filter==="pins"?"Ouvrez une caméra et ajoutez-la aux favoris.":filter==="open"?"Aucun contrôle vidéo en attente.":"Aucun événement vidéo ce mois-ci.")+'</p>';
+        $("camCSV").disabled=!visible.some(f=>f.cases.length);
+      };
+      $("camCSV").onclick=()=>exportVideo(visible);
+      $("wallBody").querySelectorAll("[data-camfilter]").forEach(b=>b.onclick=()=>{filter=b.dataset.camfilter;refresh();});
+      $("wallTiles").onclick=ev=>{
+        const b=ev.target.closest("[data-feed]");if(!b)return;
+        scroll=modal.scrollTop;detail(feeds[+b.dataset.feed]);
+      };
+      refresh();
+      if(focus!=null){
+        const back=$("wallTiles").querySelector('[data-feed="'+focus+'"]')||$("wallBody").querySelector('[aria-pressed="true"]');
+        back?.focus({preventScroll:true});modal.scrollTop=scroll;
+      }
+    }
+    function detail(f){
+      const x=top(f),sector=f.sector;
+      const frame=(task,label)=>'<button data-wallphoto="'+Q.sceneFor({task,sector})+'" aria-pressed="'+(task===stage37(x))+'"><span class="frame37">'+picture32(Q.sceneFor({task,sector}))+'</span>'+label+'</button>';
+      const log=item=>{
+        const lines=[item.alert,item.field,item.morning].filter(Boolean).map(r=>{
+          const m=Q.describe(r),c=m.choices[r.option],d=item.d+Number(r.task==="inspection");
+          return '<div class="camLine37">'+thumbnail(m,m.title)+'<div><small>'+stamp32({d,at:Q.serviceMinute(m.time)})+'</small><b>'+htmlText(owner37(r))+' · '+money(c.fee)+'</b>'+
+            '<p>'+htmlText(resultText(r,d,m,c,true))+'</p>'+(r.note?'<p class="note37">'+htmlText(r.note)+'</p>':"")+'</div></div>';
+        }).join("");
+        const status=item.state==="sent"?"Retour prévu à "+Q.clockAt(item.arrival):item.state==="checking"?"Fin prévue à "+Q.clockAt(item.close):labels37[item.state];
+        const report=item.received&&!item.field?'<p>'+Q.describe({task:"field",sector,time:Q.clockAt(item.arrival)}).call+'</p>':"";
+        return '<article class="camLog37"><div><strong>J'+(item.d+1)+' · '+status+'</strong><b>'+money(item.cost)+'</b></div>'+
+          (lines||'<p>'+when37(item,Q.serviceMinute(item.time))+' · Observation à consigner au PC.</p>')+report+'</article>';
+      };
+      $("wallBody").innerHTML='<div class="menu37"><button id="camBack">‹ Toutes les vues</button><button id="camPin"></button></div>'+
+        '<div class="detail37"><section><div class="caption37"><strong>'+f.tag+' · '+f.place+'</strong><b>'+(f.r?"APS":"SSIAP")+'</b></div>'+
+        '<div class="full32" id="camView">'+picture32(Q.sceneFor({task:stage37(x),sector}))+'</div>'+
+        '<div class="strip37">'+frame("reference","Référence")+(x?frame("camera","Alerte"):"")+(x?.received?frame("field","Terrain"):"")+(x?.morning?frame("inspection","Relève"):"")+'</div>'+
+        (x?.ready?'<button id="camAct" class="primary">Traiter au PC '+icon("right")+'</button>':"")+'</section>'+
+        '<section>'+(f.cases.map(log).join("")||'<p>Vue de référence · Aucun événement consigné pour cette caméra.</p>')+'</section></div>';
+      const pin=$("camPin");
+      const refresh=()=>{pin.textContent=pins.has(sector)?"★ Retirer des favoris":"☆ Ajouter aux favoris";pin.setAttribute("aria-pressed",pins.has(sector));};
+      pin.onclick=()=>{
+        if(pins.has(sector))pins.delete(sector);else pins.add(sector);
+        try{localStorage.setItem(pinKey,JSON.stringify([...pins]));}catch{pin.title="Favoris conservés pendant cette session uniquement";}
+        refresh();
+      };
+      refresh();
+      $("camBack").onclick=()=>grid(sector);
+      $("wallBody").querySelectorAll("[data-wallphoto]").forEach(b=>b.onclick=()=>{
+        $("camView").innerHTML=picture32(+b.dataset.wallphoto);
+        $("wallBody").querySelectorAll("[data-wallphoto]").forEach(el=>el.setAttribute("aria-pressed",el===b));
+      });
+      if($("camAct"))$("camAct").onclick=()=>{
+        modal.close();
+        if(tab!=="desk"){tab="desk";draw();}
+        const el=document.querySelector(".reading36 input:checked,.optionList button[data-decision]");
+        el?.focus({preventScroll:true});el?.scrollIntoView({block:"center"});
+      };
+      modal.scrollTop=0;$("camBack").focus({preventScroll:true});
+    }
+    show("Mur de caméras",'<div id="wallBody"></div>');grid();
+  }
   function cameraHero(m,heading){
     const frame=(task,label)=>'<div>'+thumbnail({task,sector:m.sector},m.tag+" · "+label,"view36")+'<span>'+label+'</span></div>';
     return '<section class="video36"><div class="caption36"><div><small>'+heading+'</small><h2>'+m.title+'</h2></div><b>Simulation</b></div>'+
@@ -1990,7 +2100,7 @@
       const team=c.absent.length?'<p class="gold">Absence · '+c.absent.map(i=>agentName(i)).join(", ")+'</p>':"";
       const paid=plan.paid.length?'<p class="gold">Renforts proposés · '+plan.paid.map(k=>post(k)+" ("+period(k)+")").join(", ")+'</p>':"";
       const changes=missing.length?'<p class="gold">Relèves à revoir après intervention · '+missing.map(r=>"J"+(r.d+1)+" "+post(r.k,r.d)+" "+period(r.k)).join(", ")+'</p>':"";
-      body='<div class="brief">'+((s.loans||[]).some(x=>!x.back)?'<div class="message29">Matériel de la veille à récupérer. Consultez le registre du PC.</div>':"")+(Q.followups(s).some(x=>x.status==="waiting")?briefing32():carry)+transmission(last,n-1,false)+'<p>'+activity[1]+'</p>'+team+changes+checkMode(t.attendance)+pauseMode(t.pauseMode)+chefMode(t.chief)+radioMode(t.radio,t.chief)+technicalMode(t.maintenance)+visitMode(t.visits)+videoMode(t.video)+pace(t.double)+
+      body='<div class="brief">'+((s.loans||[]).some(x=>!x.back)?'<div class="message29">Matériel de la veille à récupérer. Consultez le registre du PC.</div>':"")+(Q.followups(s).some(x=>x.status==="waiting")?briefing32():carry)+transmission(last,n-1,false)+'<p>'+activity[1]+'</p>'+team+changes+checkMode(t.attendance)+pauseMode(t.pauseMode)+chefMode(t.chief)+radioMode(t.radio,t.chief)+technicalMode(t.maintenance)+visitMode(t.visits)+videoMode(t.video,"videoDuty",t.extendedVideo!==false)+pace(t.double)+
         paid+
         line("Coût des renforts",money(f.temp))+line("Résultat avant incidents",signed(f.net),colour(f.net))+
         '<button class="primary" id="delegate">Prendre le service '+icon("right")+'</button><button id="manual">Gérer les affectations moi-même</button><button data-config>Effectifs et horaires</button></div>';
@@ -2005,7 +2115,7 @@
     }
     const info=a&&m?'<section class="panel info"><h3>Projection à la relève</h3>'+scores(f)+'</section>':"";
     const previous=a&&m&&t.records.length?logRecords(f):!a&&last?logRecords(last,n-1):"";
-    return '<div class="station"><div><section class="panel mainPC">'+hero+(a?serviceProgress():'')+equipmentButton()+visitButton()+body+'</section>'+
+    return '<div class="station"><div><section class="panel mainPC">'+hero+(a?serviceProgress():'')+wallButton()+equipmentButton()+visitButton()+body+'</section>'+
       (previous?'<section class="panel info"><h3>'+(a?"Suivi des missions":"Dernière transmission")+'</h3>'+previous+(!a&&last?'<button data-print-duty="'+(n-1)+'">'+icon("download")+' Rapport de vacation</button>':"")+'</section>':"")+
       '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Vous pouvez déjà préparer les départs avec « Retirer des agents ». Les recrutements reprendront à la relève.</p>':"")+'</section></div></div>';
   }
@@ -2015,6 +2125,7 @@
     const removed=plan?.removed||[];
     const start=()=>{
       if(!Q.launch(s,delegate))return;
+      s.desk.extendedVideo??=true;
       d=s.day;tab="desk";undo=null;draw(null,true);window.scrollTo(0,0);
     };
     if(delegate&&!f.temp&&!removed.length)return start();
@@ -2054,7 +2165,7 @@
     return '<div class="panel report"><div class="row"><h2>'+(s.finish?["Contrat renouvelé","Contrat non renouvelé","Contrat interrompu","Budget épuisé"].find(x=>x===s.finish)||"Fin de campagne":"Bilan de campagne")+'</h2>'+(s.finish?'<button class="primary" id="again">Rejouer</button>':'')+'</div>'+
       '<p>Objectif de fin de mois · 75 % minimum en incendie et en sûreté, 70 % de confiance client. '+(s.freeBudget?"Budget libre · le solde ne conditionne pas le renouvellement.":"La trésorerie doit rester positive ou nulle.")+'</p>'+
       '<div class="totals">'+line("Postes couverts",total("hits")+" / "+total("count"))+line("Renforts",money(total("temp")))+line("Recrutement et formation",money(total("spent")+s.spent))+line("Prestataires en intervention",money(s.history.reduce((a,h)=>a+(h.fees||0),0)))+line("Heures sup. facturées",money(s.history.reduce((a,h)=>a+(h.overtime||0),0)))+line("Résultat cumulé",signed(s.cash-4500),colour(s.cash-4500))+'</div>'+
-      equipmentButton()+visitButton()+casebook()+videoTotals()+maintenanceTotals()+rollTotals()+pauseTotals()+patrolStats(s.history.flatMap(f=>f.records||[]))+
+      wallButton()+equipmentButton()+visitButton()+casebook()+videoTotals()+maintenanceTotals()+rollTotals()+pauseTotals()+patrolStats(s.history.flatMap(f=>f.records||[]))+
       (s.history.length?'<h3>Historique des vacations</h3>'+s.history.map((f,n)=>'<details><summary>J'+(n+1)+' · '+f.hits+'/'+f.count+' affectations <b class="'+colour(f.net-f.spent)+'">'+signed(f.net-f.spent)+'</b></summary><p>Incendie '+f.ratings[0]+' % · Sûreté '+f.ratings[1]+' % · Trésorerie '+money(f.cash)+'</p>'+
       '<button data-print-duty="'+n+'">'+icon("download")+' Imprimer le rapport / PDF</button>'+transmission(f,n)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+status33(f,n)+logRecords(f,n)+(f.client!=null?'<p>Confiance client · '+f.client+' %</p>':'')+roster(s.plan[n],false,n)+'</details>').reverse().join(""):'<p>Validez votre première journée pour consulter le détail des affectations et des résultats.</p>')+'</div>';
   }
@@ -2120,7 +2231,7 @@
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement chaque mois sur ce navigateur. Depuis le planning, utilisez Précédent, Suivant ou le sélecteur de mois pour préparer ou reprendre un autre planning. Les nouveaux mois reprennent les postes et les agents du mois précédent s’il existe ; les affectations et congés des autres mois restent inchangés. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
       '<h3>Son du PC</h3><p>Ouvrez le haut-parleur en haut du jeu pour activer le son. Réglez séparément les événements et l’ambiance du site. La main courante permet de réécouter le signal d’une vignette.</p>'+
-      '<h3>Veille vidéo</h3><p>Les images sont des illustrations fictives. Agrandissez les vignettes et comparez la vue de référence avec l’alerte. Indiquez votre observation ou un doute. Un agent disponible ou la permanence vérifie sur place. Seul le contrôle final peut passer à la relève de 08:05. Cette consigne reste active si vous désactivez la veille. Retrouvez vos observations dans le filtre Vidéo et le bilan.</p><h3>Accès prestataires</h3><p>Le registre des visites réunit les entrées, sorties et observations par badge. Chaque accompagnement mobilise un APS ou la permanence. Un badge manquant est suspendu dès le signalement. Vous pouvez transmettre la déclaration à 07:40, sauf le dernier jour. La relève reste due si vous désactivez les visites. Les frais, scénarios et délais sont fictifs.</p><h3>Incidents techniques</h3><p>Activez ce mode avant la prise de service. Une nuit sur deux, un incident mobilise le PC. Comparez les délais et les frais, puis organisez le contrôle de remise en service. Les agents accompagnent les techniciens et vérifient le résultat. Les interventions techniques restent confiées à la maintenance. Les choix, coûts et durées sont fictifs.</p><p>Dans la main courante, choisissez Vignettes ou Liste détaillée. Le filtre Technique regroupe les signalements et les contrôles.</p>'+
+      '<h3>Veille vidéo</h3><p>Le mur de caméras réunit 16 secteurs. Ouvrez une vignette pour retrouver les étapes de la dernière intervention, les notes et les frais. Ajoutez vos secteurs aux favoris ou utilisez le filtre À suivre. Les images sont des illustrations fictives. Agrandissez les vignettes et comparez la vue de référence avec l’alerte. Indiquez votre observation ou un doute. Un agent disponible ou la permanence vérifie sur place. Seul le contrôle final peut passer à la relève de 08:05. Cette consigne reste active si vous désactivez la veille. Retrouvez vos observations dans le filtre Vidéo et le bilan.</p><h3>Accès prestataires</h3><p>Le registre des visites réunit les entrées, sorties et observations par badge. Chaque accompagnement mobilise un APS ou la permanence. Un badge manquant est suspendu dès le signalement. Vous pouvez transmettre la déclaration à 07:40, sauf le dernier jour. La relève reste due si vous désactivez les visites. Les frais, scénarios et délais sont fictifs.</p><h3>Incidents techniques</h3><p>Activez ce mode avant la prise de service. Une nuit sur deux, un incident mobilise le PC. Comparez les délais et les frais, puis organisez le contrôle de remise en service. Les agents accompagnent les techniciens et vérifient le résultat. Les interventions techniques restent confiées à la maintenance. Les choix, coûts et durées sont fictifs.</p><p>Dans la main courante, choisissez Vignettes ou Liste détaillée. Le filtre Technique regroupe les signalements et les contrôles.</p>'+
       '<h3>Registre du matériel</h3><p>Depuis le PC, confiez un trousseau, un badge ou une radio de réserve à un agent disponible. Enregistrez son retour dans le registre. Tout prêt non restitué reste ouvert à la relève dans la même campagne. Les mouvements suivent l’heure des événements du jeu.</p>'+
       '<h3>Illustrations et cahier de relève</h3><p>Touchez une vignette pour agrandir la scène. Les illustrations présentent le contexte de la simulation. Les noms et les affectations figurent dans le rapport. Retrouvez les dossiers transmis depuis la main courante et le bilan. Si deux circuits sont à reprendre, vous pouvez changer leur ordre avant le service du matin. Les observations des deux équipes sont conservées dans la fiche de suivi.</p>'+
       '<h3>Veille radio</h3><p>Activez Chef de poste et Veille radio avant la prise de service. Si le rondier ne répond pas, vérifiez le dernier pointage reçu. Vous pouvez charger un agent mobile du même service de le rejoindre, mobiliser la permanence ou tenter un rappel. Si le rappel échoue, un appui devient obligatoire. La main courante conserve les heures, vos observations et les réponses reçues. Les délais et les choix proposés sont propres à cette simulation.</p>'+
@@ -2183,6 +2294,7 @@
         game.desk.chief=$("startChief").checked;
         game.desk.radio=$("startRadio").checked;
         game.desk.video=$("startVideo").checked;
+        game.desk.extendedVideo=$("startVideoPlus").checked;
         game.desk.visits=$("startVisits").checked;
         game.desk.maintenance=$("startTechnical").checked;
         game.desk.attendance=$("startCheck").checked;
@@ -2224,7 +2336,12 @@
       s.desk.attendance=ev.target.checked;save();return;
     }
     if(ev.target.id==="startChief"){$("startRadio").disabled=!ev.target.checked;return;}
+    if(ev.target.id==="startVideo"){$("startVideoPlus").disabled=!ev.target.checked;return;}
+    if(ev.target.id==="videoDutyPlus"&&!s.desk.active&&!s.finish){
+      s.desk.extendedVideo=ev.target.checked;save();return;
+    }
     if(ev.target.id==="videoDuty"&&!s.desk.active&&!s.finish){
+      $("videoDutyPlus").disabled=!ev.target.checked;
       s.desk.video=ev.target.checked;save();return;
     }
     if(ev.target.id==="visitDuty"&&!s.desk.active&&!s.finish){
@@ -2265,6 +2382,7 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog")||b.matches("[data-scene],[data-first-case],.caseCSV32"))return;
     const x=b.dataset;
+    if(x.wall!==undefined)return wallDesk();
     if(x.visits!==undefined)return visitDesk();
     if(x.gear!==undefined)return equipmentDesk();
     if(!setup&&tab==="config"&&(x.tab||b.id==="leaveRules")&&$("pendingShifts").textContent){
