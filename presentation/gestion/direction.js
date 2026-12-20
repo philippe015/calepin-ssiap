@@ -584,7 +584,53 @@ const Direction=(()=>{
     if(now<at)return {at,state:"waiting"};
     return {at,state:r.failed?"failed":"clear"};
   }
+  // Les pannes et les délais de maintenance appartiennent à la simulation.
+  const faults=[
+    [1,"Parking ouest","Éclairage en panne","Deux candélabres sont éteints. Les piétons utilisent le chemin éclairé indiqué par le poste de garde.","Vérifier l’éclairage du cheminement et du fond du parking.","Les deux candélabres fonctionnent. Le chemin habituel est de nouveau accessible."],
+    [0,"PC incendie","Chargeur radio hors service","Le socle de recharge ne répond plus. Les radios de service restent opérationnelles sur batterie.","Faire confirmer la charge de chaque emplacement du socle de remplacement.","Les témoins de charge ont été vérifiés. Le nouveau socle est disponible au PC."],
+    [0,"Bâtiment administratif","Infiltration dans le couloir","La zone est balisée et isolée. L’accueil a dévié le passage vers l’autre couloir.","Confirmer avec les services techniques que la fuite est arrêtée et le sol sec.","Les services techniques ont confirmé la fin de la fuite. Le passage est rouvert."],
+    [1,"Accueil visiteurs","Lecteur de badges en défaut","Le lecteur visiteurs rejette les badges valides. Les entrées sont dirigées vers le second accueil.","Demander un test avec le badge de contrôle et vérifier la remontée au PC.","Le test est concluant. La lecture du badge apparaît dans le journal du PC."],
+    [1,"Portail poids lourds","Barrière immobilisée","La voie est fermée et les véhicules sont orientés vers la seconde entrée. La maintenance attend un interlocuteur.","Faire confirmer le cycle complet par le technicien avant la réouverture de la voie.","Le technicien confirme le bon fonctionnement de la barrière. La circulation reprend."],
+    [0,"Entrepôt","Palettes sur le cheminement","La logistique a neutralisé une allée encombrée. Un autre passage est disponible pour les équipes.","Vérifier que le cheminement est dégagé sur toute sa longueur.","Le cariste a rangé les palettes. Le cheminement est entièrement dégagé."],
+    [1,"PC sûreté","Image vidéo figée","Le moniteur du portail affiche une image fixe. Le poste de garde maintient une présence sur place.","Faire confirmer le retour du direct et la cohérence de l’heure de la caméra.","Le flux vidéo est de nouveau en direct. L’horodatage concorde avec le PC."],
+    [0,"Parvis","Signalétique renversée","Le vent a renversé un panneau de direction. Le secteur est balisé et les visiteurs sont guidés par l’accueil.","Faire vérifier la fixation du panneau et la lisibilité de la direction indiquée.","Le panneau a été refixé et son orientation contrôlée avec l’accueil."]
+  ];
+  const technical=m=>m.task==="fault"||m.task==="verify";
+  const faultTime=d=>1235+5*(d%5);
+  const faultIndex=d=>Math.floor(d/2)%faults.length;
+  const verifyTime=(at,option)=>option===2?1500:at+(option===0?45:30);
+  function maintenanceTask(task,issue,time,option=null){
+    const [r,place,name,report,test,result]=faults[issue],check=task==="verify";
+    const choices=check?[
+      {label:"Faire contrôler sur place par un agent",fee:0,quality:2,trust:1,effort:4,result},
+      {label:"Demander un contrôle contradictoire à la permanence",fee:65,quality:1,trust:1,effort:0,result}
+    ]:[
+      {label:"Détacher un agent pour accompagner le technicien du site",fee:0,quality:0,trust:0,effort:7,result:"Le technicien du site intervient avec un agent. Le contrôle final reste à faire."},
+      {label:"Mobiliser l’astreinte technique",fee:110,quality:1,trust:1,effort:0,result:"L’astreinte assure l’intervention. La remise en service reste à confirmer."},
+      {label:"Maintenir les mesures provisoires jusqu’au passage de nuit",fee:0,quality:-2,trust:-1,effort:0,result:"Le secteur reste en fonctionnement réduit. L’équipe technique de nuit prend le relais."}
+    ];
+    return {task,issue,time,place,r,key:r?"Sûreté":"Incendie",night:true,follow:false,duration:check?15:option===1?30:35,
+      title:check?"Contrôle · "+name:name,call:check?"La maintenance annonce la fin de son intervention. "+test:report,choices};
+  }
+  function maintenanceState(records,now=Infinity){
+    const source=records.find(r=>r.task==="fault");
+    if(!source)return null;
+    const check=records.find(r=>r.task==="verify"),start=serviceMinute(source.time),due=verifyTime(start,source.option);
+    const end=check?serviceMinute(check.time)+check.duration:null;
+    const state=check?(end<=now?"closed":"checking"):now>=due?"due":"working";
+    const cost=[source,check].reduce((sum,r)=>sum+(r?describe(r).choices[r.option].fee:0),0);
+    return {source,check,start,due,end,state,cost};
+  }
+  function maintenanceHistory(records,d){
+    const work=records.filter(technical);
+    if(!work.length)return true;
+    if(d%2!==0||work.length!==2)return false;
+    const [a,b]=work;
+    return a.task==="fault"&&b.task==="verify"&&a.issue===faultIndex(d)&&a.issue===b.issue&&
+      a.time===clockAt(faultTime(d))&&b.time===clockAt(verifyTime(faultTime(d),a.option));
+  }
   function describe(r){
+    if(technical(r))return maintenanceTask(r.task,r.issue,r.time,r.option);
     if(isRadio(r))return radioTask(r.task,r.route,r.time,r.patrol,r.final);
     if(r.task)return fieldTask(r.task,r.route,r.time,r.alert,r.final);
     return callAt({day:0,desk:{deck:[r.id],carry:r.follow?r.id:null}},0);
@@ -600,6 +646,11 @@ const Direction=(()=>{
     if(m.task==="activity")return 80+m.event;
     if(m.task==="attendance")return m.delay<0?92:m.delay>0?93:m.relief?94:m.period?63:31;
     if(m.task==="round")return 64+m.route;
+    if(technical(m))return 96+m.issue+(m.task==="verify"?8:0);
+    if(Number.isInteger(m.route)&&circuits[m.route]){
+      if(m.task==="finding")return 112+m.route;
+      if(m.task==="review")return 120+m.route;
+    }
     if(m.task==="finding")return 74;
     if(m.task==="review")return 75;
     if(m.task==="radio")return 72;
@@ -679,7 +730,7 @@ const Direction=(()=>{
   }
   function loansOK(s){
     if(s.loans===undefined)return true;
-    if(!Array.isArray(s.loans)||s.loans.length>equipment.length*s.calendar.length*10)return false;
+    if(!Array.isArray(s.loans)||s.loans.length>equipment.length*s.calendar.length*12)return false;
     const previous=new Map(),value=x=>1440*x.d+x.at;
     const validTime=x=>x&&Number.isInteger(x.d)&&x.d>=0&&x.d<s.history.length+Number(!!s.desk?.active)&&
       Number.isInteger(x.at)&&x.at>=360&&x.at<=1785;
@@ -696,10 +747,22 @@ const Direction=(()=>{
   function schedule(s){
     const t=s.desk,list=[];
     for(let i=0,m;(m=callAt(s,i));i++)list.push(m);
-    if(!t.chief&&!t.pending?.length&&!t.pauseMode)return list;
+    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance)return list;
     for(const m of list)m.duration=Math.min(1785-serviceMinute(m.time),m.follow?25:30+10*(m.id%3));
     const final=s.day===lastDay(s);
     for(const [i,p] of (t.pending||[]).entries())list.push(fieldTask("review",p.route,i?"07:05":"06:35",p.alert,final));
+    // Le signalement précède les rondes. Son suivi est ajouté après la décision, avant
+    // de calculer les indices des rondes et de leurs éventuels rappels radio.
+    if(t.maintenance&&s.day%2===0){
+      const at=faultTime(s.day),issue=faultIndex(s.day);
+      const event=maintenanceTask("fault",issue,clockAt(at));
+      list.push(event);list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+      const rec=t.records[list.indexOf(event)];
+      if(rec){
+        event.duration=maintenanceTask("fault",issue,event.time,rec.option).duration;
+        list.push(maintenanceTask("verify",issue,clockAt(verifyTime(at,rec.option))));
+      }
+    }
     if(t.chief){
       const seed=t.deck[s.day],first=seed%2;
       for(let j=0;j<2;j++){
@@ -731,7 +794,7 @@ const Direction=(()=>{
     return list;
   }
   function dossier(s,index=s.desk.records.length){
-    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode?schedule(s)[index]||null:callAt(s,index);
+    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance?schedule(s)[index]||null:callAt(s,index);
   }
   // Appel des équipes. La journée et la nuit ont chacune leur propre validation.
   function rollTime(s,d,p){
@@ -1051,7 +1114,7 @@ const Direction=(()=>{
       fees+=choice.fee;trust+=choice.trust;q[m.r]+=choice.quality;
       if(choice.delay)carry=m.id;
       if(choice.pending)pending.push({route:m.route,alert:m.task==="finding"});
-      const ref=m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
+      const ref=technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
       if(isRadio(m)){
         ref.patrol=m.patrol;
         ref.failed=rec.option===2&&t.deck[s.day]%3===0;
@@ -1082,15 +1145,17 @@ const Direction=(()=>{
         (r.who===null||Number.isInteger(r.who)&&r.who>=TEMP&&r.who<s.energy.length)&&(r.relay===null||typeof r.relay==="boolean"))))return false;
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
-       !handoff(t)||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
+       !handoff(t)||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
        (t.double!==undefined&&typeof t.double!=="boolean")||
-       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
       (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&Number.isInteger(r.d)&&r.d>=0&&r.d<s.calendar.length&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
     const historyRecord=(r,d)=>{
       if(!validRecord(r,d)||typeof r.follow!=="boolean"||r.duration!==undefined&&(!Number.isInteger(r.duration)||r.duration<1||r.duration>60))return false;
+      if(technical(r))return Number.isInteger(r.issue)&&!!faults[r.issue]&&!r.follow&&typeof r.time==="string"&&
+        r.duration===describe(r).duration&&!!describe(r).choices[r.option];
       if(r.task===undefined)return id(r.id)&&(!r.follow||r.option!==2);
       if(!route(r)||!["round","finding","review","radio","support"].includes(r.task)||r.follow!==(r.task==="review")||
          typeof r.final!=="boolean"||typeof r.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))return false;
@@ -1105,8 +1170,8 @@ const Direction=(()=>{
       return alerts.every((r,i)=>r.patrol===round.agent&&(r.agent===null||r.agent!==r.patrol)&&
         serviceMinute(r.time)===serviceMinute(round.time)+20+i*5&&r.duration===(i?20:25));
     }
-    if(!s.history.every((h,d)=>handoff(h)&&(!h.records||Array.isArray(h.records)&&h.records.length<=10&&
-      h.records.every(r=>historyRecord(r,d))&&radioHistory(h.records,d))))return false;
+    if(!s.history.every((h,d)=>handoff(h)&&(!h.records||Array.isArray(h.records)&&h.records.length<=12&&
+      h.records.every(r=>historyRecord(r,d))&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!technical(r)),d))))return false;
     if(t.pauseMode!==undefined&&typeof t.pauseMode!=="boolean"||
       !pausesOK(s,s.day,t.pauses,t.sheets)||t.pauses?.length&&(!t.active||!t.pauseMode)||
       !s.history.every((h,d)=>pausesOK(s,d,h.pauses,h.sheets)))return false;
@@ -1839,7 +1904,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
