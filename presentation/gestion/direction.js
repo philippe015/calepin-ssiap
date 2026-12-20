@@ -826,7 +826,60 @@ const Direction=(()=>{
     return {text:m.observations[given],answer:m.observations[cameraAnswer[m.sector]],
       status:given===0?"Doute signalé":given===cameraAnswer[m.sector]?"Observation confirmée":"Observation rectifiée"};
   }
+  // Un double appel mobilise le même métier. Les délais et coûts sont ceux du jeu.
+  const calls38=[
+    ["Accueil","Portillon bloqué ouvert","Le portillon ne se referme plus. Des entrées restent possibles sans contrôle.","Le passage a été placé sous contrôle et la maintenance avisée."],
+    ["Aire de livraison","Chauffeur en attente","Un chauffeur est stationné sur l’aire d’attente. Il demande une confirmation de son quai.","Le numéro de quai a été confirmé avec la logistique."],
+    ["Entrepôt","Sortie encombrée","Des cartons gênent l’ouverture de la sortie de secours. Le magasinier est encore sur place.","Le magasinier a dégagé la sortie. L’ouverture a été vérifiée."],
+    ["Atelier 1","Classeur de maintenance","Un technicien souhaite rapprocher deux fiches avant son départ à 02 h.","Les fiches ont été rapprochées avec le technicien."],
+    ["Portail poids lourds","Deux véhicules pour un passage","Une voiture suit un camion au portail. Une seule autorisation figure au registre.","L’accueil a contrôlé séparément les deux accès et consigné l’écart."],
+    ["Expédition","Colis à identifier","Un colis est conservé au comptoir sécurisé. Le magasinier demande une vérification du bordereau.","Le destinataire a été confirmé auprès du magasinier."],
+    ["Atelier 2","Porte coupe-feu calée","La porte coupe-feu entre les ateliers est maintenue ouverte par une cale.","La fermeture de la porte a été vérifiée après retrait de la cale."],
+    ["Réserve","Inventaire des tuyaux","L’équipe de maintenance veut compter les tuyaux de réserve avant 02 h.","Le comptage a été rapproché de la fiche de stock."],
+    ["Clôture est","Accès piéton ouvert","Un portillon de la clôture reste ouvert en dehors des heures de passage.","L’accès a été contrôlé puis refermé. Le défaut a été signalé."],
+    ["Poste de garde","Retour de trousseau","Le chef de l’équipe de nettoyage garde les clés avec lui en attendant la remise contradictoire.","La remise a été vérifiée et notée au registre des clés."],
+    ["Galerie technique","Extincteur inaccessible","Un chariot chargé masque l’extincteur mural. L’équipe logistique est disponible.","La logistique a déplacé le chariot. Le moyen de secours est accessible."],
+    ["Bureau technique","Révision du plan","Un responsable souhaite vérifier la référence du plan de travail de demain.","La référence a été rapprochée du dossier de l’atelier."],
+    ["Quai nord","Piéton dans la zone de manœuvre","Un visiteur se trouve sur la rampe. Le quai annonce avoir suspendu les manœuvres et attend un accompagnement.","Le visiteur a rejoint l’accueil. Le responsable du quai a été informé."],
+    ["Accueil visiteurs","Coursier en salle d’attente","Un coursier attend à l’accueil, hors de la zone contrôlée. Son contact doit être retrouvé.","Le référent a été joint et la prise en charge confirmée."],
+    ["Escalier sud","Palier obstrué","Un chariot renversé et des bacs encombrent le palier de l’escalier d’évacuation.","Le palier a été dégagé avec l’équipe logistique. Le cheminement est libre."],
+    ["Local matériel","Stock de réserve","La maintenance attend la liste des numéros de série des extincteurs en réserve pour demain.","La liste de réserve a été vérifiée avec le technicien."]
+  ];
+  const dispatchBase=(s,d)=>2*((Math.floor(d/2)+s.desk.deck[0])%8);
+  const dispatchDay=(s,d=s.day)=>s.desk.dual&&d%2===0;
+  function dispatchTask(code,step){
+    const [place,title,call,result]=calls38[code],urgent=code%2===0,r=1-Math.floor(code/2)%2;
+    const time=["00:40","00:45","01:10"][step],late=urgent&&step===1;
+    const trust=late?-3:urgent?1:0,quality=late?-2:urgent?2:1;
+    const choices=[
+      {label:urgent?"Envoyer un agent sur place":"Confier la demande à un agent",fee:0,trust,quality,effort:urgent?7:4,result},
+      {label:"Mobiliser le renfort "+(r?"APS":"SSIAP")+" du site",fee:urgent?125:70,trust,quality,effort:0,result}
+    ];
+    if(step===1&&!urgent)choices.push({label:"Prévenir le demandeur et rappeler à 01 h 10",fee:0,trust:0,quality:0,effort:0,
+      result:"Délai convenu avec le demandeur. Le PC doit reprendre l’appel à 01 h 10."});
+    return {task:"dispatch",code,step,time,urgent,late,place,title,call,r,key:r?"Sûreté":"Incendie",night:true,follow:false,
+      duration:urgent?30:20,choices};
+  }
+  function dispatchPair(s){
+    const base=dispatchBase(s,s.day),a=base+(s.desk.deck[s.day]+Math.floor(s.day/4))%2;
+    return [dispatchTask(a,0),dispatchTask(a^1,0)];
+  }
+  function pickCall(s,code){
+    const t=s.desk,m=dossier(s);
+    if(!t.active||s.finish||nextCheckpoint(s)||m?.task!=="dispatch"||m.step!==0||
+      !dispatchPair(s).some(x=>x.code===code))return false;
+    t.firstCall=code;return true;
+  }
+  function dispatchHistory(s,h,d){
+    const rows=(h.records||[]).filter(r=>r.task==="dispatch");
+    if(!rows.length)return h.doubleCall===undefined;
+    const [a,b,c]=rows;
+    return h.doubleCall===true&&d%2===0&&rows.length===(b?.option===2?3:2)&&
+      a.code-a.code%2===dispatchBase(s,d)&&b.code===(a.code^1)&&(!c||c.code===b.code)&&
+      rows.every((r,i)=>r.step===i);
+  }
   function describe(r){
+    if(r.task==="dispatch")return dispatchTask(r.code,r.step);
     if(video(r))return cameraTask(r.task,r.sector,r.time,r.final,r.option);
     if(access(r))return visitTask(r.task,r.visit,r.final,r.missing);
     if(technical(r))return maintenanceTask(r.task,r.issue,r.time,r.option);
@@ -842,6 +895,7 @@ const Direction=(()=>{
     35,37,39,40,43,46,48,49,51,53,56,57,59,60,61,null
   ];
   function sceneFor(m){
+    if(m.task==="dispatch")return 240+m.code;
     if(m.task==="reference"||video(m)){
       const base=m.sector<8?176:208;
       return base+({reference:0,camera:8,field:16,inspection:24})[m.task]+m.sector%8;
@@ -956,7 +1010,7 @@ const Direction=(()=>{
     const t=s.desk,list=[];
     for(let i=0,m;(m=callAt(s,i));i++)list.push(m);
     const due=badgeDue(s),inspection=videoDue(s);
-    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance&&!t.visits&&!due&&!t.video&&!inspection)return list;
+    if(!t.dual&&!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance&&!t.visits&&!due&&!t.video&&!inspection)return list;
     for(const m of list)m.duration=Math.min(1785-serviceMinute(m.time),m.follow?25:30+10*(m.id%3));
     const final=s.day===lastDay(s);
     for(const [i,p] of (t.pending||[]).entries())list.push(fieldTask("review",p.route,i?"07:05":"06:35",p.alert,final));
@@ -995,6 +1049,19 @@ const Direction=(()=>{
         list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
       }
     }
+    // Après les retours de première ronde et avant les alertes vidéo. Les deux
+    // appels arrivent ensemble. Une demande différée génère une reprise obligatoire.
+    function insertDispatch(){
+      if(!dispatchDay(s))return;
+      const code=t.firstCall??dispatchPair(s)[0].code;
+      const second=dispatchTask(code^1,1);
+      list.push(dispatchTask(code,0),second);
+      list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+      if(t.records[list.indexOf(second)]?.option===2){
+        list.push(dispatchTask(second.code,2));
+        list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+      }
+    }
     if(t.chief){
       const first=seed%2;
       for(let j=0;j<2;j++){
@@ -1006,7 +1073,7 @@ const Direction=(()=>{
       sort();
       // Insérer les événements dans l’ordre pour ne jamais décaler une décision passée.
       for(const [j,round] of list.filter(m=>m.task==="round").entries()){
-        if(j===1&&seed%2)insertCamera();
+        if(j===1){insertDispatch();if(seed%2)insertCamera();}
         const rec=t.records[list.indexOf(round)];
         if(!rec||rec.option===2)continue;
         const start=serviceMinute(round.time);
@@ -1024,11 +1091,12 @@ const Direction=(()=>{
         }
       }
     }else list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+    if(!t.chief)insertDispatch();
     if(!t.chief||seed%2===0)insertCamera();
     return list;
   }
   function dossier(s,index=s.desk.records.length){
-    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance||s.desk.visits||badgeDue(s)||s.desk.video||videoDue(s)?schedule(s)[index]||null:callAt(s,index);
+    return s.desk.dual||s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance||s.desk.visits||badgeDue(s)||s.desk.video||videoDue(s)?schedule(s)[index]||null:callAt(s,index);
   }
   // Appel des équipes. La journée et la nuit ont chacune leur propre validation.
   function rollTime(s,d,p){
@@ -1290,8 +1358,15 @@ const Direction=(()=>{
       });
     });
   }
-  function fieldCrew(s){
+  function fieldCrew(s){return crewFor(s,dossier(s))}
+  // Projection à engagements constants, sans consulter les incidents à venir.
+  function callbackCrew(s){
+    if(!s.desk.active||s.finish||nextCheckpoint(s))return [];
     const m=dossier(s);
+    if(m?.task!=="dispatch"||m.step!==1||m.urgent)return [];
+    return crewFor(s,dispatchTask(m.code,2)).filter(x=>x.eligible);
+  }
+  function crewFor(s,m){
     if(!m)return [];
     const start=serviceMinute(m.time),end=start+(m.duration||0);
     const booked=new Map();
@@ -1337,7 +1412,7 @@ const Direction=(()=>{
     if(!m||!m.choices[option])return false;
     if(option===0&&!mobile(s).some(x=>x.i===agent&&x.ready))return false;
     if(!Number.isInteger(sighting)||sighting<0||sighting>(m.task==="camera"?2:0))return false;
-    s.desk.records.push({option,...(m.task==="camera"?{sighting}:{}),agent:option===0?agent:null,...(note.trim()?{note:note.trim()}:{})});
+    s.desk.records.push({option,...(m.task==="dispatch"?{code:m.code}:{}),...(m.task==="camera"?{sighting}:{}),agent:option===0?agent:null,...(note.trim()?{note:note.trim()}:{})});
     return true;
   }
   function outcome(s){
@@ -1349,7 +1424,7 @@ const Direction=(()=>{
       fees+=choice.fee;trust+=choice.trust;q[m.r]+=choice.quality;
       if(choice.delay)carry=m.id;
       if(choice.pending)pending.push({route:m.route,alert:m.task==="finding"});
-      const ref=video(m)?{task:m.task,sector:m.sector,time:m.time,final:m.final,...(m.task==="camera"?{sighting:rec.sighting}:{})}:access(m)?{task:m.task,visit:m.visit,time:m.time,final:m.final,missing:m.missing}:technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
+      const ref=m.task==="dispatch"?{task:m.task,code:m.code,step:m.step,time:m.time}:video(m)?{task:m.task,sector:m.sector,time:m.time,final:m.final,...(m.task==="camera"?{sighting:rec.sighting}:{})}:access(m)?{task:m.task,visit:m.visit,time:m.time,final:m.final,missing:m.missing}:technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
       if(isRadio(m)){
         ref.patrol=m.patrol;
         ref.failed=rec.option===2&&t.deck[s.day]%3===0;
@@ -1362,7 +1437,7 @@ const Direction=(()=>{
     const bounded=n=>Math.min(100,Math.max(0,n));
     const ratings=s.ratings.map((v,r)=>bounded(v+(f.loss[r]?-f.loss[r]:2)+q[r]));
     const pauses=t.pauses||[],relief=breakCost(pauses);
-    return {...f,net:f.net-fees-attendance.relay-attendance.penalty-relief,fees,sheets,attendance,pauses,relief,client:bounded(t.client+trust),ratings,carry,records,pending,note:t.note||""};
+    return {...f,...(records.some(r=>r.task==="dispatch")?{doubleCall:true}:{}),net:f.net-fees-attendance.relay-attendance.penalty-relief,fees,sheets,attendance,pauses,relief,client:bounded(t.client+trust),ratings,carry,records,pending,note:t.note||""};
   }
   function deskValid(s){
     const t=s.desk;
@@ -1373,6 +1448,9 @@ const Direction=(()=>{
       (o.pending===undefined||Array.isArray(o.pending)&&o.pending.length<=2&&o.pending.every(route));
     const validRecord=(r,d=s.day)=>r&&(r.note===undefined||typeof r.note==="string"&&r.note.length<=240)&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
       (r.option===0?employed(s,r.agent,d):r.agent===null);
+    if(t.dual!==undefined&&typeof t.dual!=="boolean")return false;
+    if(t.firstCall!==undefined&&(!t.active||!dispatchDay(s)||!Number.isInteger(t.firstCall)||
+      !Array.isArray(t.deck)||!Number.isInteger(t.deck[0])||t.firstCall-t.firstCall%2!==dispatchBase(s,s.day)))return false;
     if(t.attendance!==undefined&&typeof t.attendance!=="boolean"||!sheetsOK(s,s.day,t.sheets)||
       t.sheets?.length&&(!t.active||!t.attendance)||!s.history.every((h,d)=>sheetsOK(s,d,h.sheets)))return false;
     if(t.rollDraft!==undefined&&(!t.attendance||!t.active||!Array.isArray(t.rollDraft)||t.rollDraft.length>s.plan[s.day].length||
@@ -1382,13 +1460,18 @@ const Direction=(()=>{
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
        !handoff(t)||(t.extendedVideo!==undefined&&typeof t.extendedVideo!=="boolean")||(t.video!==undefined&&typeof t.video!=="boolean")||(t.visits!==undefined&&typeof t.visits!=="boolean")||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
        (t.double!==undefined&&typeof t.double!=="boolean")||
-       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)+(t.visits?2:0)+Number(!!badgeDue(s))+(t.video?2:0)+Number(!!videoDue(s))||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(dispatchDay(s)?3:0)+(t.radio&&t.chief?10:8)+(t.maintenance?2:0)+(t.visits?2:0)+Number(!!badgeDue(s))+(t.video?2:0)+Number(!!videoDue(s))||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
       (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&Number.isInteger(r.d)&&r.d>=0&&r.d<s.calendar.length&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
     const historyRecord=(r,d)=>{
       if(!validRecord(r,d)||typeof r.follow!=="boolean"||r.duration!==undefined&&(!Number.isInteger(r.duration)||r.duration<1||r.duration>60))return false;
+      if(r.task==="dispatch"){
+        if(!Number.isInteger(r.code)||!calls38[r.code]||![0,1,2].includes(r.step))return false;
+        const m=describe(r);
+        return !r.follow&&r.time===m.time&&r.duration===m.duration&&!!m.choices[r.option];
+      }
       if(video(r)){
         if(!Number.isInteger(r.sector)||!sectors[r.sector]||r.final!==(d===lastDay(s)))return false;
         const m=describe(r);
@@ -1416,8 +1499,8 @@ const Direction=(()=>{
       return alerts.every((r,i)=>r.patrol===round.agent&&(r.agent===null||r.agent!==r.patrol)&&
         serviceMinute(r.time)===serviceMinute(round.time)+20+i*5&&r.duration===(i?20:25));
     }
-    if(!s.history.every((h,d)=>handoff(h)&&((!h.records&&!badgeDue(s,d)&&!videoDue(s,d))||Array.isArray(h.records)&&h.records.length<=18&&
-      h.records.every(r=>historyRecord(r,d))&&videoHistory(s,h.records,d)&&visitHistory(s,h.records,d)&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!video(r)&&!access(r)&&!technical(r)),d))))return false;
+    if(!s.history.every((h,d)=>handoff(h)&&((!h.records&&h.doubleCall===undefined&&!badgeDue(s,d)&&!videoDue(s,d))||Array.isArray(h.records)&&h.records.length<=18+(h.doubleCall?3:0)&&dispatchHistory(s,h,d)&&
+      h.records.every(r=>historyRecord(r,d))&&videoHistory(s,h.records,d)&&visitHistory(s,h.records,d)&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>r.task!=="dispatch"&&!video(r)&&!access(r)&&!technical(r)),d))))return false;
     if(t.pauseMode!==undefined&&typeof t.pauseMode!=="boolean"||
       !pausesOK(s,s.day,t.pauses,t.sheets)||t.pauses?.length&&(!t.active||!t.pauseMode)||
       !s.history.every((h,d)=>pausesOK(s,d,h.pauses,h.sheets)))return false;
@@ -1430,9 +1513,10 @@ const Direction=(()=>{
           p.at<breakWindow(s,s.day,p.k).from||p.at>breakWindow(s,s.day,p.k).last||
           !Number.isInteger(p.by)||p.by<TEMP||p.by>=s.energy.length))return false;
     }
+    if(t.firstCall!==undefined&&schedule(s).findIndex(m=>m.task==="dispatch")>t.records.length)return false;
     const replay={...s,desk:{...t,records:[]}};
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent,"",r.sighting)&&
-      r.sighting===replay.desk.records.at(-1).sighting);
+      r.code===replay.desk.records.at(-1).code&&r.sighting===replay.desk.records.at(-1).sighting);
   }
   function create(seed=Date.now(),month=null){
     if(month!==null&&!lengthOf(month))throw Error("Mois de campagne invalide");
@@ -2080,6 +2164,7 @@ const Direction=(()=>{
     s.energy=s.energy.map((v,i)=>Math.min(100,v-loadOf(s,i)+(rested.has(i)?restGain:0)));
     delete t.pauses;delete t.breakDraft;
     delete t.sheets;delete t.rollDraft;
+    delete t.firstCall;
     t.active=false;t.records=[];t.carry=f.carry;t.pending=f.pending;t.note="";
     row.forEach(i=>{if(i>=0)s.worked[i]++;});
     s.trained.push(...s.course);
@@ -2151,7 +2236,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

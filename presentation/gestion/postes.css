@@ -773,3 +773,32 @@ details.work33>.work33>header{display:none}
  .feed37>b{font-size:13px}.frame37 strong,.frame37 small{font-size:11px}
  .caption37 strong{font-size:15px}.wallSummary37{font-size:12px}
 }
+/* Priorités de nuit et disponibilité des équipes */
+.pair38{background:linear-gradient(130deg,#102b40,#0c1929);padding:17px;border-bottom:1px solid #31516a}
+.pair38>small,.runningBox38>b{display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:700}
+.pair38 h2{margin:8px 0 0}.station .pair38 p{font-size:14px;line-height:1.45;margin:6px 0 13px;color:#c4d6e8}
+.calls38{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.call38{display:flex;flex-direction:column;min-width:0;background:#101e30;border:1px solid #365169;border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.call38.picked38{background:#102e33;border-color:var(--accent)}
+.call38 h3{margin:5px 0;font-size:16px;line-height:1.2}
+.call38 .photo38{width:100%;margin-bottom:10px}
+.call38 [data-choose-call]{margin-top:auto;scroll-margin-top:15px;min-height:42px;width:100%;font-size:14px}
+.call38 [aria-pressed=true]{background:var(--accent);color:#082022}
+.context38,.runningBox38{padding:12px;font-size:14px;color:#ccdeef;border:1px solid #32526c;border-radius:11px;background:#0a1a2a;line-height:1.45}
+.context38{margin-bottom:15px}.context38 b,.running38 small{display:block}
+.context38 b{color:var(--accent);margin-bottom:4px}
+.context38.warn38{background:#2c2418;border-color:#805828}.context38.warn38 b{color:#ffd084}
+.runningBox38{margin:12px 16px}.running38{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #283f55;margin-top:8px;padding-top:8px;overflow-wrap:anywhere}
+.running38 span{text-align:right;white-space:nowrap;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.running38 small{font-weight:400;color:#aec4d7}
+@media(max-width:600px){
+ .pair38{padding:12px}.calls38{grid-template-columns:1fr;gap:9px}
+ .call38{display:grid;grid-template-columns:32% 1fr;gap:8px;align-items:center}
+ .call38 .photo38{margin:0}.call38 h3{font-size:15px;margin:3px 0}
+ .call38 p,.call38 [data-choose-call]{grid-column:1/-1}
+ .station .call38 p{margin:0;font-size:13px}.call38 small{font-size:12px}
+ .runningBox38{margin:10px}
+}
+.forecast38{padding:10px 12px;border:1px solid #33586a;background:#0b202e;color:#a6e3ec;font-size:13px;border-radius:10px;margin:10px 0}
+.station .forecast38 p{margin:5px 0;font-size:14px}
+.forecast38 small{display:block;line-height:1.45;margin:4px 0}
