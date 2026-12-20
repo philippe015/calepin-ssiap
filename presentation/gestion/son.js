@@ -2,7 +2,7 @@
 // Bruitages originaux générés sur l'appareil. Aucun fichier à charger durant le quart.
 (()=>{
   const sounds={
-    radio:"Appel radio",support:"Appui demandé",call:"Téléphone du PC",round:"Départ en ronde",
+    camera:"Détection vidéo",radio:"Appel radio",support:"Appui demandé",call:"Téléphone du PC",round:"Départ en ronde",
     entry:"Lecture de badge",exit:"Sortie du site",missing:"Badge manquant",fault:"Incident technique",
     verify:"Contrôle technique",finding:"Écart de ronde",review:"Dossier de relève",roll:"Pointage",
     break:"Pause",keys:"Remise de clés",report:"Rapport de vacation",end:"Fin du service"
@@ -11,6 +11,7 @@
     if(!m)return "report";
     if(m.task==="exit"&&m.missing)return "missing";
     if(m.task==="badge"||m.follow)return "review";
+    if(m.task==="field")return "radio";
     if(m.task==="attendance")return "roll";
     return Object.hasOwn(sounds,m.task)?m.task:"call";
   }
@@ -72,6 +73,7 @@
         notes.forEach((hz,i)=>{tone(hz,space*i,decay,.16);tone(hz*2,space*i,decay*.5,.035);});
       }
       switch(cue){
+        case "camera":chime([523,784,1047],.095,.27);break;
         case "support":case "radio":
           rustle(0,.1,860,.29);rustle(.055,.41,1950,.26);
           tone(810,.09,.19,.16,"triangle");tone(cue==="radio"?1080:620,.205,.19,.17,"triangle");

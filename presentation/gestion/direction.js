@@ -704,7 +704,77 @@ const Direction=(()=>{
       return [{d,entry,exit,audit,state,cost,badge:entry.option===2?null:badgeNumber(d),due:clockAt(exitTime(d))}];
     });
   }
+  // Scènes illustrées du PC. Les heures de nuit restent dans la journée de service.
+  const sectors=[
+    [1,"Parking ouest","Un fourgon occupe deux places","La clôture est ouverte",
+      "Le fourgon de maintenance est autorisé. Il occupe deux emplacements, sans bloquer la circulation. Le conducteur est prévenu.",
+      "Faire confirmer le déplacement par le conducteur","Le fourgon est garé sur une seule place."],
+    [0,"Entrepôt","Un rayon est renversé","Un chariot empiète sur le passage",
+      "Un chariot vide gêne le passage. Le magasinier l’a retiré et l’allée est libre.",
+      "Vérifier le rangement du chariot avec le magasinier","Le chariot est immobilisé dans la zone de rangement."],
+    [1,"Quai nord","Le rideau est partiellement levé","Un camion stationne devant le quai",
+      "Le chef de quai confirme la fin du déchargement. Le rideau est resté entrouvert. L’accès est surveillé et le responsable fait fermer le quai.",
+      "Vérifier la fermeture avec le chef de quai","La fermeture du rideau est confirmée et consignée."],
+    [0,"Hall administratif","Une vitre est brisée","Un carton maintient la porte ouverte",
+      "Un carton de livraison retenait la porte. L’accueil l’a déplacé et a dégagé le passage.",
+      "Faire contrôler le retour en fermeture avec l’accueil","La porte se referme normalement et le passage reste libre."],
+    [1,"Clôture périphérique","Une personne longe la clôture","Un animal passe devant le grillage",
+      "Un renard a traversé le champ de la caméra. Aucune personne aperçue et aucun dommage visible.",
+      "Faire confirmer l’état de la clôture","Le grillage est intact. Le passage de l’animal est consigné."],
+    [0,"Atelier 2","De l’eau s’accumule sous une conduite","Une caisse bloque l’établi",
+      "La maintenance confirme une fuite. Le passage est condamné et le technicien a isolé la conduite. La réouverture dépend du contrôle de la maintenance.",
+      "Recueillir le bilan de la maintenance","La conduite est réparée. La maintenance confirme que le sol est sec et rend le passage disponible."],
+    [1,"Entrée des véhicules","La barrière est levée","Des cônes sont renversés sur le passage",
+      "Deux cônes ont basculé sur le passage piéton. Le poste de garde a dévié le passage et fait rétablir le balisage.",
+      "Faire vérifier le cheminement par le poste de garde","Le balisage est en place et le passage piéton dégagé."],
+    [0,"Zone de travaux","La bâche se détache","Du matériel est déposé devant la clôture",
+      "Une bâche s’est détachée derrière la clôture. L’accès est neutralisé. L’entreprise de travaux a été avertie et doit confirmer la remise en état.",
+      "Obtenir la confirmation de l’entreprise de travaux","Le responsable du chantier confirme la fixation de la bâche et la levée de la restriction."]
+  ];
+  const video=m=>["camera","field","inspection"].includes(m.task);
+  const videoDue=(s,d=s.day)=>s.history[d-1]?.records?.find(r=>r.task==="field"&&r.option===2);
+  const cameraAt=d=>1660+5*(d%5);
+  const cameraSector=seed=>Math.floor(seed/2)%sectors.length;
+  const cameraAnswer=[1,2,1,2,2,1,2,1];
+  function cameraTask(task,sector,time,final,option){
+    const [r,place,a,b,report,check,result]=sectors[sector],night=task!=="inspection";
+    const tag="CAM "+String(sector+1).padStart(2,"0"),role=r?"APS":"SSIAP";
+    const common={task,sector,time,final,place,tag,r,night,follow:!night,key:r?"Sûreté":"Incendie"};
+    if(task==="camera"){
+      return {...common,title:"Alerte vidéo · "+tag,call:"Comparez les deux vues et indiquez ce que vous distinguez. Le contrôle sur place reste nécessaire.",
+        duration:option===1?25:15,observations:["Image incertaine",a,b],
+        choices:[
+          {label:"Envoyer un agent "+role+" disponible",fee:0,trust:0,quality:1,effort:5,result:"Contrôle confié à l’équipe du site."},
+          {label:"Faire intervenir la permanence",fee:80,trust:0,quality:1,effort:0,result:"Contrôle confié à la permanence."}
+        ]};
+    }
+    const choices=[
+      {label:check,fee:0,trust:1,quality:1,effort:4,result},
+      {label:"Confier le suivi au responsable de permanence",fee:night?60:40,trust:1,quality:1,effort:0,result}
+    ];
+    if(night&&!final)choices.push({label:"Transmettre le contrôle final à 08:05",fee:0,trust:0,quality:0,effort:0,
+      handover:true,result:"Le constat et les mesures prises sont transmis. Le contrôle final reste dû à 08:05."});
+    return {...common,title:(night?"Retour du terrain · ":"Contrôle du matin · ")+tag,
+      call:night?report:check+". Reprenez la consigne de nuit avant de clôturer le dossier.",duration:20,choices};
+  }
+  function videoHistory(s,records,d){
+    const list=records.filter(video),due=videoDue(s,d);
+    if(due){
+      const m=list.shift();
+      if(m?.task!=="inspection"||m.time!=="08:05"||m.sector!==due.sector)return false;
+    }
+    if(!list.length)return true;
+    const [a,b]=list,seed=s.desk.deck[d];
+    return list.length===2&&seed%2===0&&a.task==="camera"&&a.sector===cameraSector(seed)&&
+      a.time===clockAt(cameraAt(d))&&b.task==="field"&&b.sector===a.sector&&b.time===clockAt(cameraAt(d)+a.duration);
+  }
+  function observation(r){
+    const m=describe(r),given=r.sighting;
+    return {text:m.observations[given],answer:m.observations[cameraAnswer[m.sector]],
+      status:given===0?"Doute signalé":given===cameraAnswer[m.sector]?"Observation confirmée":"Observation rectifiée"};
+  }
   function describe(r){
+    if(video(r))return cameraTask(r.task,r.sector,r.time,r.final,r.option);
     if(access(r))return visitTask(r.task,r.visit,r.final,r.missing);
     if(technical(r))return maintenanceTask(r.task,r.issue,r.time,r.option);
     if(isRadio(r))return radioTask(r.task,r.route,r.time,r.patrol,r.final);
@@ -719,6 +789,8 @@ const Direction=(()=>{
     35,37,39,40,43,46,48,49,51,53,56,57,59,60,61,null
   ];
   function sceneFor(m){
+    if(m.task==="reference")return 176+m.sector;
+    if(video(m))return (m.task==="camera"?184:m.task==="field"?192:200)+m.sector;
     if(m.task==="activity")return 80+m.event;
     if(m.task==="attendance")return m.delay<0?92:m.delay>0?93:m.relief?94:m.period?63:31;
     if(m.task==="round")return 64+m.route;
@@ -757,10 +829,10 @@ const Direction=(()=>{
         const m=describe(source),choice=m.choices[source.option];
         if(!choice?.delay&&!choice?.pending&&!choice?.handover)continue;
         const carry=!!choice.delay;
-        const isMatch=r=>choice.handover?r.task==="badge"&&r.visit===d:carry?r.follow&&!r.task&&r.id===m.id:r.task==="review"&&r.route===m.route&&r.alert===(m.task==="finding");
+        const isMatch=r=>m.task==="field"?r.task==="inspection"&&r.sector===m.sector:choice.handover?r.task==="badge"&&r.visit===d:carry?r.follow&&!r.task&&r.id===m.id:r.task==="review"&&r.route===m.route&&r.alert===(m.task==="finding");
         const response=next.find(isMatch);
         const position=(pending||[]).findIndex(p=>p.route===m.route&&p.alert===(m.task==="finding"));
-        const due=response?describe(response).time:choice.handover?"07:40":carry?"06:20":position===1?"07:05":"06:35";
+        const due=response?describe(response).time:m.task==="field"?"08:05":choice.handover?"07:40":carry?"06:20":position===1?"07:05":"06:35";
         const end=response?serviceMinute(due)+(response.duration||0):null;
         const status=response?(d+1<s.history.length||now>=end?"closed":"assigned"):
           s.finish||d+1<s.history.length?"open":d===s.day?"sending":"waiting";
@@ -828,11 +900,12 @@ const Direction=(()=>{
   function schedule(s){
     const t=s.desk,list=[];
     for(let i=0,m;(m=callAt(s,i));i++)list.push(m);
-    const due=badgeDue(s);
-    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance&&!t.visits&&!due)return list;
+    const due=badgeDue(s),inspection=videoDue(s);
+    if(!t.chief&&!t.pending?.length&&!t.pauseMode&&!t.maintenance&&!t.visits&&!due&&!t.video&&!inspection)return list;
     for(const m of list)m.duration=Math.min(1785-serviceMinute(m.time),m.follow?25:30+10*(m.id%3));
     const final=s.day===lastDay(s);
     for(const [i,p] of (t.pending||[]).entries())list.push(fieldTask("review",p.route,i?"07:05":"06:35",p.alert,final));
+    if(inspection)list.push(cameraTask("inspection",inspection.sector,"08:05",final));
     if(due)list.push(visitTask("badge",s.day-1,false));
     // L’accueil a lieu avant la panne et les rondes. Seule une admission crée une sortie.
     if(t.visits){
@@ -881,10 +954,22 @@ const Direction=(()=>{
         }
       }
     }else list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+    // Après le dernier écart de ronde, sans déplacer une décision déjà prise.
+    const seed=t.deck[s.day];
+    if(t.video&&seed%2===0){
+      const at=cameraAt(s.day),sector=cameraSector(seed);
+      const index=list.filter(m=>serviceMinute(m.time)<=at).length,rec=t.records[index];
+      const alert=cameraTask("camera",sector,clockAt(at),final,rec?.option);
+      list.splice(index,0,alert);
+      if(rec){
+        list.push(cameraTask("field",sector,clockAt(at+alert.duration),final));
+        list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
+      }
+    }
     return list;
   }
   function dossier(s,index=s.desk.records.length){
-    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance||s.desk.visits||badgeDue(s)?schedule(s)[index]||null:callAt(s,index);
+    return s.desk.chief||s.desk.pending?.length||s.desk.pauseMode||s.desk.maintenance||s.desk.visits||badgeDue(s)||s.desk.video||videoDue(s)?schedule(s)[index]||null:callAt(s,index);
   }
   // Appel des équipes. La journée et la nuit ont chacune leur propre validation.
   function rollTime(s,d,p){
@@ -1186,13 +1271,14 @@ const Direction=(()=>{
     s.desk.active=true;
     return true;
   }
-  function decide(s,option,agent=null,note=""){
+  function decide(s,option,agent=null,note="",sighting=0){
     if(typeof note!=="string"||note.length>240)return false;
     if(s.finish||!s.desk.active||nextCheckpoint(s)||!Number.isInteger(option))return false;
     const m=dossier(s);
     if(!m||!m.choices[option])return false;
     if(option===0&&!mobile(s).some(x=>x.i===agent&&x.ready))return false;
-    s.desk.records.push({option,agent:option===0?agent:null,...(note.trim()?{note:note.trim()}:{})});
+    if(!Number.isInteger(sighting)||sighting<0||sighting>(m.task==="camera"?2:0))return false;
+    s.desk.records.push({option,...(m.task==="camera"?{sighting}:{}),agent:option===0?agent:null,...(note.trim()?{note:note.trim()}:{})});
     return true;
   }
   function outcome(s){
@@ -1204,7 +1290,7 @@ const Direction=(()=>{
       fees+=choice.fee;trust+=choice.trust;q[m.r]+=choice.quality;
       if(choice.delay)carry=m.id;
       if(choice.pending)pending.push({route:m.route,alert:m.task==="finding"});
-      const ref=access(m)?{task:m.task,visit:m.visit,time:m.time,final:m.final,missing:m.missing}:technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
+      const ref=video(m)?{task:m.task,sector:m.sector,time:m.time,final:m.final,...(m.task==="camera"?{sighting:rec.sighting}:{})}:access(m)?{task:m.task,visit:m.visit,time:m.time,final:m.final,missing:m.missing}:technical(m)?{task:m.task,issue:m.issue,time:m.time}:m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
       if(isRadio(m)){
         ref.patrol=m.patrol;
         ref.failed=rec.option===2&&t.deck[s.day]%3===0;
@@ -1235,15 +1321,21 @@ const Direction=(()=>{
         (r.who===null||Number.isInteger(r.who)&&r.who>=TEMP&&r.who<s.energy.length)&&(r.relay===null||typeof r.relay==="boolean"))))return false;
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
-       !handoff(t)||(t.visits!==undefined&&typeof t.visits!=="boolean")||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
+       !handoff(t)||(t.video!==undefined&&typeof t.video!=="boolean")||(t.visits!==undefined&&typeof t.visits!=="boolean")||(t.maintenance!==undefined&&typeof t.maintenance!=="boolean")||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
        (t.double!==undefined&&typeof t.double!=="boolean")||
-       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)+(t.visits?2:0)+Number(!!badgeDue(s))||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)+(t.maintenance?2:0)+(t.visits?2:0)+Number(!!badgeDue(s))+(t.video?2:0)+Number(!!videoDue(s))||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
       (h.removed==null||Array.isArray(h.removed)&&h.removed.every(r=>r&&Number.isInteger(r.d)&&r.d>=0&&r.d<s.calendar.length&&Number.isInteger(r.k)&&r.k>=0&&r.k<width(h.rules||defaults(s))))))return false;
     const historyRecord=(r,d)=>{
       if(!validRecord(r,d)||typeof r.follow!=="boolean"||r.duration!==undefined&&(!Number.isInteger(r.duration)||r.duration<1||r.duration>60))return false;
+      if(video(r)){
+        if(!Number.isInteger(r.sector)||!sectors[r.sector]||r.final!==(d===lastDay(s)))return false;
+        const m=describe(r);
+        return (r.task==="camera"?[0,1,2].includes(r.sighting):r.sighting===undefined)&&
+          m.follow===r.follow&&m.duration===r.duration&&!!m.choices[r.option];
+      }
       if(access(r)){
         if(!Number.isInteger(r.visit)||r.visit<0||r.visit!==d-Number(r.task==="badge")||r.final!==(r.visit===lastDay(s)))return false;
         const m=describe(r);
@@ -1265,8 +1357,8 @@ const Direction=(()=>{
       return alerts.every((r,i)=>r.patrol===round.agent&&(r.agent===null||r.agent!==r.patrol)&&
         serviceMinute(r.time)===serviceMinute(round.time)+20+i*5&&r.duration===(i?20:25));
     }
-    if(!s.history.every((h,d)=>handoff(h)&&((!h.records&&!badgeDue(s,d))||Array.isArray(h.records)&&h.records.length<=15&&
-      h.records.every(r=>historyRecord(r,d))&&visitHistory(s,h.records,d)&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!access(r)&&!technical(r)),d))))return false;
+    if(!s.history.every((h,d)=>handoff(h)&&((!h.records&&!badgeDue(s,d)&&!videoDue(s,d))||Array.isArray(h.records)&&h.records.length<=18&&
+      h.records.every(r=>historyRecord(r,d))&&videoHistory(s,h.records,d)&&visitHistory(s,h.records,d)&&maintenanceHistory(h.records,d)&&radioHistory(h.records.filter(r=>!video(r)&&!access(r)&&!technical(r)),d))))return false;
     if(t.pauseMode!==undefined&&typeof t.pauseMode!=="boolean"||
       !pausesOK(s,s.day,t.pauses,t.sheets)||t.pauses?.length&&(!t.active||!t.pauseMode)||
       !s.history.every((h,d)=>pausesOK(s,d,h.pauses,h.sheets)))return false;
@@ -1280,7 +1372,8 @@ const Direction=(()=>{
           !Number.isInteger(p.by)||p.by<TEMP||p.by>=s.energy.length))return false;
     }
     const replay={...s,desk:{...t,records:[]}};
-    return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent));
+    return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent,"",r.sighting)&&
+      r.sighting===replay.desk.records.at(-1).sighting);
   }
   function create(seed=Date.now(),month=null){
     if(month!==null&&!lengthOf(month))throw Error("Mois de campagne invalide");
@@ -1919,7 +2012,7 @@ const Direction=(()=>{
     return {income,penalty,payroll,premiums,temp,overtime,extraHours,net,missing,loss,count:keys.length,hits:keys.length-missing.length};
   }
   function advance(s){
-    if(s.finish||(!s.desk?.active&&badgeDue(s))||s.desk?.active&&(dossier(s)||nextCheckpoint(s)))return false;
+    if(s.finish||(!s.desk?.active&&(badgeDue(s)||videoDue(s)))||s.desk?.active&&(dossier(s)||nextCheckpoint(s)))return false;
     initDesk(s);
     const d=s.day,row=s.plan[d],f=outcome(s),t=s.desk;
     s.cash+=f.net;s.ratings=f.ratings.slice();t.client=f.client;
@@ -1999,7 +2092,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,video,videoDue,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

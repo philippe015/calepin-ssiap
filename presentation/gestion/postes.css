@@ -697,3 +697,26 @@ details.work33>.work33>header{display:none}
 @media(max-width:520px),(min-width:931px) and (max-width:1030px){#audioOpen span{display:none}}
 @media(max-width:391px){#modes span{display:none}#modes svg{display:block}.utilities button{min-width:33px}#audioPanel{padding:15px}}
 @media(max-width:350px){.brand small{letter-spacing:.08em}.utilities button{min-width:30px}}
+/* Veille vidéo simulée */
+.video36{background:linear-gradient(145deg,#142d42,#081827);padding:16px;border-bottom:1px solid #2e485f}
+.caption36{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.caption36 small{font-size:13px;font-weight:600;color:var(--accent)}
+.caption36 h2{margin-top:5px;font-size:21px}
+.caption36>b{font-size:11px;color:#fed398;background:#352a20;border:1px solid #725832;border-radius:6px;padding:4px 7px;letter-spacing:.04em}
+.views36{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.views36>div{position:relative}
+.views36 .view36{width:100%;border:1px solid #53718b}
+.views36>div:last-child .view36{border-color:#eab575}
+.views36>div>span{display:block;color:#aac0d7;font-weight:600;font-size:13px;margin:6px 0 0}
+.views36>div:last-child>span{color:#ffd39e}
+.views36>div>span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 6px 1px 0}
+#swap36,#compare36{margin-top:10px;color:var(--accent)}
+.reading36{margin:12px 0;padding:0;border:0;min-width:0;display:grid;gap:7px}
+.reading36 legend{color:#dbeaff;font-weight:650;margin-bottom:9px}
+.reading36 label{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;color:#c8daed;background:#0a192a;border:1px solid #30475d;border-radius:10px;min-height:43px;line-height:1.35}
+.reading36 input{flex:none;accent-color:var(--accent);height:18px;width:18px;margin:0}
+.reading36 label:has(:checked){background:#103331;border-color:#33947f;color:#9effe5}
+.feedback36{border:1px solid #2c5e65;background:#0c2332;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.feedback36 .caseHead32 strong{color:var(--accent)}
+.brief .feedback36 p{margin:9px 0 0;white-space:pre-wrap}
+@media(max-width:520px){.video36{padding:12px}.caption36 h2{font-size:18px}.views36{gap:7px}.caption36 small,.views36>div>span{font-size:12px}}
