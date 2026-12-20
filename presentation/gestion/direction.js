@@ -589,6 +589,110 @@ const Direction=(()=>{
     if(r.task)return fieldTask(r.task,r.route,r.time,r.alert,r.final);
     return callAt({day:0,desk:{deck:[r.id],carry:r.follow?r.id:null}},0);
   }
+  // Chaque appel possède une case dans les planches d’illustrations de jour et de nuit.
+  const sceneOrder=[
+    0,2,4,6,8,9,12,15,17,18,20,22,25,26,28,29,
+    30,32,34,36,38,41,42,44,45,47,50,52,54,55,58,null,
+    1,3,5,7,10,11,13,14,16,19,21,23,24,27,31,33,
+    35,37,39,40,43,46,48,49,51,53,56,57,59,60,61,null
+  ];
+  function sceneFor(m){
+    if(m.task==="activity")return 80+m.event;
+    if(m.task==="attendance")return m.delay<0?92:m.delay>0?93:m.relief?94:m.period?63:31;
+    if(m.task==="round")return 64+m.route;
+    if(m.task==="finding")return 74;
+    if(m.task==="review")return 75;
+    if(m.task==="radio")return 72;
+    if(m.task==="support")return 73;
+    if(m.task==="break")return 76;
+    if(m.task==="briefing")return 95;
+    if(m.task==="book")return 77;
+    if(m.task==="equipment")return 78;
+    if(m.task==="report")return 79;
+    const index=Number.isInteger(m.id)?sceneOrder.indexOf(m.id):-1;
+    return index<0?77:index;
+  }
+  // Le journal reste la source de vérité, y compris pour les parties antérieures.
+  function followups(s){
+    const t=s.desk,days=s.history.slice(),items=[];
+    if(t.active)days.push(outcome(s));
+    const current=t.active?dossier(s):null;
+    const now=t.active?(nextCheckpoint(s)?.at??(current?serviceMinute(current.time):1785)):0;
+    for(const [d,f] of days.entries()){
+      const records=f.records||[],next=days[d+1]?.records||[];
+      const pending=d+1===s.day&&!s.finish?t.pending:f.pending;
+      for(const [j,source] of records.entries()){
+        const m=describe(source),choice=m.choices[source.option];
+        if(!choice?.delay&&!choice?.pending)continue;
+        const carry=!!choice.delay;
+        const isMatch=r=>carry?r.follow&&!r.task&&r.id===m.id:r.task==="review"&&r.route===m.route&&r.alert===(m.task==="finding");
+        const response=next.find(isMatch);
+        const position=(pending||[]).findIndex(p=>p.route===m.route&&p.alert===(m.task==="finding"));
+        const due=response?describe(response).time:carry?"06:20":position===1?"07:05":"06:35";
+        const end=response?serviceMinute(due)+(response.duration||0):null;
+        const status=response?(d+1<s.history.length||now>=end?"closed":"assigned"):
+          s.finish||d+1<s.history.length?"open":d===s.day?"sending":"waiting";
+        items.push({id:"J"+(d+1)+"-"+String(j+1).padStart(2,"0"),d,source,response,m,due,end,status,carry});
+      }
+    }
+    return items;
+  }
+  // Un changement de priorité modifie l'ordre de la prochaine équipe uniquement.
+  function prioritize(s,route){
+    const t=s.desk;
+    if(s.finish||t.active||t.pending?.length!==2||t.pending[1].route!==route)return false;
+    t.pending=t.pending.slice().reverse();
+    return true;
+  }
+  const equipment=["Trousseau technique","Trousseau logistique","Badge de dépannage","Radio de réserve 01","Radio de réserve 02"];
+  function deskTime(s){
+    if(!s.desk?.active||s.finish||nextCheckpoint(s))return null;
+    const m=dossier(s);
+    return {d:s.day,at:m?serviceMinute(m.time):1785};
+  }
+  function borrowers(s){
+    const time=deskTime(s);
+    if(!time||!dossier(s))return [];
+    const {at,d}=time;
+    return fieldCrew(s).filter(({i,k})=>{
+      const late=s.desk.sheets?.find(sheet=>sheet.period===k%2)?.lines.find(r=>r.k===k&&r.delay>0);
+      if(shift(s,d,k).start*60+(late?.delay||0)>at||pauseAt(s.desk.pauses,i,at,at+1))return false;
+      return !s.desk.records.some((r,j)=>{
+        if(r.agent!==i)return false;
+        const task=dossier(s,j);
+        return serviceMinute(task.time)+(task.duration||0)>at;
+      });
+    });
+  }
+  function lend(s,asset,i){
+    if(!Number.isInteger(asset)||!equipment[asset]||!borrowers(s).some(x=>x.i===i))return false;
+    const time=deskTime(s),loans=s.loans||[];
+    if(loans.some(x=>x.asset===asset&&(!x.back||x.d===time.d&&x.at===time.at)))return false;
+    s.loans=[...loans,{asset,i,...time}];
+    return true;
+  }
+  function returnLoan(s,index){
+    const time=deskTime(s);
+    if(!time||!Number.isInteger(index)||!s.loans?.[index]||s.loans[index].back)return false;
+    s.loans=s.loans.map((x,j)=>j===index?{...x,back:time}:x);
+    return true;
+  }
+  function loansOK(s){
+    if(s.loans===undefined)return true;
+    if(!Array.isArray(s.loans)||s.loans.length>equipment.length*s.calendar.length*10)return false;
+    const previous=new Map(),value=x=>1440*x.d+x.at;
+    const validTime=x=>x&&Number.isInteger(x.d)&&x.d>=0&&x.d<s.history.length+Number(!!s.desk?.active)&&
+      Number.isInteger(x.at)&&x.at>=360&&x.at<=1785;
+    return s.loans.every(x=>{
+      if(!validTime(x)||!Number.isInteger(x.asset)||!equipment[x.asset]||!Number.isInteger(x.i)||x.i<0)return false;
+      const k=s.plan[x.d].indexOf(x.i),last=previous.get(x.asset);
+      if(k<0||last&&(!last.back||value(last.back)>value(x)||value(last)>=value(x)))return false;
+      const job=shift(s,x.d,k);
+      if(job.start*60>x.at||job.end*60<=x.at||x.back!==undefined&&(!validTime(x.back)||value(x.back)<value(x)))return false;
+      previous.set(x.asset,x);
+      return true;
+    });
+  }
   function schedule(s){
     const t=s.desk,list=[];
     for(let i=0,m;(m=callAt(s,i));i++)list.push(m);
@@ -1729,13 +1833,13 @@ const Direction=(()=>{
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
-    if(!plansOK||!deskValid(s))return false;
+    if(!plansOK||!deskValid(s)||!loansOK(s))return false;
     // Les sauvegardes antérieures gardaient les anciennes lignes jusqu'à la
     // relève. Les convertir une seule fois après avoir vérifié leur cohérence.
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

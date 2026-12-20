@@ -550,3 +550,69 @@ details.rollReport summary{cursor:pointer;color:var(--accent)}
 .trace31 li small{font-size:11px;color:inherit}
 .trace31 footer{padding:10px 14px;color:#c5d5e6;background:none;display:block;font-size:12px;text-align:left;margin:0}
 .entry .observation31{border-left:2px solid #5ecdbb;padding-left:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Vignettes des événements et suivi des transmissions */
+.thumb32,.full32{position:relative;display:block;isolation:isolate;overflow:hidden;padding:0;min-height:0;aspect-ratio:3/2;background:#112235 url(usine.webp) center/cover;border-radius:10px;border:1px solid #416079;flex-shrink:0;cursor:zoom-in}
+.thumb32:hover{border-color:var(--accent);background-color:#112235}
+.picture32{display:block;position:absolute;inset:-1.6%;background-size:400% 400%;background-repeat:no-repeat;pointer-events:none}
+.mini32{width:91px}
+.head32{width:106px}
+.rollHead .head32+div{flex:1}
+.sceneHero32{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:21px;padding:17px;background:radial-gradient(ellipse at 10% 12%,#1d4054,transparent 82%),#0a192b;border-bottom:1px solid #29415b;min-height:0}
+.sceneHero32 h2{margin:10px 0 0;line-height:1.13;text-wrap:balance}
+.sceneHero32 small{line-height:1.4}
+.sceneHero32 small svg{flex-shrink:0}
+.lead32{width:100%;border-color:#5a7385;box-shadow:0 6px 14px #0003}
+.expand32{display:flex;align-items:center;position:absolute;bottom:6px;right:6px;gap:4px;padding:5px 8px;background:#051225df;color:white;border:1px solid #ffffff47;font-size:11px;border-radius:7px}
+.expand32 svg{width:13px;height:13px}
+.illustrated32{display:flow-root}
+.illustrated32 .mini32{float:left;margin:0 13px 8px 0}
+.illustrated32>p:first-of-type{clear:both}
+#sceneView{width:min(580px,94vw);padding:16px;background:#0d1929;color:var(--ice);border:1px solid #3e586c;border-radius:16px}
+#sceneView h2{font-size:18px;margin:0;overflow-wrap:anywhere}
+#sceneView .full32{margin:14px auto 0;width:min(100%,100vh);cursor:default}
+#sceneView::backdrop{background:#010810cf}
+.caseHead32,.caseState32{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.caseHead32 strong{display:block;margin:4px 0;color:#ebf9ff}
+.caseHead32 small,.caseHead32 span:not(.picture32){color:#a6c1d9;font-size:12px}
+.caseState32{font-size:13px;justify-content:space-between}
+.ticket32,.book32{padding:13px;margin:10px 0;background:#0b1828;border:1px solid #304860;border-radius:12px}
+.ticket32 p,.station .ticket32 p{font-size:13px;line-height:1.5;color:#c2d7e8;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ticket32 p.observation31{border-left:2px solid #55dfbd;padding-left:9px;color:#dcf4ff}
+.ticket32 button[data-first-case]{width:100%;margin-top:11px;color:var(--accent)}
+.handover32 h3,.book32 summary{font-size:15px;color:var(--accent)}
+.book32 summary{cursor:pointer;line-height:1.5;font-weight:650}
+.book32>.row{margin-top:12px;gap:6px;font-size:13px}
+.book32 label{display:flex;align-items:center;gap:6px}
+.onlyOpen32{accent-color:var(--accent);width:18px;height:18px}
+.book32:has(.onlyOpen32:checked) .ticket32[data-status="closed"]{display:none}
+.book32:has(.onlyOpen32:checked) .cases32:not(:has(.ticket32:not([data-status="closed"])))::after{content:"Tous les dossiers sont clôturés.";display:block;margin:12px 0}
+@media(max-width:620px){
+ .sceneHero32{padding:12px;gap:12px;grid-template-columns:42% 1fr}
+ .sceneHero32 h2{font-size:18px;margin-top:6px;overflow-wrap:anywhere}
+ .sceneHero32 small{padding:0;background:transparent;border:0;font-size:12px}
+ .sceneHero32 small svg{display:none}
+ .expand32{font-size:0;gap:0;bottom:4px;right:4px;padding:4px}
+ .mini32{width:74px}
+ .head32{width:70px}
+ .rollHead{gap:9px;flex-wrap:wrap}
+ .rollHead h2{font-size:17px}
+ .rollHead .head32+div{min-width:120px}
+ .caseHead32{gap:9px}
+ .book32,.ticket32{padding:10px}
+ .caseHead32 strong{font-size:14px}
+ .caseState32{flex-wrap:wrap;gap:5px}
+}
+@media print{.thumb32,.book32,#sceneView{display:none!important}}
+.gear32{width:calc(100% - 32px);margin:12px 16px 0;justify-content:flex-start;background:#0b1828;border:1px solid #2a435b;font-size:13px;font-weight:600;gap:7px;min-height:40px}
+.gear32 b{margin-left:auto;font-size:12px}
+.report .gear32{width:100%;margin:12px 0}
+.issue32{display:grid;gap:10px;padding:14px 0;margin:6px 0}
+.issue32 label{display:grid;gap:5px;font-size:13px;color:var(--sub)}
+.issue32 select{width:100%;min-width:0;background:#11263d;color:var(--ice);padding:10px;border:1px solid #34516e;border-radius:8px}
+@media(max-width:420px){.gear32{width:calc(100% - 24px);margin:9px 12px 0;font-size:12px;padding:7px 9px}}
+@media print{.gear32{display:none!important}}
+.handover32{margin-top:14px}
+.bookHead32{margin-top:10px;font-size:13px;gap:8px;justify-content:space-between}
+.bookHead32 label{flex:1}
+.bookHead32 .mini32{width:64px}
+@media(max-width:390px){.bookHead32 .mini32{width:50px}.bookHead32 button.caseCSV32{padding:9px}}
