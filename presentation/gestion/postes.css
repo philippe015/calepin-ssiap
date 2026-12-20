@@ -394,3 +394,63 @@
 .playNow button{flex-shrink:0}
 .option p.red{color:var(--red)}
 @media(max-width:680px){.playNow{flex-direction:column;align-items:stretch}}
+
+/* Chef de poste */
+.chief{background:#102944;border-color:#325679}
+.chief b{color:#abd8ff}
+.chief input{accent-color:#83c6ff}
+.chief+.doubleDuty{margin-top:-5px}
+.timeline28{background:#0b1524;color:var(--sub);padding:11px 20px;font-size:13px;border-bottom:1px solid var(--line)}
+.timeline28 summary,.duty28 summary{cursor:pointer;color:#c5dcf3;line-height:24px}
+.timeline28 summary b{float:right;color:var(--accent);font-size:12px}
+.timeline28>div,.dutyClock,.unit28,.route28 li{display:flex;align-items:center;gap:10px}
+.timeline28>div{border-top:1px solid var(--line);padding:7px 0}
+.timeline28>div b,.unit28 div{flex:1}
+.timeline28>div span{font-variant-numeric:tabular-nums}
+.duty28,.route28,.transfer28,.patrol28{border:1px solid #2e465d;background:#0a1726;border-radius:12px;margin:12px 0;overflow:hidden}
+.dutyClock{background:#122c44;color:#a6d9ff;padding:11px 13px;font-size:14px}
+.dutyClock span{font-size:12px}
+.dutyClock strong{margin-left:auto;font-size:11px;letter-spacing:.07em}
+.duty28 details{padding:9px 13px;font-size:13px}
+.duty28 details>small{display:block;margin:8px 0}
+.unit28{border-top:1px solid var(--line);padding:9px 0}
+.unit28 span{color:#9bcfff;font-weight:700}
+.unit28 div small{display:block}
+.unit28 em{font-size:12px;font-style:normal;text-align:right;max-width:38%}
+.busy28{padding:9px 13px;color:var(--gold);background:#292520}
+.route28,.transfer28,.patrol28{padding:12px 14px}
+.route28 b,.transfer28 b{color:#8ce6d0}
+.route28 ol{margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.route28 li{align-items:flex-start;flex-direction:column;gap:5px;font-size:13px;overflow-wrap:anywhere;position:relative}
+.route28 li span{color:var(--accent);background:#133737;border:1px solid #2e6866;border-radius:50%;font-weight:750;width:28px;line-height:26px;text-align:center}
+.route28 li:not(:last-child)::after{content:"";position:absolute;left:34px;right:-4px;top:13px;height:1px;background:#386565}
+.transfer28{border-color:#695334;background:#28231e}
+.transfer28 b,.transfer28 div{color:var(--gold)}
+.transfer28 div{margin-top:5px}
+.transfer28 p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0;color:#ffe9c2}
+.note28{display:block;margin:18px 0;font-weight:700}
+.note28 small{display:block;font-weight:400}
+.note28 textarea{margin-top:8px;display:block;width:100%;padding:12px;background:#0a1525;color:var(--ice);border:1px solid #45617c;font:inherit;font-weight:400;border-radius:8px;resize:vertical}
+#callType{grid-column:1/-1}
+#vacation28{display:none}
+@media(max-width:600px){
+  .timeline28{padding:9px 14px;font-size:12px}
+  .timeline28 summary b{font-size:11px}
+  .route28 li{font-size:12px}
+  .dutyClock{gap:7px;padding:10px;font-size:13px}
+  .duty28 summary{font-size:12px}
+  .option button{white-space:normal;text-align:left;overflow-wrap:anywhere}
+}
+@media print{
+  @page duty{size:A4 portrait;margin:13mm}
+  body:has(#vacation28)>:not(#vacation28){display:none!important}
+  #vacation28{display:block!important;page:duty;font:10pt/1.35 sans-serif;color:#102537}
+  #vacation28 *{color:#102537!important;background:white!important;box-shadow:none!important;border-color:#9caebb!important}
+  #vacation28 header{display:block!important;border-bottom:2px solid #173b58;padding-bottom:5px}
+  #vacation28 h1{font-size:17pt;margin:5px 0}
+  #vacation28 h2{font-size:13pt;margin:14px 0 7px;break-after:avoid}
+  #vacation28 .row{display:flex!important;justify-content:space-between;border-bottom:1px solid #dfe6ef;padding:4px 0}
+  #vacation28 .entry,#vacation28 .transfer28,#vacation28 .patrol28,#vacation28 .row{break-inside:avoid}
+  #vacation28 .entry,#vacation28 .transfer28,#vacation28 .patrol28{padding:7px 10px;margin:6px 0}
+  #vacation28 .entry p,#vacation28 header p{margin:3px 0}
+}
