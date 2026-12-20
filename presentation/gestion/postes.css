@@ -536,3 +536,17 @@
 .review29>p.red{color:#ff9698}
 details.rollReport summary{cursor:pointer;color:var(--accent)}
 @media(max-width:480px){.controls30{gap:7px}.controls30 label{flex-basis:100%}.controls30 small{flex-basis:100%}.key30{gap:8px}}
+/* Suivi des liaisons de ronde */
+.radio31:has(input:disabled){opacity:.65;cursor:default}
+.trace31{--signal:#61e5c7;--tint:#102e36;border:1px solid #29615e;border-radius:12px;background:#0b1929;margin:14px 0;overflow:hidden}
+.trace31.lost31{--signal:#ffca7e;--tint:#35271f;border-color:#805638}
+.trace31 header{display:flex;align-items:center;gap:8px;color:var(--signal);background:var(--tint);padding:10px 14px;font-weight:750;font-size:14px}
+.trace31>strong{display:block;padding:12px 14px 6px;font-size:15px;overflow-wrap:anywhere}
+.trace31 ol{margin:0;padding:0 14px;list-style:none}
+.trace31 li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;color:#a8bed3;font-size:13px;border-bottom:1px solid #22354c}
+.trace31 li b{font-weight:550;overflow-wrap:anywhere}
+.trace31 li span{font-variant-numeric:tabular-nums}
+.trace31 li.received31{color:#65dfc6}
+.trace31 li small{font-size:11px;color:inherit}
+.trace31 footer{padding:10px 14px;color:#c5d5e6;background:none;display:block;font-size:12px;text-align:left;margin:0}
+.entry .observation31{border-left:2px solid #5ecdbb;padding-left:9px;white-space:pre-wrap;overflow-wrap:anywhere}

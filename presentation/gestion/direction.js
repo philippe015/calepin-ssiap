@@ -565,7 +565,27 @@ const Direction=(()=>{
       title:round?"Ronde "+(r?"de sûreté":"incendie"):resumed?"Contrôle de reprise":"Écart signalé en ronde",
       call:round?"Choisissez qui couvrira ce circuit de trois points. Le rondier sera indisponible pendant 45 minutes.":resumed?(alert?finding:"La ronde de nuit n’a pas été assurée. Le circuit reste à contrôler."):finding};
   }
+  // Le contact radio est une étape de la ronde, avec la même heure de retour.
+  const isRadio=m=>m.task==="radio"||m.task==="support";
+  function radioTask(task,route,time,patrol,final){
+    const {r,place,points}=circuits[route],retry=task==="support";
+    const choices=[
+      {label:"Envoyer un collègue disponible",fee:0,trust:1,quality:1,effort:5,result:"Le collègue a rejoint le rondier. Retour en binôme."},
+      {label:"Mobiliser la permanence du site",fee:85,trust:1,quality:1,effort:0,result:"La permanence a retrouvé le rondier et confirmé sa situation au PC."}
+    ];
+    if(!retry)choices.push({label:"Rappeler sur le canal de secours",fee:0,trust:0,quality:0,effort:0,result:"Nouvel appel du PC sur le canal de secours."});
+    return {task,route,time,patrol,final,r,key:r?"Sûreté":"Incendie",place,points,night:true,alert:true,follow:false,
+      duration:retry?20:25,choices,title:retry?"Toujours sans réponse":"Contact radio manqué",
+      call:retry?"Le deuxième appel est resté sans réponse. Choisissez un appui pour vérifier la situation sur place.":"Le PC attendait un appel du rondier. Aucun message reçu. Choisissez un appui ou essayez le canal de secours."};
+  }
+  function radioState(r,now=Infinity){
+    if(!isRadio(r))return null;
+    const at=serviceMinute(r.time)+(r.option===2?5:10);
+    if(now<at)return {at,state:"waiting"};
+    return {at,state:r.failed?"failed":"clear"};
+  }
   function describe(r){
+    if(isRadio(r))return radioTask(r.task,r.route,r.time,r.patrol,r.final);
     if(r.task)return fieldTask(r.task,r.route,r.time,r.alert,r.final);
     return callAt({day:0,desk:{deck:[r.id],carry:r.follow?r.id:null}},0);
   }
@@ -585,11 +605,23 @@ const Direction=(()=>{
       }
       const sort=()=>list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
       sort();
-      // Un compte rendu n’arrive qu’après le retour effectif, jamais pour une ronde manquée.
-      const round=list.filter(m=>m.task==="round")[seed%2],rec=t.records[list.indexOf(round)];
-      if(seed%4!==3&&rec&&rec.option!==2){
-        list.push(fieldTask("finding",round.route,clockAt(serviceMinute(round.time)+round.duration),true,final));
-        sort();
+      // Insérer les événements dans l’ordre pour ne jamais décaler une décision passée.
+      for(const [j,round] of list.filter(m=>m.task==="round").entries()){
+        const rec=t.records[list.indexOf(round)];
+        if(!rec||rec.option===2)continue;
+        const start=serviceMinute(round.time);
+        if(t.radio&&(seed%4===0||seed%8===3)&&j===Math.floor(seed/4)%2){
+          const alert=radioTask("radio",round.route,clockAt(start+20),rec.agent,final);
+          list.push(alert);sort();
+          if(t.records[list.indexOf(alert)]?.option===2&&seed%3===0){
+            list.push(radioTask("support",round.route,clockAt(start+25),rec.agent,final));
+            sort();
+          }
+        }
+        if(seed%4!==3&&j===seed%2){
+          list.push(fieldTask("finding",round.route,clockAt(start+round.duration),true,final));
+          sort();
+        }
       }
     }else list.sort((a,b)=>serviceMinute(a.time)-serviceMinute(b.time));
     return list;
@@ -897,12 +929,13 @@ const Direction=(()=>{
     s.desk.active=true;
     return true;
   }
-  function decide(s,option,agent=null){
+  function decide(s,option,agent=null,note=""){
+    if(typeof note!=="string"||note.length>240)return false;
     if(s.finish||!s.desk.active||nextCheckpoint(s)||!Number.isInteger(option))return false;
     const m=dossier(s);
     if(!m||!m.choices[option])return false;
     if(option===0&&!mobile(s).some(x=>x.i===agent&&x.ready))return false;
-    s.desk.records.push({option,agent:option===0?agent:null});
+    s.desk.records.push({option,agent:option===0?agent:null,...(note.trim()?{note:note.trim()}:{})});
     return true;
   }
   function outcome(s){
@@ -915,7 +948,11 @@ const Direction=(()=>{
       if(choice.delay)carry=m.id;
       if(choice.pending)pending.push({route:m.route,alert:m.task==="finding"});
       const ref=m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
-      return {...ref,follow:m.follow,option:rec.option,agent:rec.agent,...(m.duration?{duration:m.duration}:{})};
+      if(isRadio(m)){
+        ref.patrol=m.patrol;
+        ref.failed=rec.option===2&&t.deck[s.day]%3===0;
+      }
+      return {...ref,follow:m.follow,option:rec.option,agent:rec.agent,...(rec.note?{note:rec.note}:{}),...(m.duration?{duration:m.duration}:{})};
     });
     const sheets=t.sheets||[],attendance=rollCosts(sheets.flatMap(x=>x.lines),s,s.day);
     trust-=attendance.trust;
@@ -932,7 +969,7 @@ const Direction=(()=>{
     const route=p=>p&&Number.isInteger(p.route)&&!!circuits[p.route]&&typeof p.alert==="boolean";
     const handoff=o=>(o.note===undefined||typeof o.note==="string"&&o.note.length<=400)&&
       (o.pending===undefined||Array.isArray(o.pending)&&o.pending.length<=2&&o.pending.every(route));
-    const validRecord=(r,d=s.day)=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
+    const validRecord=(r,d=s.day)=>r&&(r.note===undefined||typeof r.note==="string"&&r.note.length<=240)&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
       (r.option===0?employed(s,r.agent,d):r.agent===null);
     if(t.attendance!==undefined&&typeof t.attendance!=="boolean"||!sheetsOK(s,s.day,t.sheets)||
       t.sheets?.length&&(!t.active||!t.attendance)||!s.history.every((h,d)=>sheetsOK(s,d,h.sheets)))return false;
@@ -941,9 +978,9 @@ const Direction=(()=>{
         (r.who===null||Number.isInteger(r.who)&&r.who>=TEMP&&r.who<s.energy.length)&&(r.relay===null||typeof r.relay==="boolean"))))return false;
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
-       !handoff(t)||(t.chief!==undefined&&typeof t.chief!=="boolean")||
+       !handoff(t)||(t.radio!==undefined&&typeof t.radio!=="boolean")||(t.chief!==undefined&&typeof t.chief!=="boolean")||
        (t.double!==undefined&&typeof t.double!=="boolean")||
-       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>8||
+       !(t.carry===null||id(t.carry)&&t.carry<baseCount)||!Array.isArray(t.records)||t.records.length>(t.radio&&t.chief?10:8)||
        (!t.active&&t.records.length)||(s.finish&&t.active))return false;
     if(!s.history.every(h=>(h.client==null||Number.isInteger(h.client)&&h.client>=0&&h.client<=100)&&
       (h.fees==null||Number.isInteger(h.fees)&&h.fees>=0)&&
@@ -951,11 +988,21 @@ const Direction=(()=>{
     const historyRecord=(r,d)=>{
       if(!validRecord(r,d)||typeof r.follow!=="boolean"||r.duration!==undefined&&(!Number.isInteger(r.duration)||r.duration<1||r.duration>60))return false;
       if(r.task===undefined)return id(r.id)&&(!r.follow||r.option!==2);
-      if(!route(r)||!["round","finding","review"].includes(r.task)||r.follow!==(r.task==="review")||
+      if(!route(r)||!["round","finding","review","radio","support"].includes(r.task)||r.follow!==(r.task==="review")||
          typeof r.final!=="boolean"||typeof r.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))return false;
       return !!describe(r).choices[r.option];
     };
-    if(!s.history.every((h,d)=>handoff(h)&&(!h.records||Array.isArray(h.records)&&h.records.length<=8&&h.records.every(r=>historyRecord(r,d)))))return false;
+    function radioHistory(records,d){
+      const alerts=records.filter(isRadio);
+      if(!alerts.length)return records.length<=8;
+      const [a,b]=alerts,round=records.find(r=>r.task==="round"&&r.route===a.route);
+      if(!round||round.option===2||a.task!=="radio"||alerts.length>2||records.indexOf(round)>=records.indexOf(a)||
+        a.failed!==(a.option===2&&t.deck[d]%3===0)||a.failed!==!!b||b&&(b.task!=="support"||b.failed!==false||b.route!==a.route))return false;
+      return alerts.every((r,i)=>r.patrol===round.agent&&(r.agent===null||r.agent!==r.patrol)&&
+        serviceMinute(r.time)===serviceMinute(round.time)+20+i*5&&r.duration===(i?20:25));
+    }
+    if(!s.history.every((h,d)=>handoff(h)&&(!h.records||Array.isArray(h.records)&&h.records.length<=10&&
+      h.records.every(r=>historyRecord(r,d))&&radioHistory(h.records,d))))return false;
     if(t.pauseMode!==undefined&&typeof t.pauseMode!=="boolean"||
       !pausesOK(s,s.day,t.pauses,t.sheets)||t.pauses?.length&&(!t.active||!t.pauseMode)||
       !s.history.every((h,d)=>pausesOK(s,d,h.pauses,h.sheets)))return false;
@@ -1688,7 +1735,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
