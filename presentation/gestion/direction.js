@@ -597,6 +597,134 @@ const Direction=(()=>{
   function dossier(s,index=s.desk.records.length){
     return s.desk.chief||s.desk.pending?.length?schedule(s)[index]||null:callAt(s,index);
   }
+  // Appel des équipes. La journée et la nuit ont chacune leur propre validation.
+  function rollTime(s,d,p){
+    const keys=slots(s,d).filter(k=>k%2===p);
+    return keys.length?Math.min(...keys.map(k=>shift(s,d,k).start))*60-15:null;
+  }
+  function nextRoll(s){
+    const t=s.desk;
+    if(!t?.attendance||!t.active||s.finish)return null;
+    const m=dossier(s),now=m?serviceMinute(m.time):1785;
+    for(const p of [0,1]){
+      if(t.sheets?.some(x=>x.period===p))continue;
+      const at=rollTime(s,s.day,p);
+      if(at!==null&&at<=now)return {period:p,at};
+    }
+    return null;
+  }
+  // Créneaux déjà inscrits dans ce mois, ventilés à minuit le lundi.
+  function standbyHours(s,k,i){
+    const d=s.day,job=shift(s,d,k),start=d*24+job.start,end=d*24+job.end;
+    const monday=(d-weekday(s.month,d))*24;
+    let peak=0,rest=true;
+    for(let w=monday;w<end;w+=168){
+      let hours=0;
+      for(let n=Math.max(0,w/24-1);n<Math.min(s.plan.length,w/24+7);n++){
+        const slot=n===d?k:s.plan[n].indexOf(i);
+        if(slot<0)continue;
+        const z=shift(s,n,slot),a=n*24+z.start,b=n*24+z.end;
+        if(n!==d&&a<end+11&&b>start-11)rest=false;
+        hours+=Math.max(0,Math.min(w+168,b)-Math.max(w,a));
+      }
+      peak=Math.max(peak,hours);
+    }
+    return {peak,rest};
+  }
+  function standby(s,k){
+    const d=s.day,job=shift(s,d,k);
+    return s.staff.filter(i=>!s.plan[d].includes(i)&&!status(s,d,s,i,k)).flatMap(i=>{
+      const {peak,rest}=standbyHours(s,k,i),total=totals(s,i),hours=total.hours+job.hours;
+      if(!rest||peak>48||s.rules.strict&&hours>total.limit||!keepsFuture(s,d,s,i,k))return [];
+      return [{i,peak,hours,extra:Math.max(0,hours-total.limit)-total.extra,energy:s.energy[i]-price(s,i,k)}];
+    }).sort((a,b)=>a.extra-b.extra||a.peak-b.peak||b.energy-a.energy||a.i-b.i);
+  }
+  function rollCall(s){
+    const due=nextRoll(s);
+    if(!due)return null;
+    const {period:p}=due,d=s.day,seed=s.desk.deck[d];
+    const keys=slots(s,d).filter(k=>k%2===p).sort((a,b)=>shift(s,d,a).start-shift(s,d,b).start||a-b);
+    const internal=keys.filter(k=>s.plan[d][k]>=0);
+    // Les mêmes imprévus sont rejoués après rechargement d'une partie.
+    const alert=p===1&&(d<2||seed%3===0)||p===0&&d>1&&seed%7===1;
+    const problem=alert&&internal.length?internal[(seed+1)%internal.length]:-1;
+    const lines=keys.map(k=>{
+      const planned=s.plan[d][k],signal=k!==problem?0:d===0?30:d===1||seed%2?-1:[15,30,60][(seed+d)%3];
+      const saved=s.desk.rollDraft?.find(r=>r.k===k);
+      return {k,planned,signal,delay:saved?.delay??signal,who:saved?saved.who:(signal<0?null:planned),relay:saved?.relay??null};
+    });
+    return {...due,lines};
+  }
+  function rollCosts(lines,s,d){
+    const out={relay:0,penalty:0,uncovered:0,trust:0,loss:[0,0],absent:0,late:0,replaced:0,temp:0,vacancy:0};
+    for(const r of lines){
+      if(r.delay<0)out.absent++;
+      if(r.who!==r.planned&&r.who!==EMPTY)out.replaced++;
+      // Les coûts d’une vacation entière figurent déjà dans forecast.
+      if(r.who===TEMP)out.temp+=fees[grade(r.k,s,d)];
+      if(r.who===EMPTY){out.uncovered+=shift(s,d,r.k).hours*60;out.vacancy+=190;}
+      if(r.delay<=0)continue;
+      out.late++;
+      if(r.relay)out.relay+=45+r.delay;
+      else{
+        out.uncovered+=r.delay;
+        out.penalty+=2*r.delay;
+        out.trust+=Math.ceil(r.delay/30);
+        out.loss[grade(r.k,s,d)===2?1:0]+=Math.ceil(r.delay/15);
+      }
+    }
+    return out;
+  }
+  function rollPreview(s,entries){
+    const current=rollCall(s);
+    if(!current||!Array.isArray(entries)||entries.length!==current.lines.length)return null;
+    const {period,at}=current,d=s.day,row=s.plan[d].slice(),absent=s.calendar[d].absent.slice(),lines=[];
+    for(const [j,item] of entries.entries()){
+      const {k,planned,signal}=current.lines[j];
+      if(!item||item.k!==k||item.planned!==planned)return null;
+      const {delay,who,relay}=item;
+      if(![-1,0,15,30,60].includes(delay)||planned<0&&delay!==0||signal&&signal!==delay)return null;
+      if(delay>0&&typeof relay!=="boolean")return null;
+      if(planned>=0&&delay>=0){
+        if(who!==planned)return null;
+      }else{
+        if(delay<0)absent.push(planned);
+        if(who!==TEMP&&who!==EMPTY&&(!Number.isInteger(who)||row.includes(who)||!standby(s,k).some(a=>a.i===who)))return null;
+      }
+      row[k]=who;
+      lines.push({k,planned,delay,who,relay:delay>0&&relay});
+    }
+    const sheet={period,at,lines},sheets=[...(s.desk.sheets||[]),sheet];
+    const copy={...s,plan:s.plan.slice(),calendar:s.calendar.slice(),desk:{...s.desk,sheets}};
+    copy.plan[d]=row;copy.calendar[d]={...s.calendar[d],absent};
+    delete copy.desk.rollDraft;
+    const costs=rollCosts(lines,s,d),f=outcome(copy);
+    return {game:copy,sheet,costs,f,delta:f.net-outcome(s).net};
+  }
+  function confirmRoll(s,entries){
+    const preview=rollPreview(s,entries);
+    if(!preview||!valid(preview.game))return false;
+    Object.assign(s,preview.game);
+    return true;
+  }
+  function sheetsOK(s,d,sheets){
+    if(sheets===undefined)return true;
+    if(!Array.isArray(sheets)||sheets.length>2)return false;
+    return sheets.every((sheet,j)=>{
+      if(!sheet||![0,1].includes(sheet.period)||j&&sheet.period<=sheets[j-1].period)return false;
+      const keys=slots(s,d).filter(k=>k%2===sheet.period),original=new Set();
+      if(!keys.length||rollTime(s,d,sheet.period)!==sheet.at||!Array.isArray(sheet.lines)||sheet.lines.length!==keys.length)return false;
+      const left=new Set(keys);
+      return sheet.lines.every(r=>{
+        if(!r||!left.delete(r.k)||r.who!==s.plan[d][r.k]||typeof r.relay!=="boolean"||r.relay&&r.delay<=0)return false;
+        if(!Number.isInteger(r.planned)||![-1,0,15,30,60].includes(r.delay))return false;
+        if(r.planned<0)return [EMPTY,TEMP].includes(r.planned)&&r.delay===0;
+        if(original.has(r.planned)||!employed(s,r.planned,d))return false;
+        original.add(r.planned);
+        return r.delay<0?s.calendar[d].absent.includes(r.planned)&&r.who!==r.planned:r.who===r.planned;
+      });
+    });
+  }
   function fieldCrew(s){
     const m=dossier(s);
     if(!m)return [];
@@ -613,7 +741,8 @@ const Direction=(()=>{
       if(i<0||start<job.start*60||start>=job.end*60)continue;
       const left=s.energy[i]-price(s,i,k)-loadOf(s,i),until=booked.get(i)||0;
       const fixed=[0,2].includes(idAt(s.rules,k)),match=Number(job.role===2)===m.r;
-      const reason=fixed?"Poste fixe":until>start?"En mission jusqu’à "+clockAt(until):!match?"Autre service":
+      const late=s.desk.sheets?.find(sheet=>sheet.period===k%2)?.lines.find(r=>r.k===k&&r.delay>0);
+      const reason=late&&start<job.start*60+late.delay?"Arrivée à "+clockAt(job.start*60+late.delay):fixed?"Poste fixe":until>start?"En mission jusqu’à "+clockAt(until):!match?"Autre service":
         end>job.end*60?"Fin de vacation à "+clockAt(job.end*60):left<m.choices[0].effort?"Énergie insuffisante":"";
       result.push({i,k,left,ready:!reason,reason,eligible:!fixed&&match});
     }
@@ -634,7 +763,7 @@ const Direction=(()=>{
     return true;
   }
   function decide(s,option,agent=null){
-    if(s.finish||!s.desk.active||!Number.isInteger(option))return false;
+    if(s.finish||!s.desk.active||nextRoll(s)||!Number.isInteger(option))return false;
     const m=dossier(s);
     if(!m||!m.choices[option])return false;
     if(option===0&&!mobile(s).some(x=>x.i===agent&&x.ready))return false;
@@ -653,9 +782,12 @@ const Direction=(()=>{
       const ref=m.task?{task:m.task,route:m.route,time:m.time,alert:m.alert,final:m.final}:{id:m.id};
       return {...ref,follow:m.follow,option:rec.option,agent:rec.agent,...(m.duration?{duration:m.duration}:{})};
     });
+    const sheets=t.sheets||[],attendance=rollCosts(sheets.flatMap(x=>x.lines),s,s.day);
+    trust-=attendance.trust;
+    q.forEach((v,r)=>q[r]-=attendance.loss[r]);
     const bounded=n=>Math.min(100,Math.max(0,n));
     const ratings=s.ratings.map((v,r)=>bounded(v+(f.loss[r]?-f.loss[r]:2)+q[r]));
-    return {...f,net:f.net-fees,fees,client:bounded(t.client+trust),ratings,carry,records,pending,note:t.note||""};
+    return {...f,net:f.net-fees-attendance.relay-attendance.penalty,fees,sheets,attendance,client:bounded(t.client+trust),ratings,carry,records,pending,note:t.note||""};
   }
   function deskValid(s){
     const t=s.desk;
@@ -666,6 +798,11 @@ const Direction=(()=>{
       (o.pending===undefined||Array.isArray(o.pending)&&o.pending.length<=2&&o.pending.every(route));
     const validRecord=(r,d=s.day)=>r&&Number.isInteger(r.option)&&r.option>=0&&r.option<=2&&
       (r.option===0?employed(s,r.agent,d):r.agent===null);
+    if(t.attendance!==undefined&&typeof t.attendance!=="boolean"||!sheetsOK(s,s.day,t.sheets)||
+      t.sheets?.length&&(!t.active||!t.attendance)||!s.history.every((h,d)=>sheetsOK(s,d,h.sheets)))return false;
+    if(t.rollDraft!==undefined&&(!t.attendance||!t.active||!Array.isArray(t.rollDraft)||t.rollDraft.length>s.plan[s.day].length||
+      !t.rollDraft.every(r=>r&&Number.isInteger(r.k)&&r.k>=0&&r.k<s.plan[s.day].length&&[-1,0,15,30,60].includes(r.delay)&&
+        (r.who===null||Number.isInteger(r.who)&&r.who>=TEMP&&r.who<s.energy.length)&&(r.relay===null||typeof r.relay==="boolean"))))return false;
     if(!Array.isArray(t.deck)||t.deck.length!==s.calendar.length||!t.deck.every(i=>id(i)&&i<baseCount)||new Set(t.deck).size!==s.calendar.length||
        !Number.isInteger(t.client)||t.client<0||t.client>100||typeof t.active!=="boolean"||
        !handoff(t)||(t.chief!==undefined&&typeof t.chief!=="boolean")||
@@ -1323,12 +1460,13 @@ const Direction=(()=>{
     return {income,penalty,payroll,premiums,temp,overtime,extraHours,net,missing,loss,count:keys.length,hits:keys.length-missing.length};
   }
   function advance(s){
-    if(s.finish||s.desk?.active&&dossier(s))return false;
+    if(s.finish||s.desk?.active&&(dossier(s)||nextRoll(s)))return false;
     initDesk(s);
     const d=s.day,row=s.plan[d],f=outcome(s),t=s.desk;
     s.cash+=f.net;s.ratings=f.ratings.slice();t.client=f.client;
     Object.assign(s,next(s,d,s,row));
     s.energy=s.energy.map((v,i)=>v-loadOf(s,i));
+    delete t.sheets;delete t.rollDraft;
     t.active=false;t.records=[];t.carry=f.carry;t.pending=f.pending;t.note="";
     row.forEach(i=>{if(i>=0)s.worked[i]++;});
     s.trained.push(...s.course);
@@ -1400,7 +1538,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule,fieldCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
