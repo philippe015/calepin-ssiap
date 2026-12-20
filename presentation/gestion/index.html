@@ -9,12 +9,13 @@
 <link rel="icon" type="image/svg+xml" href="insigne.svg">
 <link rel="stylesheet" href="direction.css?pc=26">
 <link rel="stylesheet" href="mois.css?pc=26">
-<link rel="stylesheet" href="postes.css?pc=34">
+<link rel="stylesheet" href="postes.css?pc=35">
 <script defer src="direction.js?pc=34"></script>
 <script defer src="sauvegarde.js?pc=26"></script>
 <script defer src="paie.js?pc=26"></script>
 <script defer src="navigation-mois.js?pc=26"></script>
-<script defer src="tableau.js?pc=34"></script>
+<script defer src="son.js?pc=35"></script>
+<script defer src="tableau.js?pc=35"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -27,6 +28,9 @@
     <button data-tab="history"><i data-icon="chart"></i>Bilan</button>
   </nav>
   <div class="utilities">
+    <button id="audioOpen" title="Réglages du son" aria-label="Réglages du son" aria-haspopup="dialog" aria-controls="audioPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="muted" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg><span>Son</span>
+    </button>
     <button id="modes" aria-label="Autres modes de jeu"><i data-icon="map"></i><span>Cartes</span></button>
     <button id="help" aria-label="Règles du jeu" title="Règles du jeu"><i data-icon="help"></i></button>
     <button id="reset" aria-label="Nouvelle campagne" title="Nouvelle campagne"><i data-icon="reset"></i></button>
@@ -61,6 +65,19 @@
   <section id="screen" aria-label="Gestion du personnel"></section>
 </main>
 <footer class="wrap"><span id="save"></span><span>Simulation fictive · Les durées, coûts et effectifs sont des règles du jeu.</span><a href="../">Retour à Calepin SSIAP</a></footer>
+<dialog id="audioPanel" aria-labelledby="audioTitle">
+  <div class="row"><h2 id="audioTitle">Ambiance et bruitages</h2><button id="audioClose" aria-label="Fermer"><i data-icon="cross"></i></button></div>
+  <label class="audioSwitch"><span>Son du jeu</span><input id="audioOn" type="checkbox" role="switch"></label>
+  <p id="audioState" role="status"></p>
+  <label for="effects">Événements <output id="effectsValue" for="effects"></output></label>
+  <input id="effects" type="range" min="0" max="100">
+  <label for="ambient">Ambiance du site <output id="ambientValue" for="ambient"></output></label>
+  <input id="ambient" type="range" min="0" max="100">
+  <section><label for="audioSample">Essayer un bruitage</label>
+    <div class="soundTest"><select id="audioSample"></select><button class="primary" id="audioTest">Écouter</button></div>
+  </section>
+  <small>Les réglages s’appliquent à toutes vos parties sur ce navigateur. Le son se coupe quand vous quittez l’onglet.</small>
+</dialog>
 <dialog id="modal" aria-labelledby="modal-title"><div id="content"></div></dialog>
 <dialog id="sceneView" aria-labelledby="sceneTitle"></dialog>
 <div id="toast" role="status"></div>

@@ -1305,7 +1305,7 @@
       '<p id="loanInfo32" class="gold" role="status"></p>');
     function refresh(ok){
       if(!ok){$("loanInfo32").textContent="Remise déjà enregistrée à cette heure. Choisissez un autre matériel ou attendez le prochain événement.";return;}
-      modal.close();draw();equipmentDesk();
+      modal.close();draw(null,"keys");equipmentDesk();
     }
     if($("lend32"))$("lend32").onclick=()=>refresh(Q.lend(s,+$("asset32").value,+$("holder32").value));
     $("content").querySelectorAll("[data-return-asset]").forEach(b=>b.onclick=()=>refresh(Q.returnLoan(s,+b.dataset.returnAsset)));
@@ -1472,8 +1472,10 @@
       '<div class="full32">'+picture32(scene)+'</div><section class="detail33"><small>'+date.split("-").reverse().join("/")+' · '+m.time+' · '+htmlText(place)+'</small>'+
       '<p>'+htmlText(m.call)+'</p><b>'+htmlText(c.label)+(who?" · "+htmlText(who):"")+'</b><p>'+htmlText(text)+'</p>'+
       (r.note?'<p class="observation31">'+htmlText(r.note)+'</p>':"")+line("Frais",money(c.fee))+'</section>'+
+      (window.QuartSon?'<button id="listen35">'+icon("radio")+' Écouter le signal</button>':"")+
       '<div class="row pages33"><button id="prev33" '+(index?"":"disabled")+'>Précédent</button><span>'+(index+1)+' / '+list.length+'</span><button id="next33" '+(index+1<list.length?"":"disabled")+'>Suivant</button></div>';
     $("sceneClose").onclick=()=>view.close();
+    if($("listen35"))$("listen35").onclick=()=>window.QuartSon.replay(m);
     $("prev33").onclick=()=>galleryDetail33(list,index-1);
     $("next33").onclick=()=>galleryDetail33(list,index+1);
     if(!view.open)view.showModal();
@@ -1819,7 +1821,7 @@
     if(!preview)return;
     const apply=()=>{
       if(!Q.confirmRoll(s,h.lines))return toast("Pointage non enregistré. Vérifiez les disponibilités.");
-      draw();window.scrollTo(0,0);
+      draw(null,true);window.scrollTo(0,0);
     };
     if(preview.costs.uncovered||!s.freeBudget&&s.cash+preview.f.net<0)
       return show("Confirmer cette relève ?",'<p>Temps sans couverture · '+duration29(preview.costs.uncovered)+'</p>'+scores(preview.f)+'<p>Une fois validée, la feuille d’appel est conservée dans le rapport de vacation.</p>',"Confirmer",apply);
@@ -1962,7 +1964,7 @@
     const removed=plan?.removed||[];
     const start=()=>{
       if(!Q.launch(s,delegate))return;
-      d=s.day;tab="desk";undo=null;draw();window.scrollTo(0,0);
+      d=s.day;tab="desk";undo=null;draw(null,true);window.scrollTo(0,0);
     };
     if(delegate&&!f.temp&&!removed.length)return start();
     show("Prendre le service · J"+(s.day+1),
@@ -1992,7 +1994,7 @@
     show("Confirmer votre décision",'<div class="caseHead32">'+thumbnail(m,m.title)+'<div><small>'+timeLabel(m)+'</small><strong>'+m.title+'</strong></div></div><p>'+c.label+(agent===null?"":" · "+agentName(agent))+'</p>'+end+'<p>'+text+'</p>'+eventNote()+scores(f)+impact+(roll?'<p class="blue">Prochaine étape · '+Q.clockAt(roll.at)+' · '+(roll.kind==="break"?"Organisation des pauses":"Pointage")+(roll.period?" de nuit":" de jour")+'</p>':nextCall&&!m.duration?'<p class="blue">Prochain appel · '+timeLabel(nextCall)+' · '+nextCall.key+'</p>':'')+
       (!s.freeBudget&&s.cash+f.net<0?'<p class="red">Risque de découvert à la relève.</p>':""),"Confirmer",()=>{
       if(!Q.decide(s,option,agent,$("eventNote").value))return;
-      draw();window.scrollTo(0,0);
+      draw(null,true);window.scrollTo(0,0);
     });
   }
   function history(){
@@ -2004,7 +2006,8 @@
       (s.history.length?'<h3>Historique des vacations</h3>'+s.history.map((f,n)=>'<details><summary>J'+(n+1)+' · '+f.hits+'/'+f.count+' affectations <b class="'+colour(f.net-f.spent)+'">'+signed(f.net-f.spent)+'</b></summary><p>Incendie '+f.ratings[0]+' % · Sûreté '+f.ratings[1]+' % · Trésorerie '+money(f.cash)+'</p>'+
       '<button data-print-duty="'+n+'">'+icon("download")+' Imprimer le rapport / PDF</button>'+transmission(f,n)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+status33(f,n)+logRecords(f,n)+(f.client!=null?'<p>Confiance client · '+f.client+' %</p>':'')+roster(s.plan[n],false,n)+'</details>').reverse().join(""):'<p>Validez votre première journée pour consulter le détail des affectations et des résultats.</p>')+'</div>';
   }
-  function draw(draft){
+  function draw(draft,announce=false){
+    window.QuartSon?.sync(Q,!setup&&tab==="desk"?s:null,announce);
     const scroller=$("matrix");
     if(scroller){scrollX=scroller.scrollLeft;scrollY=scroller.scrollTop;}
     $("toast").classList.remove("on");
@@ -2064,6 +2067,7 @@
     show("Direction de site",'<p>Vous pilotez une équipe pendant un mois. Gardez les jauges incendie et sûreté à 75 % ou plus et la confiance du client à 70 % minimum au terme du contrat. Si une jauge tombe à zéro ou si le budget devient négatif à la clôture en mode classique, la partie s’arrête.</p>'+
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement chaque mois sur ce navigateur. Depuis le planning, utilisez Précédent, Suivant ou le sélecteur de mois pour préparer ou reprendre un autre planning. Les nouveaux mois reprennent les postes et les agents du mois précédent s’il existe ; les affectations et congés des autres mois restent inchangés. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
+      '<h3>Son du PC</h3><p>Ouvrez le haut-parleur en haut du jeu pour activer le son. Réglez séparément les événements et l’ambiance du site. La main courante permet de réécouter le signal d’une vignette.</p>'+
       '<h3>Accès prestataires</h3><p>Le registre des visites réunit les entrées, sorties et observations par badge. Chaque accompagnement mobilise un APS ou la permanence. Un badge manquant est suspendu dès le signalement. Vous pouvez transmettre la déclaration à 07:40, sauf le dernier jour. La relève reste due si vous désactivez les visites. Les frais, scénarios et délais sont fictifs.</p><h3>Incidents techniques</h3><p>Activez ce mode avant la prise de service. Une nuit sur deux, un incident mobilise le PC. Comparez les délais et les frais, puis organisez le contrôle de remise en service. Les agents accompagnent les techniciens et vérifient le résultat. Les interventions techniques restent confiées à la maintenance. Les choix, coûts et durées sont fictifs.</p><p>Dans la main courante, choisissez Vignettes ou Liste détaillée. Le filtre Technique regroupe les signalements et les contrôles.</p>'+
       '<h3>Registre du matériel</h3><p>Depuis le PC, confiez un trousseau, un badge ou une radio de réserve à un agent disponible. Enregistrez son retour dans le registre. Tout prêt non restitué reste ouvert à la relève dans la même campagne. Les mouvements suivent l’heure des événements du jeu.</p>'+
       '<h3>Illustrations et cahier de relève</h3><p>Touchez une vignette pour agrandir la scène. Les illustrations présentent le contexte de la simulation. Les noms et les affectations figurent dans le rapport. Retrouvez les dossiers transmis depuis la main courante et le bilan. Si deux circuits sont à reprendre, vous pouvez changer leur ordre avant le service du matin. Les observations des deux équipes sont conservées dans la fiche de suivi.</p>'+
@@ -2297,7 +2301,7 @@
     }
     if(b.id==="commitBreaks"){
       if(!Q.confirmBreaks(s,pauseRows()))return toast("Vérifiez les créneaux et les relèves.");
-      draw();window.scrollTo(0,0);return;
+      draw(null,true);window.scrollTo(0,0);return;
     }
     if(b.id==="resetBreaks"){delete s.desk.breakDraft;draw();return;}
     if(x.movePause!=null)return movePause(+x.movePause);
@@ -2311,7 +2315,7 @@
       const closeShift=()=>{
       const f=Q.advance(s);
       if(!f)return;
-      d=s.day;tab=s.finish?"history":"desk";undo=null;draw();window.scrollTo(0,0);
+      d=s.day;tab=s.finish?"history":"desk";undo=null;draw(null,"end");window.scrollTo(0,0);
       toast(f.hits+"/"+f.count+" postes couverts · "+signed(f.net)+" hors achats");
       };
       const open=(s.loans||[]).filter(l=>!l.back);
