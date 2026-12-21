@@ -1090,3 +1090,22 @@ button.switch42:hover{background:#1b394f}
  .area39 .occupants45{line-height:15px;min-width:17px;font-size:11px}
 }
 @container(max-width:335px){.people45{grid-template-columns:1fr}.line45{flex-wrap:wrap}}
+
+/* V46 · Incidents évolutifs */
+.case46{background:linear-gradient(145deg,#272234,#0b1c2c 80%)}
+.case46>small:first-child{color:#ffd090}
+.case46>small:last-child{margin-top:12px;line-height:1.5;font-size:13px}
+.case46 .photo38{aspect-ratio:16/9}
+.case46 .call38{min-width:0}
+.case46 [data-priority46]{min-height:44px}
+.case46 [data-priority46][aria-pressed=true]{color:#091d24;background:var(--accent)}
+.steps46{padding:12px 14px;margin-bottom:16px;border-radius:10px;background:#102d32;border-left:4px solid var(--accent);line-height:1.45;overflow-wrap:anywhere}
+.steps46 strong{display:block;color:#89f4d6;margin-bottom:5px}
+.steps46 div{color:#d2e3ef;font-size:13px;margin:6px 0}
+.steps46 div b{color:#98c4ff;margin-right:4px;font-variant-numeric:tabular-nums}
+.station .steps46 p{margin:6px 0 0;font-size:14px}
+.steps46.level46-1{border-color:#f7bf72;background:#31291e}
+.steps46.level46-1 strong{color:#ffd592}
+.steps46.level46-2{border-color:#fe847d;background:#3c222d}
+.steps46.level46-2 strong{color:#ffa499}
+.case46 [data-priority46]{grid-column:1/-1;width:100%;margin-top:auto}

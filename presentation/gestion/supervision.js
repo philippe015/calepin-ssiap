@@ -119,9 +119,10 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
   // Les boutons HTML restent utilisables au clavier et en mode tactile.
   function plan(state,active){
     const area=state.style?state.item.area:active?destination(active):-1;
+    const pair=Q.isIncident(active)&&active.step===0?Q.incidentPair(get()):[];
     const blocks=Q.site.map(([name,cams],i)=>{
-      const x=i%4,y=Math.floor(i/4),zone=Q.fireAreas.indexOf(i);
-      return '<button type="button" class="area39 '+(i===area?(state.style||"mission39"):"")+'" data-area39="'+i+'" style="left:'+(x*24+4)+'%;top:'+(y*31.25+5)+'%" aria-pressed="'+(selected===i)+'"><small>'+(zone>=0?zoneCode(zone):i===9?"PC":"EXT")+'</small><b>'+name+'</b><span>'+(cams.length?cams.length+" cam.":"Poste")+'</span><i class="occupants45" hidden></i></button>';
+      const x=i%4,y=Math.floor(i/4),zone=Q.fireAreas.indexOf(i),alert=pair.find(x=>x.area===i);
+      return '<button type="button" class="area39 '+(alert?(alert.urgent?"alarm39":"amber39"):i===area?(state.style||"mission39"):"")+'" data-area39="'+i+'" style="left:'+(x*24+4)+'%;top:'+(y*31.25+5)+'%" aria-pressed="'+(selected===i)+'"><small>'+(alert?(alert.urgent?"URGENT":"APPUI"):zone>=0?zoneCode(zone):i===9?"PC":"EXT")+'</small><b>'+name+'</b><span>'+(cams.length?cams.length+" cam.":"Poste")+'</span><i class="occupants45" hidden></i></button>';
     }).join("");
     const m=state.item;
     const evidence=state.style?'<div class="evidence39">'+thumbnail(m,m.title,"photo39")+'<div><small>'+m.time+' · '+m.place+'</small><b>'+m.title+'</b>'+
@@ -135,8 +136,10 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
     const [name,cams]=Q.site[selected],route=Q.travel(selected),m=current(s);
     $("line39").setAttribute("points",route.path.join(" "));
     document.querySelectorAll("[data-area39]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.area39===selected));
+    const alert=Q.isIncident(m)&&m.step===0?Q.incidentPair(s).find(x=>x.area===selected):null;
     const locate=m?.task==="ssi"&&!s.desk.located;
     $("areaInfo39").innerHTML='<b>'+name+'</b><span>'+(selected===9?"Origine des trajets":route.metres+' m · '+route.minutes+' min depuis le PC')+'</span>'+
+      (alert?'<small>'+alert.title+' · '+(alert.r?"APS":"SSIAP")+'</small><button data-priority46="'+alert.slot+'">Traiter en premier</button>':"")+
       (locate?(m.area===selected?'<button class="primary" id="locate39">Confirmer '+zoneCode(m.zone)+'</button>':'<small class="gold">Sélectionnez '+zoneCode(m.zone)+' sur le plan.</small>'):"")+
       cams.map(i=>'<button data-cam39="'+i+'">'+icon("monitor")+' CAM '+String(i+1).padStart(2,"0")+'</button>').join("")+
       '<div id="zone45"></div><small>Positions simulées. Les points mobiles indiquent les trajets. Les pastilles comptent les agents sur place.</small>';

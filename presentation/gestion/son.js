@@ -10,6 +10,7 @@
   };
   function signal(m){
     if(!m)return "report";
+    if(m.task==="incident")return m.step===2?"radio":"support";
     if(m.task==="exit"&&m.missing)return "missing";
     if(m.task==="badge"||m.follow)return "review";
     if(m.task==="field")return "radio";

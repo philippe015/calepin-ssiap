@@ -4,6 +4,7 @@ function centre45(Q){
   // Répartition graphique des trois points de chaque circuit.
   const routes=[[5,6,3],[11,2,1],[1,1,3],[5,8,9],[5,5,5],[6,1,0],[0,0,3],[10,9,5]];
   function destination(m){
+    if(Q.isIncident(m))return m.area;
     if(Q.isSSI(m))return m.fire&&m.task==="checkSSI"?10:m.area;
     if(Q.video(m))return Q.site.findIndex(x=>x[1].includes(m.sector));
     if(Q.access(m))return 10;
@@ -78,8 +79,13 @@ function centre45(Q){
     const send=(at,from,text)=>{
       if(at<=now)lines.push({at,from,text,id:[at,from,text].join("|")});
     };
-    const incoming=m=>send(Q.serviceMinute(m.time),m.task==="field"?m.tag:"PC",
-      m.task==="field"?m.call:m.title+". "+m.place+".");
+    const incoming=m=>{
+      if(Q.isIncident(m)&&m.step===0){
+        const pair=Q.incidentPair(s);
+        send(1090,"PC","Deux alertes simultanées. "+pair.map(x=>x.title).join(". ")+".");
+      }else send(Q.serviceMinute(m.time),m.task==="field"?m.tag:"PC",
+        m.task==="field"?m.call:Q.isIncident(m)&&m.step===2?m.title+". "+m.call:m.title+". "+m.place+".");
+    };
     for(const h of s.desk.sheets||[])send(h.at,"PC",h.period?"Pointage de nuit validé.":"Pointage de jour validé.");
     for(const r of records){
       const m=Q.describe(r),start=Q.serviceMinute(m.time),end=start+(r.duration||0);
@@ -88,6 +94,7 @@ function centre45(Q){
         const answer=Q.radioState(r,now);
         if(answer.state!=="waiting")send(answer.at,"PC",answer.state==="failed"?"Aucune réponse sur le canal de secours.":"Contact rétabli avec la ronde.");
       }
+      if(Q.isIncident(r)&&r.option===2)send(start,"PC",m.choices[2].label+".");
       if(!r.duration||r.option===2)continue;
       const unit=r.agent==null?"Renfort":code(r.agent)+(r.partner!=null?" et "+code(r.partner):"");
       if(r.cover!=null)send(start,code(r.cover),"Je tiens le poste "+code(r.agent)+" jusqu’au retour.");
@@ -101,7 +108,7 @@ function centre45(Q){
           send(at,unit,"Point "+(j+1)+" sur 3. "+m.points[j]+".");
         }
       }
-      if(!Q.isRadio(r)&&m.task!=="camera")send(end,unit,"Mission terminée. "+m.place+".");
+      if(!Q.isRadio(r)&&m.task!=="camera")send(end,unit,Q.isIncident(m)&&m.step===2?m.choices[r.option].result:"Mission terminée. "+m.place+".");
     }
     if(current)incoming(current);
     return lines.sort((a,b)=>a.at-b.at);
