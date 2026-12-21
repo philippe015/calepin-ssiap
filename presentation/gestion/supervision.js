@@ -185,13 +185,20 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
     if($("areaInfo39"))selectArea(s);
     paint(s,announceNext);announceNext=false;
   }
+  function showStep(){
+    announceNext=true;draw(null,true);
+    const bar=document.querySelector(".bar461");
+    if(bar&&!document.querySelector(".console39 .info39")&&!document.querySelector("dialog[open]")){
+      bar.scrollIntoView({block:"start"});
+    }else window.scrollTo(0,0);
+  }
   function next(at){
     const s=get();delete s.desk.paused;
     if(speed)Q.beginTransit(s,at);
-    announceNext=true;draw(null,true);window.scrollTo(0,0);
+    showStep();
   }
   function finish(){
-    delete get().desk.transit;delete get().desk.paused;announceNext=true;draw(null,true);window.scrollTo(0,0);
+    delete get().desk.transit;delete get().desk.paused;showStep();
   }
   document.addEventListener("change",ev=>{
     if(ev.target.id!=="speed39")return;

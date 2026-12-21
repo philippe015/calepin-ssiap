@@ -2106,23 +2106,26 @@
       "Binôme",alt[m.task]||(Q.isRadio(m)?"Appui renforcé":"Coordination"),reserve?"Renfort actif":"Renfort de nuit","Depuis le PC"];
     const blocks=[],paid=[];
     const value=n=>'<b class="'+(n>0?"green":n<0?"gold":"")+'">'+delta(n)+'</b>';
-    const card=(j,swap=false)=>{
+    const card=({j,swap,mobile},index)=>{
       const c=m.choices[j],charge=c.fee>0,penalty=charge&&j===2&&!m.task&&Q.cases[m.id][8]===1;
-      const title=swap?"Relève interne":penalty?"Retenue client":titles[j];
-      const detail=swap?"Poste couvert":j===0?ready.length+" disponible"+(ready.length>1?"s":""):j===3?"2 agents":j===5?(reserve?"Jusqu’à 05:45":"Puis 20 € / sortie"):"";
-      const label=swap?"Envoyer un agent fixe avec une relève":c.label;
-      return '<button class="choice40 type40-'+j+'" '+(swap?'data-rotation="1"':'data-decision="'+j+'"')+'><span class="head40"><span class="kind40">'+title+'</span><strong>'+money(c.fee)+'</strong></span>'+
+      const title=mobile?"Réserve mobile":swap?"Relève interne":penalty?"Retenue client":titles[j];
+      const detail=mobile?Q.postCode(s,s.day,mobile.k):swap?"Poste couvert":j===0?ready.length+" disponible"+(ready.length>1?"s":""):j===3?"2 agents":j===5?(reserve?"Jusqu’à 05:45":"Puis 20 € / sortie"):"";
+      const label=mobile?(mobile.home?"Mobiliser ":"Redéployer ")+agentName(mobile.i):swap?"Envoyer un agent fixe avec une relève":c.label;
+      const action=mobile?'data-reserve-agent="'+mobile.i+'"':swap?'data-rotation="1"':'data-decision="'+j+'"';
+      return '<button class="choice40 type40-'+j+(mobile?' call44':'')+(charge?' cost461':'')+'" '+action+'>'+
+        '<span class="head40"><span class="kind40"><span class="num461">'+(index+1)+'</span>'+title+'</span><strong>'+money(c.fee)+'</strong></span>'+
         '<span class="text40">'+label+'</span><small>'+timing40(m,j)+(detail?" · "+detail:"")+'</small>'+
-        '<span class="values40">Client '+value(c.trust)+' · '+m.key+' '+value(c.quality)+'</span></button>';
+        (mobile?'<small>Énergie '+mobile.left+' % · Moral '+mobile.morale+' %</small>':'')+
+        '<span class="values40"><span>Client '+value(c.trust)+'</span><span>'+m.key+' '+value(c.quality)+'</span>'+icon("right")+'</span></button>';
     };
     for(const j of allowed){
-      if(m.choices[j].fee&&j!==2)paid.push(card(j));
-      else blocks.push(card(j));
+      if(m.choices[j].fee&&j!==2)paid.push({j});
+      else blocks.push({j});
     }
-    if(swaps.length)blocks.splice(Number(ready.length>0)+Number(pair.length>=2),0,card(0,true));
+    if(swaps.length)blocks.splice(Number(ready.length>0)+Number(pair.length>=2),0,{j:0,swap:true});
     if(ready.length&&!ready[0].reserved&&allowed.includes(0)){
       const mobile=ready.find(a=>a.reserved);
-      if(mobile)blocks.splice(1,0,'<button class="choice40 type40-0 call44" data-reserve-agent="'+mobile.i+'"><span class="head40"><span class="kind40">Réserve mobile</span><strong>0 €</strong></span><span class="text40">'+(mobile.home?"Mobiliser ":"Redéployer ")+agentName(mobile.i)+'</span><small>'+timing40(m,0)+' · '+Q.postCode(s,s.day,mobile.k)+'</small><span class="values40">Énergie '+mobile.left+' % · Moral '+mobile.morale+' %</span></button>');
+      if(mobile)blocks.splice(1,0,{j:0,mobile});
     }
     const moves=shifts.map(x=>'<button class="shift41" data-move-pause="'+x.i+'">Décaler la pause pour libérer '+agentName(x.i)+'</button>').join("");
     const names=rows=>rows.slice(0,3).map(a=>agentName(a.i)+(a.reserved?" (réserve)":"")+(a.home?"":" (redéploiement)")).join(" · ")+(rows.length>3?" + "+(rows.length-3):"");
@@ -2130,12 +2133,13 @@
     const why=crew.filter(a=>!a.ready&&a.match).map(x=>'<p>'+agentName(x.i)+' · '+(x.reason==="Poste fixe"&&!swaps.some(y=>y.lead.i===x.i)?"Poste fixe à maintenir":x.reason)+'</p>').join("");
     const locked=m.choices[3]&&pair.length<2?'<p>Binôme · Il faut deux agents '+role+' disponibles.</p>':"";
     const waiting=reserve?.until>at?'<p>Renfort déjà mobilisé jusqu’à '+Q.clockAt(reserve.until)+'.</p>':"";
-    const backup=paid.length?'<details class="backup41" '+(!blocks.length?'open':'')+'><summary>Dernier recours · Renfort payant</summary><p>Aucune équipe du site ne peut partir maintenant. Votre accord est nécessaire pour chaque dépense.</p><div class="grid40">'+paid.join("")+'</div></details>':"";
-    return '<div class="optionList choiceList40" id="actions40"><div class="intro40"><h3>Votre décision</h3><b>'+(local?"Équipe du site":"Effectif limité")+'</b></div>'+
+    const backup=paid.length?'<section class="backup41"><h4>Renfort payant · Dernier recours</h4><p>Aucune équipe du site ne peut partir maintenant. Chaque dépense nécessite votre accord.</p><div class="grid40">'+paid.map((item,i)=>card(item,blocks.length+i)).join("")+'</div></section>':"";
+    return '<section class="optionList choiceList40" id="actions40" aria-labelledby="decisionTitle461"><div class="intro40"><h3 id="decisionTitle461" tabindex="-1">Votre décision</h3><b>'+(blocks.length+paid.length)+' choix</b></div>'+
       '<div class="people41 '+(local?"":"warn41")+'">'+info+'</div>'+moves+
-      (blocks.length?'<div class="grid40">'+blocks.join("")+'</div>':"")+
+      '<span class="guide461">Sélectionnez une action pour voir le détail avant de confirmer.</span>'+
+      (blocks.length?'<div class="grid40">'+blocks.map(card).join("")+'</div>':"")+backup+
       (why||locked||waiting?'<details class="locks40"><summary>Disponibilité des agents</summary>'+why+locked+waiting+'</details>':"")+
-      (m.task==="dispatch"&&m.choices[2]?callbackPreview():"")+backup+'</div>';
+      (m.task==="dispatch"&&m.choices[2]?callbackPreview():"")+'</section>';
   }
   function resourceStats40(records){
     const pairs=records.filter(r=>r.option===3),pool=records.filter(r=>r.option===5);
@@ -2404,7 +2408,7 @@
         '<button class="primary" id="delegate">Prendre le service '+icon("right")+'</button><button id="manual">Gérer les affectations moi-même</button><button data-config>Effectifs et horaires</button></div>';
     }else if(m){
       body=(pair&&t.firstCall===undefined||priority&&t.first46===undefined)?'<div class="brief hint">Sélectionnez un appel pour consulter les agents disponibles.</div>':
-        '<div class="brief" id="decision38">'+context46(m,f)+dispatchContext(m)+'<span class="role r'+(m.r?2:1)+'">'+(m.r?"APS":"SSIAP")+'</span> <b>'+(m.task?taskName(m):m.follow?"Dossier transmis":"Appel du terrain")+' · '+(m.night?"Nuit":"Jour")+'</b>'+(pair||priority?'':'<p>'+m.call+'</p>')+videoBrief(m,f)+visitMission(m)+incoming(m)+watch42(f.records,m)+options(m)+status33(f,n,m.task!=="verify")+
+        '<div class="brief" id="decision38">'+context46(m,f)+dispatchContext(m)+'<span class="role r'+(m.r?2:1)+'">'+(m.r?"APS":"SSIAP")+'</span> <b>'+(m.task?taskName(m):m.follow?"Dossier transmis":"Appel du terrain")+' · '+(m.night?"Nuit":"Jour")+'</b>'+(pair||priority?'':'<p>'+m.call+'</p>')+videoBrief(m,f)+visitMission(m)+incoming(m)+options(m)+watch42(f.records,m)+status33(f,n,m.task!=="verify")+
         (m.task==='closeSSI'?'':m.duration?livePatrol(m,f)+commandBoard(m)+pauseReport(t,n,Q.serviceMinute(m.time))+circuit(m):'<div class="hint">'+(fixed.length?"Les agents affectés à "+fixed.join(" et ")+" restent sur place. ":"")+'L’énergie affichée tient compte de la vacation. Les points indiqués s’ajoutent au bilan des postes.</div>')+
         '</div>';
     }else{
@@ -2587,7 +2591,7 @@
         (!s.freeBudget&&s.cash+f.net<0?'<p class="red">Découvert prévu à la relève. Le contrat serait interrompu.</p>':"");
     };
     show(c.fee?"Autoriser la dépense":"Confirmer la décision",'<div class="caseHead32">'+thumbnail(m,m.title)+'<div><small>'+timeLabel(m)+'</small><strong>'+m.title+'</strong></div></div>'+
-      '<h3>'+c.label+'</h3><div class="recap40"><b>'+money(c.fee)+'</b><span>'+timing40(m,option)+'</span><span>Client '+delta(c.trust)+' · '+m.key+' '+delta(c.quality)+'</span></div>'+
+      '<h3>'+(swap?"Envoyer un agent fixe avec une relève":c.label)+'</h3><div class="recap40"><b>'+money(c.fee)+'</b><span>'+timing40(m,option)+'</span><span>Client '+delta(c.trust)+' · '+m.key+' '+delta(c.quality)+'</span></div>'+
       form+reserve+'<p>'+text+'</p>'+switchTeam+'<div id="preview40" aria-live="polite"></div>'+eventNote(),c.fee?"Autoriser · "+money(c.fee):"Confirmer",()=>{
         if(!Q.order(s,{...selection(),note:$("eventNote").value}))return toast("Équipe indisponible. Votre décision reste à prendre.");
         supervision.next(Q.serviceMinute(m.time));
@@ -2649,8 +2653,14 @@
       supervision.mount();
       if(s.desk.active&&s.desk.transit==null&&(Q.nextCheckpoint(s)||Q.dossier(s)))
         document.querySelector(".console39").insertAdjacentHTML("beforeend",reserveBar44());
-      const cards=document.querySelectorAll("#actions40 button");
-      if(cards.length)document.querySelector(".strip39").insertAdjacentHTML("beforeend",'<button id="jump40">'+cards.length+' choix '+icon("down")+'</button>');
+      const count=document.querySelectorAll("#actions40 .choice40").length;
+      const priority=document.querySelector(".pair38");
+      if(count||priority){
+        const label=count?"Voir "+(count===1?"le choix":"les "+count+" choix"):"Choisir la priorité";
+        document.querySelector(".strip39").insertAdjacentHTML("beforeend",'<button id="jump40">'+label+' '+icon("down")+'</button>');
+        const shortcut=count?'<button id="see461">'+label+' '+icon("down")+'</button>':'<b>Priorité à choisir</b>';
+        document.querySelector(".mainPC").insertAdjacentHTML("afterbegin",'<div class="bar461"><button id="pc461">'+icon("down")+' Retour au PC</button>'+shortcut+'</div>');
+      }
     }
     if($("matrix")){
       $("matrix").scrollLeft=scrollX;$("matrix").scrollTop=scrollY;
@@ -2859,7 +2869,15 @@
     if(b.id==="relief44")return solution44();
     if(x.reserveAgent!=null)return takeDecision(0,false,+x.reserveAgent);
     if(x.lab42!=null)return team43();
-    if(b.id==="jump40")return ($("actions40")||$("decision38")||document.querySelector(".pair38")||$("screen")).scrollIntoView({block:"start"});
+    if(b.id==="pc461"){
+      $("jump40").focus({preventScroll:true});window.scrollTo(0,0);return;
+    }
+    if(b.id==="jump40"||b.id==="see461"){
+      const reading=document.querySelector(".reading36");
+      const target=reading||$("actions40")||document.querySelector(".pair38");
+      const focus=reading?.querySelector("input:checked")||$("decisionTitle461")||target.querySelector("[data-choose-call],[data-priority46]");
+      focus?.focus({preventScroll:true});target.scrollIntoView({block:"start"});return;
+    }
     if(x.wall!==undefined)return wallDesk();
     if(x.visits!==undefined)return visitDesk();
     if(x.gear!==undefined)return equipmentDesk();
@@ -2978,17 +2996,11 @@
     if(b.id==="exportRoll")return exportAttendance();
     if(b.id==="delegate")return startDuty(true);
     if(b.id==="manual"||b.id==="manage"){d=s.day;tab=b.id==="manual"?"planning":"month";draw();window.scrollTo(0,0);return;}
-    if(x.priority46!=null){
-      if(Q.prioritizeIncident(s,+x.priority46)){
+    if(x.priority46!=null||x.chooseCall!=null){
+      const chosen=x.priority46!=null?Q.prioritizeIncident(s,+x.priority46):Q.pickCall(s,+x.chooseCall);
+      if(chosen){
         draw();$("decision38")?.scrollIntoView({block:"start"});
         $("actions40")?.querySelector("button")?.focus({preventScroll:true});
-      }
-      return;
-    }
-    if(x.chooseCall!=null){
-      if(Q.pickCall(s,+x.chooseCall)){
-        draw();const choice=document.querySelector('[data-choose-call][aria-pressed="true"]');
-        choice.focus({preventScroll:true});choice.scrollIntoView({block:"start"});
       }
       return;
     }
