@@ -36,6 +36,7 @@ const NavigationMois=(()=>{
       source=source||current;
       const carry=source.month===previous?(source.finish?{energy:source.energy,night:source.night}:Q.view(source,source.plan.length)):null;
       target=P.projectMonth(Q,source,month,carry,Number(month.replace("-","")));
+      if(source.month<month)Q.carryCareers47(source,target);
       target.freeBudget=!!source.freeBudget;
       if(!Q.valid(target))throw Error("Impossible de construire un planning valide.");
       created=true;

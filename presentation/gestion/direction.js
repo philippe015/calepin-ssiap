@@ -278,7 +278,7 @@ const Direction=(()=>{
     return i;
   }
   const target=(s,i,rules=s.pendingRules||s.rules)=>departed(s,i)?.limit??Math.round(rules.target*s.quotas[i]/100);
-  const wage=(s,i)=>Math.round(salary[rankOf(i)]*s.quotas[i]/100);
+  const wage=(s,i)=>Math.round(salary[rankOf(i)]*s.quotas[i]/100)+(s.acquired47?.[i]?.lead||s.hr47?.some(x=>x.i===i&&x.kind==="lead")?raise47:0);
   const hoursBefore=(s,i,until)=>s.plan.slice(0,until).reduce((sum,row,n)=>{
     const k=row.indexOf(i);return k<0?sum:sum+shift(s,n,k).hours;
   },0);
@@ -399,7 +399,7 @@ const Direction=(()=>{
     game.plan=buildMonth(game).plan;
     return game;
   }
-  const price=(s,i,k,d=s.day)=>Math.ceil(((s.trained.includes(i)||d>s.day&&s.course.includes(i)?24:30)+5*(k%2))*shift(s,d,k).hours/12);
+  const price=(s,i,k,d=s.day)=>Math.ceil(((s.trained.includes(i)||d>s.day&&s.course.includes(i)&&!specialtyCourse(s,i,s.day)?24:30)+5*(k%2))*shift(s,d,k).hours/12);
   const lastDay=s=>s.calendar.length-1;
   function lengthOf(month){
     if(typeof month!=="string"||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))return 0;
@@ -1715,7 +1715,7 @@ const Direction=(()=>{
       const n=(h.records||[]).filter(r=>engaged44(r,i)).length;
       pressure+=Math.max(0,n-1)*3;
     }
-    const morale=Math.max(0,Math.min(100,85-pressure-7*calls-Math.ceil(Math.max(0,40-energy)/2)+(rested?8:0)));
+    const morale=Math.max(0,Math.min(100,85+support47(s,i)-pressure-7*calls-Math.ceil(Math.max(0,40-energy)/2)+(rested?8:0)));
     return {energy,calls,morale,rested:!!rested};
   }
   function reserveRoster(s){
@@ -1873,10 +1873,16 @@ const Direction=(()=>{
   function responses(s){
     const m=dossier(s);
     if(!m||s.finish||!s.desk.active||s.desk.transit!=null||nextCheckpoint(s)||m.task==="ssi"&&!s.desk.located)return null;
-    const crew=crewFor(s,m),rank=(a,b)=>Number(a.reserved)-Number(b.reserved)||
-      Number(b.home)-Number(a.home)||(b.left+b.morale)-(a.left+a.morale)||a.i-b.i;
+    const scores=new Map();
+    function merit(a,skill){
+      if(!scores.has(a.i))scores.set(a.i,career47(s,a.i).skills);
+      return a.left+a.morale+scores.get(a.i)[skill]/5;
+    }
+    const crew=crewFor(s,m),compare=skill=>(a,b)=>Number(a.reserved)-Number(b.reserved)||
+      Number(b.home)-Number(a.home)||merit(b,skill)-merit(a,skill)||a.i-b.i;
+    const rank=compare(specialty47(m)),coordination=compare(2);
     const solo=crew.filter(a=>a.ready).sort(rank),pair=mobile(s,3).filter(a=>a.ready).sort(rank);
-    const swaps=rotations(s,m,crew).sort((a,b)=>rank(a.cover,b.cover)),pc=remoteCrew(m,crew).sort(rank);
+    const swaps=rotations(s,m,crew).sort((a,b)=>coordination(a.cover,b.cover)),pc=remoteCrew(m,crew).sort(coordination);
     const shifts=crew.filter(x=>x.eligible&&x.pause&&moveBreak(s,x.i));
     const local=!!(solo.length||pair.length>=2||swaps.length||pc.length||shifts.length||m.task==="closeSSI");
     const pool=reserveState(s,m.r),allowed=[];
@@ -2578,7 +2584,7 @@ const Direction=(()=>{
       s.excluded=(s.excluded||[]).filter(j=>j!==i);
       s.staff.push(i);
       if(from===s.day&&s.plan[from-1]?.indexOf(i)>=0&&s.plan[from-1].indexOf(i)%2&&!s.night.includes(i))s.night=[...s.night,i];
-      if(s.history.some(h=>h.course?.includes(i))&&!s.trained.includes(i))s.trained=[...s.trained,i];
+      if((s.acquired47?.[i]?.trained||s.history.some((h,d)=>h.course?.includes(i)&&!specialtyCourse(s,i,d)))&&!s.trained.includes(i))s.trained=[...s.trained,i];
     }
     if(redistribute){const p=autoDistribute(s);if(p)s.plan=p.plan;}
     return {i,from};
@@ -2630,6 +2636,7 @@ const Direction=(()=>{
   function recordDepartures(game,ids,day){
     const keep=i=>!ids.includes(i);
     game.departures=[...(game.departures||[]),...ids.map(i=>({i,day,limit:target(game,i)}))];
+    if(game.hr47)game.hr47=game.hr47.filter(x=>keep(x.i)||x.kind!=="stage"||x.d<game.history.length);
     for(const key of ["staff","course","night","trained"])game[key]=game[key].filter(keep);
   }
   // Traiter toute la sélection en une fois. Aucun sortant ne peut remplacer un autre.
@@ -2674,6 +2681,127 @@ const Direction=(()=>{
     const savings=ids.reduce((sum,i)=>sum+wage(s,i),0)*(game.plan.length-from);
     return {game,t:totals(s,ids[0]),people,from,changes,vacant,savings};
   }
+  // V47 · Les compétences internes n'accordent aucune qualification APS ou SSIAP.
+  // Les acquis sont calculés sur les vacations clôturées, y compris les anciennes parties.
+  const skills47=["Intervention","Surveillance","Coordination"];
+  const stageFee47=180,raise47=6;
+  const specialty47=m=>video(m)||access(m)?1:isRadio(m)||["dispatch","closeSSI"].includes(m.task)?2:0;
+  const specialtyCourse=(s,i,d)=>s.hr47?.some(x=>x.i===i&&x.d===d&&x.kind==="stage");
+  function support47(s,i){
+    let boost=s.acquired47?.[i]?.lead?5:0;
+    for(const x of s.hr47||[])if(x.i===i){
+      if(x.kind==="review"&&s.day-x.d<4)boost+=10;
+      if(x.kind==="lead")boost+=5;
+    }
+    return boost;
+  }
+  function career47(s,i){
+    const base=s.acquired47?.[i],log=(s.hr47||[]).filter(x=>x.i===i),skills=base?base.skills.slice():[0,0,0];
+    const review=log.findLast(x=>x.kind==="review"),lead=!!base?.lead||log.some(x=>x.kind==="lead");
+    const courses=log.filter(x=>x.kind==="stage"),current=courses.find(x=>x.d>=s.history.length);
+    let tenure=0,shifts=0,nights=0,missions=0,recent=0,streak=0;
+    for(const [d,h] of s.history.entries()){
+      if(!employed(s,i,d)){streak=0;continue;}
+      tenure++;
+      const k=s.plan[d].indexOf(i);
+      if(k<0){streak=0;continue;}
+      shifts++;streak++;nights+=k%2;
+      const goal=log.find(x=>x.kind==="review"&&d>=x.d&&d<x.d+4)?.skill;
+      const duty=fixedSlot(s,d,k)?2:k%2?1:0;
+      skills[duty]+=5+(goal===duty?3:0);
+      for(const r of h.records||[])if(engaged44(r,i)){
+        const skill=r.cover===i||r.option===6?2:specialty47(r);
+        skills[skill]+=6+(goal===skill?3:0);
+        missions++;if(d>=s.history.length-3)recent++;
+      }
+    }
+    for(const x of courses)if(x.d<s.history.length)skills[x.skill]+=30;
+    const xp=10*shifts+4*missions+15*(courses.length-Number(!!current));
+    const supported=review&&s.day-review.d<4;
+    const risk=!supported&&!lead&&(recent>=6||streak>=3&&s.energy[i]<=30);
+    tenure+=base?.tenure||0;shifts+=base?.shifts||0;nights+=base?.nights||0;missions+=base?.missions||0;
+    const eligible=!lead&&!!review&&shifts>=3&&Math.max(...skills)>=30;
+    return {i,tenure,shifts,nights,missions,recent,streak,skills:skills.map(n=>Math.min(n,100)),xp:xp+(base?.xp||0),
+      log,lead,review,risk,eligible,current,boost:support47(s,i),courses:[...(base?.courses||[]),...courses.map(x=>x.skill)]};
+  }
+  function careerBlock47(s,i,kind,skill){
+    if(s.finish||s.desk.active||!s.staff.includes(i)||!employed(s,i,s.day))return "À gérer avant la prise de service";
+    const p=career47(s,i),why=status(s,s.day,s,i);
+    if(why)return why;
+    if(kind==="review"){
+      if(p.review&&s.day-p.review.d<4)return skills47[p.review.skill]+" · suivi jusqu’à J"+Math.min(s.plan.length,p.review.d+4);
+      if((s.hr47||[]).filter(x=>x.d===s.day&&x.kind==="review").length>=2)return "Deux entretiens déjà réalisés aujourd’hui";
+    }else if(kind==="lead"){
+      if(p.lead)return "Déjà référent";
+      if(!p.eligible)return "Il faut un entretien, 3 vacations et une compétence à 30 ou plus";
+    }else if(kind==="stage"){
+      if(![0,1,2].includes(skill)||p.courses.includes(skill))return "Module déjà suivi ou indisponible";
+      if(p.skills[skill]===100)return "Niveau maximal atteint";
+      if(s.plan[s.day].includes(i))return "Vacation prévue aujourd’hui";
+      if(s.night.includes(i))return "Repos après nuit";
+      if(!s.freeBudget&&s.cash<stageFee47)return "Trésorerie insuffisante";
+    }else if(kind==="sick"){
+      if(!s.plan[s.day].includes(i))return "Aucune vacation prévue";
+    }else return "Action indisponible";
+    return "";
+  }
+  function careerAct47(s,i,kind,skill){
+    if(careerBlock47(s,i,kind,skill))return false;
+    const entry={i,d:s.day,kind};
+    if(kind==="review"){
+      if(![0,1,2].includes(skill))return false;
+      entry.skill=skill;
+    }
+    if(kind==="stage"){
+      s.course.push(i);s.spent+=stageFee47;s.cash-=stageFee47;entry.skill=skill;
+    }
+    if(kind==="sick"){
+      const k=s.plan[s.day].indexOf(i);
+      if(skill!==EMPTY&&!standby(s,k).some(a=>a.i===skill))return false;
+      s.plan[s.day][k]=skill;s.calendar[s.day].absent.push(i);
+    }
+    s.hr47=[...(s.hr47||[]),entry];
+    return true;
+  }
+  function carryCareers47(source,target){
+    const acquired={};
+    for(const i of target.staff){
+      if(!source.staff.includes(i))continue;
+      const {tenure,shifts,nights,missions,skills,xp,lead,courses,current}=career47(source,i);
+      if(tenure||xp||lead||source.trained.includes(i))acquired[i]={trained:source.trained.includes(i),tenure,shifts,nights,missions,skills,xp,lead,courses:courses.filter(c=>c!==current?.skill)};
+      if(source.trained.includes(i)&&!target.trained.includes(i))target.trained.push(i);
+    }
+    if(Object.keys(acquired).length)target.acquired47=acquired;
+  }
+  function careerOK47(s){
+    if(s.acquired47!==undefined&&(!s.acquired47||typeof s.acquired47!=="object"||Array.isArray(s.acquired47)||
+      !Object.entries(s.acquired47).every(([id,b])=>String(+id)===id&&known(s,+id)&&b&&typeof b.lead==="boolean"&&(b.trained===undefined||typeof b.trained==="boolean")&&
+      [b.tenure,b.shifts,b.nights,b.missions,b.xp].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000)&&
+      b.nights<=b.shifts&&b.shifts<=b.tenure&&Array.isArray(b.skills)&&b.skills.length===3&&
+      b.skills.every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&Array.isArray(b.courses)&&
+      new Set(b.courses).size===b.courses.length&&b.courses.every(c=>[0,1,2].includes(c)))))return false;
+    if(s.hr47===undefined)return true;
+    if(!Array.isArray(s.hr47)||s.hr47.length>s.energy.length*40)return false;
+    const once=new Set(),review=new Map(),count=new Map();
+    for(const x of s.hr47){
+      if(!x||!Number.isInteger(x.i)||!known(s,x.i)||!Number.isInteger(x.d)||x.d<0||x.d>s.day||
+        x.d<s.joined[x.i]||!["review","lead","stage","sick"].includes(x.kind))return false;
+      const {d,i,kind,skill}=x;
+      if(kind==="stage"){
+        if(![0,1,2].includes(skill)||s.acquired47?.[i]?.courses.includes(skill)||!(s.history[d]?.course||s.course).includes(i)||once.has(i+"@"+d))return false;
+        once.add(i+"@"+d);
+      }else if(kind==="review"?![0,1,2].includes(skill):skill!==undefined)return false;
+      if(kind==="review"){
+        if(d-(review.get(i)??-4)<4||(count.get(d)||0)>=2)return false;
+        review.set(i,d);count.set(d,(count.get(d)||0)+1);
+      }
+      if(kind==="lead"&&(!review.has(i)||s.acquired47?.[i]?.lead))return false;
+      const key=i+":"+kind+":"+(kind==="stage"?skill:kind==="lead"?"":d);
+      if(once.has(key))return false;
+      once.add(key);
+    }
+    return true;
+  }
   function train(s,i){
     if(s.finish||s.desk?.active||!s.staff.includes(i)||s.trained.includes(i)||s.plan[s.day].includes(i)||status(s,s.day,s,i)||!s.freeBudget&&s.cash<training)return false;
     s.course.push(i);s.spent+=training;s.cash-=training;return true;
@@ -2709,7 +2837,7 @@ const Direction=(()=>{
     delete t.located;delete t.firstCall;delete t.first46;
     t.active=false;t.records=[];t.carry=f.carry;t.pending=f.pending;t.note="";
     row.forEach(i=>{if(i>=0)s.worked[i]++;});
-    s.trained.push(...s.course);
+    s.trained.push(...s.course.filter(i=>!specialtyCourse(s,i,d)));
     s.history.push({...f,rules:s.rules,course:s.course.slice(),spent:s.spent,cash:s.cash,ratings:s.ratings.slice()});
     s.course=[];s.spent=0;
     if(!s.freeBudget&&s.cash<0)s.finish="Budget épuisé";
@@ -2765,6 +2893,7 @@ const Direction=(()=>{
       ||!s.history.every(f=>f&&(!f.rules||rulesOK(f.rules))&&(f.overtime==null||Number.isInteger(f.overtime))&&(!f.course||ids(f.course))&&ints([f.hits,f.count],width(f.rules||defaults(s)))&&Number.isInteger(f.net)&&Number.isInteger(f.cash)&&ints(f.missing,width(f.rules||defaults(s))-1)&&ints(f.ratings,100))
       ||!Array.isArray(s.calendar)||s.calendar.length!==size||!s.calendar.every(c=>c&&ints([c.event],events.length-1)&&ids(c.absent)&&ids(c.rest)&&ids(c.leave)&&ids([...c.absent,...c.rest,...c.leave]))
       ||!Array.isArray(s.plan)||s.plan.length!==size)return false;
+    if(!careerOK47(s))return false;
     let a=view(s,s.day);
     const plansOK=s.plan.every((row,d)=>{
       if(!Array.isArray(row)||row.length!==width(settings(s,d))||!ids(row.filter(i=>i>=0))||!row.every((i,k)=>i===EMPTY||
@@ -2778,7 +2907,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {career47,carryCareers47,careerAct47,careerBlock47,skills47,specialty47,stageFee47,raise47,isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
