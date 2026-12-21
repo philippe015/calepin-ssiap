@@ -1184,3 +1184,54 @@ button.switch42:hover{background:#1b394f}
  .chips47{gap:6px}
  .chips47 button{padding:6px 9px}
 }
+
+/* V48 · Relation client */
+.brief48,.account48,.bid48,#result48{display:flex;align-items:center;gap:12px}
+.brief48{width:calc(100% - 24px);margin:12px;padding:11px 13px;border:1px solid #536e9a;background:linear-gradient(120deg,#1f3956,#11283f);text-align:left}
+.brief48:hover,.bid48:hover{border-color:#94cfff}
+.brief48>span:nth-child(2),.account48>span:nth-child(2),.bid48>span{display:grid;min-width:0;gap:2px;flex:1}
+.brief48 b,.account48 b{font-size:16px}
+.brief48 small{color:#92cbff;letter-spacing:.07em;font-size:11px}
+.brief48 span span:not(.picture32),.account48 small,.deal48 small{font-size:13px;font-weight:500;line-height:1.45;color:#c3d6e8}
+.visual48{display:block;position:relative;overflow:hidden;border-radius:9px;width:25%;aspect-ratio:1.32;border:1px solid #42627c;max-width:100px}
+.deal48{display:grid;gap:13px;margin:12px 0}
+.deal48 fieldset{margin:0;padding:0;border:0;min-width:0}
+.deal48 legend,.close48 h3{font-size:17px;font-weight:750;padding:0}
+.deal48 p,.close48 p{font-size:14px;line-height:1.45;margin:6px 0 10px;color:#cddced}
+.deal48 .gold{color:var(--gold)}
+.bid48{cursor:pointer;gap:10px;background:#0d1929;border:1px solid #405b74;border-radius:11px;padding:10px 12px;margin:8px 0}
+.bid48 input{flex:none;width:19px;height:19px;accent-color:var(--accent);margin:0}
+.bid48:has(:checked){background:#103433;border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.bid48:has(:focus-visible){outline:2px solid #ffe297}
+.bid48 b{font-size:15px}
+.bid48 strong{display:grid;gap:4px;color:#90f4d1;text-align:right;white-space:nowrap;font-size:15px}
+.bid48 strong small{color:#ffd095}
+.held48,.extra48,.audit48,.close48{border:1px solid #395775;border-radius:12px;background:#0b1c2c;padding:12px}
+.extra48{border-color:#45698e;background:linear-gradient(135deg,#19344e,#102236)}
+.extra48 label{display:grid;gap:6px;font-size:14px;font-weight:650;min-width:0}
+.extra48 select{min-width:0;width:100%;font:inherit;font-size:14px;padding:10px 8px;min-height:44px;background:#0b1828;color:#e8f4ff;border:1px solid #688cb3;border-radius:8px;text-overflow:ellipsis}
+.extra48 small{display:block;margin:7px 0 0}
+.deal48 summary,.close48 summary{font-weight:650;cursor:pointer;min-height:36px;padding:6px 0;color:#a8d7ff}
+.close48{margin:12px 0}
+.close48 .row{padding:5px 0;color:#c9dcee;font-size:14px}
+.close48 .row b{text-align:right}
+.close48 details,.audit48{margin-top:9px;border-top:1px solid #34516a}
+.close48 .close48{margin:4px 0;border:0;padding:3px}
+#content:has(.deal48){padding-bottom:0}
+.footer48{position:sticky;bottom:0;background:var(--card)}
+#outlook48{color:#a1e9d8;font-size:13px;border-left:3px solid #518e96;padding-left:9px}
+#content:has(.deal48) .actions{margin:0;padding:8px 0 12px;gap:7px}
+#content:has(.deal48) .actions button{min-height:46px;padding:9px 12px}
+#content:has(.deal48) #ok{flex:1}
+#result48{background:#122d3c;justify-content:space-between;font-size:13px;line-height:1.45;border-top:1px solid #477995;padding:9px 10px}
+#result48 span:last-child{text-align:right;color:#c9ddec}
+#result48 b{font-size:17px;display:block}
+@media(max-width:400px){
+ .bid48{padding:8px;gap:8px}
+ .brief48{gap:9px;padding:10px}
+ .account48 b{font-size:14px}
+ #result48{gap:6px;padding:7px;font-size:12px}
+ #content:has(.deal48) .actions button{font-size:14px;padding:7px 9px}
+}
+
+@media(max-height:500px){.footer48{position:static}}

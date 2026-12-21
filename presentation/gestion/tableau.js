@@ -2166,7 +2166,7 @@
       Q.settings(s,n).jobs.map((_,j)=>'<tr><th>'+post(j*2,n)+'</th>'+who(2*j)+who(2*j+1)+'</tr>').join("")+'</tbody></table>';
   }
   function scores(f){
-    return '<div class="estimate">'+line("Résultat du jour",signed(f.net),colour(f.net))+line("Trésorerie prévue",money(s.cash+f.net),colour(s.cash+f.net))+
+    return '<div class="estimate">'+(f.sale48?line("Contrat · "+Q.offers48[f.sale48.level].name,signed(f.sale48.rate+f.sale48.bill),colour(f.sale48.rate+f.sale48.bill))+(f.audit48?line("Audit projeté · "+f.audit48.score+"/4",signed(f.audit48.amount),colour(f.audit48.amount)):""):"")+line("Résultat du jour",signed(f.net),colour(f.net))+line("Trésorerie prévue",money(s.cash+f.net),colour(s.cash+f.net))+
       line("Incendie · Sûreté",f.ratings.join(" % · ")+" %")+line("Confiance du client",f.client+" %",f.client<70?"gold":"green")+'</div>';
   }
   function callbackPreview(){
@@ -2479,6 +2479,106 @@
       line("Retours à la veille",events.filter(r=>r.task==="closeSSI").length)+
       line("Frais inclus",money(events.reduce((n,r)=>n+Q.describe(r).choices[r.option].fee,0)))+'</section>';
   }
+  // V48 · Les montants affichés sont ceux du moteur de simulation.
+  const mode48='<label class="doubleDuty"><input id="start48" type="checkbox" checked><span><b>Gestion commerciale · V48</b><small>Négociez les effectifs et les prestations du site. Le dernier audit compte pour le renouvellement.</small></span></label>';
+  function brief48(){
+    const a=Q.period48(s),request=Q.request48(s);
+    const title=a.meeting?"Réunion client":a.final?"Renouvellement du contrat":a.audit?"Audit client":request?"Demande de renfort":"Contrat du site";
+    const text=!s.desk.commercial48?"Activer la gestion commerciale":a.meeting?"Négocier les effectifs jusqu’à J"+(a.to+1):Q.offers48[a.level].name+" · "+(a.audit?"Contrôle à la relève":"Audit J"+(a.to+1));
+    return '<button class="brief48" id="client48"><span class="visual48">'+picture32(a.audit?79:95)+'</span><span><small>RELATION CLIENT · J'+(s.day+1)+'</small><b>'+title+'</b><span>'+text+'</span></span>'+icon("right")+'</button>';
+  }
+  function auditSheet48(a,final=false){
+    const checks=[["Couverture des postes",a.coverage,98],["Engagements tenus",a.compliance,90],["Incendie et sûreté",a.quality,75],["Confiance avant audit",a.client,70]];
+    return '<div class="audit48"><div class="rank47"><b>'+(final?"Audit final":"Audit du client")+'</b><strong>'+a.score+' / 4</strong></div>'+
+      checks.map(([label,score,min])=>line(label,score+' % / '+min+' %',score>=min?'green':'gold')).join("")+
+      line("Ajustement",signed(a.amount)+" · Client "+delta(a.trust),colour(a.amount))+
+      (final?'<small>Renouvellement sous réserve de 3 critères sur 4, des objectifs du site et du budget.</small>':"")+'</div>';
+  }
+  function saleSheet48(f,d){
+    const a=f.sale48;if(!a)return "";
+    const extra=a.slot>=0?line("Prestation · "+Q.postCode(s,d,a.slot),a.bill?money(a.bill):"Non facturée",a.bill?"green":"gold"):"";
+    return '<section class="close48"><h3>'+icon("client")+' '+Q.offers48[a.level].name+'</h3>'+
+      line("Équipe interne",a.internal+" / "+f.count+" postes")+
+      line(a.met?"Engagement tenu":"Objectif manqué",signed(a.rate),a.met?"green":"gold")+extra+line("Confiance hors audit",delta(a.trust),colour(a.trust))+
+      (f.audit48?auditSheet48(f.audit48,d===Q.lastDay(s)):"")+'</section>';
+  }
+  function report48(){
+    const rows=s.history.flatMap((f,d)=>f.sale48?[{f,d}]:[]);
+    if(!rows.length&&!s.desk.commercial48)return "";
+    const sum=fn=>rows.reduce((a,{f})=>a+fn(f),0);
+    const audit=rows.at(-1)?.f.audit48;
+    const reasons=s.finish==="Contrat non renouvelé"?[s.ratings[0]<75?"incendie sous 75 %":"",s.ratings[1]<75?"sûreté sous 75 %":"",s.desk.client<70?"confiance sous 70 %":"",audit?.score<3?"audit final inférieur à 3/4":""].filter(Boolean):[];
+    return '<section class="close48"><h3>'+icon("client")+' Relation client</h3>'+
+      '<p>Pour renouveler le contrat, validez au moins 3 critères sur 4 au dernier audit et atteignez les objectifs du site.</p>'+
+      (reasons.length?'<p class="gold">Renouvellement refusé · '+reasons.join(", ")+'.</p>':"")+
+      line("Engagements tenus",sum(f=>Number(f.sale48.met&&(!(f.sale48.slot>=0)||f.sale48.bill>0)))+" / "+rows.length+" jours")+
+      line("Primes et retenues",signed(sum(f=>f.sale48.rate)))+
+      line("Prestations facturées · "+sum(f=>Number(f.sale48.bill>0)),money(sum(f=>f.sale48.bill)))+
+      line("Ajustements des audits",signed(sum(f=>f.audit48?.amount||0)))+
+      '<small>Montants déjà comptabilisés dans les résultats journaliers. Les charges figurent dans le budget du site.</small>'+
+      rows.reverse().map(({f,d})=>'<details><summary>J'+(d+1)+' · '+Q.offers48[f.sale48.level].name+(f.audit48?' · Audit '+f.audit48.score+'/4':'')+'</summary>'+saleSheet48(f,d)+'</details>').join("")+'</section>';
+  }
+  function negotiate48(delegate,begin,manualOpen){
+    const p=Q.commercial48(s,delegate);if(!p)return;
+    const r=p.request,d=s.day;
+    const make=()=>Q.sign48(s,delegate,p.meeting?+modal.querySelector('[name="offer48"]:checked').value:p.level,
+      $("extra48")&&$("extra48").value!==""&&$("extra48").value!=="pending"?+$("extra48").value:null);
+    if(!manualOpen&&!p.meeting&&!r&&!p.audit&&!p.removed.length&&!p.ledger.temp&&!p.ledger.missing.length){
+      return begin(Q.sign48(s,delegate,p.level));
+    }
+    const term='J'+(d+1)+' – J'+(p.to+1);
+    const title=p.meeting?"Réunion client":p.final?"Dernier jour du contrat":p.audit?"Audit du site":r?"Prestation supplémentaire":"Engagement du site";
+    const head='<div class="account48"><span class="visual48">'+picture32(p.audit?79:95)+'</span><span><b>'+term+' · '+(delegate?"Affectation déléguée":"Planning manuel")+'</b><small>'+p.internal+' agents internes sur '+p.ledger.count+' postes · Confiance '+s.desk.client+' %</small></span></div>';
+    const terms=Q.offers48.map((a,j)=>{
+      const required=Math.ceil(p.ledger.count*a.share/100);
+      return '<label class="bid48"><input type="radio" name="offer48" value="'+j+'" '+(j===p.level?"checked":"")+'><span><b>'+a.name+'</b><small>'+(j?a.share+' % en interne · '+required+' agents minimum aujourd’hui':'Tarif habituel · aucun minimum interne')+'</small></span><strong>'+(j?'+'+money(a.gain)+'<small>−'+money(a.loss)+'</small>':'0 €')+'</strong></label>';
+    }).join("");
+    const current=Q.offers48[p.level];
+    const bids=p.meeting?'<fieldset><legend>Négocier les effectifs</legend><p>Le client veut une équipe stable. Votre engagement reste fixe jusqu’à J'+(p.to+1)+'. Les primes et retenues sont calculées chaque jour.</p>'+terms+
+      '<small>Pour la prime, couvrez tous les postes et respectez le minimum interne. Sinon la retenue s’applique.</small></fieldset>':
+      '<div class="held48"><b>'+current.name+'</b> · '+(current.share?current.share+' % en interne · '+signed(current.gain)+' ou −'+money(current.loss)+' par jour':'Tarif habituel')+'</div>';
+    const service=r?'<section class="extra48"><div class="rank47"><b>Demande du client</b><strong>+'+money(r.price)+'</strong></div>'+
+      '<p>Un agent '+Q.roles[r.role]+' de plus pour '+post(r.k)+' · '+Q.postCode(s,d,r.k)+' · '+times(d,r.k)+'.</p>'+
+      (p.options.length?'<label>Réponse au client<select id="extra48"><option value="pending" disabled selected>Choisir une réponse</option><option value="">Décliner sans frais</option>'+p.options.map(x=>'<option value="'+x.i+'">'+agentName(x.i)+' · '+x.peak+' h max / sem. · +'+x.extra+' h sup.</option>').join("")+'</select></label>'+
+        '<small id="cost48"></small>':'<small class="gold">'+(p.ledger.missing.length?'Complétez d’abord le planning du site.':'Aucun agent interne disponible dans les limites du planning.')+' Demande déclinée sans frais.</small>')+
+      '<small>La prestation est facturée si un agent du site assure la vacation. Une prestation acceptée et non assurée en interne coûte 3 points de confiance.</small></section>':"";
+    const warning=(p.ledger.temp?'<p class="gold">Renforts payants du planning · '+money(p.ledger.temp)+'. Ce montant est inclus dans la prévision.</p>':"")+
+      (p.ledger.missing.length?'<p class="gold">Postes à pourvoir · '+p.ledger.missing.map(k=>post(k)+' ('+period(k)+')').join(", ")+'</p>':"")+
+      (p.removed.length?'<p class="gold">'+p.removed.length+' vacation(s) à réattribuer pour repos.</p>':"");
+    const audit='<details '+(p.audit?'open':'')+'><summary>Audit '+(p.to===Q.lastDay(s)?"final ":"")+'à la relève de J'+(p.to+1)+'</summary><p>Le client contrôle la couverture des postes (98 %), les journées conformes (90 %), les deux indicateurs du site (75 %) et sa confiance (70 %). Un renfort promis doit être assuré en interne.</p><p>4/4 rapporte 180 € et 2 points de confiance. Sous 3/4, le site perd 120 € et 3 points. Le renouvellement exige au moins 3/4 au dernier audit, en plus des objectifs habituels.</p></details>';
+    const notice=s.desk.commercial48?"":'<p class="gold">La signature active la gestion commerciale pour le reste du mois. Annulez pour conserver le mode habituel.</p>';
+    show(title,'<div class="deal48">'+head+notice+bids+'<div id="outlook48"></div>'+service+warning+audit+'</div>',p.meeting?"Signer et démarrer":"Démarrer le service",()=>{
+      const game=make();
+      if(!game||!Q.valid(game))return toast("Accord non enregistré. Vérifiez le planning.");
+      begin(game);
+    });
+    const actions=modal.querySelector(".actions");
+    actions.insertAdjacentHTML("beforebegin",'<div class="footer48"><div id="result48" role="status"></div></div>');
+    modal.querySelector(".footer48").append(actions);
+    const sign=$("ok").onclick,confirmText=$("ok").textContent;
+    const respond=()=>{
+      $("extra48").focus({preventScroll:true});
+      modal.querySelector(".extra48").scrollIntoView({block:"start"});
+    };
+    function update(){
+      const g=make();
+      $("ok").disabled=!g;
+      if(!g){$("result48").textContent="Affectation indisponible.";return;}
+      const f=Q.forecast(g,d),a=f.sale48;
+      if($("cost48")){
+        const x=p.options.find(o=>o.i===+$("extra48").value);
+        $("cost48").textContent=a.slot<0?"Agents qualifiés, repos et plafond de 48 h contrôlés.":rawName(x.i)+" · "+x.peak+" h maximum par semaine · "+x.hours+" h prévues sur le mois, dont "+x.extra+" h supplémentaires liées à la demande. Surcoût mensuel estimé "+money(x.extra*s.rules.rate+(r.k%2?25:0))+".";
+      }
+      $("result48").innerHTML='<span class="'+(a.met?'green':'gold')+'">'+a.internal+' internes sur '+f.count+(a.required?' · minimum '+a.required:'')+' · '+signed(a.rate)+'<br>Client '+delta(a.trust)+(a.bill?' · Prestation +'+money(a.bill):'')+'</span>'+
+        '<span>Avant incidents et audit<b class="'+colour(f.net)+'">'+signed(f.net)+'</b></span>';
+      const risks=p.outlook[a.level];
+      $("outlook48").innerHTML=risks.length?'<span class="gold">Planning à revoir · '+risks.map(n=>"J"+(n+1)).join(", ")+'</span>':"Planning compatible jusqu’à J"+(p.to+1)+" avant les imprévus.";
+      const pending=$("extra48")?.value==="pending";
+      $("ok").onclick=pending?respond:sign;
+      $("ok").textContent=pending?"Répondre au client ↓":f.temp?"Accepter "+money(f.temp)+" et démarrer":confirmText;
+    }
+    modal.querySelector(".deal48").onchange=update;update();
+  }
   function desk(){
     if(s.desk.transit!=null)return '<p class="hint">L’horloge s’arrête à chaque décision. Ouvrir une caméra ou quitter le PC suspend le temps.</p>';
     if(Q.nextRoll(s))return rollScreen();
@@ -2512,27 +2612,32 @@
         (m.task==='closeSSI'?'':m.duration?livePatrol(m,f)+commandBoard(m)+pauseReport(t,n,Q.serviceMinute(m.time))+circuit(m):'<div class="hint">'+(fixed.length?"Les agents affectés à "+fixed.join(" et ")+" restent sur place. ":"")+'L’énergie affichée tient compte de la vacation. Les points indiqués s’ajoutent au bilan des postes.</div>')+
         '</div>';
     }else{
-      body='<div class="brief">'+gains47(f.records)+status33(f,n)+stats46(f.records)+resourceStats40(f.records)+ssiStats(f.records)+dispatchStats(f.records)+patrolStats(f.records)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+logRecords(f)+scores(f)+transmission({pending:f.pending,records:f.records})+(t.chief||t.video||t.pending?.length?noteField():"")+(f.carry!==null?'<p class="gold">Un dossier sera transmis à l’équipe de demain.</p>':'')+
+      body='<div class="brief">'+saleSheet48(f,n)+gains47(f.records)+status33(f,n)+stats46(f.records)+resourceStats40(f.records)+ssiStats(f.records)+dispatchStats(f.records)+patrolStats(f.records)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+logRecords(f)+scores(f)+transmission({pending:f.pending,records:f.records})+(t.chief||t.video||t.pending?.length?noteField():"")+(f.carry!==null?'<p class="gold">Un dossier sera transmis à l’équipe de demain.</p>':'')+
         (!s.freeBudget&&s.cash+f.net<0||!f.client||f.ratings.includes(0)?'<p class="red">Le contrat prend fin à cette relève.</p>':'')+
         '<button class="primary" id="closeDay">'+(n===Q.lastDay(s)?"Voir le bilan final":"Transmettre et clôturer J"+(n+1))+icon("right")+'</button></div>';
     }
     const info=a&&m?'<section class="panel info"><h3>Projection à la relève</h3>'+scores(f)+'</section>':"";
     const previous=a&&m&&t.records.length?logRecords(f):!a&&last?logRecords(last,n-1):"";
-    return '<div class="station"><div><section class="panel mainPC">'+(!a?brief47():"")+hero+(m?activeMissions(m,f):'')+(m?body:'')+(a?serviceProgress():'')+wallButton()+equipmentButton()+visitButton()+(m?'':body)+'</section>'+
+    return '<div class="station"><div><section class="panel mainPC">'+(!a?brief48()+brief47():"")+hero+(m?activeMissions(m,f):'')+(m?body:'')+(a?serviceProgress():'')+wallButton()+equipmentButton()+visitButton()+(m?'':body)+'</section>'+
       (previous?'<section class="panel info"><h3>'+(a?"Suivi des missions":"Dernière transmission")+'</h3>'+previous+(!a&&last?'<button data-print-duty="'+(n-1)+'">'+icon("download")+' Rapport de vacation</button>':"")+'</section>':"")+
       '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Vous pouvez déjà préparer les départs avec « Retirer des agents ». Toute nouvelle recrue démarrera à la relève.</p>':"")+'</section></div></div>';
   }
-  function startDuty(delegate){
-    const plan=delegate?Q.proposal(s):null;
-    const f=delegate?plan.ledger:Q.forecast(s,s.day);
-    const removed=plan?.removed||[];
-    const start=()=>{
-      if(!Q.launch(s,delegate))return;
+  function startDuty(delegate,manualOpen=false){
+    const begin=game=>{
+      if(!game)return;
+      s=game;
       s.desk.extendedVideo??=true;
       s.desk.dual??=true;
       s.desk.incidents46??=true;
       s.desk.ssi??=true;
       d=s.day;tab="desk";undo=null;supervision.next(345);
+    };
+    if(manualOpen||s.desk.commercial48)return negotiate48(delegate,begin,manualOpen);
+    const plan=delegate?Q.proposal(s):null;
+    const f=delegate?plan.ledger:Q.forecast(s,s.day);
+    const removed=plan?.removed||[];
+    const start=()=>{
+      if(Q.launch(s,delegate))begin(s);
     };
     if(delegate&&!f.temp&&!removed.length)return start();
     show("Prendre le service · J"+(s.day+1),
@@ -2718,7 +2823,7 @@
     return '<div class="panel report"><div class="row"><h2>'+(s.finish?["Contrat renouvelé","Contrat non renouvelé","Contrat interrompu","Budget épuisé"].find(x=>x===s.finish)||"Fin de campagne":"Bilan de campagne")+'</h2>'+(s.finish?'<button class="primary" id="again">Rejouer</button>':'')+'</div>'+
       '<p>Objectif de fin de mois · 75 % minimum en incendie et en sûreté, 70 % de confiance client. '+(s.freeBudget?"Budget libre · le solde ne conditionne pas le renouvellement.":"La trésorerie doit rester positive ou nulle.")+'</p>'+
       '<div class="totals">'+line("Postes couverts",total("hits")+" / "+total("count"))+line("Renforts",money(total("temp")))+line("Recrutement et formation",money(total("spent")+s.spent))+line("Frais et retenues sur interventions",money(s.history.reduce((a,h)=>a+(h.fees||0),0)))+line("Heures sup. facturées",money(s.history.reduce((a,h)=>a+(h.overtime||0),0)))+line("Résultat cumulé",signed(s.cash-4500),colour(s.cash-4500))+'</div>'+
-      careerReport47()+wallButton()+equipmentButton()+visitButton()+casebook()+stats46(s.history.flatMap(h=>h.records||[]))+resourceStats40(s.history.flatMap(h=>h.records||[]))+ssiStats(s.history.flatMap(f=>f.records||[]))+dispatchStats(s.history.flatMap(f=>f.records||[]))+videoTotals()+maintenanceTotals()+rollTotals()+pauseTotals()+patrolStats(s.history.flatMap(f=>f.records||[]))+
+      report48()+careerReport47()+wallButton()+equipmentButton()+visitButton()+casebook()+stats46(s.history.flatMap(h=>h.records||[]))+resourceStats40(s.history.flatMap(h=>h.records||[]))+ssiStats(s.history.flatMap(f=>f.records||[]))+dispatchStats(s.history.flatMap(f=>f.records||[]))+videoTotals()+maintenanceTotals()+rollTotals()+pauseTotals()+patrolStats(s.history.flatMap(f=>f.records||[]))+
       (s.history.length?'<h3>Historique des vacations</h3>'+s.history.map((f,n)=>'<details><summary>J'+(n+1)+' · '+f.hits+'/'+f.count+' affectations <b class="'+colour(f.net-f.spent)+'">'+signed(f.net-f.spent)+'</b></summary><p>Incendie '+f.ratings[0]+' % · Sûreté '+f.ratings[1]+' % · Trésorerie '+money(f.cash)+'</p>'+
       '<button data-print-duty="'+n+'">'+icon("download")+' Imprimer le rapport / PDF</button>'+transmission(f,n)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+status33(f,n)+stats46(f.records||[])+resourceStats40(f.records||[])+ssiStats(f.records||[])+dispatchStats(f.records||[])+logRecords(f,n)+(f.client!=null?'<p>Confiance client · '+f.client+' %</p>':'')+roster(s.plan[n],false,n)+'</details>').reverse().join(""):'<p>Validez votre première journée pour consulter le détail des affectations et des résultats.</p>')+'</div>';
   }
@@ -2860,7 +2965,8 @@
       (report.open?'<p>Vous pouvez ajuster les besoins maintenant ou recruter après le démarrage. La prise de service déléguée peut engager des renforts payants.</p>':'<p>Le planning initial couvre toutes les vacations demandées.</p>')+
       (rules.recruits?.length?'<h3>Agents ajoutés manuellement</h3>'+line("Frais d’embauche",money(rules.recruits.reduce((n,p)=>n+Q.hiring[p.grade],0)))+(initial.freeBudget?'<p class="gold">Budget libre activé pour couvrir les frais d’embauche.</p>':""):"")+
       (proposal?.recruits.length?'<h3>Embauches à temps plein</h3>'+contractSummary(proposal)+(withHiring?'<details><summary>Agents proposés</summary>'+proposal.recruits.map(i=>line(htmlText(Q.nameOf(i,game)),Q.roles[Q.rankOf(i)]+" · "+Q.totals(game,i).hours+" h")).join("")+'</details>':"")+budgetOption(initial,proposal.cost,!withHiring):"")+
-      checkMode(true,"startCheck")+pauseMode(true,"startPause")+chefMode(true,"startChief")+radioMode(true,true,"startRadio")+technicalMode(true,"startTechnical")+visitMode(true,"startVisits")+videoMode(true,"startVideo")+dualMode(true,"startDual")+incidentMode46(true,"startIncidents46")+supervision.ssiMode(true,"startSSI")+pace(true,"startDouble")+(hasGame?'<p class="gold">Démarrer remplacera le planning enregistré pour ce même mois, s’il existe. Les autres mois restent sauvegardés.</p>':""),"Démarrer la campagne",()=>{
+      mode48+checkMode(true,"startCheck")+pauseMode(true,"startPause")+chefMode(true,"startChief")+radioMode(true,true,"startRadio")+technicalMode(true,"startTechnical")+visitMode(true,"startVisits")+videoMode(true,"startVideo")+dualMode(true,"startDual")+incidentMode46(true,"startIncidents46")+supervision.ssiMode(true,"startSSI")+pace(true,"startDouble")+(hasGame?'<p class="gold">Démarrer remplacera le planning enregistré pour ce même mois, s’il existe. Les autres mois restent sauvegardés.</p>':""),"Démarrer la campagne",()=>{
+        game.desk.commercial48=$("start48").checked;
         game.desk.incidents46=$("startIncidents46").checked;
         game.desk.ssi=$("startSSI").checked;
         game.desk.dual=$("startDual").checked;
@@ -2965,6 +3071,7 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog")||b.matches("[data-scene],[data-first-case],.caseCSV32"))return;
     const x=b.dataset;
+    if(b.id==="client48")return startDuty(true,true);
     if(x.open47!=null){tab="staff";filter=-1;underTarget=false;focus47=x.open47;careersOpen47=true;draw();window.scrollTo(0,0);return;}
     if(x.view47!=null){careersOpen47=x.view47==="career";focus47="all";draw();return;}
     if(x.focus47!=null){focus47=x.focus47;draw();return;}
