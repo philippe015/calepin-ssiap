@@ -1443,7 +1443,12 @@
   }
   function wallDesk(camera){
     const feeds=Q.videoWall(s),items=feeds.flatMap(f=>f.cases);
-    let filter="all",visible=feeds,scroll=0;
+    let filter="all",visible=feeds,scroll=0,timer=null;
+    const stopReplay=()=>{
+      clearInterval(timer);timer=null;
+      if($("play45"))$("play45").textContent="Revoir la séquence";
+    };
+    modal.addEventListener("close",stopReplay,{once:true});
     const top=f=>f.cases[0],priority=f=>top(f)?.ready?0:open37(top(f))?1:pins.has(f.sector)?2:3;
     const amount=items.filter(open37).length;
     const tile=f=>{
@@ -1477,7 +1482,7 @@
       }
     }
     function detail(f){
-      const x=top(f),sector=f.sector;
+      const x=top(f),sector=f.sector,frames=centre45(Q).frames(x);
       const frame=(task,label)=>'<button data-wallphoto="'+Q.sceneFor({task,sector})+'" aria-pressed="'+(task===stage37(x))+'"><span class="frame37">'+picture32(Q.sceneFor({task,sector}))+'</span>'+label+'</button>';
       const log=item=>{
         const lines=[item.alert,item.field,item.morning].filter(Boolean).map(r=>{
@@ -1493,7 +1498,8 @@
       $("wallBody").innerHTML='<div class="menu37"><button id="camBack">‹ Toutes les vues</button><button id="camPin"></button></div>'+
         '<div class="detail37"><section><div class="caption37"><strong>'+f.tag+' · '+f.place+'</strong><b>'+(f.r?"APS":"SSIAP")+'</b></div>'+
         '<div class="full32" id="camView">'+picture32(Q.sceneFor({task:stage37(x),sector}))+'</div>'+
-        '<div class="strip37">'+frame("reference","Référence")+(x?frame("camera","Alerte"):"")+(x?.received?frame("field","Terrain"):"")+(x?.morning?frame("inspection","Relève"):"")+'</div>'+
+        (frames.length>1?'<div class="play45"><button id="play45">Revoir la séquence</button><b id="frame45">'+frames.at(-1).label+'</b></div>':"")+
+        '<div class="strip37">'+frames.map(t=>frame(t.task,t.label)).join("")+'</div>'+
         (x?.ready?'<button id="camAct" class="primary">Traiter au PC '+icon("right")+'</button>':"")+'</section>'+
         '<section>'+(f.cases.map(log).join("")||'<p>Vue de référence · Aucun événement consigné pour cette caméra.</p>')+'</section></div>';
       const pin=$("camPin");
@@ -1504,11 +1510,23 @@
         refresh();
       };
       refresh();
-      $("camBack").onclick=()=>grid(sector);
-      $("wallBody").querySelectorAll("[data-wallphoto]").forEach(b=>b.onclick=()=>{
-        $("camView").innerHTML=picture32(+b.dataset.wallphoto);
-        $("wallBody").querySelectorAll("[data-wallphoto]").forEach(el=>el.setAttribute("aria-pressed",el===b));
-      });
+      $("camBack").onclick=()=>{stopReplay();grid(sector);};
+      const photos=[...$("wallBody").querySelectorAll("[data-wallphoto]")];
+      function display(i){
+        $("camView").innerHTML=picture32(+photos[i].dataset.wallphoto);
+        photos.forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+        if($("frame45"))$("frame45").textContent=frames[i].label;
+      }
+      photos.forEach((b,i)=>b.onclick=()=>{stopReplay();display(i);});
+      if($("play45"))$("play45").onclick=()=>{
+        if(timer!=null)return stopReplay();
+        let i=0;display(i);$("play45").textContent="Arrêter";
+        timer=setInterval(()=>{
+          if(!modal.open||!$("frame45"))return stopReplay();
+          display(++i);
+          if(i===frames.length-1)stopReplay();
+        },1800);
+      };
       if($("camAct"))$("camAct").onclick=()=>{
         modal.close();
         if(tab!=="desk"){tab="desk";draw();}
@@ -2630,7 +2648,7 @@
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement chaque mois sur ce navigateur. Depuis le planning, utilisez Précédent, Suivant ou le sélecteur de mois pour préparer ou reprendre un autre planning. Les nouveaux mois reprennent les postes et les agents du mois précédent s’il existe ; les affectations et congés des autres mois restent inchangés. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
       '<h3>Son du PC</h3><p>Ouvrez le haut-parleur en haut du jeu pour activer le son. Réglez séparément les événements et l’ambiance du site. La main courante permet de réécouter le signal d’une vignette.</p>'+
-      '<h3>Réserve mobile</h3><p>À la prise de service, le PC désigne un mobile de réserve si au moins deux mobiles de la même équipe sont affectés. Utilisez Gérer pour changer cette rotation. Au pointage, préremplissez les remplacements puis vérifiez les heures supplémentaires. Les missions et les relèves bloquent les agents jusqu’à leur retour.</p><h3>Suivre les effectifs</h3><p>Au PC, dépliez la prévision des mobiles libres pour voir les départs et retours sur une heure. Avant de confirmer un ordre, vérifiez les périodes où votre service risque de rester sans mobile. Dans « Gestion et sauvegardes », ouvrez « Besoins du site » pour vérifier les agents inscrits et leurs vacations. Choisissez « Simuler une embauche » pour comparer un renfort à votre équipe seule. Remplissez la fiche et confirmez l’embauche pour l’enregistrer. Un recrutement ne crée aucun poste supplémentaire.</p><h3>Comparer les décisions</h3><p>Les cartes indiquent les dépenses, les horaires et les points gagnés ou perdus. Touchez une carte pour voir la projection avant de confirmer. En binôme, deux agents qualifiés se partagent l’effort et sont occupés ensemble. Un renfort de nuit APS ou SSIAP coûte 180 € pour le premier départ puis 20 € par sortie du même renfort jusqu’à 05 h 45. Les deux réservations sont indépendantes.</p>'+
+      '<h3>Centre de commandement</h3><p>En service, ouvrez Effectif et choisissez un agent pour le suivre sur le plan. Les positions sont simulées à partir des postes et des missions. Radio regroupe les messages du quart. Dans Son, activez les messages automatiques si votre appareil dispose d’une voix française locale. Vidéo ouvre les 16 caméras. Touchez la vignette du dossier pour revoir les images reçues dans l’ordre.</p><h3>Réserve mobile</h3><p>À la prise de service, le PC désigne un mobile de réserve si au moins deux mobiles de la même équipe sont affectés. Utilisez Gérer pour changer cette rotation. Au pointage, préremplissez les remplacements puis vérifiez les heures supplémentaires. Les missions et les relèves bloquent les agents jusqu’à leur retour.</p><h3>Suivre les effectifs</h3><p>Au PC, dépliez la prévision des mobiles libres pour voir les départs et retours sur une heure. Avant de confirmer un ordre, vérifiez les périodes où votre service risque de rester sans mobile. Dans « Gestion et sauvegardes », ouvrez « Besoins du site » pour vérifier les agents inscrits et leurs vacations. Choisissez « Simuler une embauche » pour comparer un renfort à votre équipe seule. Remplissez la fiche et confirmez l’embauche pour l’enregistrer. Un recrutement ne crée aucun poste supplémentaire.</p><h3>Comparer les décisions</h3><p>Les cartes indiquent les dépenses, les horaires et les points gagnés ou perdus. Touchez une carte pour voir la projection avant de confirmer. En binôme, deux agents qualifiés se partagent l’effort et sont occupés ensemble. Un renfort de nuit APS ou SSIAP coûte 180 € pour le premier départ puis 20 € par sortie du même renfort jusqu’à 05 h 45. Les deux réservations sont indépendantes.</p>'+
       '<h3>Plan et horloge</h3><p>Sélectionnez un secteur pour consulter ses caméras. Les repères numérotés suivent les missions du PC. Le temps avance entre les décisions. Le mode Auto ralentit pendant les missions. En vitesse × 60, une seconde représente une minute. Utilisez Étape suivante pour passer l’attente.</p><h3>Centrale SSI simulée</h3><p>Repérez la zone du signal sur le plan, confirmez-la, puis mobilisez une équipe SSIAP. Le retour du terrain détermine la suite. En cas de feu, le jeu simule automatiquement l’alerte et l’évacuation. Affectez un APS au portail et attendez la confirmation de fin d’intervention pour clôturer. La simulation ne constitue pas une consigne opérationnelle.</p>'+
       '<h3>Appels simultanés</h3><p>Une nuit sur deux, deux demandes arrivent à 00 h 40. Comparez les situations et choisissez le premier départ. À 00 h 45, un autre agent ou un renfort peut traiter la seconde demande. Si elle peut attendre, convenez d’un rappel à 01 h 10. Le premier agent peut alors revenir si sa vacation et sa pause le permettent. Les délais et les pénalités sont propres au jeu.</p>'+
       '<h3>Veille vidéo</h3><p>Le mur de caméras réunit 16 secteurs. Ouvrez une vignette pour retrouver les étapes de la dernière intervention, les notes et les frais. Ajoutez vos secteurs aux favoris ou utilisez le filtre À suivre. Les images sont des illustrations fictives. Agrandissez les vignettes et comparez la vue de référence avec l’alerte. Indiquez votre observation ou un doute. Un agent disponible ou la permanence vérifie sur place. Seul le contrôle final peut passer à la relève de 08:05. Cette consigne reste active si vous désactivez la veille. Retrouvez vos observations dans le filtre Vidéo et le bilan.</p><h3>Accès prestataires</h3><p>Le registre des visites réunit les entrées, sorties et observations par badge. Chaque accompagnement mobilise un APS ou la permanence. Un badge manquant est suspendu dès le signalement. Vous pouvez transmettre la déclaration à 07:40, sauf le dernier jour. La relève reste due si vous désactivez les visites. Les frais, scénarios et délais sont fictifs.</p><h3>Incidents techniques</h3><p>Activez ce mode avant la prise de service. Une nuit sur deux, un incident mobilise le PC. Comparez les délais et les frais, puis organisez le contrôle de remise en service. Les agents accompagnent les techniciens et vérifient le résultat. Les interventions techniques restent confiées à la maintenance. Les choix, coûts et durées sont fictifs.</p><p>Dans la main courante, choisissez Vignettes ou Liste détaillée. Le filtre Technique regroupe les signalements et les contrôles.</p>'+
@@ -2958,7 +2976,7 @@
     }else return;
     draw();
   });
-  const supervision=supervision39(Q,()=>s,draw,save,wallDesk,agentName,icon,thumbnail);
+  const supervision=supervision39(Q,()=>s,draw,save,wallDesk,agentName,icon,thumbnail,picture32,htmlText);
   draw();
   window.addEventListener("hashchange",handleRenameLink);
   handleRenameLink();

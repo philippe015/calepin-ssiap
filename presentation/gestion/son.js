@@ -144,10 +144,63 @@
   const Audio=window.AudioContext||window.webkitAudioContext;
   let prefs=settings(),ctx=null,mix=null,scene=null,failed=false,stored=true;
   try{prefs=settings(JSON.parse(localStorage.getItem(key)));}catch{stored=false;}
+  const speech=window.speechSynthesis,radioKey="quart.radio.45";
+  let automatic=false,speaking=null,voiceError=false;
+  try{automatic=localStorage.getItem(radioKey)==="1";}catch{}
+  function frenchVoice(){
+    try{return speech?.getVoices().find(v=>v.localService&&/^fr([-_]|$)/i.test(v.lang));}catch{return null;}
+  }
+  function stopRadio(){
+    if(speaking){speaking=null;speech.cancel();}
+  }
+  function radioStatus(){
+    const available=!!frenchVoice()&&!!window.SpeechSynthesisUtterance;
+    $("radioAuto45").checked=automatic;
+    $("radioAuto45").disabled=!available;
+    $("radioTest45").disabled=!available||!prefs.effects;
+    $("radioState45").textContent=!available?"Aucune voix française locale détectée. Le journal et les signaux radio restent disponibles.":
+      voiceError?"Lecture vocale indisponible. Réessayez avec le bouton de test.":
+      !prefs.enabled||!prefs.effects?"Activez le son et augmentez le volume des événements pour entendre la radio.":
+      "Voix française locale · Le volume suit celui des événements.";
+  }
+  function radio(line,manual=false){
+    if(!line||document.hidden||!manual&&!automatic)return;
+    const voice=frenchVoice();
+    if(!prefs.enabled||!prefs.effects||!voice||!window.SpeechSynthesisUtterance){
+      if(manual){
+        if(prefs.enabled&&prefs.effects)preview("radio");
+        refresh();if(!panel.open)panel.showModal();
+      }
+      return;
+    }
+    if(!manual&&speaking)return;
+    stopRadio();voiceError=false;
+    try{
+      const msg=new SpeechSynthesisUtterance(line.from.replace(/([JN])(\d+)/g,"$1 $2")+". "+line.text);
+      msg.voice=voice;msg.lang=voice.lang;msg.rate=1.04;msg.volume=prefs.effects/100;
+      msg.onend=()=>{if(speaking===msg)speaking=null;};
+      msg.onerror=()=>{if(speaking===msg){speaking=null;voiceError=true;radioStatus();}};
+      speaking=msg;
+      if(manual)preview("radio");
+      speech.speak(msg);
+    }catch{speaking=null;voiceError=true;radioStatus();}
+  }
+  speech?.addEventListener?.("voiceschanged",radioStatus);
+  $("radioAuto45").onchange=ev=>{
+    automatic=ev.target.checked;
+    try{localStorage.setItem(radioKey,automatic?"1":"0");}catch{}
+    if(!automatic)stopRadio();
+    radioStatus();
+  };
+  $("radioTest45").onclick=()=>{
+    if(!prefs.enabled){prefs.enabled=true;save();}
+    radio({from:"PC",text:"Essai radio. Réception cinq sur cinq."},true);
+  };
   function save(){
     try{localStorage.setItem(key,JSON.stringify(prefs));stored=true;}catch{stored=false;}
   }
   function refresh(){
+    radioStatus();
     $("audioOpen").classList.toggle("audible",prefs.enabled&&!failed);
     $("audioOpen").setAttribute("aria-label","Réglages du son · "+(prefs.enabled&&!failed?"activé":"coupé"));
     $("audioOn").checked=prefs.enabled;
@@ -167,6 +220,7 @@
     mix=null;ctx=null;refresh();
   }
   function update(cue){
+    if(!prefs.enabled||document.hidden||!prefs.effects)stopRadio();
     try{
       if(!prefs.enabled||document.hidden){
         if(mix){mix.stopVoice();mix.ambience(null);mix.levels(prefs,false);}
@@ -213,11 +267,14 @@
     if(!document.hidden&&ctx&&prefs.enabled)unlock();else update();
   });
   window.addEventListener("pagehide",()=>{
+    stopRadio();
     if(ctx){mix.stopVoice();mix.ambience(null);mix.levels(prefs,false);ctx.suspend().catch(()=>{});}
   });
   window.addEventListener("pageshow",()=>{if(ctx&&prefs.enabled)unlock();});
   window.QuartSon={
+    radio,
     sync(Q,s,announce){
+      if(!s||!s.desk.active||s.finish)stopRadio();
       scene=situation(Q,s);
       update(announce===true?scene?.cue:announce);
     },

@@ -1033,3 +1033,60 @@ button.switch42:hover{background:#1b394f}
 @media(max-width:620px){.groups44,.names44{grid-template-columns:minmax(0,1fr)}.names44{gap:4px}.reserve44{padding:9px;gap:6px}.reserve44 button{padding:6px 10px}}
 #modal:has(.groups44){width:min(94vw,740px)}
 #content:has(.groups44) .actions{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap}
+
+/* V45 · Centre de commandement */
+.console39 [hidden],#tracked45:empty{display:none!important}
+.centre45{margin:12px 0 0;padding-top:10px;border-top:1px solid #2b445c}
+.mast45,.head45,.play45,.line45,#tracked45{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mast45{margin-bottom:9px}
+.mast45 strong{font-size:15px;letter-spacing:.015em}
+.mast45 small,#radioState45{font-size:13px;color:#acc3d8}
+.tiles45,.people45{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles45 button,.people45 button,#live45{background:#0b1929;border:1px solid #31516c;justify-content:flex-start;text-align:left;gap:12px;min-width:0;padding:9px 13px;border-radius:10px}
+.tiles45 button[aria-expanded=true],.people45 button[aria-pressed=true],.tiles45 button:hover,#live45:hover{border-color:var(--accent);background:#10343a}
+.tiles45 svg{color:#70edcd;width:25px;height:25px}
+.tiles45 button:nth-child(2) svg{color:#8abdff}
+.tiles45 button:last-child svg{color:#ffc572}
+.tiles45 span{font-size:13px;color:#a9c2dc;font-weight:600}
+.tiles45 b{display:block;color:#edf6ff;font-size:16px;margin-top:3px;font-variant-numeric:tabular-nums}
+.line45{margin-top:8px;background:#0a1828;border-radius:8px;border-left:3px solid #73b5ec;padding:6px 8px 6px 12px;color:#cfdded;font-size:13px;line-height:1.45}
+.line45 b,#radio45 b{color:#94caff}
+.line45 button,.head45 button,#tracked45 button,.play45 button{min-height:36px;font-size:13px;padding:7px 10px;flex-shrink:0}
+#last45{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#radio45,#crew45{background:#0a1626;border-radius:10px;margin-top:9px;padding:10px;max-height:340px;overflow:auto;overscroll-behavior:contain}
+#crew45 p,.head45{margin:0 0 9px;font-size:14px;color:#c7d9ec}
+.people45 button{display:grid;gap:5px;line-height:1.3;overflow-wrap:anywhere;font-size:14px}
+.people45 button span,#tracked45 b,.play45 b{font-size:13px;color:var(--accent)}
+.people45 small{font-weight:500;color:#b8cce1;font-size:13px}
+#radio45 [data-msg45]{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;text-align:left;border:0;border-radius:0;border-top:1px solid #243b52;background:transparent;font-size:13px;line-height:1.4;padding:10px 6px}
+#radio45 [data-msg45]:hover{background:#192d42}
+#radio45 span{font-weight:500}
+#radio45 svg{grid-column:2;grid-row:1/3;color:#8abdff}
+#live45{width:100%;margin-top:8px;padding:6px 10px 6px 6px;border-color:#554832;background:#211f20}
+#live45 .picture32{position:relative;inset:auto;flex:0 0 100px;aspect-ratio:16/9;border-radius:6px}
+#live45 b,#live45 small,#live45 progress{display:block;margin:3px 0}
+#live45 span:nth-child(2){flex:1;min-width:0;font-size:14px}
+#live45 small{color:#ffcb86;font-size:13px}
+#live45 progress{height:6px;width:100%;max-width:320px;accent-color:#ffc572}
+.play45{margin:10px 0;flex-wrap:wrap}
+.area39 .occupants45{position:absolute;top:-7px;right:-6px;background:#69f1cf;border-radius:12px;min-width:20px;line-height:18px;text-align:center;border:1px solid #092432;color:#071829;font-size:12px;font-style:normal}
+#zone45 small{padding:4px 0;color:#83ebd4}
+#tracked45{font-size:13px;flex-wrap:wrap}
+#radioAuto45{width:24px;height:24px;accent-color:var(--accent)}
+@container(max-width:670px){
+ .tiles45,.people45{gap:6px}
+ .people45{grid-template-columns:1fr 1fr}
+ .tiles45 button{gap:5px;padding:8px;font-size:13px}
+ .tiles45 b{font-size:14px}
+ .tiles45 svg{width:18px;height:18px}
+ .mast45 small,.line45 svg{display:none}
+ .people45 button{padding:8px}
+ .line45{padding:6px 5px 6px 8px}
+ #live45 .picture32{flex-basis:76px}
+}
+@container(max-width:420px){
+ .tiles45 button{display:grid;justify-content:center;text-align:center;justify-items:center;gap:3px;padding:6px 2px}
+ .tiles45 b,.tiles45 span{font-size:12px}
+ .area39 .occupants45{line-height:15px;min-width:17px;font-size:11px}
+}
+@container(max-width:335px){.people45{grid-template-columns:1fr}.line45{flex-wrap:wrap}}
