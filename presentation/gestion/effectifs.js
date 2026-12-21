@@ -85,14 +85,38 @@ const Effectifs=(Q=>{
     const plan=Q.balance(s,true).plan;
     return assessment({...s,plan});
   }
-  function trial(s,profile){
+  // Relire la campagne, y compris les embauches des anciennes sauvegardes.
+  // Une personne recrutée en cours de service fait déjà partie de l’effectif.
+  function roster(s){
+    return s.staff.slice().reverse().map(i=>{
+      const duties=[];
+      s.plan.forEach((row,d)=>{
+        const k=row.indexOf(i);
+        if(k>=0)duties.push({d,k});
+      });
+      return {i,name:Q.nameOf(i,s),from:s.joined[i],duties,totals:Q.totals(s,i),
+        next:duties.find(x=>x.d>=s.history.length)};
+    });
+  }
+  function sameName(s,name){
+    const norm=x=>Q.cleanName(x).toLocaleLowerCase("fr");
+    return s.staff.find(i=>norm(Q.nameOf(i,s))===norm(name));
+  }
+  // Même calcul et mêmes contrôles pour l’essai et la fiche validée.
+  // Seule la validation peut remplacer la campagne du joueur par cette copie.
+  function recruitment(s,profile,{redistribute=true,freeBudget=s.freeBudget,homonym=false}={}){
     if(!Q.canAdd(s)||!Q.profileOK(profile))return null;
-    // Le budget libre n’est activé que sur la copie pour chiffrer un essai
-    // même lorsque la trésorerie actuelle ne permet pas l’embauche.
-    const copy=structuredClone(s);
-    copy.freeBudget=true;
-    const i=Q.addAgent(copy,profile,true);
-    if(i===false||!Q.valid(copy))return null;
+    if(!homonym&&sameName(s,profile.name)!==undefined)return null;
+    const game=structuredClone(s);
+    game.freeBudget=!!freeBudget;
+    const i=Q.addAgent(game,profile,redistribute);
+    if(i===false||!Q.valid(game))return null;
+    return {game,i};
+  }
+  function trial(s,profile){
+    const projection=recruitment(s,profile,{freeBudget:true,homonym:true});
+    if(!projection)return null;
+    const {game:copy,i}=projection;
     const report=assessment(copy),duties=[];
     for(let d=report.from;d<copy.plan.length;d++){
       const k=copy.plan[d].indexOf(i);
@@ -101,6 +125,6 @@ const Effectifs=(Q=>{
     const fee=Q.hiring[profile.grade],salary=Q.wage(copy,i)*(copy.plan.length-report.from);
     return {...report,net:report.net-fee,fee,salary,duties,totals:Q.totals(copy,i)};
   }
-  return {watch,assessment,baseline,trial};
+  return {watch,assessment,baseline,trial,roster,sameName,recruitment};
 })(typeof module!=="undefined"?require("./direction.js"):Direction);
 if(typeof module!=="undefined")module.exports=Effectifs;

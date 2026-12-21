@@ -949,8 +949,6 @@ button.shift41{border-color:#479989;color:#a6ffde;white-space:normal}
 .track42 .v0{background:repeating-linear-gradient(130deg,#654422 0 5px,#58391d 5px 10px);color:#ffe8b7}
 .slot42,.duty42{justify-content:space-between;font-size:13px;border-top:1px solid #294258;padding:6px 0}
 .watch42 small,#lab42 small{display:block;color:#abc1d5;font-size:12px;line-height:1.5;margin:6px 0}
-button.labOpen42{margin:8px 0 14px;min-height:44px;background:#153447;color:#86e8d7;border-color:#376778;width:100%;justify-content:center;white-space:normal}
-button.labOpen42:hover{background:#1b4456}
 #modal:has(#lab42){width:min(95vw,590px)}
 #lab42 p{font-size:14px;color:#c4d6e8;margin:10px 0 16px}
 #lab42 h3{margin:10px 0}
@@ -983,3 +981,31 @@ button.labOpen42:hover{background:#1b4456}
 }
 button.switch42{width:100%;margin-top:8px;min-height:43px;background:#152d41;color:#aad5ff;border-color:#416585}
 button.switch42:hover{background:#1b394f}
+/* V43 · L’effectif enregistré précède tout nouvel essai. */
+#needs43[hidden]{display:none}
+#needs43{color:#8eedd7;border-color:#376778}
+#modal:has(#team43){width:min(95vw,530px)}
+#team43{line-height:1.45;font-variant-numeric:tabular-nums}
+#team43 h3{margin:18px 0 9px}
+.stats43{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0 8px}
+.stats43>div{background:#0b1b2c;padding:10px;border:1px solid #2b475e;border-radius:10px;color:#b9cddd;font-size:12px}
+.stats43 strong{display:block;color:#f0f8ff;font-size:16px;margin-top:3px}
+#team43 .scope43{font-size:13px;margin:6px 0 12px}
+#team43 summary{cursor:pointer;color:#bbd5e8;padding:10px 0}
+#team43 summary b{color:#89edd7;float:right;white-space:nowrap;margin-left:6px}
+#members43{max-height:34dvh;overflow:auto;overscroll-behavior:contain;border-block:1px solid #3c516a}
+#members43>details+details{border-top:1px solid #2c4155}
+#members43>details>summary{padding:12px 6px}
+#members43>details[open]>summary{color:white;background:#1a3246}
+.member43{border:1px solid #355368;background:#0d1d2c;padding:12px;border-radius:10px;margin:8px 0}
+.name43,.receipt43{display:flex;align-items:center;gap:8px}
+.name43{justify-content:space-between;font-size:16px;margin-bottom:3px}
+.name43 b{white-space:nowrap;color:var(--accent)}
+#team43 .receipt43{background:#123a38;border-radius:8px;padding:12px;color:#99ffe3;font-weight:650}
+.member43 p{color:#dce9f5;font-size:13px}
+.member43 p.gold{color:var(--gold)}
+.member43 .duties43{border-top:1px solid #334a61;font-size:13px}
+.member43 .duty42{display:grid;grid-template-columns:80px minmax(0,1fr)}
+#simulate43,#done43{width:100%;margin-top:16px;justify-content:center;min-height:44px}
+#duplicate43 p{color:var(--gold)}
+@media(max-width:415px){.stats43{gap:4px}.stats43>div{font-size:11px;padding:8px 5px}.stats43 strong{font-size:13px}}
