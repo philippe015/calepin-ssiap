@@ -2,6 +2,7 @@
 // Bruitages originaux générés sur l'appareil. Aucun fichier à charger durant le quart.
 (()=>{
   const sounds={
+    ssi:"Signal incendie simulé",checkSSI:"Compte rendu SSI",closeSSI:"Retour à la veille",
     camera:"Détection vidéo",radio:"Appel radio",support:"Appui demandé",call:"Téléphone du PC",round:"Départ en ronde",
     entry:"Lecture de badge",exit:"Sortie du site",missing:"Badge manquant",fault:"Incident technique",
     verify:"Contrôle technique",finding:"Écart de ronde",review:"Dossier de relève",roll:"Pointage",
@@ -17,10 +18,11 @@
   }
   function situation(Q,s){
     if(!s?.desk?.active||s.finish)return null;
+    if(s.desk.transit!=null)return {cue:null,night:s.desk.transit>=1080||s.desk.transit<360};
     const checkpoint=Q.nextCheckpoint(s);
     if(checkpoint)return {cue:checkpoint.kind,night:!!checkpoint.period};
     const m=Q.dossier(s);
-    return {cue:signal(m),night:m?m.night:true};
+    return {cue:m?.task==="ssi"&&m.fault?"fault":signal(m),night:m?m.night:true};
   }
   function settings(value){
     const level=(n,d)=>Number.isFinite(n)?Math.min(100,Math.max(0,Math.round(n))):d;
@@ -73,6 +75,9 @@
         notes.forEach((hz,i)=>{tone(hz,space*i,decay,.16);tone(hz*2,space*i,decay*.5,.035);});
       }
       switch(cue){
+        case "ssi":chime([660,988,660,988],.19,.24);break;
+        case "checkSSI":rustle(0,.22,1700,.28);chime([523,659],.17,.24);break;
+        case "closeSSI":chime([784,523],.18,.46);break;
         case "camera":chime([523,784,1047],.095,.27);break;
         case "support":case "radio":
           rustle(0,.1,860,.29);rustle(.055,.41,1950,.26);
