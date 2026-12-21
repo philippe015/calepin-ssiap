@@ -1457,7 +1457,7 @@ const Direction=(()=>{
     let peak=0,rest=true;
     for(let w=monday;w<end;w+=168){
       let hours=0;
-      for(let n=Math.max(0,w/24-1);n<Math.min(s.plan.length,w/24+7);n++){
+      for(let n=Math.max(0,w/24-1);n<Math.min(s.plan.length,w/24+8);n++){
         const slot=n===d?k:s.plan[n].indexOf(i);
         if(slot<0)continue;
         const z=shift(s,n,slot),a=n*24+z.start,b=n*24+z.end;
@@ -1548,6 +1548,7 @@ const Direction=(()=>{
     const copy={...s,plan:s.plan.slice(),calendar:s.calendar.slice(),desk:{...s.desk,sheets}};
     copy.plan[d]=row;copy.calendar[d]={...s.calendar[d],absent};
     delete copy.desk.rollDraft;
+    if(s.desk.reserve44)copy.desk.reserve44=s.desk.reserve44.filter(i=>row.includes(i));
     const costs=rollCosts(lines,s,d),f=outcome(copy);
     return {game:copy,sheet,costs,f,delta:f.net-outcome(s).net};
   }
@@ -1575,6 +1576,138 @@ const Direction=(()=>{
       });
     });
   }
+  // La réserve interne est un rôle sur un poste mobile déjà couvert. Elle ne
+  // crée ni heures de présence ni deuxième affectation pour un polyvalent.
+  const reserveGroup=(s,d,k)=>2*(k%2)+Number(grade(k,s,d)===2);
+  function reserveOK(s,d,ids){
+    if(!Array.isArray(ids)||ids.length>4)return false;
+    const groups=new Set();
+    for(const i of ids){
+      const k=s.plan[d].indexOf(i);
+      if(!Number.isInteger(i)||i<0||k<0||fixedSlot(s,d,k))return false;
+      const group=reserveGroup(s,d,k);
+      if(groups.has(group))return false;
+      groups.add(group);
+    }
+    return true;
+  }
+  function setReserve(s,ids){
+    if(!s.desk.active||s.finish||s.desk.transit!=null||!reserveOK(s,s.day,ids))return false;
+    s.desk.reserve44=ids.slice();
+    return true;
+  }
+  const inReserve=(s,i)=>s.desk.reserve44?.includes(i)===true;
+  const engaged44=(r,i)=>r.agent===i||r.partner===i||r.cover===i;
+  // Indicateur fictif, recalculé à partir de la charge réellement enregistrée.
+  function condition(s,i,at=timeNow(s)){
+    const k=s.plan[s.day].indexOf(i);
+    if(k<0||i<0)return null;
+    const rested=s.desk.pauses?.some(p=>p.i===i&&p.at+pauseLength<=at);
+    const energy=s.energy[i]-price(s,i,k)-loadOf(s,i)+(rested?restGain:0);
+    const calls=s.desk.records.filter(r=>engaged44(r,i)).length;
+    let pressure=0;
+    for(const h of s.history.slice(-3)){
+      const n=(h.records||[]).filter(r=>engaged44(r,i)).length;
+      pressure+=Math.max(0,n-1)*3;
+    }
+    const morale=Math.max(0,Math.min(100,85-pressure-7*calls-Math.ceil(Math.max(0,40-energy)/2)+(rested?8:0)));
+    return {energy,calls,morale,rested:!!rested};
+  }
+  function reserveRoster(s){
+    if(!s.desk.active||s.finish)return [];
+    const m=dossier(s),now=timeNow(s),live=m&&!nextCheckpoint(s)&&s.desk.transit==null?fieldCrew(s):[];
+    const rows=[];
+    for(const k of slots(s,s.day)){
+      const i=s.plan[s.day][k];
+      if(i<0||fixedSlot(s,s.day,k))continue;
+      const job=shift(s,s.day,k),a=live.find(x=>x.i===i);
+      const status=now<job.start*60?"Début à "+clockAt(job.start*60):now>=job.end*60?"Vacation terminée":
+        a?.blocked||(a?.ready?"Disponible":a&&!a.match?"Non qualifié " + (m.r?"APS":"SSIAP"):a?.reason||"En poste");
+      rows.push({k,i,group:reserveGroup(s,s.day,k),status,selected:inReserve(s,i),...condition(s,i,now)});
+    }
+    return rows;
+  }
+  function reserveSuggestion(s){
+    const rows=reserveRoster(s),ids=[];
+    for(let g=0;g<4;g++){
+      const group=rows.filter(a=>a.group===g&&a.energy>0&&a.status!=="Vacation terminée");
+      // Garder au moins une patrouille ordinaire. Faire souffler l’agent
+      // le plus sollicité tout en le gardant mobilisable si nécessaire.
+      if(group.length>1){
+        group.sort((a,b)=>a.morale-b.morale||a.energy-b.energy||b.i-a.i);
+        ids.push(group[0].i);
+      }
+    }
+    return ids;
+  }
+  // Apparier les personnes compatibles, en permettant une réaffectation
+  // si elle ouvre une solution pour un poste plus difficile à pourvoir.
+  function matchRelief(tasks,options){
+    const owners=new Map(),choices=new Map(tasks.map(r=>[r,options(r)]));
+    function place(r,seen){
+      const free=choices.get(r).find(i=>!owners.has(i));
+      if(free!=null){owners.set(free,r);return true;}
+      for(const i of choices.get(r)){
+        if(seen.has(i))continue;
+        seen.add(i);
+        if(place(owners.get(i),seen)){owners.set(i,r);return true;}
+      }
+      return false;
+    }
+    tasks.sort((a,b)=>choices.get(a).length-choices.get(b).length);
+    for(const r of tasks)place(r,new Set());
+    return owners;
+  }
+  function internalRelief(s){
+    const h=rollCall(s);
+    if(!h)return null;
+    const lines=h.lines.map(r=>({...r})),changes=[];
+    const gaps=lines.filter(r=>r.delay<0||r.planned<0);
+    const keep=(i,a,b)=>Number(b===i)-Number(a===i);
+    const cover=matchRelief(gaps,r=>standby(s,r.k).map(x=>x.i).sort((a,b)=>keep(r.who,a,b)));
+    for(const r of gaps)r.who=null;
+    for(const [i,r] of cover)r.who=i;
+    const late=lines.filter(r=>r.delay>0);
+    const previous=new Map(late.map(r=>[r,r.relay]));
+    for(const r of late)r.relay=null;
+    const relays=matchRelief(late,r=>delayCrew(s,s.day,r,lines).sort((a,b)=>
+      keep(previous.get(r),a,b)||Number(inReserve(s,b))-Number(inReserve(s,a))||s.energy[b]-s.energy[a]));
+    for(const [i,r] of relays)r.relay=i;
+    for(const [j,r] of lines.entries()){
+      const old=h.lines[j],delay=r.delay>0;
+      if(!delay&&r.delay===0&&r.planned>=0)continue;
+      const key=delay?"relay":"who";
+      if(r[key]==null&&(!Number.isInteger(old[key])||old[key]<0))r[key]=old[key];
+      if(r[key]!==old[key])changes.push({k:r.k,i:r[key],previous:old[key],delay:r.delay});
+    }
+    const external=r=>r.delay>0?!Number.isInteger(r.relay):r.who==null||r.who<0;
+    // Un changement de nom seul ne justifie pas de défaire un choix manuel.
+    if(lines.filter(external).length>=h.lines.filter(external).length)return {lines:h.lines,changes:[],unresolved:h.lines.filter(external).length};
+    return {lines,changes,unresolved:lines.filter(external).length};
+  }
+  // Chercher un créneau voisin avant de financer la relève d’un poste fixe.
+  function internalBreaks(s,entries){
+    if(!breakCost(entries)||!breakPreview(s,entries))return null;
+    const lines=entries.map(p=>({...p})),moves=[],d=s.day;
+    const rounds=schedule(s).filter(m=>m.task==="round");
+    for(const p of lines){
+      if(p.by!==TEMP)continue;
+      const others=lines.filter(x=>x!==p),win=breakWindow(s,d,p.k);
+      let best,score=Infinity;
+      for(let at=win.from;at<=win.last;at+=15){
+        const by=reliefOptions(s,d,p.k,at,others,s.desk.sheets).find(i=>i>=0);
+        if(by==null||pauseProblem(s,d,{...p,at,by},others,s.desk.sheets))continue;
+        const patrol=rounds.some(m=>m.r===Number(grade(p.k,s,d)===2)&&overlaps(at,at+pauseLength,serviceMinute(m.time),serviceMinute(m.time)+m.duration));
+        const cost=Number(patrol)*1000+Math.abs(at-p.at);
+        if(cost<score){score=cost;best={at,by};}
+      }
+      if(best){
+        moves.push({k:p.k,from:p.at,...best});
+        Object.assign(p,best);
+      }
+    }
+    return moves.length&&breakPreview(s,lines)?{lines,moves,saving:breakCost(entries)-breakCost(lines)}:null;
+  }
   function fieldCrew(s){return crewFor(s,dossier(s))}
   // Projection à engagements constants, sans consulter les incidents à venir.
   function callbackCrew(s){
@@ -1601,8 +1734,7 @@ const Direction=(()=>{
     for(const k of slots(s,s.day)){
       const job=shift(s,s.day,k),i=s.plan[s.day][k];
       if(i<0||start<job.start*60||start>=job.end*60)continue;
-      const rested=s.desk.pauses?.some(p=>p.i===i&&p.at+pauseLength<=start);
-      const left=s.energy[i]-price(s,i,k)-loadOf(s,i)+(rested?restGain:0),until=booked.get(i)||0;
+      const {energy:left,morale,calls}=condition(s,i,start),until=booked.get(i)||0;
       const pause=pauseAt(s.desk.pauses,i,start,end);
       const fixed=fixedSlot(s,s.day,k),home=Number(job.role===2)===m.r,match=missionQualified(s,s.day,i,m);
       const late=s.desk.sheets?.find(sheet=>sheet.period===k%2)?.lines.find(r=>r.k===k&&r.delay>0);
@@ -1611,7 +1743,7 @@ const Direction=(()=>{
       const blocked=relay>start?"En relève jusqu’à "+clockAt(relay):late&&start<job.start*60+late.delay?"Arrivée à "+clockAt(job.start*60+late.delay):
         duty||(until>start?"En mission jusqu’à "+clockAt(until):end>job.end*60?"Fin de vacation à "+clockAt(job.end*60):"");
       const reason=blocked||(fixed?"Poste fixe":!match?"Qualification incompatible":left<m.choices[option].effort?"Énergie insuffisante":"");
-      result.push({i,k,left,ready:!reason,reason,pause,eligible:!fixed&&match,blocked,fixed,home,match});
+      result.push({i,k,left,morale,calls,reserved:inReserve(s,i),ready:!reason,reason,pause,eligible:!fixed&&match,blocked,fixed,home,match});
     }
     return result;
   }
@@ -1636,9 +1768,10 @@ const Direction=(()=>{
   function responses(s){
     const m=dossier(s);
     if(!m||s.finish||!s.desk.active||s.desk.transit!=null||nextCheckpoint(s)||m.task==="ssi"&&!s.desk.located)return null;
-    const crew=crewFor(s,m),rank=(a,b)=>Number(b.home)-Number(a.home)||b.left-a.left||a.i-b.i;
+    const crew=crewFor(s,m),rank=(a,b)=>Number(a.reserved)-Number(b.reserved)||
+      Number(b.home)-Number(a.home)||(b.left+b.morale)-(a.left+a.morale)||a.i-b.i;
     const solo=crew.filter(a=>a.ready).sort(rank),pair=mobile(s,3).filter(a=>a.ready).sort(rank);
-    const swaps=rotations(s,m,crew),pc=remoteCrew(m,crew).sort(rank);
+    const swaps=rotations(s,m,crew).sort((a,b)=>rank(a.cover,b.cover)),pc=remoteCrew(m,crew).sort(rank);
     const shifts=crew.filter(x=>x.eligible&&x.pause&&moveBreak(s,x.i));
     const local=!!(solo.length||pair.length>=2||swaps.length||pc.length||shifts.length||m.task==="closeSSI");
     const pool=reserveState(s,m.r),allowed=[];
@@ -1671,6 +1804,7 @@ const Direction=(()=>{
     if(s.finish||s.desk.active)return false;
     if(delegate)s.plan=proposal(s).plan;
     s.desk.active=true;
+    s.desk.reserve44=reserveSuggestion(s);
     return true;
   }
   function decide(s,option,agent=null,note="",sighting=0,partner=null,cover=null){
@@ -1691,7 +1825,8 @@ const Direction=(()=>{
     const pool=option===5?reserveState(s,m.r):null;
     if(pool&&pool.until>serviceMinute(m.time))return false;
     if(!Number.isInteger(sighting)||sighting<0||sighting>(m.task==="camera"?2:0))return false;
-    s.desk.records.push({option,...(!m.task&&internal?{site:true}:{}),...(isSSI(m)?{zone:m.zone}:{}),...(m.task==="dispatch"?{code:m.code}:{}),...(m.task==="camera"?{sighting}:{}),agent:internal?agent:null,...(cover!=null?{cover}:{}),...(option===3?{partner}:{}),...(option===5?{pool:m.r,reuse:!!pool}:{}),...(note.trim()?{note:note.trim()}:{})});
+    const reservists=internal?[agent,partner,cover].filter(i=>i!=null&&inReserve(s,i)):[];
+    s.desk.records.push({option,...(reservists.length?{reservists}:{}),...(!m.task&&internal?{site:true}:{}),...(isSSI(m)?{zone:m.zone}:{}),...(m.task==="dispatch"?{code:m.code}:{}),...(m.task==="camera"?{sighting}:{}),agent:internal?agent:null,...(cover!=null?{cover}:{}),...(option===3?{partner}:{}),...(option===5?{pool:m.r,reuse:!!pool}:{}),...(note.trim()?{note:note.trim()}:{})});
     return true;
   }
   function outcome(s){
@@ -1708,7 +1843,7 @@ const Direction=(()=>{
         ref.patrol=m.patrol;
         ref.failed=rec.option===2&&t.deck[s.day]%3===0;
       }
-      return {...ref,follow:m.follow,option:rec.option,agent:rec.agent,...(rec.site?{site:true}:{}),...(rec.cover!=null?{cover:rec.cover}:{}),...(rec.option===3?{partner:rec.partner}:{}),...(rec.option===5?{pool:rec.pool,reuse:rec.reuse}:{}),...(rec.note?{note:rec.note}:{}),...(m.duration?{duration:m.duration}:{})};
+      return {...ref,follow:m.follow,option:rec.option,agent:rec.agent,...(rec.reservists?{reservists:rec.reservists.slice()}:{}),...(rec.site?{site:true}:{}),...(rec.cover!=null?{cover:rec.cover}:{}),...(rec.option===3?{partner:rec.partner}:{}),...(rec.option===5?{pool:rec.pool,reuse:rec.reuse}:{}),...(rec.note?{note:rec.note}:{}),...(m.duration?{duration:m.duration}:{})};
     });
     const sheets=t.sheets||[],attendance=rollCosts(sheets.flatMap(x=>x.lines),s,s.day);
     trust-=attendance.trust;
@@ -1726,11 +1861,13 @@ const Direction=(()=>{
     const handoff=o=>(o.note===undefined||typeof o.note==="string"&&o.note.length<=400)&&
       (o.pending===undefined||Array.isArray(o.pending)&&o.pending.length<=2&&o.pending.every(route));
     const validRecord=(r,d=s.day)=>r&&(r.note===undefined||typeof r.note==="string"&&r.note.length<=240)&&Number.isInteger(r.option)&&r.option>=0&&r.option<=6&&
+      (r.reservists===undefined||reserveOK(s,d,r.reservists)&&r.reservists.every(i=>engaged44(r,i)))&&
       (r.site===undefined||r.site===true)&&
       (r.cover===undefined||r.option===0&&r.cover!==r.agent&&employed(s,r.cover,d))&&
       (r.option===0||r.option===3||r.option===6?employed(s,r.agent,d):r.agent===null)&&
       (r.option===3?r.agent!==r.partner&&employed(s,r.partner,d):r.partner===undefined)&&
       (r.option===5?[0,1].includes(r.pool)&&typeof r.reuse==="boolean":r.pool===undefined&&r.reuse===undefined);
+    if(t.reserve44!==undefined&&(!t.active||!reserveOK(s,s.day,t.reserve44)))return false;
     if(t.ssi!==undefined&&typeof t.ssi!=="boolean")return false;
     if(t.dual!==undefined&&typeof t.dual!=="boolean")return false;
     if(t.firstCall!==undefined&&(!t.active||!dispatchDay(s)||!Number.isInteger(t.firstCall)||
@@ -2453,7 +2590,7 @@ const Direction=(()=>{
     Object.assign(s,next(s,d,s,row));
     const rested=new Set(f.pauses.map(p=>p.i));
     s.energy=s.energy.map((v,i)=>Math.min(100,v-loadOf(s,i)+(rested.has(i)?restGain:0)));
-    delete t.pauses;delete t.breakDraft;
+    delete t.reserve44;delete t.pauses;delete t.breakDraft;
     delete t.sheets;delete t.rollDraft;
     delete t.located;delete t.firstCall;
     t.active=false;t.records=[];t.carry=f.carry;t.pending=f.pending;t.note="";
@@ -2527,7 +2664,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

@@ -1009,3 +1009,27 @@ button.switch42:hover{background:#1b394f}
 #simulate43,#done43{width:100%;margin-top:16px;justify-content:center;min-height:44px}
 #duplicate43 p{color:var(--gold)}
 @media(max-width:415px){.stats43{gap:4px}.stats43>div{font-size:11px;padding:8px 5px}.stats43 strong{font-size:13px}}
+
+/* V44 · Réserve mobile */
+.reserve44,.health44,.pool44{background:#0b1c2a;border:1px solid #264953;border-radius:12px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.reserve44{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reserve44 strong,.pool44 legend{color:var(--accent);font-size:14px;font-weight:700}
+.reserve44 svg,.pool44 svg{vertical-align:middle;margin-right:6px}
+.names44,.groups44{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.names44{font-size:13px;color:#c4d5e7;line-height:1.4;margin-top:5px;column-gap:18px}
+.names44 b{color:#eaf6ff}
+.names44 span:only-child{grid-column:1/-1}
+.reserve44 button,#suggest44,#relief44{color:var(--accent);background:#123335;border-color:#326460;min-height:42px}
+#relief44{width:100%;margin-bottom:10px}
+.groups44{margin:14px 0}
+.pool44{margin:0;padding:6px}
+.pool44 legend{padding:0 6px}
+.pool44 label{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px;border-radius:8px;color:#d9e8f7;cursor:pointer;margin:1px 0}
+.pool44 input{width:18px;height:18px;flex-shrink:0;margin:0;accent-color:var(--accent)}
+.pool44 label:has(input:checked){background:#123737;box-shadow:inset 0 0 0 1px #35877d;color:var(--accent)}
+.pool44 small,.health44 small{display:block;font-size:13px;margin-top:4px;line-height:1.35}
+.health44{margin:8px 0}
+.choice40.call44{border-color:#36988d;background:#113435}
+@media(max-width:620px){.groups44,.names44{grid-template-columns:minmax(0,1fr)}.names44{gap:4px}.reserve44{padding:9px;gap:6px}.reserve44 button{padding:6px 10px}}
+#modal:has(.groups44){width:min(94vw,740px)}
+#content:has(.groups44) .actions{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap}
