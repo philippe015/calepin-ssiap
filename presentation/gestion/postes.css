@@ -919,3 +919,14 @@ button.choice40:hover,button.choice40:focus-visible{border-color:var(--tone40);b
 }
 .reserves40{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;background:#211e34;border:1px solid #483853;padding:8px 10px;border-radius:9px;color:#efd6eb;font-size:13px}
 .reserves40 b{color:#fabade}
+/* V41 · Priorité aux agents de la vacation */
+.people41,.backup41{font-size:14px;line-height:1.45;border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+.people41{color:#bdf5e6;background:#102e32;border:1px solid #245458}
+.warn41,.backup41{color:#ffda96;background:#2a251d;border:1px solid #685438}
+.backup41 summary{font-weight:700;cursor:pointer;padding:4px 0}
+.backup41 p{color:#f2dcb8;margin:8px 0 12px}
+button.shift41{border-color:#479989;color:#a6ffde;white-space:normal}
+.team40 label{overflow:hidden}
+.team40 select{max-width:100%;text-overflow:ellipsis}
+@container(max-width:390px){.backup41 .grid40{grid-template-columns:1fr}.people41{font-size:13px}}
+.grid40>.choice40:last-child:nth-child(odd){grid-column:1/-1}

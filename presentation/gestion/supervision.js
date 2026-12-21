@@ -47,12 +47,12 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail){
   function moving(records,now){
     const dots=[],rows=[];
     for(const r of records){
-      if(!r.duration||r.option===2||(!r.task&&(r.option===1||r.option===4)))continue;
+      if(!r.duration||r.option===6||r.option===2||(!r.task&&(r.option===1||r.option===4)))continue;
       const m=Q.describe(r),elapsed=now-Q.serviceMinute(m.time);
       if(elapsed<0||elapsed>=r.duration)continue;
       const [x,y]=position(m,elapsed),n=rows.length+1;
       dots.push('<g transform="translate('+x+' '+y+')"><circle r="20" fill="'+(m.r?"#8dbdff":"#ffb276")+'" stroke="#06111e" stroke-width="5"/><text stroke="none" fill="#06111e" font-size="24" font-weight="800" text-anchor="middle" y="8">'+n+'</text></g>');
-      const who=r.agent==null?(r.option===5?"Renfort de nuit":"Renfort"):agent(r.agent)+(r.partner==null?"":" et "+agent(r.partner));
+      const who=r.agent==null?(r.option===5?"Renfort de nuit":"Renfort"):agent(r.agent)+(r.cover!=null?" · poste tenu par "+agent(r.cover):r.partner==null?"":" et "+agent(r.partner));
       const points=m.task==="round"?m.points.filter((_,i)=>[10,25,35][i]<=elapsed):[];
       const label=m.task==="round"?(points.length?"Dernier point · "+points.at(-1):"Départ en ronde"):m.title;
       rows.push('<div><b>' +n+' · '+who+' · '+(m.r?"APS":"SSIAP")+'</b><small>'+label+' · fin à '+Q.clockAt(Q.serviceMinute(m.time)+r.duration)+'</small></div>');
@@ -159,7 +159,7 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail){
     const at=s.desk.transit;
     let rate=3600;
     for(const r of records){
-      if(!r.duration||r.option===2)continue;
+      if(!r.duration||r.option===6||r.option===2)continue;
       const task=Q.describe(r);
       if(at>=Q.serviceMinute(task.time)+r.duration)continue;
       rate=Math.min(rate,task.task==="ssi"?60:600);
