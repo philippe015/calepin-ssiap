@@ -47,12 +47,12 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail){
   function moving(records,now){
     const dots=[],rows=[];
     for(const r of records){
-      if(!r.duration||r.option===2||(!r.task&&r.option===1))continue;
+      if(!r.duration||r.option===2||(!r.task&&(r.option===1||r.option===4)))continue;
       const m=Q.describe(r),elapsed=now-Q.serviceMinute(m.time);
       if(elapsed<0||elapsed>=r.duration)continue;
       const [x,y]=position(m,elapsed),n=rows.length+1;
       dots.push('<g transform="translate('+x+' '+y+')"><circle r="20" fill="'+(m.r?"#8dbdff":"#ffb276")+'" stroke="#06111e" stroke-width="5"/><text stroke="none" fill="#06111e" font-size="24" font-weight="800" text-anchor="middle" y="8">'+n+'</text></g>');
-      const who=r.agent==null?"Renfort":agent(r.agent);
+      const who=r.agent==null?(r.option===5?"Renfort de nuit":"Renfort"):agent(r.agent)+(r.partner==null?"":" et "+agent(r.partner));
       const points=m.task==="round"?m.points.filter((_,i)=>[10,25,35][i]<=elapsed):[];
       const label=m.task==="round"?(points.length?"Dernier point · "+points.at(-1):"Départ en ronde"):m.title;
       rows.push('<div><b>' +n+' · '+who+' · '+(m.r?"APS":"SSIAP")+'</b><small>'+label+' · fin à '+Q.clockAt(Q.serviceMinute(m.time)+r.duration)+'</small></div>');
@@ -88,13 +88,14 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail){
     const s=get(),t=s.desk,now=Q.timeNow(s),m=current(s),run=t.transit!=null;
     const records=t.active?Q.outcome(s).records:[];
     const panel=fireState(s,m,records),hot=!!panel.style;
-    const show=open||run||hot;
+    const mustLocate=m?.task==="ssi"&&!t.located;
+    const show=open||run||mustLocate;
     if(m?.task==="ssi"&&!t.located)selected=9;
     else if(hot)selected=panel.item.fire&&panel.item.task==="checkSSI"?10:panel.item.area;
     else if(m&&!open)selected=destination(m);
     const time='<div class="time39"><b id="clock39">'+clock(now)+'</b><small id="timeText39">'+status(s)+'</small></div>';
     const speeds='<select id="speed39" aria-label="Vitesse de simulation">'+[-1,0,1,60,600,3600].map(v=>'<option value="'+v+'" '+(v===speed?"selected":"")+'>'+(v===-1?"Auto":v===0?"Instantané":v===1?"Temps réel":"× "+v)+'</option>').join("")+'</select>';
-    const bar='<div class="strip39">'+time+speeds+(run?'<button id="pause39">'+(s.desk.paused?"Reprendre":"Pause")+'</button><button id="skip39">Étape suivante '+icon("right")+'</button>':'<button id="map39" aria-expanded="'+show+'" '+(hot?"disabled":"")+'>'+icon("map")+' Plan du site</button>')+'</div>';
+    const bar='<div class="strip39">'+time+speeds+(run?'<button id="pause39">'+(s.desk.paused?"Reprendre":"Pause")+'</button><button id="skip39">Étape suivante '+icon("right")+'</button>':'<button id="map39" aria-expanded="'+show+'" '+(mustLocate?"disabled":"")+'>'+icon("map")+' Plan du site</button>')+'</div>';
     const msg=panel.item;
     const info=hot?'<div class="info39"><b>'+zoneCode(msg.zone)+' · '+msg.place+'</b> · '+msg.sensor+
       (msg.fire?'<p>Évacuation et alerte des secours simulées · accueil au portail sud.</p>':"")+
@@ -142,9 +143,13 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail){
     const s=get(),data=b.dataset;
     if(data.area39!=null){selected=+data.area39;selectArea(s);return;}
     if(data.cam39!=null){wall(+data.cam39);return;}
-    if(b.id==="map39"){open=!open;draw();}
+    if(b.id==="map39"){
+      const sight=document.querySelector('input[name="sighting"]:checked')?.value;
+      open=!open;draw();
+      if(sight!=null)document.querySelector('input[name="sighting"][value="'+sight+'"]').checked=true;
+    }
     if(b.id==="locate39"&&Q.locate(s,selected)){
-      draw();$("decision38")?.scrollIntoView({block:"start"});
+      open=false;draw();$("decision38")?.scrollIntoView({block:"start"});
     }
     if(b.id==="go39")$("decision38")?.scrollIntoView({block:"start"});
     if(b.id==="skip39")finish();
