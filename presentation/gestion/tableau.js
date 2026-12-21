@@ -1123,7 +1123,7 @@
       const filled=base.report.open-p.report.open;
       return {i,p,benefit,filled};
     }).sort((a,b)=>b.filled-a.filled||b.benefit-a.benefit||a.p.expense-b.p.expense);
-    return '<div class="panel report hiring"><h2>Recrutement</h2>'+loadBar()+
+    return '<div class="panel report hiring"><h2>Recrutement</h2>'+labButton42()+loadBar()+
       '<p>Après redistribution avec votre équipe seule, il resterait <b>'+base.report.excess+' h supplémentaires</b> et '+base.report.open+' poste(s) à pourvoir. Les gains affichés ci-dessous mesurent l’apport de la recrue par rapport à cette répartition.</p>'+
       '<div class="quota"><b>Temps de travail</b>'+[50,75,100].map(q=>'<button data-quota="'+q+'" aria-pressed="'+(q===quota)+'">'+q+' %</button>').join("")+'<span>Cible · '+Math.round(s.rules.target*quota/100)+' h</span></div>'+
       '<div class="hireBox"><div class="autoRow"><div><h3>Éviter les heures supplémentaires</h3><small>Le jeu répartit les vacations à venir et propose autant de recrues que nécessaire, à '+quota+' %.</small></div><button id="autoHire" class="primary">Simuler les embauches</button></div>'+
@@ -1211,7 +1211,7 @@
       }else toast("Paramètres enregistrés · "+result.removed.length+" vacation(s) réexaminée(s)");
     };
   }
-  function addAgentForm(){
+  function addAgentForm(preset=null){
     if(!setup&&!Q.canAdd(s))return show("Ajouter un agent","<p>La campagne est terminée ou il ne reste plus de vacations modifiables.</p>");
     const future=setup?"L’agent intégrera l’équipe de départ.":s.desk.active?"L’agent intégrera l’équipe à la prochaine relève.":"L’agent sera disponible immédiatement.";
     show("Ajouter un agent",'<p>'+future+'</p><div class="hireBox"><label>Nom et prénom<input id="newAgentName" type="text" maxlength="60" autocomplete="off" placeholder="Nom de l’agent" required></label>'+
@@ -1224,6 +1224,13 @@
       const grade=+$("newAgentGrade").value,aps=grade!==2&&$("newAgentAPS").checked,options=readPrefs("newAgent",Q.defaultPrefs(grade,aps).qualifications);
       return {name:Q.cleanName($("newAgentName").value),grade,quota:+$("newAgentQuota").value,availability:options.availability,aps,options};
     };
+    if(preset){
+      $("newAgentGrade").value=String(preset.grade);
+      $("newAgentQuota").value=String(preset.quota);
+      $("newAgentAPS").checked=preset.aps;
+      $("newAgentAvailability").value=preset.availability;
+      $("newAgentCoefficient").value=Paie.defaultCoefficient(preset.grade);
+    }
     linkPrefs("newAgent");
     const update=()=>{
       const p=getProfile(),target=setup?Number($("limit").value):(s.pendingRules||s.rules).target;
@@ -2252,17 +2259,17 @@
       const team=c.absent.length?'<p class="gold">Absence · '+c.absent.map(i=>agentName(i)).join(", ")+'</p>':"";
       const paid=plan.paid.length?'<p class="gold">Renforts proposés · '+plan.paid.map(k=>post(k)+" ("+period(k)+")").join(", ")+'</p>':"";
       const changes=missing.length?'<p class="gold">Relèves à revoir après intervention · '+missing.map(r=>"J"+(r.d+1)+" "+post(r.k,r.d)+" "+period(r.k)).join(", ")+'</p>':"";
-      body='<div class="brief">'+((s.loans||[]).some(x=>!x.back)?'<div class="message29">Matériel de la veille à récupérer. Consultez le registre du PC.</div>':"")+(Q.followups(s).some(x=>x.status==="waiting")?briefing32():carry)+transmission(last,n-1,false)+'<p>'+activity[1]+'</p>'+team+changes+checkMode(t.attendance)+pauseMode(t.pauseMode)+chefMode(t.chief)+radioMode(t.radio,t.chief)+technicalMode(t.maintenance)+visitMode(t.visits)+videoMode(t.video,"videoDuty",t.extendedVideo!==false)+dualMode(t.dual!==false)+supervision.ssiMode(t.ssi!==false)+pace(t.double)+
+      body='<div class="brief">'+((s.loans||[]).some(x=>!x.back)?'<div class="message29">Matériel de la veille à récupérer. Consultez le registre du PC.</div>':"")+(Q.followups(s).some(x=>x.status==="waiting")?briefing32():carry)+transmission(last,n-1,false)+'<p>'+activity[1]+'</p>'+team+changes+labButton42()+checkMode(t.attendance)+pauseMode(t.pauseMode)+chefMode(t.chief)+radioMode(t.radio,t.chief)+technicalMode(t.maintenance)+visitMode(t.visits)+videoMode(t.video,"videoDuty",t.extendedVideo!==false)+dualMode(t.dual!==false)+supervision.ssiMode(t.ssi!==false)+pace(t.double)+
         paid+
         line("Coût des renforts",money(f.temp))+line("Résultat avant incidents",signed(f.net),colour(f.net))+
         '<button class="primary" id="delegate">Prendre le service '+icon("right")+'</button><button id="manual">Gérer les affectations moi-même</button><button data-config>Effectifs et horaires</button></div>';
     }else if(m){
       body=pair&&t.firstCall===undefined?'<div class="brief hint">Sélectionnez un appel pour consulter les agents disponibles.</div>':
-        '<div class="brief" id="decision38">'+dispatchContext(m)+'<span class="role r'+(m.r?2:1)+'">'+(m.r?"APS":"SSIAP")+'</span> <b>'+(m.task?taskName(m):m.follow?"Dossier transmis":"Appel du terrain")+' · '+(m.night?"Nuit":"Jour")+'</b>'+(pair?'':'<p>'+m.call+'</p>')+videoBrief(m,f)+visitMission(m)+incoming(m)+options(m)+status33(f,n,m.task!=="verify")+
-        (m.task==='closeSSI'?'':m.duration?livePatrol(m,f)+commandBoard(m)+pauseReport(t,n,Q.serviceMinute(m.time))+circuit(m):'<div class="hint">'+(fixed.length?"Les agents affectés à "+fixed.join(" et ")+" restent sur place. ":"")+'L’énergie affichée tient compte de la vacation. Les points indiqués s’ajoutent au bilan des postes.</div>')+
+        '<div class="brief" id="decision38">'+dispatchContext(m)+'<span class="role r'+(m.r?2:1)+'">'+(m.r?"APS":"SSIAP")+'</span> <b>'+(m.task?taskName(m):m.follow?"Dossier transmis":"Appel du terrain")+' · '+(m.night?"Nuit":"Jour")+'</b>'+(pair?'':'<p>'+m.call+'</p>')+videoBrief(m,f)+visitMission(m)+incoming(m)+watch42(f.records,m)+options(m)+status33(f,n,m.task!=="verify")+
+        (m.task==='closeSSI'?'':m.duration?livePatrol(m,f)+commandBoard(m)+pauseReport(t,n,Q.serviceMinute(m.time))+circuit(m)+labButton42():'<div class="hint">'+(fixed.length?"Les agents affectés à "+fixed.join(" et ")+" restent sur place. ":"")+'L’énergie affichée tient compte de la vacation. Les points indiqués s’ajoutent au bilan des postes.</div>')+
         '</div>';
     }else{
-      body='<div class="brief">'+status33(f,n)+resourceStats40(f.records)+ssiStats(f.records)+dispatchStats(f.records)+patrolStats(f.records)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+logRecords(f)+scores(f)+transmission({pending:f.pending,records:f.records})+(t.chief||t.video||t.pending?.length?noteField():"")+(f.carry!==null?'<p class="gold">Un dossier sera transmis à l’équipe de demain.</p>':'')+
+      body='<div class="brief">'+labButton42()+status33(f,n)+resourceStats40(f.records)+ssiStats(f.records)+dispatchStats(f.records)+patrolStats(f.records)+attendanceReport(f,n)+pauseReport(f,n)+loanReport(n)+logRecords(f)+scores(f)+transmission({pending:f.pending,records:f.records})+(t.chief||t.video||t.pending?.length?noteField():"")+(f.carry!==null?'<p class="gold">Un dossier sera transmis à l’équipe de demain.</p>':'')+
         (!s.freeBudget&&s.cash+f.net<0||!f.client||f.ratings.includes(0)?'<p class="red">Le contrat prend fin à cette relève.</p>':'')+
         '<button class="primary" id="closeDay">'+(n===Q.lastDay(s)?"Voir le bilan final":"Transmettre et clôturer J"+(n+1))+icon("right")+'</button></div>';
     }
@@ -2270,7 +2277,7 @@
     const previous=a&&m&&t.records.length?logRecords(f):!a&&last?logRecords(last,n-1):"";
     return '<div class="station"><div><section class="panel mainPC">'+hero+(m?activeMissions(m,f):'')+(m?body:'')+(a?serviceProgress():'')+wallButton()+equipmentButton()+visitButton()+(m?'':body)+'</section>'+
       (previous?'<section class="panel info"><h3>'+(a?"Suivi des missions":"Dernière transmission")+'</h3>'+previous+(!a&&last?'<button data-print-duty="'+(n-1)+'">'+icon("download")+' Rapport de vacation</button>':"")+'</section>':"")+
-      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Vous pouvez déjà préparer les départs avec « Retirer des agents ». Les recrutements reprendront à la relève.</p>':"")+'</section></div></div>';
+      '</div><div>'+summary+info+'<section class="panel info"><h3>Contrat · '+monthName()+'</h3><p>Viser 75 % en incendie et en sûreté et 70 % de confiance client. '+(s.freeBudget?"Budget libre · les dépenses sont suivies sans risque de faillite.":"Éviter le découvert.")+'</p>'+(a&&n<Q.lastDay(s)?'<p>Vous pouvez déjà préparer les départs avec « Retirer des agents ». Toute nouvelle recrue démarrera à la relève.</p>':"")+'</section></div></div>';
   }
   function startDuty(delegate){
     const plan=delegate?Q.proposal(s):null;
@@ -2292,6 +2299,75 @@
       (removed.length?'<p class="gold">Cases à libérer pour repos · '+removed.map(r=>"J"+(r.d+1)+" "+post(r.k,r.d)+" "+period(r.k)).join(", ")+'</p>':""),
       f.temp?"Accepter · "+money(f.temp):"Commencer",start);
   }
+  // Le PC compte les mobiles une seule fois, selon leur poste de vacation.
+  function watch42(records,m,preview=false){
+    if(!m.duration)return "";
+    const at=Q.serviceMinute(m.time),end=Math.min(1785,at+60);
+    const rows=Effectifs.watch(s,at,end,records);
+    if(!rows.length)return "";
+    const now=rows[0].counts;
+    const label=(r,n)=>'<span class="unit42 '+(n===0?"zero42":"")+'">'+(r?"APS":"SSIAP")+' <b>'+n+'</b></span>';
+    const track=r=>'<div class="track42"><b>'+(r?"APS":"SSIAP")+'</b><div>'+rows.map(x=>
+      '<span class="level42 v'+Math.min(2,x.counts[r])+'" style="flex:'+ (x.until-x.at)+'" title="'+Q.clockAt(x.at)+' – '+Q.clockAt(x.until)+' · '+x.counts[r]+'">'+(x.until-x.at>=7?x.counts[r]:"")+'</span>').join("")+'</div></div>';
+    const previous=preview?Effectifs.watch(s,at,end,records.slice(0,-1)):rows;
+    const warn=[m.r,1-m.r].map(r=>{
+      const gaps=[];
+      for(const x of rows){
+        if(x.counts[r])continue;
+        if(gaps.at(-1)?.until===x.at)gaps.at(-1).until=x.until;
+        else gaps.push({...x});
+      }
+      return gaps.filter(g=>r===m.r||previous.some(t=>t.counts[r]&&t.at<g.until&&g.at<t.until))
+        .map(g=>'<div class="gap42">Aucun mobile '+(r?"APS":"SSIAP")+' libre de '+Q.clockAt(g.at)+' à '+Q.clockAt(g.until)+'.</div>').join("");
+    }).join("");
+    return '<section class="watch42"><div class="top42"><strong>'+(preview?"Après cet ordre":"Mobiles libres")+'</strong>'+label(1,now[1])+label(0,now[0])+'</div>'+
+      (preview?warn:"")+'<details><summary>Prévision de '+Q.clockAt(at)+' à '+Q.clockAt(end)+'</summary>'+
+      track(1)+track(0)+rows.map(x=>'<div class="slot42"><span>'+Q.clockAt(x.at)+' – '+Q.clockAt(x.until)+'</span><b>'+x.counts[1]+' APS · '+x.counts[0]+' SSIAP</b></div>').join("")+
+      '<small>Agents mobiles du site par service d’affectation, hors pauses, relèves et missions connues. Une double qualification ne compte qu’une fois. L’énergie et la durée requises sont vérifiées pour chaque départ.</small></details></section>';
+  }
+  const labButton42=()=>Q.canAdd(s)?'<button class="labOpen42" data-lab42>'+icon("chart")+'Besoins du site · Simuler un agent</button>':"";
+  function lab42(){
+    const base=Effectifs.baseline(s);
+    if(!base)return;
+    const current=Effectifs.assessment(s);
+    const fields='<div class="fields42"><label>Qualification<select id="skill42"><option value="2">APS</option><option value="1">SSIAP 1</option><option value="0">SSIAP 2</option><option value="1a">SSIAP 1 + APS</option><option value="0a">SSIAP 2 + APS</option></select></label>'+
+      '<label>Vacation<select id="period42"><option value="both">Jour et nuit</option><option value="night">Nuit</option><option value="day">Jour</option></select></label>'+
+      '<label>Contrat<select id="quota42">'+[100,75,50].map(q=>choice29(q,q+" %",quota)).join("")+'</select></label></div>';
+    show("Besoins du site",'<div id="lab42"><p>Du '+fullDate(base.from)+' à la fin du mois. '+(s.desk.active?"La vacation en cours est conservée. ":"")+'Essai sans modification du planning ni du budget.</p>'+
+      '<h3>Simuler une recrue</h3>'+fields+'<div id="result42" aria-live="polite"></div>'+
+      '<button class="primary" id="prepare42">'+icon("plus")+'Préparer la fiche de cet agent</button><small>La fiche reste à compléter et à confirmer.</small></div>');
+    const profile=()=>({name:"Simulation",grade:Number($("skill42").value[0]),aps:$("skill42").value.endsWith("a"),quota:+$("quota42").value,availability:$("period42").value});
+    const list=(title,rows,render)=>rows.length?'<details><summary>'+title+' · '+rows.length+'</summary>'+rows.map(render).join("")+'</details>':"";
+    const duty=({d,k})=>'<div class="duty42"><b>'+formatDate(d,{weekday:"short",day:"numeric"})+' · '+Q.postCode(s,d,k)+'</b><span>'+post(k,d)+' · '+Q.roles[Q.grade(k,s,d)]+' · '+times(d,k)+'</span></div>';
+    const duration=(a,r,n)=>a.thin[r].reduce((v,x)=>v+(x.count===n?x.end-x.start:0),0);
+    const compare=(title,value)=>'<div class="compare42"><span>'+title+'</span><b>'+value(current)+'</b><b>'+value(base)+'</b><b>'+value(trial)+'</b></div>';
+    let trial;
+    function refresh(){
+      trial=Effectifs.trial(s,profile());
+      $("prepare42").disabled=!trial;
+      if(!trial){$("result42").innerHTML='<p class="gold">Simulation indisponible pour cette configuration.</p>';return;}
+      const net=trial.net-base.net,filled=base.vacancies.length-trial.vacancies.length,saved=base.extra-trial.extra;
+      const t=trial.totals;
+      const hint=!t.hours?"Aucune vacation attribuée à ce profil. Essayez une autre qualification ou une autre plage horaire.":
+        filled<=0&&saved<=0?"Cette recrue reprend des vacations existantes sans réduire les besoins. Pour disposer d’un mobile de plus en même temps, augmentez aussi le nombre d’agents prévu sur un poste mobile.":
+        [filled>0?filled+" vacation"+(filled>1?"s couvertes":" couverte")+" en plus":"",saved>0?saved+" h supplémentaires évitées":""].filter(Boolean).join(" · ")+".";
+      const fragility=[1,0].map(r=>list((r?"APS":"SSIAP")+" · créneaux avec 0 ou 1 mobile après essai",trial.thin[r],
+        x=>'<div class="duty42"><b>'+formatDate(x.d,{weekday:"short",day:"numeric"})+'</b><span>'+hh(x.start)+' – '+hh(x.end)+(x.end>=24?" (J+1)":"")+' · '+(x.count?"1 mobile":"Aucun mobile")+'</span></div>')).join("");
+      $("result42").innerHTML='<div class="impact42"><div><small>Recrue</small><strong>'+t.hours+' h</strong><small>'+t.day+' jour'+(t.day>1?'s':'')+' · '+t.night+' nuit'+(t.night>1?'s':'')+'</small></div><div><small>Effet sur le résultat</small><strong class="'+colour(net)+'">'+signed(net)+'</strong><small>face à l’équipe seule</small></div></div>'+
+        '<p class="advice42">'+hint+'</p><div class="compare42 head42"><span>Fin de mois</span><b>Actuel</b><b>Équipe<br>seule</b><b>Avec<br>recrue</b></div>'+
+        compare("À pourvoir",x=>x.vacancies.length)+compare("Heures sup.",x=>x.extra+" h")+
+        compare("Sans mobile APS",x=>duration(x,1,0)+" h")+compare("Sans mobile SSIAP",x=>duration(x,0,0)+" h")+
+        '<small>Les deux simulations rééquilibrent les affectations à venir. Les renforts réservés restent en place. Les heures sans mobile concernent les services ouverts, hors pauses et incidents.</small>'+
+        '<details><summary>Budget prévisionnel</summary>'+line("Embauche",money(trial.fee))+line("Salaires de la recrue",money(trial.salary))+
+        line("Résultat avec l’équipe seule",signed(base.net))+line("Résultat avec la recrue",signed(trial.net))+
+        '<small>Projection des vacations restantes avec salaires, primes de nuit, heures supplémentaires, renforts planifiés et pénalités des postes vacants. Frais d’embauche déduits une fois. Les incidents futurs restent inconnus.</small></details>'+
+        (trial.fee>s.cash&&!s.freeBudget?'<p class="gold">Trésorerie insuffisante pour cette embauche en mode classique.</p>':"")+
+        list("Vacations de la recrue",trial.duties,duty)+list("Encore à pourvoir",trial.vacancies,duty)+fragility;
+    }
+    $("skill42").onchange=$("period42").onchange=$("quota42").onchange=refresh;
+    $("prepare42").onclick=()=>{const p=profile();modal.close();addAgentForm(p);};
+    refresh();
+  }
   function takeDecision(option,swap=false){
     const list=Q.responses(s);
     if(!list||!(swap?list.swaps.length:list.allowed.includes(option)))return toast("Décision indisponible.");
@@ -2312,6 +2388,8 @@
       option===2||!m.duration?c.result:
       m.task==="round"?"Le compte rendu sera disponible au retour de la ronde.":
       Q.isRadio(m)?"Appui mobilisé jusqu’au retour de ronde.":"Le résultat sera consigné à la fin de l’intervention.";
+    const toggle=option===3&&list.solo.length?0:option===0&&!swap&&list.pair.length>=2?3:null;
+    const switchTeam=toggle===null?"":'<button type="button" class="switch42" id="switch42">'+(toggle===0?"Comparer avec un agent seul":"Comparer avec un binôme")+'</button>';
     const preview=()=>{
       const chosen=selection(),{agent:a,partner:b,cover}=chosen;
       if(swap){
@@ -2331,15 +2409,25 @@
           if(lost.length)impact+='<p class="gold">Fatigue de '+agentName(i)+' · vacation à réattribuer le '+lost.join(", ")+'.</p>';
         }
       }
-      $("preview40").innerHTML=scores(f)+impact+(roll?'<p>Étape suivante · '+Q.clockAt(roll.at)+' · '+(roll.kind==="break"?"Pauses":"Pointage")+'</p>':"")+
+      $("preview40").innerHTML=watch42(f.records,m,true)+scores(f)+impact+(roll?'<p>Étape suivante · '+Q.clockAt(roll.at)+' · '+(roll.kind==="break"?"Pauses":"Pointage")+'</p>':"")+
         (!s.freeBudget&&s.cash+f.net<0?'<p class="red">Découvert prévu à la relève. Le contrat serait interrompu.</p>':"");
     };
     show(c.fee?"Autoriser la dépense":"Confirmer la décision",'<div class="caseHead32">'+thumbnail(m,m.title)+'<div><small>'+timeLabel(m)+'</small><strong>'+m.title+'</strong></div></div>'+
       '<h3>'+c.label+'</h3><div class="recap40"><b>'+money(c.fee)+'</b><span>'+timing40(m,option)+'</span><span>Client '+delta(c.trust)+' · '+m.key+' '+delta(c.quality)+'</span></div>'+
-      form+reserve+'<p>'+text+'</p><div id="preview40" aria-live="polite"></div>'+eventNote(),c.fee?"Autoriser · "+money(c.fee):"Confirmer",()=>{
+      form+reserve+'<p>'+text+'</p>'+switchTeam+'<div id="preview40" aria-live="polite"></div>'+eventNote(),c.fee?"Autoriser · "+money(c.fee):"Confirmer",()=>{
         if(!Q.order(s,{...selection(),note:$("eventNote").value}))return toast("Équipe indisponible. Votre décision reste à prendre.");
         supervision.next(Q.serviceMinute(m.time));
       });
+    if(toggle!==null)$("switch42").onclick=()=>{
+      const note=$("eventNote").value,lead=$("lead40").value;
+      modal.close();takeDecision(toggle);
+      $("eventNote").value=note;
+      const field=$("lead40");
+      if([...field.options].some(o=>o.value===lead))field.value=lead;
+      if(toggle===3)$("second40").selectedIndex=field.selectedIndex===0?1:0;
+      field.onchange();
+      $("switch42").focus({preventScroll:true});
+    };
     if(option===3)$("second40").selectedIndex=1;
     if(swap)$("rotate41").onchange=preview;
     else if(internal)$("lead40").onchange=preview;
@@ -2423,7 +2511,7 @@
       '<h3>Sauvegarder et reprendre</h3><p>Le jeu conserve automatiquement chaque mois sur ce navigateur. Depuis le planning, utilisez Précédent, Suivant ou le sélecteur de mois pour préparer ou reprendre un autre planning. Les nouveaux mois reprennent les postes et les agents du mois précédent s’il existe ; les affectations et congés des autres mois restent inchangés. « Sauvegarder » crée une copie indépendante dans l’un des trois emplacements ou dans un fichier JSON. En préparation, la copie contient le mois, les postes et les options de départ. En cours de campagne, elle conserve aussi le planning, les agents, les comptes et les interventions. « Charger » permet de revenir à une copie ou de reprendre un fichier sur un autre appareil. Téléchargez une copie avant d’effacer les données du navigateur.</p>'+
       '<h3>Préparer les effectifs</h3><p>Choisissez le mois et donnez à chaque poste un nom distinct. « Ajouter un poste » crée un poste mobile avec un APS de jour. Adaptez ses horaires et ses qualifications. « Retirer un poste » libère ses affectations à venir et conserve les agents. Gardez au moins un poste avec une vacation. En service, les changements s’appliquent immédiatement au planning des jours suivants. La journée en cours est conservée. Utilisez « Renommer les postes » en haut de l’écran, même pendant le service, puis « Enregistrer ». Depuis le planning d’une journée, « Renommer » sélectionne le poste choisi. Les journées clôturées gardent leur ancien nom. « Nom initial » restaure uniquement le nom du poste concerné. Par exemple, saisissez 2 dans APS et 1 dans SSIAP 1 pour demander trois agents ensemble. « Jour / Nuit » donne accès aux prestations de chaque poste. En cours de campagne, sélectionnez « Vérifier et appliquer » puis « Appliquer » pour libérer les affectations de la vacation retirée. Les agents restent dans l’équipe. « Ajouter le jour » et « Ajouter la nuit » rétablissent les besoins et les horaires. Vérifiez ensuite les affectations. Trois effectifs à zéro ferment aussi une vacation. Décochez « Relève automatique après 12 h » pour régler les horaires séparément, de 4 à 12 h par vacation. « Vérifier le planning » présente les places libres et les heures supplémentaires avant de remplacer la partie précédente.</p><h3>Piloter le PC du site</h3><p>Le chef de poste propose une répartition complète, avec votre accord pour les renforts payants. Pour partir avec vos propres affectations, démarrez depuis le planning. La prise de service passe le planning en consultation jusqu’à la relève. Vous pouvez préparer les départs pour le lendemain.</p>'+
       '<h3>Son du PC</h3><p>Ouvrez le haut-parleur en haut du jeu pour activer le son. Réglez séparément les événements et l’ambiance du site. La main courante permet de réécouter le signal d’une vignette.</p>'+
-      '<h3>Comparer les décisions</h3><p>Les cartes indiquent les dépenses, les horaires et les points gagnés ou perdus. Touchez une carte pour voir la projection avant de confirmer. En binôme, deux agents qualifiés se partagent l’effort et sont occupés ensemble. Un renfort de nuit APS ou SSIAP coûte 180 € pour le premier départ puis 20 € par sortie du même renfort jusqu’à 05 h 45. Les deux réservations sont indépendantes.</p>'+
+      '<h3>Suivre les effectifs</h3><p>Au PC, dépliez la prévision des mobiles libres pour voir les départs et retours sur une heure. Avant de confirmer un ordre, vérifiez les périodes où votre service risque de rester sans mobile. Dans « Besoins du site », comparez le planning actuel, une répartition avec votre équipe seule et l’ajout d’un agent. Un recrutement ne crée aucun poste supplémentaire.</p><h3>Comparer les décisions</h3><p>Les cartes indiquent les dépenses, les horaires et les points gagnés ou perdus. Touchez une carte pour voir la projection avant de confirmer. En binôme, deux agents qualifiés se partagent l’effort et sont occupés ensemble. Un renfort de nuit APS ou SSIAP coûte 180 € pour le premier départ puis 20 € par sortie du même renfort jusqu’à 05 h 45. Les deux réservations sont indépendantes.</p>'+
       '<h3>Plan et horloge</h3><p>Sélectionnez un secteur pour consulter ses caméras. Les repères numérotés suivent les missions du PC. Le temps avance entre les décisions. Le mode Auto ralentit pendant les missions. En vitesse × 60, une seconde représente une minute. Utilisez Étape suivante pour passer l’attente.</p><h3>Centrale SSI simulée</h3><p>Repérez la zone du signal sur le plan, confirmez-la, puis mobilisez une équipe SSIAP. Le retour du terrain détermine la suite. En cas de feu, le jeu simule automatiquement l’alerte et l’évacuation. Affectez un APS au portail et attendez la confirmation de fin d’intervention pour clôturer. La simulation ne constitue pas une consigne opérationnelle.</p>'+
       '<h3>Appels simultanés</h3><p>Une nuit sur deux, deux demandes arrivent à 00 h 40. Comparez les situations et choisissez le premier départ. À 00 h 45, un autre agent ou un renfort peut traiter la seconde demande. Si elle peut attendre, convenez d’un rappel à 01 h 10. Le premier agent peut alors revenir si sa vacation et sa pause le permettent. Les délais et les pénalités sont propres au jeu.</p>'+
       '<h3>Veille vidéo</h3><p>Le mur de caméras réunit 16 secteurs. Ouvrez une vignette pour retrouver les étapes de la dernière intervention, les notes et les frais. Ajoutez vos secteurs aux favoris ou utilisez le filtre À suivre. Les images sont des illustrations fictives. Agrandissez les vignettes et comparez la vue de référence avec l’alerte. Indiquez votre observation ou un doute. Un agent disponible ou la permanence vérifie sur place. Seul le contrôle final peut passer à la relève de 08:05. Cette consigne reste active si vous désactivez la veille. Retrouvez vos observations dans le filtre Vidéo et le bilan.</p><h3>Accès prestataires</h3><p>Le registre des visites réunit les entrées, sorties et observations par badge. Chaque accompagnement mobilise un APS ou la permanence. Un badge manquant est suspendu dès le signalement. Vous pouvez transmettre la déclaration à 07:40, sauf le dernier jour. La relève reste due si vous désactivez les visites. Les frais, scénarios et délais sont fictifs.</p><h3>Incidents techniques</h3><p>Activez ce mode avant la prise de service. Une nuit sur deux, un incident mobilise le PC. Comparez les délais et les frais, puis organisez le contrôle de remise en service. Les agents accompagnent les techniciens et vérifient le résultat. Les interventions techniques restent confiées à la maintenance. Les choix, coûts et durées sont fictifs.</p><p>Dans la main courante, choisissez Vignettes ou Liste détaillée. Le filtre Technique regroupe les signalements et les contrôles.</p>'+
@@ -2585,6 +2673,7 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog")||b.matches("[data-scene],[data-first-case],.caseCSV32"))return;
     const x=b.dataset;
+    if(x.lab42!=null)return lab42();
     if(b.id==="jump40")return ($("actions40")||$("decision38")||document.querySelector(".pair38")||$("screen")).scrollIntoView({block:"start"});
     if(x.wall!==undefined)return wallDesk();
     if(x.visits!==undefined)return visitDesk();
