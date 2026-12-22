@@ -293,20 +293,24 @@ details summary{color:var(--cyan);cursor:pointer;min-height:44px;padding:10px 0;
 
 /* Quart de nuit */
 .nav .game-nav{color:#5cecd2}
-.game-feature{display:grid;position:relative;isolation:isolate;overflow:hidden;border:1px solid #305360;border-radius:20px;margin:0 0 16px;background:#0f2232}
-.game-feature:hover{text-decoration:none;border-color:#5cecd2}
-.game-city,.game-feature:after{position:absolute;height:100%;width:63%;inset:0 0 auto auto;object-fit:cover;z-index:-2}
-.game-feature:after{content:"";z-index:-1;background:linear-gradient(90deg,#0f2232,transparent 42%)}
-.game-copy{max-width:52%;padding:28px 34px}
+.game-feature{display:grid;grid-template-columns:minmax(0, .82fr) minmax(0, 1.18fr);gap:clamp(20px,3vw,40px);align-items:center;border:1px solid #305360;border-radius:20px;margin:0 0 16px;padding:clamp(18px,2.4vw,32px);background:linear-gradient(120deg,#102a37,#0d192a 75%)}
 .game-kicker,.game-play{display:inline-flex;align-items:center;font-size:.81rem;font-weight:800;gap:9px}
 .game-kicker{text-transform:uppercase;letter-spacing:.085em;color:#5cecd2}
 .game-copy h3{margin:8px 0;font-size:clamp(2rem,4vw,3rem);color:white}
-.game-copy p{color:#d3dfee;max-width:46ch}
+.game-copy p{color:#d3dfee}
 .game-play{background:#5cecd2;color:#09221f;padding:11px 20px;font-size:1rem;border-radius:10px;margin-top:8px}
-@media(max-width:760px){
- .game-copy{max-width:none;padding:17px 18px 22px}
- .game-city{position:static;width:100%;height:auto;max-height:230px}
- .game-feature:after{display:none}
- .game-kicker{font-size:.68rem;letter-spacing:.04em}
+.game-play:hover{text-decoration:none;background:#8efce6}
+.game-movie video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#050e18;outline:1px solid #355a6f}
+.game-movie video:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.game-movie video:fullscreen{height:100%;object-fit:contain}
+.game-meta{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;margin:12px 0 6px;font-size:.92rem}
+.game-script{font-size:.87rem;color:var(--muted)}
+.game-script summary{cursor:pointer;width:fit-content}
+.game-script summary:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.game-script p{margin:8px 0}
+@media(max-width:850px){
+ .game-feature{grid-template-columns:minmax(0,1fr);padding:16px;gap:18px}
+ .game-kicker{font-size:.72rem;letter-spacing:.04em}
  .game-play{display:flex;justify-content:center}
+ .game-meta{font-size:.83rem}
 }

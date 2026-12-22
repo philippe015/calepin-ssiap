@@ -1,6 +1,11 @@
 "use strict";
 (() => {
   const player=document.getElementById("demo");
+  const game=document.getElementById("film-quart");
+  if(game&&player){
+    game.addEventListener("play",()=>player.pause());
+    player.addEventListener("play",()=>game.pause());
+  }
   const chapters=document.getElementById("chapters");
   if(!player || !chapters || typeof player.play!=="function")return;
   const buttons=Array.from(chapters.querySelectorAll("[data-start]"));

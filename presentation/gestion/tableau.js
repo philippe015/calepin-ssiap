@@ -2,6 +2,7 @@
 (()=>{
   const Q=Direction, $=id=>document.getElementById(id);
   const icons={
+    film:"M7 4v16l13-8z",
     monitor:"M3 4h18v13H3zM12 17v4m-5 0h10M3 10h18M12 4v13",
     zoom:"M15 15l6 6M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M7 10h6M10 7v6",
     disk:"M4 3h12l5 5v13H3V3h1 M8 3v6h8V3 M7 21v-8h10v8",
@@ -305,6 +306,18 @@
     $("toast").textContent=msg;$("toast").classList.add("on");
     clearTimeout(timer);timer=setTimeout(()=>$("toast").classList.remove("on"),3800);
   }
+  const film=$("filmDialog"),player=$("filmPlayer");
+  function watchFilm(){
+    window.QuartSon?.sync(Q,null);
+    film.showModal();
+    player.poster="quart-de-nuit.jpg";
+    player.play().catch(()=>{}); // Les commandes natives restent accessibles.
+  }
+  film.addEventListener("close",()=>{
+    player.pause();
+    if(player.readyState)player.currentTime=0;
+    window.QuartSon?.sync(Q,!setup&&tab==="desk"?s:null);
+  });
   const modal=$("modal");
   function show(title,html,ok,action){
     $("content").innerHTML='<div class="row"><h2 id="modal-title">'+title+'</h2><button id="close" aria-label="Fermer">'+icon("cross")+'</button></div>'+html+
@@ -925,7 +938,8 @@
       '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
       (before?'<div class="playNow"><div><b>'+icon("moon")+' Chef de poste</b><small>Gérez les relèves, suivez les rondes et réagissez aux appels radio sans réponse. Vous pourrez choisir vos modes à la confirmation.</small></div><div class="playActions"><button id="quickPrep" class="primary" aria-haspopup="dialog">Nouvelle partie '+icon("right")+'</button>'+
-        (hasGame?'<button id="cancelSetup">'+(s.finish?(tab==="month"?"Retour au planning":"Retour au bilan"):"Reprendre ma partie")+'</button>':"")+'</div></div>':"")+
+        (hasGame?'<button id="cancelSetup">'+(s.finish?(tab==="month"?"Retour au planning":"Retour au bilan"):"Reprendre ma partie")+'</button>':"")+
+        '<button type="button" data-film aria-haspopup="dialog">'+icon("film")+' Voir la vidéo · 44 s</button></div></div>':"")+
       '<p>Pour chaque poste, activez le jour, la nuit ou les deux, puis choisissez les horaires, les qualifications et les jours de prestation et les jours fériés. Le réglage férié peut suivre le calendrier habituel ou le remplacer. Une nuit est rattachée au jour où elle commence, y compris pour ce réglage.</p>'+
       (before?'<div class="modelTools"><button id="mixedModel">Modèle Sûreté + SSIAP · 07 h–19 h</button><small>Exemple générique modifiable, sans données de site réel.</small></div>':'')+'<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
       (before?"":limits)+'<div class="jobsConfig">'+jobCards(r)+'</div>'+
@@ -3087,6 +3101,7 @@
   document.addEventListener("click",ev=>{
     const b=ev.target.closest("button");if(!b||b.disabled||b.closest("dialog")||b.matches("[data-scene],[data-first-case],.caseCSV32"))return;
     const x=b.dataset;
+    if(x.film!==undefined)return watchFilm();
     if(b.id==="client48")return startDuty(true,true);
     if(x.open47!=null){tab="staff";filter=-1;underTarget=false;focus47=x.open47;careersOpen47=true;draw();window.scrollTo(0,0);return;}
     if(x.view47!=null){careersOpen47=x.view47==="career";focus47="all";draw();return;}

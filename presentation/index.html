@@ -11,18 +11,18 @@
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://philippe015.github.io/calepin-ssiap/presentation/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=quart1">
+<link rel="stylesheet" href="style.css?v=quart2">
 <script defer src="releases.js?v=rc25"></script>
 <script defer src="contact.js"></script>
 <script defer src="accueil.js?v=3"></script>
-<script defer src="video.js"></script>
+<script defer src="video.js?v=quart2"></script>
 <title>Calepin SSIAP — Télécharger l'application Android | by Philou Cyberpunk</title>
 </head>
 <body class="app-presentation">
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="header"><div class="wrap nav">
 <a href="#accueil" class="brand"><img src="icon.svg" alt="" width="44" height="44"><span>CALEPIN <strong>SSIAP</strong><small>BY PHILOU CYBERPUNK</small></span></a>
-<nav aria-label="Navigation principale"><a href="planning/">Planning pro</a><a class="game-nav" href="gestion/?v=48.3">Jeu de gestion</a><a href="#video">Vidéo</a><a href="#nouveautes">Nouveautés</a><a href="#outils">Outils en ligne</a><a href="#fonctionnalites">Fonctionnalités</a><a href="#installation">Installation</a><a href="#contact">Contact</a></nav>
+<nav aria-label="Navigation principale"><a href="planning/">Planning pro</a><a class="game-nav" href="gestion/?v=48.4">Jeu de gestion</a><a href="#video">Vidéo</a><a href="#nouveautes">Nouveautés</a><a href="#outils">Outils en ligne</a><a href="#fonctionnalites">Fonctionnalités</a><a href="#installation">Installation</a><a href="#contact">Contact</a></nav>
 <a class="nav-download button primary" href="#telecharger"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Télécharger</a>
 </div></header>
 <main id="contenu">
@@ -46,15 +46,27 @@
 </section>
 <section class="wrap launch" id="outils" aria-labelledby="titre-outils">
 <div class="section-head"><h2 id="titre-outils">Outils en ligne</h2><span>Sans installation</span></div>
-<a class="game-feature" href="gestion/?v=48.3">
-  <img class="game-city" src="gestion/usine.webp" width="1536" height="1024" alt="Vue de nuit de l’usine et de ses six secteurs">
+<section class="game-feature" id="quart-de-nuit" aria-labelledby="titre-quart">
   <div class="game-copy">
-    <span class="game-kicker"><img src="gestion/insigne.svg" width="25" height="27" alt=""> Nouveau jeu de gestion · SSIAP &amp; APS</span>
-    <h3>Quart de nuit</h3>
-    <p>Face à deux alertes simultanées, choisissez vos priorités et mobilisez votre réserve. De l’intrusion à la panne générale, six scénarios évoluent selon vos décisions. Depuis le centre de commandement, suivez vos agents sur le plan, écoutez les transmissions radio et revoyez les images des 16 caméras simulées.</p>
-    <span class="game-play"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1v14l11-7z"/></svg> Jouer maintenant</span>
+    <span class="game-kicker"><img src="gestion/insigne.svg" width="25" height="27" alt=""> Jeu de gestion · SSIAP &amp; APS</span>
+    <h3 id="titre-quart">Quart de nuit</h3>
+    <p>Il est 18 h 10. Une silhouette franchit la clôture et un fourgon se présente sans rendez-vous. Quelle alerte traitez-vous en premier ?</p>
+    <p>Depuis le PC sécurité, organisez les relèves, surveillez les 16 caméras simulées et coordonnez vos agents sur le terrain.</p>
+    <a class="game-play" href="gestion/?v=48.4">Jouer maintenant <span aria-hidden="true">→</span></a>
   </div>
-</a>
+  <div class="game-movie">
+    <video id="film-quart" aria-label="Bande-annonce de Quart de nuit, 44 secondes" aria-describedby="resume-quart" controls playsinline preload="none" width="1280" height="720" poster="gestion/quart-de-nuit.jpg">
+      <source src="gestion/quart-de-nuit.mp4" type="video/mp4">
+      <a href="gestion/quart-de-nuit.mp4">Ouvrir la bande-annonce</a>
+    </video>
+    <div class="game-meta"><strong>Bande-annonce · 44 s</strong><a href="gestion/quart-de-nuit.mp4" download="Quart-de-nuit.mp4">Télécharger le MP4 ↓</a></div>
+    <details class="game-script"><summary>Lire le résumé de la vidéo</summary>
+      <p id="resume-quart">Le chef de poste répartit 22 agents entre le jour et la nuit. À 18 h 10, il donne la priorité à l’intrusion, puis fait contrôler le fourgon. Les deux secteurs sont couverts à 18 h 35.</p>
+      <p>À 22 h, Nora ne répond plus à la radio. À 23 h 10, une alarme incendie se déclenche dans l’entrepôt. Le plan montre le trajet de l’agent SSIAP. À 3 h 40, les images du parking révèlent un fourgon. Le bilan de cette partie indique 11 postes couverts sur 11 et un résultat de +660 €.</p>
+      <p>Le film est accompagné de musique et de signaux radio, sans commentaire parlé.</p>
+    </details>
+  </div>
+</section>
 <div class="tools">
 <a href="planning/" class="tool book"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 2v6m10-6v6M3 10h18M7 15h4m2 0h4"/></svg><span><b>Planning professionnel</b><small>APS et SSIAP · Affectations et congés</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
 <a href="convention.html" class="tool book"><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15M5 9h4m6 0h4M5 13h3m7 0h3"/></svg><span><b>Convention collective</b><small>IDCC 1351 · 70 fiches</small></span><svg aria-hidden="true" class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
@@ -66,6 +78,7 @@
 <section class="section wrap movie" id="video" aria-labelledby="video-title">
 <p class="eyebrow">PRÉSENTATION VIDÉO · ANDROID RC24</p>
 <h2 id="video-title">Calepin SSIAP en 48 secondes</h2>
+<p><a href="#quart-de-nuit">Voir aussi la bande-annonce du jeu Quart de nuit · 44 s ↑</a></p>
 <div class="movie-layout">
 <div class="movie-player">
 <video id="demo" aria-label="Démonstration de Calepin SSIAP sur Android" aria-describedby="movie-info" controls playsinline preload="none" width="1280" height="720" poster="calepin-apercu.jpg">

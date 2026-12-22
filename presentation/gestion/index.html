@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a111c">
-<title>Quart de nuit V48.3 · Direction de site SSIAP et APS</title>
+<title>Quart de nuit V48.4 · Direction de site SSIAP et APS</title>
 <meta name="description" content="Gérez une équipe SSIAP et APS sur un mois civil sur un site industriel de 5 ha. Arbitrez les demandes du client, gérez les incidents de jour et de nuit et pilotez le budget du site.">
 <link rel="icon" type="image/svg+xml" href="insigne.svg">
 <link rel="stylesheet" href="direction.css?pc=26">
 <link rel="stylesheet" href="mois.css?pc=26">
-<link rel="stylesheet" href="postes.css?pc=48.3">
+<link rel="stylesheet" href="postes.css?pc=48.4">
 <script defer src="direction.js?pc=48.1"></script>
 <script defer src="effectifs.js?pc=46"></script>
 <script defer src="sauvegarde.js?pc=26"></script>
@@ -18,7 +18,7 @@
 <script defer src="son.js?pc=46"></script>
 <script defer src="centre.js?pc=46"></script>
 <script defer src="supervision.js?pc=46.1"></script>
-<script defer src="tableau.js?pc=48.3"></script>
+<script defer src="tableau.js?pc=48.4"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -68,7 +68,15 @@
   <section id="metrics" aria-label="Indicateurs actuels"></section>
   <section id="screen" aria-label="Gestion du personnel"></section>
 </main>
-<footer class="wrap"><span id="save"></span><span>Simulation fictive · Les durées, coûts et effectifs sont des règles du jeu.</span><a href="../">Retour à Calepin SSIAP</a></footer>
+<footer class="wrap"><span id="save"></span><span>Simulation fictive · Les durées, coûts et effectifs sont des règles du jeu.</span><button type="button" data-film aria-haspopup="dialog">Bande-annonce · 44 s</button><a href="../">Retour à Calepin SSIAP</a></footer>
+<dialog id="filmDialog" aria-labelledby="filmTitle">
+  <div class="row"><h2 id="filmTitle">Quart de nuit · Bande-annonce</h2><form method="dialog"><button type="submit" aria-label="Fermer la vidéo" autofocus><i data-icon="cross"></i></button></form></div>
+  <video id="filmPlayer" aria-label="Présentation de Quart de nuit" controls playsinline preload="none" width="1280" height="720">
+    <source src="quart-de-nuit.mp4" type="video/mp4">
+    <a href="quart-de-nuit.mp4">Ouvrir la vidéo</a>
+  </video>
+  <div class="row"><a href="../#quart-de-nuit" target="_blank" rel="noopener">Résumé de la vidéo</a><a href="quart-de-nuit.mp4" download="Quart-de-nuit.mp4">Télécharger le MP4</a></div>
+</dialog>
 <dialog id="audioPanel" aria-labelledby="audioTitle">
   <div class="row"><h2 id="audioTitle">Ambiance et bruitages</h2><button id="audioClose" aria-label="Fermer"><i data-icon="cross"></i></button></div>
   <label class="audioSwitch"><span>Son du jeu</span><input id="audioOn" type="checkbox" role="switch"></label>

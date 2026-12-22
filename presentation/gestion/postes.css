@@ -1270,3 +1270,14 @@ button.switch42:hover{background:#1b394f}
 }
 
 @media(max-height:500px){.footer48{position:static}}
+
+/* Bande-annonce */
+.setup footer [data-film]{display:none}
+.playActions [data-film]{background:#143244;color:#a8e7ff;border-color:#37617b}
+#filmDialog{width:min(96vw,1020px);max-height:96dvh;background:#0b1524}
+#filmDialog .row{padding:10px 16px;flex-wrap:wrap}
+#filmDialog h2{flex:1;font-size:clamp(15px,3vw,20px)}
+#filmDialog video{display:block;width:100%;height:auto;max-height:calc(96dvh - 122px);aspect-ratio:16/9;background:#020712;object-fit:contain}
+#filmDialog video:fullscreen{height:100%;max-height:none}
+#filmDialog a{font-size:13px;color:var(--accent);padding-block:5px}
+#filmDialog a:hover{text-decoration:underline}
