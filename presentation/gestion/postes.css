@@ -1281,3 +1281,58 @@ button.switch42:hover{background:#1b394f}
 #filmDialog video:fullscreen{height:100%;max-height:none}
 #filmDialog a{font-size:13px;color:var(--accent);padding-block:5px}
 #filmDialog a:hover{text-decoration:underline}
+
+/* V49 · Consignes du PC */
+.tasks49,.entry49,.follow49,.empty49{border-radius:11px;border:1px solid #33526d;background:#11263b}
+.tasks49{display:flex;align-items:center;margin-top:10px;padding:3px 8px;gap:6px;color:#b8dafa}
+.tasks49 button{background:transparent;color:inherit;min-height:40px;padding:6px 9px;white-space:nowrap}
+.tasks49 .read49{flex:1;min-width:0;border:0;text-align:left;justify-content:flex-start;padding-left:4px}
+.read49 span{min-width:0;white-space:normal}
+.read49 em{font-size:12px;font-style:normal;font-weight:600;white-space:nowrap;margin-left:4px}
+.read49 small{font-weight:400;display:block;color:#d4deed;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tasks49.due49,.entry49.late49{color:var(--gold);background:#352819;border-color:#956427}
+.due49 .read49 small{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:#ffe8c7}
+.tasks49 button:hover,.link49:hover{background:#ffffff0b}
+.link49{margin:10px 0;justify-content:flex-start;background:#122e41;color:#9edbff;border-color:#34556e;width:100%;padding:11px;text-align:left}
+.link49 svg:last-child{margin-left:auto}
+#modal:has(.book49){width:min(94vw,560px)}
+.book49{margin-top:14px}
+.book49 label{font-size:14px;font-weight:670;display:grid;gap:6px;margin-top:14px}
+.book49 select,.book49 textarea,.book49 input{display:block;min-width:0;width:100%;background:#0b1524;color:var(--ice);font:inherit;font-weight:400;font-size:16px;padding:10px;border:1px solid #38516d;border-radius:8px;resize:vertical}
+.book49 .now49{color:#abd5ff;margin:8px 0 0}
+.book49 .at49{display:flex;align-items:center;justify-content:space-between}
+.book49 .at49 input{width:128px}
+.ideas49,.preset49,.head49,.act49,.entry49>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.head49,.entry49>div{justify-content:space-between}
+.head49 b{color:#96ccff}
+.ideas49,.preset49,.act49{margin-top:9px}
+.book49 button{min-height:40px}
+.ideas49 button,.preset49 button{font-size:12px;padding:6px 9px;flex:auto;color:#c0dfff}
+.preset49 button[aria-pressed=true],.act49 button:first-child{color:#7aebda;background:#103431;border-color:#347e72}
+.entry49,.empty49{padding:13px;margin:12px 0;overflow-wrap:anywhere}
+.entry49 p{margin:6px 0;color:#e5f1ff;white-space:pre-wrap}
+.entry49 small{font-size:12px;color:#b6c4d7}
+.entry49 strong{font-size:12px;color:var(--gold)}
+.entry49:not(.late49) strong{color:var(--blue)}
+.closed49 strong,.closed49 p:last-child{color:var(--accent)}
+#export49{margin-top:14px;width:100%}
+.follow49{display:flex;align-items:center;gap:10px;padding:12px;margin:14px 0 0;color:#b7dfff;font-size:14px;font-weight:680;cursor:pointer}
+.follow49 input{width:19px;height:19px;flex:none;accent-color:var(--accent)}
+.follow49 small{display:block;margin-top:3px;font-weight:400}
+.follow49:has(:checked){background:#103431;border-color:#347e72;color:var(--accent)}
+.report49{overflow-wrap:anywhere;margin-top:14px}
+.report49 p{break-inside:avoid}
+@media(max-width:500px){
+ .tasks49{margin-top:8px;padding:2px 6px}
+ .tasks49 button{padding:6px;font-size:12px;gap:4px}
+ .tasks49 svg{width:16px;height:16px}
+ .read49 em{display:block;margin-left:0}
+ .due49 .read49 small{-webkit-line-clamp:3}
+ #modal:has(.book49) #content{padding:15px}
+ .book49 .head49 .primary{padding:9px 10px;font-size:14px}
+}
+
+.entry49 .cams49{justify-content:flex-start;margin:9px 0}
+.cams49 button,#back49{background:#10273d;border-color:#39638b;color:#b9e2ff;font-size:12px;padding:7px 10px}
+.cams49 button{flex:auto}
+#back49{margin:8px 0}

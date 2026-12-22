@@ -973,12 +973,92 @@ const Direction=(()=>{
     if(!s.desk.active||s.finish||s.desk.transit!=null||!Number.isFinite(from)||from<0||from>=targetTime(s))return false;
     s.desk.transit=from;return true;
   }
+  // Les rappels du PC ne remplacent jamais un événement du scénario.
+  // Une échéance appartient à la vacation, même après minuit (jusqu'à 05 h 45).
+  const end49=1785;
+  function stamp49(s){
+    return {day:s.day,at:s.finish?end49:Math.floor(timeNow(s))};
+  }
+  const before49=(a,b)=>a.day<b.day||a.day===b.day&&a.at<=b.at;
+  const text49=(v,n)=>typeof v==="string"&&v.length<=n&&!!v.trim();
+  function deadline49(r,day){
+    const delay=r.delays.findLast(d=>d.day<=day);
+    return delay?{day:delay.day,at:Math.min(end49,delay.at+15)}:{day:r.day,at:r.due};
+  }
+  // Reconstituer la situation à la relève demandée, sans modifier les anciens rapports.
+  function tasks49(s,day=s.day){
+    const now=day===s.day?stamp49(s):{day,at:end49};
+    const list=[];
+    (s.tasks49||[]).forEach((r,id)=>{
+      if(r.day>day||r.done?.day<day)return;
+      const due=deadline49(r,day);
+      list.push({id,text:r.text,place:r.place,day:r.day,at:r.at,due,late:before49(due,now),
+        done:r.done?.day===day?r.done:null});
+    });
+    return list.sort((a,b)=>Number(!!a.done)-Number(!!b.done)||a.due.day-b.due.day||a.due.at-b.due.at||a.id-b.id);
+  }
+  function tasksOK49(s){
+    if(s.tasks49===undefined)return true;
+    if(!s.desk||!Array.isArray(s.tasks49)||s.tasks49.length>500)return false;
+    const validStamp=v=>v&&Number.isInteger(v.day)&&v.day>=0&&v.day<=s.day&&Number.isInteger(v.at)&&v.at>=0&&v.at<=end49;
+    return s.tasks49.every(r=>{
+      if(!validStamp(r)||!text49(r.text,200)||!text49(r.place,90)||!Number.isInteger(r.due)||
+        r.due<r.at||r.due>end49||!Array.isArray(r.delays)||r.delays.length>100)return false;
+      let due={day:r.day,at:r.due};
+      for(const d of r.delays){
+        if(!validStamp(d)||!before49(due,d)||d.at>=end49)return false;
+        due={day:d.day,at:Math.min(end49,d.at+15)};
+      }
+      return r.done===undefined||validStamp(r.done)&&before49(r,r.done)&&
+        (!r.delays.length||before49(r.delays.at(-1),r.done))&&typeof r.done.note==="string"&&r.done.note.length<=200;
+    });
+  }
+  function addTask49(s,place,text,due){
+    if(s.finish||!text49(place,90)||!text49(text,200)||!Number.isInteger(due)||(s.tasks49?.length||0)>=500)return false;
+    const now=stamp49(s);
+    if(due<now.at||due>end49)return false;
+    place=place.trim();text=text.trim();
+    const rows=s.tasks49??=[];
+    if(rows.some(r=>!r.done&&r.place===place&&r.text===text&&r.day===s.day&&r.due===due))return false;
+    rows.push({...now,place,text,due,delays:[]});
+    return true;
+  }
+  function finishTask49(s,id,note=""){
+    const r=Number.isInteger(id)&&s.tasks49?.[id];
+    if(!r||s.finish||r.done||typeof note!=="string"||note.length>200)return false;
+    const now=stamp49(s);
+    if(!before49(r.delays.at(-1)||r,now))return false;
+    r.done={...now,note:note.trim()};
+    return true;
+  }
+  function deferTask49(s,id){
+    const r=Number.isInteger(id)&&s.tasks49?.[id];
+    if(!r||s.finish||r.done||r.delays.length>=100)return false;
+    const now=stamp49(s);
+    if(now.at>=end49||!before49(deadline49(r,s.day),now))return false;
+    r.delays.push(now);
+    return true;
+  }
+  // Même arrêt horodaté pour les vitesses normales, l'avance rapide et le mode instantané.
+  function moveClock49(s,until){
+    const t=s.desk,target=targetTime(s);
+    let next=target;
+    for(const r of s.tasks49||[]){
+      if(r.done)continue;
+      const due=deadline49(r,s.day);
+      if(due.day===s.day&&due.at>t.transit&&due.at<next)next=due.at;
+    }
+    if(until<next){t.transit=until;return false;}
+    if(next<target){t.transit=next;t.paused=true;return false;}
+    delete t.transit;delete t.paused;return true;
+  }
+  function skip49(s){
+    return s.desk.transit!=null&&moveClock49(s,Infinity);
+  }
   function tick(s,seconds,speed){
     const t=s.desk;
     if(t.transit==null||t.paused||!Number.isFinite(seconds)||seconds<0||![1,60,600,3600].includes(speed))return false;
-    t.transit+=seconds*speed/60;
-    if(t.transit<targetTime(s))return false;
-    delete t.transit;delete t.paused;return true;
+    return moveClock49(s,t.transit+seconds*speed/60);
   }
   // Les indices 0 à 2 restent ceux des sauvegardes antérieures. Les autres
   // stratégies s'appliquent à la mission et respectent ses contrôles obligatoires.
@@ -3087,13 +3167,13 @@ const Direction=(()=>{
       if(d>=s.day&&!s.finish)a=next(s,d,a,row);
       return true;
     });
-    if(!plansOK||!deskValid(s)||!loansOK(s))return false;
+    if(!plansOK||!deskValid(s)||!loansOK(s)||!tasksOK49(s))return false;
     // Les sauvegardes antérieures gardaient les anciennes lignes jusqu'à la
     // relève. Les convertir une seule fois après avoir vérifié leur cohérence.
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {nextWeekCarry,commercial48,sign48,period48,offers48,request48,career47,carryCareers47,careerAct47,careerBlock47,skills47,specialty47,stageFee47,raise47,isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {tasks49,deadline49,addTask49,finishTask49,deferTask49,skip49,nextWeekCarry,commercial48,sign48,period48,offers48,request48,career47,carryCareers47,careerAct47,careerBlock47,skills47,specialty47,stageFee47,raise47,isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 

@@ -186,7 +186,13 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
     paint(s,announceNext);announceNext=false;
   }
   function showStep(){
-    announceNext=true;draw(null,true);
+    announceNext=true;
+    const s=get(),now=Q.timeNow(s);
+    const alarm=Q.tasks49(s).some(r=>!r.done&&r.due.day===s.day&&r.due.at===now);
+    draw(null,alarm&&s.desk.paused?"review":true);
+    if(alarm){
+      document.querySelector(".console39").scrollIntoView({block:"start"});return;
+    }
     const bar=document.querySelector(".bar461");
     if(bar&&!document.querySelector(".console39 .info39")&&!document.querySelector("dialog[open]")){
       bar.scrollIntoView({block:"start"});
@@ -194,11 +200,11 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
   }
   function next(at){
     const s=get();delete s.desk.paused;
-    if(speed)Q.beginTransit(s,at);
+    if(Q.beginTransit(s,at)&&!speed)Q.skip49(s);
     showStep();
   }
   function finish(){
-    delete get().desk.transit;delete get().desk.paused;showStep();
+    Q.skip49(get());showStep();
   }
   document.addEventListener("change",ev=>{
     if(ev.target.id!=="speed39")return;
@@ -241,7 +247,7 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
     }
     if(b.id==="go39")$("decision38")?.scrollIntoView({block:"start"});
     if(b.id==="skip39")finish();
-    if(b.id==="pause39"){s.desk.paused=!s.desk.paused;stamp=performance.now();b.textContent=s.desk.paused?"Reprendre":"Pause";paint(s);save();}
+    if(b.id==="pause39"){if(!speed)return finish();s.desk.paused=!s.desk.paused;stamp=performance.now();b.textContent=s.desk.paused?"Reprendre":"Pause";paint(s);save();}
   });
   function automaticRate(s){
     const at=s.desk.transit;
@@ -258,7 +264,8 @@ function supervision39(Q,get,draw,save,wall,agent,icon,thumbnail,picture,escape)
     const s=get(),now=performance.now(),dt=(now-stamp)/1000;stamp=now;
     if(!s?.desk||s.desk.transit==null||!$("clock39")||s.desk.paused||document.hidden||document.querySelector("dialog[open]"))return;
     const rate=speed===-1?automaticRate(s):speed;
-    if(!rate||Q.tick(s,Math.min(dt,.5),rate)){finish();return;}
+    if(!rate)return finish();
+    if(Q.tick(s,Math.min(dt,.5),rate)||s.desk.paused){showStep();return;}
     paint(s,true);
     if(now-lastSave>3000){save();lastSave=now;}
   },200);
