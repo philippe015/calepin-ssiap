@@ -924,13 +924,14 @@
       '<label>Mois de la campagne<input id="newMonth" type="month" min="2000-01" max="2099-12" value="'+currentMonth()+'"></label></div>':
       '<div class="row"><h2>Effectifs et horaires</h2><button id="leaveRules">Retour</button></div><p>Modifications à compter du '+fullDate(s.day+Number(s.desk.active))+'. '+(s.desk.active?'Le service actuel reste inchangé. Le planning des jours suivants sera mis à jour dès validation.':'Les journées clôturées restent inchangées.')+'</p>';
     return '<div class="panel report rules">'+header+
-      (before?'<div class="playNow"><div><b>'+icon("moon")+' Chef de poste</b><small>Gérez les relèves, suivez les rondes et réagissez aux appels radio sans réponse. Vous pourrez choisir vos modes à la confirmation.</small></div><button id="quickPrep" class="primary">Jouer avec ces effectifs '+icon("right")+'</button></div>':"")+
+      (before?'<div class="playNow"><div><b>'+icon("moon")+' Chef de poste</b><small>Gérez les relèves, suivez les rondes et réagissez aux appels radio sans réponse. Vous pourrez choisir vos modes à la confirmation.</small></div><div class="playActions"><button id="quickPrep" class="primary" aria-haspopup="dialog">Nouvelle partie '+icon("right")+'</button>'+
+        (hasGame?'<button id="cancelSetup">'+(s.finish?(tab==="month"?"Retour au planning":"Retour au bilan"):"Reprendre ma partie")+'</button>':"")+'</div></div>':"")+
       '<p>Pour chaque poste, activez le jour, la nuit ou les deux, puis choisissez les horaires, les qualifications et les jours de prestation et les jours fériés. Le réglage férié peut suivre le calendrier habituel ou le remplacer. Une nuit est rattachée au jour où elle commence, y compris pour ce réglage.</p>'+
       (before?'<div class="modelTools"><button id="mixedModel">Modèle Sûreté + SSIAP · 07 h–19 h</button><small>Exemple générique modifiable, sans données de site réel.</small></div>':'')+'<div class="crewSummary" id="crewSummary" aria-live="polite"></div>'+
       (before?"":limits)+'<div class="jobsConfig">'+jobCards(r)+'</div>'+
       '<p>Pour les postes à activité variable, « Selon activité » suit les besoins de l’usine ; les autres choix définissent une prestation fixe. Dans le jeu, un SSIAP 2 peut remplacer un SSIAP 1.</p>'+
       (before?limits+'<div class="hireBox"><label class="strict"><input id="autoStart" type="checkbox">Recruter avant le démarrage pour éviter les heures supplémentaires</label><small>La simulation complète les postes vacants et propose des contrats à temps plein. Vous vérifierez les effectifs et les coûts avant de confirmer.</small></div>':"")+'<div id="ruleError" role="alert" class="red"></div><div class="prepActions">'+
-      (before?(hasGame?'<button id="cancelSetup">Reprendre ma partie</button>':"")+'<button id="prepareHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button id="prepareExact" class="primary">'+icon("auto")+'Répartition automatique</button><button id="prepare">Vérifier le planning '+icon("right")+'</button>':
+      (before?'<button id="prepareHire" class="primary">'+icon("add")+'Compléter avec embauches</button><button id="prepareExact" class="primary">'+icon("auto")+'Répartition automatique</button><button id="prepare">Vérifier le planning '+icon("right")+'</button>':
       '<small id="pendingShifts" role="status"></small><button id="restoreRules">Valeurs initiales</button><button id="reviewRules" class="primary">Vérifier et appliquer</button>')+'</div></div>';
   }
   function mixedModel(){
@@ -2923,15 +2924,21 @@
       '<h3>Équilibrer les comptes</h3><p>Chaque jour, le site rapporte '+money(s.legacy?1630:2290)+' pour huit vacations. Chaque vacation en plus ou en moins fait varier la recette de 135 €. Vous payez les salaires, 25 € par nuit travaillée en interne et 150 € de frais fixes. Les renforts sont facturés à la vacation.</p>'+
       '<p>Tout poste vacant coûte 190 € et 8 points sur sa jauge, ou 14 au PC incendie d’origine, même renommé. Une spécialité entièrement couverte gagne 2 points. Les règles et montants sont fictifs.</p>');
   }
+  let previousConfig=null;
   function restart(){
+    if(setup)return;
+    previousConfig=tab==="config"?{rules:readRules(),structural:document.querySelector(".rules").classList.contains("structural")}:null;
     setup=true;seed=Date.now();draw();window.scrollTo(0,0);
+    $("quickPrep").focus({preventScroll:true});
   }
   function exitSetup(){
     setup=false;
     if(location.hash==="#effectifs")window.history.replaceState(null,"",location.pathname+location.search);
-    draw();window.scrollTo(0,0);
+    draw(tab==="config"?previousConfig?.rules:undefined);
+    if(tab==="config"&&previousConfig?.structural)document.querySelector(".rules").classList.add("structural");
+    previousConfig=null;window.scrollTo(0,0);
   }
-  function prepare(exact=false,withHiring=false){
+  function prepare(exact=false,withHiring=false,quick=false){
     const month=$("newMonth").value,rules=readRules();
     if(!Q.lengthOf(month)){
       $("ruleError").textContent="Choisissez un mois valide entre 2000 et 2099.";
@@ -2957,7 +2964,10 @@
     }));
     const total=needs.reduce((a,b)=>a+b,0);
     const date=new Date(month+"-01T12:00:00Z").toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
-    show("Planning de "+date,'<p>'+game.staff.length+' agents · '+game.plan.length+' jours · '+total+' vacations demandées</p>'+(exact?'<p><b>Répartition à effectif fixe</b> · aucun agent supplémentaire ni renfort ajouté automatiquement.</p>'+line("Agents affectés",distribution.used+" / "+distribution.staffCount)+line("Agents sans vacation",distribution.unused.length)+autoCoverage(game,0):"")+
+    let replacing=hasGame&&s.month===month;
+    try{replacing||=localStorage.getItem(NavigationMois.monthKey(month))!==null;}catch{replacing=hasGame;}
+    const warning=replacing?'<p class="gold">La partie de '+date+' sera remplacée. Les autres mois et vos sauvegardes manuelles seront conservés.</p>':"";
+    show("Nouvelle partie · "+date,'<p>'+game.staff.length+' agents · '+game.plan.length+' jours · '+total+' vacations demandées</p>'+(exact?'<p><b>Répartition à effectif fixe</b> · aucun agent supplémentaire ni renfort ajouté automatiquement.</p>'+line("Agents affectés",distribution.used+" / "+distribution.staffCount)+line("Agents sans vacation",distribution.unused.length)+autoCoverage(game,0):"")+
       '<table class="previewCrew"><thead><tr><th>Profil</th><th>Couvertes</th><th>Libres</th></tr></thead><tbody>'+
       [2,1,0].map(g=>'<tr><th>'+role(g)+'</th><td>'+(needs[g]-gaps[g])+' / '+needs[g]+'</td><td class="'+(gaps[g]?"gold":"green")+'">'+gaps[g]+'</td></tr>').join("")+'</tbody></table>'+
       line("Heures supplémentaires",report.excess+" h",report.excess?"gold":"green")+
@@ -2965,7 +2975,7 @@
       (report.open?'<p>Vous pouvez ajuster les besoins maintenant ou recruter après le démarrage. La prise de service déléguée peut engager des renforts payants.</p>':'<p>Le planning initial couvre toutes les vacations demandées.</p>')+
       (rules.recruits?.length?'<h3>Agents ajoutés manuellement</h3>'+line("Frais d’embauche",money(rules.recruits.reduce((n,p)=>n+Q.hiring[p.grade],0)))+(initial.freeBudget?'<p class="gold">Budget libre activé pour couvrir les frais d’embauche.</p>':""):"")+
       (proposal?.recruits.length?'<h3>Embauches à temps plein</h3>'+contractSummary(proposal)+(withHiring?'<details><summary>Agents proposés</summary>'+proposal.recruits.map(i=>line(htmlText(Q.nameOf(i,game)),Q.roles[Q.rankOf(i)]+" · "+Q.totals(game,i).hours+" h")).join("")+'</details>':"")+budgetOption(initial,proposal.cost,!withHiring):"")+
-      mode48+checkMode(true,"startCheck")+pauseMode(true,"startPause")+chefMode(true,"startChief")+radioMode(true,true,"startRadio")+technicalMode(true,"startTechnical")+visitMode(true,"startVisits")+videoMode(true,"startVideo")+dualMode(true,"startDual")+incidentMode46(true,"startIncidents46")+supervision.ssiMode(true,"startSSI")+pace(true,"startDouble")+(hasGame?'<p class="gold">Démarrer remplacera le planning enregistré pour ce même mois, s’il existe. Les autres mois restent sauvegardés.</p>':""),"Démarrer la campagne",()=>{
+      mode48+checkMode(true,"startCheck")+pauseMode(true,"startPause")+chefMode(true,"startChief")+radioMode(true,true,"startRadio")+technicalMode(true,"startTechnical")+visitMode(true,"startVisits")+videoMode(true,"startVideo")+dualMode(true,"startDual")+incidentMode46(true,"startIncidents46")+supervision.ssiMode(true,"startSSI")+pace(true,"startDouble")+warning,replacing?"Remplacer et démarrer":"Démarrer la partie",()=>{
         game.desk.commercial48=$("start48").checked;
         game.desk.incidents46=$("startIncidents46").checked;
         game.desk.ssi=$("startSSI").checked;
@@ -2980,7 +2990,9 @@
         game.desk.attendance=$("startCheck").checked;
         game.desk.pauseMode=$("startPause").checked;
         if($("budgetChoice"))game.freeBudget=$("budgetChoice").checked;
-        tab=location.hash==="#personnel"?"staff":location.hash==="#recruter"?"hire":hasGame||location.hash==="#planning"?"month":"desk";
+        tab=quick?"desk":location.hash==="#personnel"?"staff":location.hash==="#recruter"?"hire":hasGame||location.hash==="#planning"?"month":"desk";
+        if(quick&&location.hash)window.history.replaceState(null,"",location.pathname+location.search);
+        service="all";returnTab="month";
         s=game;hasGame=true;underTarget=false;focus47="all";careersOpen47=false;group=-1;quota=100;scrollX=0;scrollY=0;undo=null;filter=-1;d=0;
         exitSetup();
       });
@@ -3132,7 +3144,7 @@
     if(b.id==="prepareExact")return prepare(true);
     if(b.id==="prepareHire")return prepare(false,true);
     if(b.id==="quickPrep"){
-      prepare();
+      prepare(false,false,true);
       if(!modal.open&&$("ruleError").textContent)$("ruleError").scrollIntoView({block:"center"});
       return;
     }

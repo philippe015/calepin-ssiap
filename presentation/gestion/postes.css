@@ -392,6 +392,31 @@
 .playNow small{display:block;color:#bcd3e8;margin-top:4px}
 .playNow b{color:#a7d6ff}
 .playNow button{flex-shrink:0}
+.playActions{display:grid;gap:8px;flex-shrink:0}
+.playActions button{min-height:42px}
+.utilities #reset{color:var(--accent);border-color:#30766c;background:#103331;font-weight:750;line-height:1.2;white-space:nowrap;min-height:40px}
+.utilities #reset:hover{background:#184540;border-color:var(--accent)}
+@media(max-width:540px),(min-width:931px) and (max-width:1220px){
+  #modes span,#audioOpen span{display:none}
+  #modes svg{display:block}
+}
+@media(min-width:1121px) and (max-width:1260px){
+  .bar nav button{padding-inline:8px;gap:4px}
+}
+@media(min-width:931px) and (max-width:1030px){
+  .bar nav button svg{display:none}
+}
+@media(max-width:430px){
+  .utilities #reset svg{display:none}
+}
+@media(max-width:405px){
+  .utilities #reset span{max-width:5.25em;white-space:normal}
+}
+@media(max-width:350px){
+  .bar .brand{font-size:15px;gap:4px}
+  .bar .brand small{font-size:7px}
+  .utilities #reset{padding-inline:4px}
+}
 .option p.red{color:var(--red)}
 @media(max-width:680px){.playNow{flex-direction:column;align-items:stretch}}
 
