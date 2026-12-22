@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a111c">
-<title>Quart de nuit V48.2 · Direction de site SSIAP et APS</title>
+<title>Quart de nuit V48.3 · Direction de site SSIAP et APS</title>
 <meta name="description" content="Gérez une équipe SSIAP et APS sur un mois civil sur un site industriel de 5 ha. Arbitrez les demandes du client, gérez les incidents de jour et de nuit et pilotez le budget du site.">
 <link rel="icon" type="image/svg+xml" href="insigne.svg">
 <link rel="stylesheet" href="direction.css?pc=26">
 <link rel="stylesheet" href="mois.css?pc=26">
-<link rel="stylesheet" href="postes.css?pc=48.2">
+<link rel="stylesheet" href="postes.css?pc=48.3">
 <script defer src="direction.js?pc=48.1"></script>
 <script defer src="effectifs.js?pc=46"></script>
 <script defer src="sauvegarde.js?pc=26"></script>
@@ -18,7 +18,7 @@
 <script defer src="son.js?pc=46"></script>
 <script defer src="centre.js?pc=46"></script>
 <script defer src="supervision.js?pc=46.1"></script>
-<script defer src="tableau.js?pc=48.2"></script>
+<script defer src="tableau.js?pc=48.3"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -43,14 +43,14 @@
   <noscript>Activez JavaScript pour jouer.</noscript>
   <div class="title"><h1>Usine <span>· 5 hectares</span></h1><div id="day"></div></div>
   <div class="pcActions">
-    <button id="toolsToggle" aria-expanded="false" aria-controls="gameTools"><i data-icon="team"></i>Gestion et sauvegardes<i data-icon="down"></i></button>
+    <div class="archiveTools" role="group" aria-label="Sauvegardes">
+      <button type="button" id="manualSave" aria-haspopup="dialog"><i data-icon="disk"></i><span id="saveLabel">Sauvegarder ma partie</span></button>
+      <button type="button" id="manualLoad" aria-haspopup="dialog"><i data-icon="folder"></i>Charger</button>
+    </div>
+    <button id="toolsToggle" aria-expanded="false" aria-controls="gameTools"><i data-icon="team"></i>Gestion du site<i data-icon="down"></i></button>
     <button id="journal"><i data-icon="calendar"></i>Main courante</button>
   </div>
   <div class="gameTools" id="gameTools">
-  <div class="archiveTools" role="group" aria-label="Sauvegardes">
-    <button id="manualSave"><i data-icon="disk"></i>Sauvegarder</button>
-    <button id="manualLoad"><i data-icon="folder"></i>Charger</button>
-  </div>
   <div class="postTools" role="group" aria-label="Gestion des postes">
     <button id="addPost"><i data-icon="add"></i>Ajouter un poste</button>
     <button id="removePost"><i data-icon="cross"></i>Retirer un poste</button>

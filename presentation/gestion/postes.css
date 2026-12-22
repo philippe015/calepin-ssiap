@@ -263,8 +263,8 @@
 #archiveError:empty{display:none}
 @media(max-width:940px){
   .gameTools{gap:7px}
-  .archiveTools,.gameTools .postTools{width:100%;gap:7px}
-  .archiveTools button,.gameTools .postTools button{flex:1}
+  .gameTools .postTools{width:100%;gap:7px}
+  .gameTools .postTools button{flex:1}
 }
 @media(max-width:700px){
   .archiveTools button{font-size:13px;padding:7px 4px;gap:5px}
@@ -283,8 +283,8 @@
 .shiftSwitch svg{width:16px;height:16px}
 .noShift{display:block;color:var(--sub);font-weight:500;line-height:1.35;font-size:12px;white-space:normal;text-align:center}
 @media(max-width:1100px){
-  .archiveTools,.gameTools .postTools{width:100%}
-  .archiveTools button,.gameTools .postTools button{flex:1}
+  .gameTools .postTools{width:100%}
+  .gameTools .postTools button{flex:1}
 }
 @media(max-width:700px){
   #renamePosts{grid-column:auto;font-size:12px}
@@ -318,7 +318,7 @@
 .departureRow small.gold{color:var(--gold)}
 #departureCount,#noAgent{text-align:center}
 #departureCount{color:var(--accent);font-weight:650}
-@media(max-width:1150px){#removeAgents{width:100%}.gameTools .postTools{width:100%}.gameTools .postTools button{flex:1}.archiveTools{width:100%}.archiveTools button{flex:1}}
+@media(max-width:1150px){#removeAgents{width:100%}.gameTools .postTools{width:100%}.gameTools .postTools button{flex:1}}
 @media(max-width:420px){.departureRow{gap:7px;padding:10px 6px;font-size:13px}.departureFilters input,.departureFilters select{padding:9px 5px}}
 .loadActions [data-balance],#withMoves{color:#08241f;background:var(--accent);border-color:var(--accent);min-height:40px;font-size:13px}
 .loadActions [data-balance]:hover,#withMoves:hover{background:#96f4e3}
@@ -357,8 +357,18 @@
 @media(max-width:1150px){#reactivateAgents{width:100%}}
 
 /* Le PC laisse la place aux appels et aux choix de terrain. */
-.pcActions{display:none}
-.pcFocus .pcActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.pcActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.pcActions .archiveTools{gap:8px;margin-right:auto}
+.pcActions #manualSave{color:#71f1d0;background:#103431;border-color:#337b70;font-weight:750}
+.pcActions #manualSave:hover{background:#184540;border-color:var(--accent)}
+body:not(.pcFocus) .pcActions>button{display:none}
+@media(max-width:740px){
+  .pcActions .archiveTools{width:100%}
+  .pcActions .archiveTools button,.pcActions>button{flex:auto}
+}
+@media(max-width:359px){
+  .pcActions #manualLoad svg,.pcActions #toolsToggle svg:first-child{display:none}
+}
 .pcFocus .pcActions:not(:has([aria-expanded=true]))+.gameTools{display:none}
 #toolsToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 #journal{color:#8ed0ff;border-color:#30537b;background:#122942}
@@ -379,13 +389,13 @@
 .logItem>small{color:var(--blue);font-weight:650}
 .logItem>small svg{margin-right:5px}
 @media(max-width:600px){
-  .pcFocus .pcActions button{flex:auto;font-size:12px;padding:8px 6px;gap:5px}
+  .pcActions button{font-size:12px;padding:8px 6px;gap:5px}
   .serviceSteps li{gap:4px;font-size:12px}
   .serviceSteps svg{width:15px}
   .serviceSteps li:first-child:nth-last-child(4),.serviceSteps li:first-child:nth-last-child(4)~li{flex-direction:column;text-align:center;padding:6px 0}
   .journalActions{font-size:12px}
 }
-@media print{.pcFocus .pcActions{display:none}}
+@media print{.pcActions{display:none!important}}
 .setup .pcActions #journal{display:none}
 .setup .pcActions{margin:8px 0}
 .playNow{background:#102637;border:1px solid #26475e;border-radius:12px;padding:14px;margin:14px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
