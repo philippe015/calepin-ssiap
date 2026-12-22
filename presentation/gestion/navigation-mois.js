@@ -35,9 +35,15 @@ const NavigationMois=(()=>{
       source=previous===current.month?current:previous?get(storage,Q,previous):null;
       source=source||current;
       const carry=source.month===previous?(source.finish?{energy:source.energy,night:source.night}:Q.view(source,source.plan.length)):null;
+      if(carry)carry.weekStart=Q.nextWeekCarry(source);
       target=P.projectMonth(Q,source,month,carry,Number(month.replace("-","")));
       if(source.month<month)Q.carryCareers47(source,target);
       target.freeBudget=!!source.freeBudget;
+      // Reprendre les cases cochées ou décochées, jamais le service en cours.
+      for(const key of ["commercial48","attendance","pauseMode","incidents46","chief","dual","visits","ssi",
+        "video","extendedVideo","radio","maintenance","double"]){
+        if(typeof source.desk?.[key]==="boolean")target.desk[key]=source.desk[key];
+      }
       if(!Q.valid(target))throw Error("Impossible de construire un planning valide.");
       created=true;
       storage.setItem(monthKey(month),JSON.stringify(target));

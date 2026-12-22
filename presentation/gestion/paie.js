@@ -50,6 +50,7 @@ const Paie=(()=>{
     g.joined=Array(size).fill(0);g.quotas=Array.from({length:size},(_,i)=>template.quotas[i]||100);
     g.worked=Array(size).fill(0);g.energy=Array.from({length:size},(_,i)=>carry?.energy[i]??100);
     g.night=(carry?.night||[]).filter(i=>staff.includes(i));
+    if(carry?.weekStart)g.weekStart=carry.weekStart.slice(0,size);
     // Pas de prévision aléatoire d'absences pour une année de planning.
     g.calendar.forEach(c=>{c.absent=[];c.rest=[];c.leave=[];});
     g.plan=g.plan.map(row=>row.map(()=>Q.EMPTY));
@@ -64,6 +65,7 @@ const Paie=(()=>{
       progress(m);await new Promise(resolve=>setTimeout(resolve,0));
       const g=includeCurrent&&month===template.month?JSON.parse(JSON.stringify(template)):projectMonth(Q,template,month,carry,year*100+m);
       months.push(g);carry=g.finish?{energy:g.energy,night:g.night}:Q.view(g,g.plan.length);
+      carry.weekStart=Q.nextWeekCarry(g);
     }
     return months;
   }

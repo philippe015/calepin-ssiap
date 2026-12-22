@@ -1643,7 +1643,7 @@
   }
   function videoBrief(m,f){
     if(m.task==="camera")return '<fieldset class="reading36"><legend>Observation du PC</legend>'+
-      m.observations.map((text,i)=>'<label><input type="radio" name="sighting" value="'+i+'" '+(i===0?"checked":"")+'>'+text+'</label>').join("")+'</fieldset>';
+      m.observations.map((text,i)=>'<label><input type="radio" name="sighting" value="'+i+'" '+(i===(s.desk.sightingDraft??0)?"checked":"")+'>'+text+'</label>').join("")+'</fieldset>';
     if(m.task!=="field")return "";
     const source=f.records.find(r=>r.task==="camera"),o=Q.observation(source);
     return '<div class="feedback36"><div class="caseHead32">'+thumbnail(Q.describe(source),m.tag+" · Alerte")+'<div><small>'+source.time+' · '+htmlText(teamName40(source))+'</small><strong>'+o.status+'</strong></div></div>'+
@@ -2339,7 +2339,7 @@
       '<div class="rollBody"><div class="sheet29">'+message+'<p>Vérifiez les présences. Signalez les écarts avant de valider la feuille d’appel.</p>'+
       reliefButton44(lines)+lines.map(r=>rollLine(r,h.lines)).join("")+'</div><aside class="review29"><h3>Projection à la relève</h3>'+review+
       '<button class="primary" id="commitRoll" '+(preview?"":"disabled")+'>'+(warning?"Vérifier et valider":"Valider le pointage")+' '+icon("right")+'</button>'+
-      '<details><summary>Règles de remplacement</summary><p>Le jeu vérifie la qualification, les disponibilités, les congés, l’énergie et les vacations suivantes. Pour un rappel, il exige 11 h de repos et limite à 48 h par semaine les heures connues du mois. La limite mensuelle s’applique si le blocage est activé.</p><p>Un agent mobile qualifié qui commence à la même heure peut assurer le relais jusqu’à l’arrivée du collègue. Un poste découvert réduit la qualité et la confiance du client. Les horaires contractuels du planning ne changent pas en cas de retard.</p></details></aside></div></section>';
+      '<details><summary>Règles de remplacement</summary><p>Le jeu vérifie la qualification, les disponibilités, les congés, l’énergie et les vacations suivantes. Le planning limite les affectations à 48 h par semaine, du lundi au dimanche. Les nuits sont réparties à minuit le lundi. Un rappel exige aussi 11 h de repos. La limite mensuelle s’applique si le blocage est activé.</p><p>Un agent mobile qualifié qui commence à la même heure peut assurer le relais jusqu’à l’arrivée du collègue. Un poste découvert réduit la qualité et la confiance du client. Les horaires contractuels du planning ne changent pas en cas de retard.</p></details></aside></div></section>';
   }
   function changeRoll(el){
     const h=Q.rollCall(s);
@@ -2879,7 +2879,7 @@
     const removed=action();
     if(!removed)return;
     undo={previous,calendar,d,rules};draw();
-    if(removed.length)show("Planning à ajuster",'<p>La fatigue ou le repos après une nuit empêche ces affectations. Les cases ont été libérées. Vous pouvez annuler la modification.</p>'+removed.map(r=>line("J"+(r.d+1)+" · "+post(r.k,r.d)+" · "+period(r.k),first(r.i))).join(""));
+    if(removed.length)show("Planning à ajuster",'<p>Vérifiez les disponibilités, les repos, la fatigue et la limite de 48 h par semaine. Les cases ont été libérées. Vous pouvez annuler la modification.</p>'+removed.map(r=>line("J"+(r.d+1)+" · "+post(r.k,r.d)+" · "+period(r.k),first(r.i))).join(""));
     else if(tab==="planning"&&!Q.forecast(s,d).missing.length)toast("Jour "+(d+1)+" · Tous les postes sont couverts");
   }
   function choose(k){
@@ -3007,6 +3007,9 @@
     }
   });
   document.addEventListener("change",ev=>{
+    if(ev.target.matches('input[name="sighting"]')&&ev.target.checked&&s.desk.active&&Q.dossier(s)?.task==="camera"){
+      s.desk.sightingDraft=Number(ev.target.value);save();return;
+    }
     if(ev.target.matches("[data-delay],[data-relay],[data-cover]"))return changeRoll(ev.target);
     if(ev.target.matches("[data-break-at],[data-break-by]"))return changeBreak(ev.target);
     if(ev.target.id==="incidents46"&&!s.desk.active&&!s.finish){

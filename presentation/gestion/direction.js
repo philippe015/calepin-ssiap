@@ -342,7 +342,9 @@ const Direction=(()=>{
         return counts(job,t).every((v,g)=>v===before[g]);
       });
     });
-    if(unchanged)return reconcile(s,from);
+    const retimed=rules.jobs.some((j,n)=>["start","stop","from","to"].some(key=>j[key]!==previous.jobs[n]?.[key]));
+    const adjust=()=>reconcile(s,from).concat(retimed?trimWeeks(s,from):[]);
+    if(unchanged)return adjust();
     const original=new Map();
     const positions=new Map(rules.jobs.map((job,j)=>[jobId(job,j),j]));
     for(let d=from;d<s.plan.length;d++){
@@ -366,7 +368,7 @@ const Direction=(()=>{
       });
       s.plan[d]=row;
     }
-    const adjusted=reconcile(s,from).map(x=>({...x,k:original.get(x.d+":"+x.i)}));
+    const adjusted=adjust().map(x=>({...x,k:original.get(x.d+":"+x.i)}));
     return removed.concat(adjusted);
   }
   const need=(s,d,k)=>{
@@ -1556,15 +1558,32 @@ const Direction=(()=>{
     if(!mobile(game).some(x=>x.i===i&&x.ready)||!valid(game))return null;
     return {game,moves};
   }
-  // Créneaux déjà inscrits dans ce mois, ventilés à minuit le lundi.
-  function standbyHours(s,k,i){
-    const d=s.day,job=shift(s,d,k),start=d*24+job.start,end=d*24+job.end;
+  // Heures du mois précédent situées dans la première semaine du nouveau
+  // mois, y compris la fin d'une nuit du dimanche au lundi 1er.
+  function nextWeekCarry(s){
+    const n=s.plan.length,begin=(n-weekday(s.month,n))*24;
+    return s.energy.map((_,i)=>{
+      if(!s.staff.includes(i)||leaving(s,i))return 0;
+      let hours=0;
+      for(let d=Math.max(0,begin/24-1);d<n;d++){
+        const k=s.plan[d].indexOf(i);
+        if(k<0)continue;
+        const z=shift(s,d,k);
+        hours+=Math.max(0,d*24+z.end-Math.max(begin,d*24+z.start));
+      }
+      return hours;
+    });
+  }
+  // Compter la vacation proposée une seule fois, même en cas d'échange.
+  // Une nuit de dimanche touche deux semaines distinctes.
+  function standbyHours(s,k,i,d=s.day,drop=-1,until=s.plan.length){
+    const job=shift(s,d,k),start=d*24+job.start,end=d*24+job.end;
     const monday=(d-weekday(s.month,d))*24;
     let peak=0,rest=true;
     for(let w=monday;w<end;w+=168){
-      let hours=0;
-      for(let n=Math.max(0,w/24-1);n<Math.min(s.plan.length,w/24+8);n++){
-        const slot=n===d?k:s.plan[n].indexOf(i);
+      let hours=w<=0?s.weekStart?.[i]||0:0;
+      for(let n=Math.max(0,w/24-1);n<Math.min(until,w/24+8);n++){
+        const slot=n===d?k:n===drop?-1:s.plan[n].indexOf(i);
         if(slot<0)continue;
         const z=shift(s,n,slot),a=n*24+z.start,b=n*24+z.end;
         if(n!==d&&a<end+11&&b>start-11)rest=false;
@@ -1573,6 +1592,19 @@ const Direction=(()=>{
       peak=Math.max(peak,hours);
     }
     return {peak,rest};
+  }
+  // À la répartition ou après modification des horaires, revoir seulement
+  // les journées modifiables. Les sauvegardes antérieures restent lisibles.
+  function trimWeeks(s,from){
+    const removed=[];
+    for(let d=from;d<s.plan.length;d++){
+      s.plan[d].forEach((i,k)=>{
+        if(i>=0&&standbyHours(s,k,i,d,-1,d+1).peak>48){
+          removed.push({d,i,k});s.plan[d][k]=EMPTY;
+        }
+      });
+    }
+    return removed;
   }
   function standby(s,k){
     const d=s.day,job=shift(s,d,k);
@@ -2076,6 +2108,7 @@ const Direction=(()=>{
     const pool=option===5?reserveState(s,m.r):null;
     if(pool&&pool.until>serviceMinute(m.time))return false;
     if(!Number.isInteger(sighting)||sighting<0||sighting>(m.task==="camera"?2:0))return false;
+    delete s.desk.sightingDraft;
     const reservists=internal?[agent,partner,cover].filter(i=>i!=null&&inReserve(s,i)):[];
     s.desk.records.push({option,...(isIncident(m)?{order46:m.first*3+m.step}:{}),...(reservists.length?{reservists}:{}),...(!m.task&&internal?{site:true}:{}),...(isSSI(m)?{zone:m.zone}:{}),...(m.task==="dispatch"?{code:m.code}:{}),...(m.task==="camera"?{sighting}:{}),agent:internal?agent:null,...(cover!=null?{cover}:{}),...(option===3?{partner}:{}),...(option===5?{pool:m.r,reuse:!!pool}:{}),...(note.trim()?{note:note.trim()}:{})});
     return true;
@@ -2201,6 +2234,8 @@ const Direction=(()=>{
     if(t.firstCall!==undefined&&schedule(s).findIndex(m=>m.task==="dispatch")>t.records.length)return false;
     if(t.paused!==undefined&&(typeof t.paused!=="boolean"||t.transit==null))return false;
     if(t.transit!==undefined&&(!t.active||!Number.isFinite(t.transit)||t.transit<0||t.transit>=targetTime(s)))return false;
+    if(t.sightingDraft!==undefined&&(![0,1,2].includes(t.sightingDraft)||!t.active||t.transit!=null||
+      nextCheckpoint(s)||dossier(s)?.task!=="camera"))return false;
     const replay={...s,desk:{...t,records:[]}};
     delete replay.desk.transit;delete replay.desk.paused;
     return t.records.every(r=>validRecord(r)&&decide(replay,r.option,r.agent,"",r.sighting,r.partner,r.cover)&&
@@ -2238,6 +2273,8 @@ const Direction=(()=>{
       const restriction=shiftRestriction(i,k,s,d);if(restriction)return restriction;
       if(k%2===0&&a.night.includes(i))return "Repos après nuit";
       if(a.energy[i]<price(s,i,k,d))return "Fatigue";
+      // Le scénario historique de 30 jours n'a pas de semaines civiles.
+      if(!s.legacy&&s.plan[d][k]!==i&&standbyHours(s,k,i,d).peak>48)return "Plus de 48 h dans la semaine";
     }
     return "";
   }
@@ -2411,6 +2448,7 @@ const Direction=(()=>{
     // entre deux dates. Toutes ses autres vacations doivent rester possibles.
     function feasible(i,job,drop=null){
       if(work[i][job.d]&&work[i][job.d]!==drop)return false;
+      if(standbyHours(game,job.k,i,job.d,drop?.d).peak>48)return false;
       let energy=game.energy[i],night=game.night.includes(i);
       for(let d=day;d<plan.length;d++){
         const t=d===job.d?job:work[i][d];
@@ -2440,8 +2478,8 @@ const Direction=(()=>{
       }
       return best;
     }
-    function placeWithoutExtra(job){
-      const dest=direct(job,-1);
+    function placeGap(job,extra=false){
+      const dest=direct(job,-1,extra);
       if(dest>=0){give(job,dest);return true;}
       // Si A est pris ou à sa cible, B peut reprendre une de ses vacations
       // (y compris la veille) pour libérer A sur le créneau demandé.
@@ -2449,9 +2487,9 @@ const Direction=(()=>{
       for(const i of pool){
         const sameDay=work[i][job.d];
         for(const other of sameDay?[sameDay]:work[i]){
-          if(!other||other.fixed||hours[i]+job.h-other.h>Math.max(limits[i],hours[i]))continue;
+          if(!other||other.fixed||!extra&&hours[i]+job.h-other.h>Math.max(limits[i],hours[i]))continue;
           if(!feasible(i,job,other))continue;
-          const cover=direct(other,owner(job));
+          const cover=direct(other,owner(job),extra);
           if(cover<0)continue;
           give(other,cover);give(job,i);return true;
         }
@@ -2462,12 +2500,12 @@ const Direction=(()=>{
     const hasSpare=t=>staff.some(i=>related(i,t)&&limits[i]-hours[i]>=4);
     const gaps=includeGaps?tasks.filter(t=>owner(t)===EMPTY):[];
     function fillGaps(){
-      for(const t of gaps)if(owner(t)===EMPTY&&hasSpare(t))placeWithoutExtra(t);
+      for(const t of gaps)if(owner(t)===EMPTY&&hasSpare(t))placeGap(t);
     }
     fillGaps();
     for(const t of tasks){
       const i=owner(t);
-      if(i>=0&&hours[i]>limits[i]&&hasSpare(t))placeWithoutExtra(t);
+      if(i>=0&&hours[i]>limits[i]&&hasSpare(t))placeGap(t);
     }
     // À qualification compatible, répartir les heures selon la quotité du
     // contrat, même sans heures supplémentaires (notamment après embauche).
@@ -2488,11 +2526,9 @@ const Direction=(()=>{
       if(!moved)break;
     }
     fillGaps();
-    if(allowExtra)for(const t of gaps){
-      if(owner(t)!==EMPTY)continue;
-      const i=direct(t,-1,true);
-      if(i>=0)give(t,i);
-    }
+    // Une permutation peut couvrir la vacation sans dépasser 48 h,
+    // même lorsque les deux agents ont atteint leur cible mensuelle.
+    if(allowExtra)for(const t of gaps)if(owner(t)===EMPTY)placeGap(t,true);
     return gaps.filter(t=>owner(t)===EMPTY).length;
   }
   // Afficher les obstacles à une affectation directe dans le planning proposé.
@@ -2539,7 +2575,9 @@ const Direction=(()=>{
     allowExtra=!!allowExtra&&!strict;
     const original=loadReport(s),maxExtra=original.excess,monthlySlots=s.plan.reduce((n,row,d)=>n+(d<from?0:slots(s,d).length),0);
     const effort=monthlySlots*Math.max(1,s.staff.length),variants=effort>50000?1:effort>20000?2:3;
-    const copyPlan=()=>s.plan.map(row=>row.slice());
+    const base=s.plan.map(row=>row.slice());
+    trimWeeks({...s,plan:base},from);
+    const copyPlan=()=>base.map(row=>row.slice());
     const evaluate=plan=>{
       const copy={...s,plan},report=loadReport(copy);
       const eligible=report.people.filter(p=>!leaving(s,p.i));
@@ -2641,6 +2679,8 @@ const Direction=(()=>{
     const game=personnelCopy(s),from=s.day+Number(!!s.desk?.active);
     // Utiliser les heures disponibles dans l’équipe puis remplir un contrat
     // sur l’ensemble du mois avant d’en ouvrir un autre.
+    game.plan=s.plan.map(row=>row.slice());
+    trimWeeks(game,from);
     const result=balance(game,true);
     game.plan=result.plan;
     const tasks=game.plan.map((row,d)=>d<from?[]:slots(game,d).map(k=>({
@@ -2684,7 +2724,7 @@ const Direction=(()=>{
           for(const t of work[d]){
             const donor=row[t.k];
             if(donor<0||hours[donor]<=target(game,donor)||agent===null&&t.g!==g)continue;
-            if(agent!==null&&(hours[agent]+t.h>target(game,agent)||night&&t.k%2===0||energy<price(game,agent,t.k,d)))continue;
+            if(agent!==null&&(hours[agent]+t.h>target(game,agent)||night&&t.k%2===0||energy<price(game,agent,t.k,d)||standbyHours(game,t.k,agent,d).peak>48))continue;
             const score=(t.g===g?1000:0)+hours[donor]-target(game,donor);
             if(score>best){best=score;choice=t;}
           }
@@ -3015,6 +3055,7 @@ const Direction=(()=>{
     initRules(s);
     if(s.freeBudget!==undefined&&typeof s.freeBudget!=="boolean")return false;
     if(!ids(s.staff))return false;
+    if(s.weekStart!==undefined&&(!ints(s.weekStart,168)||s.weekStart.length>s.energy.length))return false;
     const out=s.departures===undefined?[]:s.departures;
     if(!Array.isArray(out)||!out.every(r=>r&&ints([r.day],s.day+Number(!!s.finish&&s.day<size-1))&&ints([r.limit],240)&&r.limit>=24))return false;
     if(s.excluded!==undefined&&!exclusionsOK(s.excluded))return false;
@@ -3052,7 +3093,7 @@ const Direction=(()=>{
     if(s.pendingRules&&s.pendingFrom===undefined)scheduleRules(s,s.pendingRules);
     return true;
   }
-  return {commercial48,sign48,period48,offers48,request48,career47,carryCareers47,careerAct47,careerBlock47,skills47,specialty47,stageFee47,raise47,isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
+  return {nextWeekCarry,commercial48,sign48,period48,offers48,request48,career47,carryCareers47,careerAct47,careerBlock47,skills47,specialty47,stageFee47,raise47,isIncident,incidentPair,prioritizeIncident,incidentDay,internalBreaks,reserveRoster,reserveSuggestion,setReserve,inReserve,condition,internalRelief,delayCrew,order,responses,coverEffort,reserveState,locate,site,sitePath,travel,along,fireAreas,isSSI,timeNow,targetTime,beginTransit,tick,paidLeaveOK,paidLeave,date,holiday,holidays,holidayMode,holidayLabel,cycleOK,cycleDay,serviceOf,serviceMatches,serviceReport,inactiveAgents,reactivate,completeWithHiring,serviceDays,serviceDayLabel,autoDistribute,defaultPrefs,prefsOK,agentPrefs,updateAgentPrefs,postCode,postLegend,addAgent,canAdd,profileOK,availableShift,gapReport,initialStaff,leaving,hasShift,timeProblem,settings,span,jobId,indexOfId,idAt,eventJob,newJob,scheduleRules,renamePosts,nameLimit,cleanName,nameError,jobName,postName,removalPreview,nameOf,rankOf,candidates,staffingPlan,prepare,stride,maxCrew,jobIndex,counts,defaults,rulesOK,configure,loadReport,balance,hiringPreview,target,wage,shift,totals,mark,block,place,buildMonth,lengthOf,weekday,restoreMonth,cases,initDesk,pickCall,dispatchPair,video,videoDue,videoWall,observation,trades,access,visitRegister,badgeNumber,badgeDue,exitTime,faults,technical,maintenanceState,verifyTime,sceneFor,followups,prioritize,equipment,deskTime,borrowers,lend,returnLoan,isRadio,radioState,pauseLength,reliefFee,restGain,fixedSlot,breakWindow,breakCost,reliefOptions,pauseProblem,nextCheckpoint,nextBreak,suggestBreaks,breakPreview,confirmBreaks,moveBreak,nextRoll,rollCall,rollPreview,confirmRoll,standby,rollCosts,dossier,describe,serviceMinute,clockAt,schedule:scheduleWithChoices,fieldCrew,callbackCrew,mobile,proposal,launch,decide,outcome,names,roles,grades,salary,fees,hiring,training,posts,sector,events,EMPTY,TEMP,days,grade,compatible,need,slots,price,lastDay,create,status,view,assign,swap,fill,hire,train,forecast,advance,valid};
 })();
 if(typeof module!=="undefined")module.exports=Direction;
 
