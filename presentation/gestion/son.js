@@ -27,20 +27,19 @@
   }
   function settings(value){
     const level=(n,d)=>Number.isFinite(n)?Math.min(100,Math.max(0,Math.round(n))):d;
-    return {enabled:value?.enabled===true,effects:level(value?.effects,55),ambient:level(value?.ambient,30)};
+    return {enabled:value?.enabled===true,effects:level(value?.effects,55),ambient:0};
   }
 
   function mixer(ctx){
     const bus=dest=>{const g=ctx.createGain();g.gain.value=0;g.connect(dest);return g;};
-    const master=bus(ctx.destination),fx=bus(master),room=bus(master);
+    const master=bus(ctx.destination),fx=bus(master);
     const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),samples=noise.getChannelData(0);
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
     const fade=(node,value,time=.012)=>node.gain.setTargetAtTime(value,ctx.currentTime,time);
-    let voice=null,bed=null;
+    let voice=null;
     function levels(prefs,visible){
       fade(master,visible&&prefs.enabled?1:0);
-      // Le fond continu reste en retrait même avec les deux curseurs au maximum.
-      fade(fx,2*prefs.effects/100);fade(room,.46*prefs.ambient/100,.06);
+      fade(fx,2*prefs.effects/100);
     }
     function stopVoice(){
       if(voice){fade(voice,0,.006);voice=null;}
@@ -109,35 +108,8 @@
         case "end":chime([330,415,494,660],.14,.81);break;
       }
     }
-    // Une ventilation diffuse et le roulement lointain d’un véhicule, sans minuteur.
-    function ambience(mode){
-      if(mode===bed?.mode)return;
-      if(bed){
-        fade(bed.gain,0,.09);
-        for(const node of bed.sources)node.stop(ctx.currentTime+.55);
-        bed=null;
-      }
-      if(!mode)return;
-      const gain=bus(room),night=mode==="night",sources=[];
-      bed={mode,gain,sources};
-      function start(node,dest){sources.push(node);node.connect(dest);node.start();}
-      function wave(hz,dest,amp){
-        const osc=ctx.createOscillator(),level=bus(dest);
-        level.gain.value=amp;osc.frequency.value=hz;start(osc,level);
-      }
-      function air(freq,volume,rate,period){
-        const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=bus(gain);
-        src.buffer=noise;src.loop=true;src.playbackRate.value=rate;
-        filter.type="bandpass";filter.frequency.value=freq;filter.Q.value=.85;
-        filter.connect(level);level.gain.value=volume;
-        wave(1/period,level.gain,volume*.52);start(src,filter);
-      }
-      wave(night?98:110,gain,.014);wave(night?147.2:165.4,gain,.008);
-      air(night?285:410,.245,.79,17);air(night?1180:1750,.043,1.08,9);
-      const motor=bus(gain);motor.gain.value=.018;
-      wave(1/24,motor.gain,.017);wave(77,motor,1);wave(155,motor,.46);
-      fade(gain,1,.42);
-    }
+    // Plus de fond sonore continu : seuls les bruitages ponctuels sont joués.
+    function ambience(){}
     return {play,ambience,levels,stopVoice};
   }
   if(typeof module!=="undefined"&&module.exports){module.exports={signal,sounds,situation,settings,mixer};return;}
@@ -205,7 +177,7 @@
     $("audioOpen").classList.toggle("audible",prefs.enabled&&!failed);
     $("audioOpen").setAttribute("aria-label","Réglages du son · "+(prefs.enabled&&!failed?"activé":"coupé"));
     $("audioOn").checked=prefs.enabled;
-    for(const id of ["effects","ambient"]){
+    for(const id of ["effects"]){
       $(id).value=prefs[id];$(id+"Value").textContent=prefs[id]+" %";
     }
     $("audioTest").textContent=prefs.enabled?"Écouter":"Activer et écouter";
@@ -213,7 +185,7 @@
     $("audioOn").disabled=!Audio;
     $("audioState").textContent=!Audio?"Audio indisponible sur ce navigateur.":failed?"Lecture suspendue. Touchez Écouter pour réessayer.":
       !stored?"Les réglages ne sont pas mémorisés sur cet appareil.":!prefs.enabled?"Son coupé. Les alertes visuelles restent actives.":
-      !prefs.effects&&!prefs.ambient?"Les deux volumes sont à zéro.":scene?"En service · ambiance de "+(scene.night?"nuit":"jour"):"L’ambiance démarre à la prise de service sur PC site.";
+      !prefs.effects?"Le volume des événements est à zéro.":scene?"En service · bruitages ponctuels uniquement.":"Les bruitages sont joués lors des événements du PC site.";
   }
   function unavailable(){
     failed=true;
@@ -230,7 +202,7 @@
       }
       if(!mix)return;
       mix.levels(prefs,true);
-      mix.ambience(scene&&prefs.ambient?(scene.night?"night":"day"):null);
+      mix.ambience(null);
       if(cue&&prefs.effects)mix.play(cue);
     }catch{unavailable();}
   }
@@ -257,7 +229,7 @@
     if(prefs.enabled)preview(scene?.cue||"radio");else{update();refresh();}
   };
   $("audioTest").onclick=()=>preview($("audioSample").value);
-  for(const id of ["effects","ambient"])$(id).oninput=ev=>{
+  for(const id of ["effects"])$(id).oninput=ev=>{
     prefs[id]=Number(ev.target.value);save();update();refresh();
   };
   // La reprise d'une partie ne produit aucun son avant un geste de l'utilisateur.

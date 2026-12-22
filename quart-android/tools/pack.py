@@ -61,7 +61,7 @@ for p in dst.glob('*.html'):
     s=s.replace('</head>','<script defer src="android-bridge.js"></script>\n</head>')
     if p.name=='index.html':
         s=s.replace('<script defer src="direction.js','<script defer src="rust-totals.js"></script>\n<script defer src="direction.js')
-        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.1 Android ·')
+        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.2 Android ·')
     p.write_text(s)
 shutil.copyfile(root/'quart-android/tools/android-bridge.js',dst/'android-bridge.js')
 print(f"{len(list(dst.iterdir()))} fichiers, {sum(f.stat().st_size for f in dst.iterdir())/1e6:.2f} Mo")

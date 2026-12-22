@@ -49,7 +49,7 @@ jobs:
       - name: Préparer APK
         run: |
           mkdir -p dist
-          cp quart-android/app/build/outputs/apk/debug/app-debug.apk dist/Quart-de-nuit-V49.1-Android-test.apk
+          cp quart-android/app/build/outputs/apk/debug/app-debug.apk dist/Quart-de-nuit-V49.2-Android-test.apk
           cd dist
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -60,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create quart-android-v49.1-test dist/* --target "$GITHUB_SHA" --title "Quart de nuit V49.1 Android (test)" --prerelease --notes "Jeu autonome hors connexion. Préparation Python et agrégation Rust/WASM. APK de test, non validé sur téléphone physique."
+          gh release create quart-android-v49.2-test dist/* --target "$GITHUB_SHA" --title "Quart de nuit V49.2 Android (test)" --prerelease --notes "Ronflement de fond retiré ; les 20 bruitages et la radio sont conservés. APK indépendante de V49.1 pour préserver les anciennes parties. Jeu autonome hors connexion. Préparation Python et agrégation Rust/WASM. APK de test, non validé sur téléphone physique."
