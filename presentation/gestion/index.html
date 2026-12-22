@@ -15,11 +15,11 @@
 <script defer src="sauvegarde.js?pc=26"></script>
 <script defer src="paie.js?pc=48.1"></script>
 <script defer src="navigation-mois.js?pc=48.1"></script>
-<script defer src="son.js?pc=46"></script>
+<script defer src="son.js?pc=492"></script>
 <script defer src="centre.js?pc=46"></script>
 <script defer src="supervision.js?pc=49"></script>
 <script defer src="consignes.js?pc=49"></script>
-<script defer src="tableau.js?pc=49"></script>
+<script defer src="tableau.js?pc=492"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -79,13 +79,12 @@
   <div class="row"><a href="../#quart-de-nuit" target="_blank" rel="noopener">Résumé de la vidéo</a><a href="quart-de-nuit.mp4" download="Quart-de-nuit.mp4">Télécharger le MP4</a></div>
 </dialog>
 <dialog id="audioPanel" aria-labelledby="audioTitle">
-  <div class="row"><h2 id="audioTitle">Ambiance et bruitages</h2><button id="audioClose" aria-label="Fermer"><i data-icon="cross"></i></button></div>
+  <div class="row"><h2 id="audioTitle">Alertes et bruitages</h2><button id="audioClose" aria-label="Fermer"><i data-icon="cross"></i></button></div>
   <label class="audioSwitch"><span>Son du jeu</span><input id="audioOn" type="checkbox" role="switch"></label>
   <p id="audioState" role="status"></p>
   <label for="effects">Événements <output id="effectsValue" for="effects"></output></label>
   <input id="effects" type="range" min="0" max="100">
-  <label for="ambient">Ambiance du site <output id="ambientValue" for="ambient"></output></label>
-  <input id="ambient" type="range" min="0" max="100">
+  <small>Pas de fond sonore continu. Les alertes, la radio et les bruitages restent actifs.</small>
   <section><label for="radioAuto45">Messages radio automatiques<input id="radioAuto45" type="checkbox" role="switch"></label>
     <p id="radioState45" role="status"></p><button id="radioTest45">Tester la voix radio</button>
   </section>
