@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'fr.philou.quartdenuit'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'fr.philou.quartdenuit'
+        minSdk 26
+        targetSdk 34
+        versionCode 4901
+        versionName '49.1-android-test'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main.assets.srcDirs = ['build/generated/gameAssets'] }
+    androidResources { noCompress += ['mp4','webp'] }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
