@@ -61,10 +61,13 @@ for p in dst.glob('*.html'):
     s=s.replace('</head>','<script defer src="android-bridge.js"></script>\n</head>')
     if p.name=='index.html':
         s=s.replace('<script defer src="direction.js','<script defer src="rust-totals.js"></script>\n<script defer src="direction.js')
-        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.3 Android ·')
+        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.4 Android ·')
         s=s.replace('<button type="button" id="manualLoad" aria-haspopup="dialog"><i data-icon="folder"></i>Charger</button>', '<button type="button" id="manualLoad" aria-haspopup="dialog"><i data-icon="folder"></i>Charger</button><button type="button" id="careerOpen" aria-haspopup="dialog">Carrière complète</button>',1)
         assert 'id="careerOpen"' in s
-        s=s.replace('</head>','<link rel="stylesheet" href="career-ui.css"></head>')
+        s=s.replace('</head>','<link rel="stylesheet" href="career-ui.css"><link rel="stylesheet" href="auto-ui.css"></head>')
+        s=s.replace('<script defer src="tableau.js','<script defer src="auto-quart.js"></script>\n<script defer src="tableau.js')
+        assert '<section id="screen"' in s
+        s=s.replace('<section id="screen"', '<div id="autoQuartBar" hidden><button type="button" id="autoQuartToggle" aria-pressed="false">▶ Mode automatique</button><small id="autoQuartStatus" role="status"></small></div><section id="screen"',1)
         s=s.replace('</body>', '''<dialog id="careerPanel" aria-labelledby="careerTitle">
   <div class="row"><h2 id="careerTitle">Carrière complète</h2><button id="careerClose" type="button" aria-label="Fermer">Fermer</button></div>
   <p>Tous les mois enregistrés et les trois copies manuelles du jeu de gestion. Enregistrez les réglages en cours avant d’exporter.</p>
@@ -76,6 +79,19 @@ for p in dst.glob('*.html'):
   <div class="row actions"><button id="careerCancel" type="button" hidden>Annuler</button><button id="careerConfirm" type="button" class="primary" hidden></button></div>
 </dialog><script defer src="career-archive.js"></script><script defer src="career-ui.js"></script></body>''')
     p.write_text(s)
-for name in ['android-bridge.js','career-archive.js','career-ui.js','career-ui.css']:
+for name in ['android-bridge.js','career-archive.js','career-ui.js','career-ui.css','auto-quart.js','auto-ui.css']:
     shutil.copyfile(root/'quart-android/tools'/name,dst/name)
 print(f"{len(list(dst.iterdir()))} fichiers, {sum(f.stat().st_size for f in dst.iterdir())/1e6:.2f} Mo")
+
+p=dst/'tableau.js'
+s=p.read_text()
+marker='  const supervision=supervision39(Q,()=>s,draw,save,wallDesk,agentName,icon,thumbnail,picture32,htmlText);'
+assert s.count(marker)==1
+s=s.replace(marker,marker+"\n"+(root/'quart-android/tools/auto-ui.js').read_text())
+marker='  function draw(draft,announce=false){'
+assert s.count(marker)==1
+s=s.replace(marker,marker+'\n    autoBar();')
+marker='    return save();\n  }\n  function change(action){'
+assert s.count(marker)==1
+s=s.replace(marker,'    const saved=save();if(!saved&&autoRunning)autoStop("Sauvegarde indisponible · mode automatique arrêté.");return saved;\n  }\n  function change(action){')
+p.write_text(s)

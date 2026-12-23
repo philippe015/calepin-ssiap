@@ -1,4 +1,4 @@
-# Quart de nuit Android V49.3 (préversion)
+# Quart de nuit Android V49.4 (préversion)
 Application Android autonome du jeu V49, distincte du Calepin SSIAP et du Planning professionnel.
 - Les cartes, événements illustrés, vidéo et sons sont embarqués. Aucune permission Internet.
 - Python prépare une copie limitée aux ressources nécessaires au jeu (pas de site ni d'autre application).
@@ -16,3 +16,6 @@ gradle -p quart-android assembleDebug assembleDebugAndroidTest
 
 ## Carrière complète
 Le nouveau bouton regroupe les mois enregistrés, les copies manuelles, le mois actif et la préparation annuelle sauvegardée. Exportez un fichier JSON sans mot de passe et choisissez son emplacement via Android. Les fichiers d'un seul mois des anciennes versions restent compatibles via **Charger** ; la carrière complète est un nouveau format. L'import complet remplace seulement les données de carrière après confirmation. Les modes cartes et les réglages audio ne sont pas inclus. Le bouton Retour Android ferme les fenêtres du jeu avant de proposer de quitter.
+
+## Mode automatique (simulation)
+Depuis le PC site, le bouton Mode automatique traite les décisions courantes internes gratuites et avance l'horloge. Il s'arrête notamment aux incidents complexes, observations visuelles, consignes, dépenses, pointages irréguliers et fin du quart. Reprenez la main à tout moment. Le mode ne reste pas actif en arrière-plan et ne se réactive pas au redémarrage. Les règles et contraintes du moteur sont conservées. La sauvegarde de carrière V49.3 reste compatible. V49.4 est une préversion distincte ; gardez l'ancienne installation et transférez via Carrière complète.

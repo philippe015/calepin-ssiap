@@ -3,11 +3,11 @@ android {
     namespace 'fr.philou.quartdenuit'
     compileSdk 35
     defaultConfig {
-        applicationId 'fr.philou.quartdenuit.preview493'
+        applicationId 'fr.philou.quartdenuit.preview494'
         minSdk 26
         targetSdk 34
-        versionCode 4903
-        versionName '49.3-android-test'
+        versionCode 4904
+        versionName '49.4-android-test'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -51,4 +51,22 @@ public class GameTest {
         }
     }
 
+    @Test public void automaticModeToggleAndStop() throws Exception {
+        try(ActivityScenario<GameActivity> a=ActivityScenario.launch(GameActivity.class)){
+            waitReady(a);
+            assertEquals("true",js(a,"(()=>{let s=Direction.prepare(94,'2027-02',Direction.defaults({}));Object.assign(s.desk,{extendedVideo:false,dual:false,incidents46:false,ssi:false});NavigationMois.save(localStorage,s);return true})()"));
+            a.recreate();waitReady(a);
+            assertEquals("true",js(a,"(()=>{let b=document.querySelector('#autoQuartToggle');b.click();return b.getAttribute('aria-pressed')==='true'})()"));
+            Thread.sleep(2000);
+            assertEquals("true",js(a,"(()=>{let s=JSON.parse(localStorage.getItem(NavigationMois.key));return s.desk.active&&document.querySelector('#autoQuartToggle').getAttribute('aria-pressed')==='true'})()"));
+            assertEquals("true",js(a,"(()=>{let b=document.querySelector('#autoQuartToggle');b.click();return b.getAttribute('aria-pressed')==='false'})()"));
+            // The ordinary clock can still run after manual takeover; no more automatic orders.
+            String count=js(a,"JSON.parse(localStorage.getItem(NavigationMois.key)).desk.records.length");
+            Thread.sleep(2000);
+            assertEquals(count,js(a,"JSON.parse(localStorage.getItem(NavigationMois.key)).desk.records.length"));
+            a.recreate();waitReady(a);
+            assertEquals("true",js(a,"document.querySelector('#autoQuartToggle').getAttribute('aria-pressed')==='false'"));
+        }
+    }
+
 }

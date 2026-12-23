@@ -30,7 +30,7 @@ jobs:
           rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=3 -C panic=abort quart-android/tools/totals.rs -o /tmp/quart-totals.wasm
           python3 quart-android/tools/pack.py /tmp/quart-totals.wasm
           node quart-android/tools/parity.cjs
-          node --test tests/*.cjs quart-android/tools/career-test.cjs
+          node --test tests/*.cjs quart-android/tools/career-test.cjs quart-android/tools/auto-test.cjs
       - name: Compilation APK
         run: gradle -p quart-android assembleDebug assembleDebugAndroidTest
       - name: Enable KVM
@@ -49,7 +49,7 @@ jobs:
       - name: Préparer APK
         run: |
           mkdir -p dist
-          cp quart-android/app/build/outputs/apk/debug/app-debug.apk dist/Quart-de-nuit-V49.3-Android-test.apk
+          cp quart-android/app/build/outputs/apk/debug/app-debug.apk dist/Quart-de-nuit-V49.4-Android-test.apk
           cd dist
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -60,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create quart-android-v49.3-test dist/* --target "$GITHUB_SHA" --title "Quart de nuit V49.3 Android (test)" --prerelease --notes "Archive de carrière complète : mois et copies manuelles, restauration avec confirmation, reprise directe et navigation Android. APK indépendante des préversions précédentes. Jeu autonome hors connexion. Préparation Python et agrégation Rust/WASM. APK de test, non validé sur téléphone physique."
+          gh release create quart-android-v49.4-test dist/* --target "$GITHUB_SHA" --title "Quart de nuit V49.4 Android (test)" --prerelease --notes "Mode automatique du PC : décisions courantes, horloge, pointage et pauses sans frais ; reprise manuelle pour les événements complexes et les dépenses. APK indépendante des préversions précédentes. Jeu autonome hors connexion. Préparation Python et agrégation Rust/WASM. APK de test, non validé sur téléphone physique."

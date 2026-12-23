@@ -1,0 +1,6 @@
+#autoQuartBar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px;margin:0 0 12px;background:#102a37;border:1px solid #386b70;border-radius:12px}
+#autoQuartBar[hidden]{display:none!important}
+#autoQuartToggle{min-height:48px;color:#082522;background:#5cecd2;font-weight:750;border-radius:10px}
+#autoQuartToggle[aria-pressed=true]{background:#ffd17a;color:#2c1e0a}
+#autoQuartStatus{flex:1;min-width:150px;font-size:.9rem}
+@media(max-width:600px){#autoQuartToggle{width:100%}}

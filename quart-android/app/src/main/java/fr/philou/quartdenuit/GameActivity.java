@@ -115,7 +115,7 @@ public final class GameActivity extends Activity {
     @Override public void onBackPressed(){
         if(backBusy)return;
         backBusy=true;
-        web.evaluateJavascript("(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return true;}return false;})()",closed->{
+        web.evaluateJavascript("(()=>{window.QuartAutoPause?.();const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return true;}return false;})()",closed->{
             if(isFinishing()||isDestroyed()){backBusy=false;return;}
             if("true".equals(closed)){backBusy=false;return;}
             if(web.canGoBack()){web.goBack();backBusy=false;return;}
@@ -125,7 +125,7 @@ public final class GameActivity extends Activity {
             dialog.setOnDismissListener(d->backBusy=false);dialog.show();
         });
     }
-    @Override protected void onPause(){super.onPause();web.onPause();web.pauseTimers();}
+    @Override protected void onPause(){super.onPause();web.evaluateJavascript("window.QuartAutoPause?.()",null);web.onPause();web.pauseTimers();}
     @Override protected void onResume(){super.onResume();web.resumeTimers();web.onResume();}
     @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);web.removeJavascriptInterface("QuartAndroid");web.destroy();super.onDestroy();}
 }
