@@ -1,0 +1,9 @@
+.archiveTools{flex-wrap:wrap}
+#careerOpen{color:#5cecd2;border-color:#337b70;min-height:44px}
+#careerPanel{width:min(600px,calc(100% - 24px));max-height:88dvh;overflow:auto}
+#careerPanel .archiveCard{grid-template-columns:minmax(0,1fr);min-height:48px}
+#careerPanel .archiveFile{display:flex;flex-wrap:wrap;gap:8px}
+#careerPanel .archiveFile button{flex:1;min-height:44px;white-space:normal}
+#careerPanel [hidden]{display:none!important}
+#careerStatus:not(:empty){padding:8px;color:#ffd9a1}
+@media(max-width:600px){.pcActions .archiveTools #careerOpen{flex-basis:100%}}

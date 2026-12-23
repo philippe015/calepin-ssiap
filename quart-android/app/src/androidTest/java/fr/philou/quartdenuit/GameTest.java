@@ -34,4 +34,21 @@ public class GameTest {
             assertEquals("true",js(a,"(()=>{document.querySelector('#manualSave').click();return document.querySelector('#modal').open;})()"));
         }
     }
+    @Test public void completeCareerMenuAndBack() throws Exception {
+        try(ActivityScenario<GameActivity> a=ActivityScenario.launch(GameActivity.class)){
+            waitReady(a);
+            String fixture="(()=>{let jan=Direction.prepare(94,'2027-01',Direction.defaults({}));if(!Direction.careerAct47(jan,2,'stage',0)||!Direction.advance(jan))return false;NavigationMois.save(localStorage,jan);let feb=Direction.prepare(123,'2027-02',Direction.defaults({}));NavigationMois.save(localStorage,feb);let raw=CareerArchive.capture(localStorage);let v=CareerArchive.read(raw);if(!v)return false;CareerArchive.restore(localStorage,raw);return CareerArchive.summary(v).months.some(g=>g.month==='2027-01')&&Direction.career47(JSON.parse(localStorage.getItem(NavigationMois.monthKey('2027-01'))),2).xp===15;})()";
+            assertEquals("true",js(a,fixture));
+            a.recreate();waitReady(a);
+            assertEquals("true",js(a,"(()=>{document.querySelector('#careerOpen').click();return document.querySelector('#careerPanel').open&&document.querySelector('#careerMonths').textContent.includes('2027-01')})()"));
+            a.onActivity(activity->activity.onBackPressed());
+            Thread.sleep(500);
+            assertEquals("true",js(a,"!document.querySelector('#careerPanel').open"));
+            assertEquals("true",js(a,"(()=>{document.querySelector('#careerOpen').click();[...document.querySelectorAll('#careerMonths button')].find(b=>b.textContent.includes('2027-01')).click();return !document.querySelector('#careerConfirm').hidden})()"));
+            js(a,"document.querySelector('#careerConfirm').click()");
+            Thread.sleep(700);waitReady(a);
+            assertEquals("true",js(a,"JSON.parse(localStorage.getItem(NavigationMois.key)).month==='2027-01'"));
+        }
+    }
+
 }

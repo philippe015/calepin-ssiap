@@ -61,7 +61,21 @@ for p in dst.glob('*.html'):
     s=s.replace('</head>','<script defer src="android-bridge.js"></script>\n</head>')
     if p.name=='index.html':
         s=s.replace('<script defer src="direction.js','<script defer src="rust-totals.js"></script>\n<script defer src="direction.js')
-        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.2 Android ·')
+        s=s.replace('Quart de nuit V49 ·','Quart de nuit V49.3 Android ·')
+        s=s.replace('<button type="button" id="manualLoad" aria-haspopup="dialog"><i data-icon="folder"></i>Charger</button>', '<button type="button" id="manualLoad" aria-haspopup="dialog"><i data-icon="folder"></i>Charger</button><button type="button" id="careerOpen" aria-haspopup="dialog">Carrière complète</button>',1)
+        assert 'id="careerOpen"' in s
+        s=s.replace('</head>','<link rel="stylesheet" href="career-ui.css"></head>')
+        s=s.replace('</body>', '''<dialog id="careerPanel" aria-labelledby="careerTitle">
+  <div class="row"><h2 id="careerTitle">Carrière complète</h2><button id="careerClose" type="button" aria-label="Fermer">Fermer</button></div>
+  <p>Tous les mois enregistrés et les trois copies manuelles du jeu de gestion. Enregistrez les réglages en cours avant d’exporter.</p>
+  <p id="careerInfo" role="status"></p><div id="careerMonths" class="archiveList"></div>
+  <div class="archiveFile"><button id="careerSave" type="button">Exporter toute la carrière</button>
+    <input id="careerFile" type="file" accept=".json,application/json" hidden><button id="careerLoad" type="button">Importer une carrière</button>
+  </div>
+  <p id="careerStatus" role="alert"></p>
+  <div class="row actions"><button id="careerCancel" type="button" hidden>Annuler</button><button id="careerConfirm" type="button" class="primary" hidden></button></div>
+</dialog><script defer src="career-archive.js"></script><script defer src="career-ui.js"></script></body>''')
     p.write_text(s)
-shutil.copyfile(root/'quart-android/tools/android-bridge.js',dst/'android-bridge.js')
+for name in ['android-bridge.js','career-archive.js','career-ui.js','career-ui.css']:
+    shutil.copyfile(root/'quart-android/tools'/name,dst/name)
 print(f"{len(list(dst.iterdir()))} fichiers, {sum(f.stat().st_size for f in dst.iterdir())/1e6:.2f} Mo")

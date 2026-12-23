@@ -1,6 +1,7 @@
 package fr.philou.quartdenuit;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -110,7 +111,20 @@ public final class GameActivity extends Activity {
             }
         }
     }
-    @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+    private boolean backBusy;
+    @Override public void onBackPressed(){
+        if(backBusy)return;
+        backBusy=true;
+        web.evaluateJavascript("(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return true;}return false;})()",closed->{
+            if(isFinishing()||isDestroyed()){backBusy=false;return;}
+            if("true".equals(closed)){backBusy=false;return;}
+            if(web.canGoBack()){web.goBack();backBusy=false;return;}
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Quitter Quart de nuit ?")
+                .setMessage("Les mois enregistrés et les copies locales restent disponibles.")
+                .setNegativeButton("Continuer",null).setPositiveButton("Quitter",(d,w)->finish()).create();
+            dialog.setOnDismissListener(d->backBusy=false);dialog.show();
+        });
+    }
     @Override protected void onPause(){super.onPause();web.onPause();web.pauseTimers();}
     @Override protected void onResume(){super.onResume();web.resumeTimers();web.onResume();}
     @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);web.removeJavascriptInterface("QuartAndroid");web.destroy();super.onDestroy();}
