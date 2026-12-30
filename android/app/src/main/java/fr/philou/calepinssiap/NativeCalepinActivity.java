@@ -315,6 +315,7 @@ public class NativeCalepinActivity extends Activity {
         addHomeMetrics();
         homeSection("01 / RESSOURCES ET FORMATION");
         body.addView(button("Formation sûreté · Agent de sécurité",this::openAps));
+        body.addView(button("Formation SST · Secourisme du travail",this::openSst));
         body.addView(button("Programme officiel SSIAP 1",this::openSsiapOneProgram));
         body.addView(button("Fiches mémo SSIAP 1",this::openSsiapOneMemos));
         body.addView(button("Fiches mémo SSIAP 2",()->openMemos(2)));
@@ -484,6 +485,7 @@ public class NativeCalepinActivity extends Activity {
         p.addView(label("Réglementation : "+evaluated+"/"+SsiapRegulations.ENTRIES.length+" évaluées · "+good+" correctes",15));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(SsiapRegulations.ENTRIES.length);bar.setProgress(evaluated);bar.setContentDescription("Progression réglementation");p.addView(bar);
         professionalLink(p,d,"Formation sûreté · Agent de sécurité",this::openAps);
+        professionalLink(p,d,"Formation SST · Secourisme du travail",this::openSst);
         professionalLink(p,d,"Examen SSIAP Expert",this::openExpertExam);professionalLink(p,d,"Révisions SSIAP 1 / SSIAP 2",this::openAcademy);
         professionalLink(p,d,"Programme officiel SSIAP 1",this::openSsiapOneProgram);professionalLink(p,d,"Programme officiel SSIAP 2",this::openSsiapTwoProgram);professionalLink(p,d,"Recherche globale",this::openProfessionalSearch);professionalLink(p,d,"Convention collective – IDCC 1351",this::openCollectiveAgreement);professionalLink(p,d,"Questions convention collective",this::openCollectiveQuestions);a.addView(p);
         p=professionalPanel();professionalHeading(p,"SIMULATIONS · entraînements enregistrés");
@@ -3773,8 +3775,8 @@ public class NativeCalepinActivity extends Activity {
     }
 
     /** Les résultats APS restent distincts des séries et préférences SSIAP. */
-    private final class ApsUi {
-        final android.content.SharedPreferences prefs=getSharedPreferences("formation-aps",MODE_PRIVATE);
+    private abstract class TrainingDialog {
+        abstract void home();
         final android.app.Dialog dialog=new android.app.Dialog(NativeCalepinActivity.this,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         final LinearLayout content=vertical();
         final ScrollView sc=new ScrollView(NativeCalepinActivity.this);
@@ -3813,6 +3815,101 @@ public class NativeCalepinActivity extends Activity {
             content.addView(button(title,()->{if(roundAvailable())go.run();}));
         }
         String number(int n){return String.format(Locale.FRANCE,"%02d",n);}
+    }
+
+    private void openSst(){
+        if(!roundAvailable())return;
+        hideKeyboard();
+        new SstUi().open();
+    }
+
+    private final class SstUi extends TrainingDialog {
+        final android.content.SharedPreferences results=getSharedPreferences("formation-sst-v1",MODE_PRIVATE);
+        final List<Integer> deck=new ArrayList<>();
+        int position,score;
+
+        void home(){
+            page("Formation SST","Fermer SST",dialog::dismiss);
+            text("Sauveteur secouriste du travail",21);
+            text("Révision hors ligne. Ne remplace ni la pratique encadrée ni la certification. En urgence, alertez sans attendre le 15, le 18 ou le 112.",15);
+            int read=0,errors=0;
+            for(int i=0;i<SstTraining.LESSONS.length;i++)if(results.getBoolean("read."+i,false))read++;
+            for(int i=0;i<SstTraining.QUESTIONS.length;i++)if(results.getBoolean("error."+i,false))errors++;
+            text(read+" / "+SstTraining.LESSONS.length+" fiches lues · Dernière série "+results.getString("last","—"),15);
+            link("QCM SST · "+SstTraining.QUESTIONS.length+" situations",()->start(false));
+            if(errors>0)link("Revoir mes erreurs · "+errors,()->start(true));
+            String group="";
+            for(int i=0;i<SstTraining.LESSONS.length;i++){
+                final int index=i;
+                SstTraining.Lesson l=SstTraining.LESSONS[i];
+                if(!l.group.equals(group)){group=l.group;text(group,19);}
+                link((results.getBoolean("read."+i,false)?"✓ ":"")+number(i+1)+" · "+l.title,()->lesson(index,this::home));
+            }
+            text("Sources INRS · Document de référence SST V9 (12/2026), sections 4.1 et 5.1. Gestes résumés selon ED 4085, révision de mars 2026. Vérifiez les mises à jour avec votre formateur. Suivez les consignes des secours.",14);
+            text("Lectures, erreurs et dernier score conservés sur cet appareil uniquement, hors Backup Pro.",14);
+        }
+        void lesson(int index,Runnable previous){
+            SstTraining.Lesson l=SstTraining.LESSONS[index];
+            page("SST · "+number(index+1),"Retour",previous);
+            text(l.group,15);
+            text(l.title,21);
+            for(String p:l.paragraphs)text(p,17);
+            link("Marquer comme lue et revenir",()->{
+                results.edit().putBoolean("read."+index,true).apply();
+                previous.run();
+            });
+            if(index+1<SstTraining.LESSONS.length)link("Lire la suite",()->{
+                results.edit().putBoolean("read."+index,true).apply();
+                lesson(index+1,previous);
+            });
+        }
+        void start(boolean errorsOnly){
+            deck.clear();
+            for(int i=0;i<SstTraining.QUESTIONS.length;i++)
+                if(!errorsOnly||results.getBoolean("error."+i,false))deck.add(i);
+            java.util.Collections.shuffle(deck);
+            position=score=0;
+            question();
+        }
+        void question(){
+            if(position==deck.size()){
+                String grade=score+" / "+deck.size();
+                results.edit().putString("last",grade).apply();
+                page("Bilan SST","Sommaire",this::home);
+                text("Score · "+grade,22);
+                text("Note indicative · "+Math.round(20f*score/deck.size())+" / 20",18);
+                if(score<deck.size())link("Revoir mes erreurs",()->start(true));
+                link("Nouvelle série complète",()->start(false));
+                return;
+            }
+            int id=deck.get(position);
+            SstTraining.Question q=SstTraining.QUESTIONS[id];
+            page("SST · "+(position+1)+" / "+deck.size(),"Sommaire",this::home);
+            text("Bonnes réponses · "+score,15);
+            text(q.prompt,19);
+            List<String> choices=new ArrayList<>(java.util.Arrays.asList(q.answers));
+            java.util.Collections.shuffle(choices);
+            for(String answer:choices)link(answer,()->{
+                boolean ok=answer.equals(q.correct);
+                if(ok)score++;
+                results.edit().putBoolean("error."+id,!ok).apply();
+                feedback(q,answer);
+            });
+        }
+        void feedback(SstTraining.Question q,String answer){
+            page("Correction SST","Sommaire",this::home);
+            text(q.prompt,17);
+            text(answer.equals(q.correct)?"Bonne réponse":"À revoir",21);
+            if(!answer.equals(q.correct))text("Votre choix · "+answer,15);
+            text(q.correct,18);
+            text(q.reason,16);
+            link(position+1==deck.size()?"Voir le bilan":"Question suivante",()->{position++;question();});
+            link("Consulter la fiche",()->lesson(q.lesson,()->feedback(q,answer)));
+        }
+    }
+
+    private final class ApsUi extends TrainingDialog {
+        final android.content.SharedPreferences prefs=getSharedPreferences("formation-aps",MODE_PRIVATE);
         Bitmap picture(ApsTraining.Lesson l,int scale){
             BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=scale;
             try(InputStream in=getAssets().open(l.asset())){return BitmapFactory.decodeStream(in,null,options);}

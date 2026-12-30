@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc31"
+PKG="fr.philou.calepinssiap.rc32"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -787,6 +787,15 @@ try:
         assert not any(matches_ui_node(n,norm("Planning Pro")) for n in nodes())
         tap("Fermer cockpit")
         print("PASS : Planning Pro absent de l’accueil et du cockpit ; Scanner document et OCR conservés.",flush=True)
+        tap("Formation SST · Secourisme du travail",scroll="up")
+        find("Sauveteur secouriste du travail")
+        tap("01 · Rôle et limites du SST",scroll=True)
+        tap("Marquer comme lue et revenir",scroll=True)
+        find("✓ 01 · Rôle et limites du SST",scroll=True)
+        tap("QCM SST · 24 situations",scroll="up")
+        find("SST · 1 / 24")
+        tap("Sommaire")
+        tap("Fermer SST")
         check_technical_memos()
         check_revision_images()
         check_expert_images()
