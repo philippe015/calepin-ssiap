@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc33"
+PKG="fr.philou.calepinssiap.rc34"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -790,6 +790,11 @@ try:
         tap("Formation SST · Secourisme du travail",scroll="up")
         find("Sauveteur secouriste du travail")
         tap("01 · Rôle et limites du SST",scroll=True)
+        tap("Agrandir l’image",scroll=True)
+        tap("+ Zoom")
+        tap("Fermer l’image")
+        tap("Voir la réponse",scroll=True)
+        find("Masquer la réponse",scroll=True)
         tap("Marquer comme lue et revenir",scroll=True)
         find("✓ 01 · Rôle et limites du SST",scroll=True)
         tap("Simulateur · 20 interventions",scroll="up")

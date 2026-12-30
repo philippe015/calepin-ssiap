@@ -3898,6 +3898,7 @@ public class NativeCalepinActivity extends Activity {
         void home(){
             page("SST Academy","Fermer SST",dialog::dismiss);
             text("Sauveteur secouriste du travail",21);
+            text("16 fiches illustrées · Observez la scène et vérifiez votre réponse.",15);
             text("Révision hors ligne. Ne remplace ni la pratique encadrée ni la certification. En urgence, alertez sans attendre le 15, le 18 ou le 112.",15);
             int read=0,errors=0;
             for(int i=0;i<SstTraining.LESSONS.length;i++)if(results.getBoolean("read."+i,false))read++;
@@ -3914,15 +3915,55 @@ public class NativeCalepinActivity extends Activity {
                 if(!l.group.equals(group)){group=l.group;text(group,19);}
                 link((results.getBoolean("read."+i,false)?"✓ ":"")+number(i+1)+" · "+l.title,()->lesson(index,this::home));
             }
-            text("Sources INRS · Document de référence SST V9 (12/2026), sections 4.1 et 5.1. Gestes résumés selon ED 4085, révision de mars 2026. Vérifiez les mises à jour avec votre formateur. Suivez les consignes des secours.",14);
+            references();
             text("Backup Pro conserve les lectures, les cas terminés, les erreurs et le dernier résultat.",14);
+        }
+        void visual(int index,SstTraining.Lesson l){
+            SstTraining.Visual v=SstTraining.VISUALS[index];
+            try(InputStream in=getAssets().open("sst/"+index+".webp")){
+                Bitmap picture=BitmapFactory.decodeStream(in);
+                if(picture!=null){
+                    ImageView preview=new ImageView(NativeCalepinActivity.this);
+                    preview.setAdjustViewBounds(true);
+                    preview.setImageBitmap(picture);
+                    preview.setContentDescription(v.caption);
+                    Runnable enlarge=()->showIllustration(picture,v.caption,l.title);
+                    preview.setOnClickListener(view->enlarge.run());
+                    content.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+                    text(v.caption+" · Illustration IA",14);
+                    link("Agrandir l’image",enlarge);
+                }
+            }catch(IOException e){Log.w("CalepinNative","Image SST "+index,e);}
+            text(v.prompt,18);
+            TextView correction=label(v.explanation,16);
+            correction.setVisibility(View.GONE);
+            content.addView(correction);
+            Button reveal=button("Voir la réponse",()->{});
+            reveal.setOnClickListener(view->{
+                boolean hidden=correction.getVisibility()!=View.VISIBLE;
+                correction.setVisibility(hidden?View.VISIBLE:View.GONE);
+                reveal.setText(hidden?"Masquer la réponse":"Voir la réponse");
+                if(hidden)correction.announceForAccessibility(v.explanation);
+            });
+            content.addView(reveal);
+        }
+        void references(){
+            text("Programme INRS · Document de référence SST V9, décembre 2026. Pour les gestes, synthèse de l’aide-mémoire ED 4085 révisé en mars 2026. L’édition de décembre 2026 est annoncée par l’INRS mais son contenu intégral n’a pas été vérifié ici.",14);
+            text("Ces scènes servent à observer une situation. Apprenez les gestes avec un formateur SST et suivez les consignes des secours en cas d’urgence.",14);
+            link("Consulter ED 4085 sur inrs.fr ↗",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.inrs.fr/media.html?refINRS=ED+4085")));}
+                catch(Exception ex){toast("Navigateur indisponible");}
+            });
         }
         void lesson(int index,Runnable previous){
             SstTraining.Lesson l=SstTraining.LESSONS[index];
             page("SST · "+number(index+1),"Retour",previous);
             text(l.group,15);
             text(l.title,21);
+            visual(index,l);
+            text("Points clés",19);
             for(String p:l.paragraphs)text(p,17);
+            text("Sources · INRS V9 (12/2026) et ED 4085 (03/2026). Détails au sommaire SST.",13);
             link("Marquer comme lue et revenir",()->{
                 results.edit().putBoolean("read."+index,true).apply();
                 previous.run();
