@@ -2,15 +2,21 @@
 
 [**Site de présentation et téléchargement Android**](https://philippe015.github.io/calepin-ssiap/presentation/)
 
-Application Android indépendante de révision SSIAP 1, SSIAP 2 et sûreté APS avec un carnet de notes.
+Application Android indépendante avec un carnet de notes et des révisions pour le SSIAP 1, le SSIAP 2, la sûreté APS et le secourisme du travail (SST).
 
 ## Télécharger
 
-[**Calepin SSIAP — APK Android v1.0.0-rc25**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc25/Calepin-SSIAP-1.0.0-rc25-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc25) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc25/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**Calepin SSIAP — APK Android v1.0.0-rc32**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc32/Calepin-SSIAP-1.0.0-rc32-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc32) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc32/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/49787545338).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/52704197488).
 
-**Gardez votre ancienne installation.** Calepin SSIAP RC25 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Backup Pro ne reprend pas les résultats de Terrain Academy et de la formation APS, ni les favoris de la convention et du guide juridique.
+**Gardez votre ancienne installation.** Calepin SSIAP RC32 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Les sauvegardes compatibles incluent désormais les résultats APS et Terrain Academy. Vérifiez vos données après import.
+
+## Formation SST sur Android
+
+Dans **Ressources et formation → Formation SST · Secourisme du travail**, retrouvez 16 fiches hors ligne et 24 questions corrigées. Le module couvre la prévention, l’intervention, les huit situations de secours et la préparation au MAC. Le bilan sur 20 permet de revoir ses erreurs. Les lectures et les résultats SST restent locaux, hors Backup Pro.
+
+[Découvrir le module SST](https://philippe015.github.io/calepin-ssiap/presentation/#sst). Ce support de révision ne remplace pas la formation pratique certifiante.
 
 ## Outils en ligne
 
@@ -18,7 +24,7 @@ Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de com
 
 ## Convention collective de la prévention et de la sécurité
 
-Les 70 fiches distinguent les dispositions de branche et les repères légaux. Essayez **art. 7.07**, **panier 12h**, **dimanche de nuit** ou **CP N-1**. Ouvrez une fiche pour consulter sa source. Sur Android, les favoris de la convention restent sur l’appareil, en dehors de Backup Pro.
+Les 70 fiches distinguent les dispositions de branche et les repères légaux. Essayez **art. 7.07**, **panier 12h**, **dimanche de nuit** ou **CP N-1**. Ouvrez une fiche pour consulter sa source. La RC32 inclut les favoris de la convention dans Backup Pro.
 
 - [Ma vacation](https://philippe015.github.io/calepin-ssiap/presentation/convention.html#vacation) compte les heures de nuit et du dimanche en tenant compte du passage à minuit. Estimation du régime général sur la grille de janvier 2026, pour une plage continue, hors changement d’heure.
 - [Solde N-1](https://philippe015.github.io/calepin-ssiap/presentation/convention.html#conges) soustrait du solde du bulletin les seuls congés planifiés qui restent à déduire, dans la même unité.
@@ -32,7 +38,7 @@ Depuis l’accueil ou le Cockpit Professional, ouvrez **Formation sûreté · Ag
 - **Cours 01 à 12** — carte professionnelle, déontologie, accueil, relève, accès, bagages, palpations, rondes, vidéo, conflits, flagrance, assistance et rapports.
 - **Cours 13 à 24** — clés, radio, appels inhabituels, préservation des lieux, livraisons, guidage des secours, événementiel, accueil accessible, coactivité, risques chimiques, incendie et soutien à l’équipe.
 
-Révisez un chapitre ou choisissez une série de **24 cas pratiques**, **72 questions** ou **10 questions express sur 10 thèmes différents**. Les réponses sont expliquées et le bilan est noté sur 20. Les trois séries se reprennent indépendamment à la première question sans réponse, avec le score acquis. Les cours cochés, le dernier bilan, les séries et les erreurs restent sur l’appareil, hors sauvegarde Backup Pro.
+Révisez un chapitre ou choisissez une série de **24 cas pratiques**, **72 questions** ou **10 questions express sur 10 thèmes différents**. Les réponses sont expliquées et le bilan est noté sur 20. Les trois séries se reprennent indépendamment à la première question sans réponse, avec le score acquis. Les cours cochés, le dernier bilan, les séries et les erreurs sont sauvegardés par Backup Pro dans la RC32.
 
 Support de révision non certifiant pour la France. Les exercices fonctionnent sans réseau. Les références externes, notamment le [code de déontologie](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000025503132/LEGISCTA000029656360/) et la [CNIL](https://www.cnil.fr/fr/definition/minimisation), nécessitent une connexion.
 
@@ -144,7 +150,7 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 
 La RC25 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc25 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc32 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
