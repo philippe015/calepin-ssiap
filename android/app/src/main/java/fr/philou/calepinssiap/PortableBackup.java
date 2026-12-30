@@ -10,10 +10,12 @@ import java.util.*;
 
 final class PortableBackup {
     private static final String[] V2={"profile","planning","library","qcm","regulation","oral","oralQcm","pc","ssi","rounds","expert"};
-    static final String[] GROUPS;
+    static final String[] GROUPS,V4;
     static {
         List<String> groups=new ArrayList<>(Arrays.asList(V2));
         Collections.addAll(groups,"technical","aps","terrain","collective","legal","workshopAPS","workshopPC","workshopTERRAIN");
+        V4=groups.toArray(new String[0]);
+        groups.add("sst");
         GROUPS=groups.toArray(new String[0]);
     }
     private static final String[] LEGACY={"profile","planning","library","qcm"};
@@ -27,6 +29,7 @@ final class PortableBackup {
             case "regulation":name="ssiap-regulation";break;case "oral":name="ssiap-oral";break;case "oralQcm":name="ssiap-oral-qcm";break;
             case "pc":name="ssiap-pc";break;case "ssi":name="ssiap-ssi-simulator";break;case "rounds":name="ssiap-rounds";break;case "expert":name="ssiap-expert-exam";break;
             case "technical":name="technical-memos";break;
+            case "sst":name="formation-sst-v1";break;
             case "aps":name="formation-aps";break;
             case "terrain":name="terrain-academy-v1";break;
             case "collective":name="ccn-bookmarks";break;
@@ -93,7 +96,7 @@ final class PortableBackup {
             for(int i=0;i<list.length();i++)if(!(list.get(i) instanceof String)||list.getString(i).length()>2000)throw new IOException("Historique");
         }else if(group.equals("oralQcm")&&key.equals("last-result")&&value.length()>100)throw new IOException("Résultat");
     }
-    static String[] groups(JSONObject state){int schema=state.optInt("schema");return schema==1?LEGACY:schema<4?V2:GROUPS;}
+    static String[] groups(JSONObject state){int schema=state.optInt("schema");return schema==1?LEGACY:schema<4?V2:schema==4?V4:GROUPS;}
     static void validate(JSONObject state)throws Exception{
         if(state==null||(state.optInt("schema")<1||state.optInt("schema")>BackupPolicy.PORTABLE_SCHEMA)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
         Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(groups(state)).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}

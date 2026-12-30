@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc32 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc33 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc32]
+    branches: [android-v1.0.0-rc33]
   pull_request:
     paths: ['android/**', 'simulateur-ssi/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc32' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc33' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -124,7 +124,7 @@ jobs:
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SsiapOneMemosTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.TechnicalMemosTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.SmartLearningTest
-          javac -encoding UTF-8 -cp /tmp/calepin-professional -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/ApsTraining.java android/app/src/main/java/fr/philou/calepinssiap/Workshops.java android/app/src/main/java/fr/philou/calepinssiap/LegalGuide.java android/app/src/main/java/fr/philou/calepinssiap/TerrainAcademy.java android/app/src/main/java/fr/philou/calepinssiap/BackupPolicy.java android/app/src/main/java/fr/philou/calepinssiap/TrainingBackup.java android/app/src/main/java/fr/philou/calepinssiap/QcmTracking.java android/tests/QcmTrackingTest.java android/tests/TrainingBackupTest.java
+          javac -encoding UTF-8 -cp /tmp/calepin-professional -d /tmp/calepin-professional android/app/src/main/java/fr/philou/calepinssiap/ApsTraining.java android/app/src/main/java/fr/philou/calepinssiap/Workshops.java android/app/src/main/java/fr/philou/calepinssiap/LegalGuide.java android/app/src/main/java/fr/philou/calepinssiap/TerrainAcademy.java android/app/src/main/java/fr/philou/calepinssiap/BackupPolicy.java android/app/src/main/java/fr/philou/calepinssiap/SstTraining.java android/app/src/main/java/fr/philou/calepinssiap/TrainingBackup.java android/app/src/main/java/fr/philou/calepinssiap/QcmTracking.java android/tests/QcmTrackingTest.java android/tests/TrainingBackupTest.java
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.QcmTrackingTest
           java -cp /tmp/calepin-professional fr.philou.calepinssiap.TrainingBackupTest
       - name: Tester les questions CCN
@@ -244,12 +244,12 @@ jobs:
           run_gradle :app:dependencyInsight --configuration debugRuntimeClasspath --dependency kotlin-stdlib
           run_gradle :app:checkDebugDuplicateClasses :app:assembleDebug --stacktrace
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc32-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc32-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc33-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc33-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc32-APK
+          name: Calepin-SSIAP-1.0.0-rc33-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -260,7 +260,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc32-APK
+          name: Calepin-SSIAP-1.0.0-rc33-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -277,7 +277,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc32-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc33-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -291,14 +291,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc32'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc33'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc32-APK
+          name: Calepin-SSIAP-1.0.0-rc33-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -306,8 +306,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc32 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc33 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc32 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc32" --notes "Android 8 et plus. Formation SST hors ligne, 16 fiches et 24 situations corrigées. Révision non certifiante. RC32 s’installe séparément. Conservez votre ancienne application et sauvegardez vos données avant transfert. Le suivi SST reste local."
+            gh release create android-v1.0.0-rc33 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc33" --notes "SST Academy hors ligne · 200 questions dont 20 interventions guidées sur plan, séries express, suivi SST dans Backup Pro v16. Support de révision non certifiant. APK de test Android 8+, installation séparée. Gardez votre ancienne application et vérifiez votre import. Les anciens exports ne contiennent pas la progression SST."
           fi

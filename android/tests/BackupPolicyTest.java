@@ -9,7 +9,7 @@ public final class BackupPolicyTest {
         check(BackupPolicy.type("profile","answer-sounds").isEmpty());
         check(BackupPolicy.portableSchema(11)==0 && BackupPolicy.portableSchema(12)==1
             && BackupPolicy.portableSchema(13)==2 && BackupPolicy.portableSchema(14)==3
-            && BackupPolicy.portableSchema(15)==4 && BackupPolicy.portableSchema(16)==0);
+            && BackupPolicy.portableSchema(15)==4 && BackupPolicy.portableSchema(16)==5 && BackupPolicy.portableSchema(17)==0);
         check(BackupPolicy.type("qcm","show-pictures").equals("boolean"));
         check(BackupPolicy.type("expert","illustrations").equals("boolean"));
         check(BackupPolicy.type("qcm","draft-bundled-1").equals("string"));

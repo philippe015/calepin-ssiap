@@ -23,6 +23,11 @@ public final class TrainingBackupTest {
             TrainingBackup.validateSession("aps","session."+mode.name(),session.snapshot());
             check(TrainingBackup.type("aps","miss."+item.key).equals("boolean"));
         }
+        check(TrainingBackup.type("sst","error.199").equals("boolean"));
+        check(TrainingBackup.type("sst","error.200").isEmpty());
+        TrainingBackup.validateSession("sst","last","199 / 200");
+        try{TrainingBackup.validateSession("sst","last","5 / 4");throw new AssertionError();}
+        catch(java.io.IOException expected){}
         TrainingBackup.validateSession("aps","last","8 / 10   ·   16,0 / 20");
         for(TerrainAcademy.Case c:TerrainAcademy.DATA)check(TrainingBackup.type("terrain",c.title).equals("boolean"));
         for(TerrainAcademy.Duo d:TerrainAcademy.DUOS)check(TrainingBackup.type("terrain","series/"+d.title).equals("string"));

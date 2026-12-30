@@ -94,6 +94,7 @@ def check_backup(adb, nodes, tap, find, launch, hide_keyboard, read_store, pkg):
     seed("shared_prefs/qcm-academy.xml", prefs)
     signals = {
         "technical-memos": {"fav/ke-briefing":True,"question/ke-briefing/0":False},
+        "formation-sst-v1": {"read.15":True,"done.19":True,"error.199":True,"last":"17 / 20"},
         "formation-aps": {"read.carte":True,"miss.carte.q0":True,"last":"8 / 10   ·   16,0 / 20"},
         "terrain-academy-v1": {"Alarme incendie au PC":True,
                               "series/Transmissions":"v1\nAlarme incendie au PC\t0",

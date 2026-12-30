@@ -3827,15 +3827,84 @@ public class NativeCalepinActivity extends Activity {
         final android.content.SharedPreferences results=getSharedPreferences("formation-sst-v1",MODE_PRIVATE);
         final List<Integer> deck=new ArrayList<>();
         int position,score;
+        int scene=-1;
+        void scenarios(){
+            page("SST Academy","Sommaire",this::home);
+            text("20 interventions · 4 décisions par cas",20);
+            text("Commencez par orienter les secours sur un plan fictif. Ensuite, chaque décision est corrigée avant de poursuivre. Le guidage est un exercice séparé, hors note.",15);
+            for(int i=0;i<SstTraining.SCENES.length;i++){
+                final int index=i;
+                link((results.getBoolean("done."+i,false)?"✓ ":"")+SstTraining.SCENES[i],()->plan(index,false));
+            }
+        }
+        void plan(int index,boolean missed){
+            page("Plan du site","Cas",this::scenarios);
+            text(SstTraining.SCENES[index],20);
+            text("Exercice de guidage · Le PC doit indiquer une entrée aux secours avant leur arrivée. Restez au point d’accueil.",15);
+            int blocked=new int[]{1,0,0,1,1,0,1,0,1,0,0,1,0,1,0,1,1,0,0,1}[index];
+            int target=index%3;
+            Bitmap bitmap=Bitmap.createBitmap(840,460,Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c=new android.graphics.Canvas(bitmap);
+            android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setTextSize(32);
+            p.setFakeBoldText(true);
+            c.drawColor(0xff102335);
+            for(int i=0;i<3;i++){
+                int x=150+270*i;
+                p.setColor(i==target?0xff88ede2:0xff344f66);
+                c.drawRoundRect(x-121,22,x+121,158,14,14,p);
+                p.setColor(i==target?0xff102335:0xffe8f6ff);
+                c.drawText("Zone "+(i+1),x,81,p);
+                if(i==target)c.drawText("VICTIME",x,128,p);
+            }
+            p.setColor(0xffc5d9eb);
+            p.setStrokeWidth(12);
+            c.drawLine(150+270*target,158,150+270*target,224,p);
+            c.drawLine(144,224,696,224,p);
+            for(int i=0;i<2;i++){
+                int x=150+540*i;
+                p.setColor(0xffc5d9eb);
+                c.drawLine(x,224,x,359,p);
+                if(i==blocked){
+                    p.setColor(0xffffa08a);
+                    c.drawLine(x-30,260,x+30,320,p);
+                    c.drawLine(x-30,320,x+30,260,p);
+                }
+                c.drawRoundRect(x-120,354,x+120,433,16,16,p);
+                p.setColor(0xff102335);
+                c.drawText(i==0?"Entrée A":"Entrée B",x,404,p);
+            }
+            ImageView map=new ImageView(NativeCalepinActivity.this);
+            map.setImageBitmap(bitmap);
+            map.setAdjustViewBounds(true);
+            map.setContentDescription("Victime en zone "+(target+1)+". Passage barré depuis "+(blocked==0?"A":"B"));
+            content.addView(map,new LinearLayout.LayoutParams(-1,-2));
+            text(missed?"Ce passage est fermé. Suivez le trajet sans croix.":"La croix indique une voie fermée. Quelle entrée donner ?",16);
+            for(int i=0;i<2;i++){
+                final int choice=i;
+                link(i==0?"Entrée A":"Entrée B",()->{
+                    if(choice==blocked){plan(index,true);return;}
+                    scene=index;
+                    deck.clear();
+                    for(int step=0;step<SstTraining.STEPS;step++)
+                        deck.add(SstTraining.FIRST_CASE+index*SstTraining.STEPS+step);
+                    position=score=0;
+                    question();
+                });
+            }
+        }
 
         void home(){
-            page("Formation SST","Fermer SST",dialog::dismiss);
+            page("SST Academy","Fermer SST",dialog::dismiss);
             text("Sauveteur secouriste du travail",21);
             text("Révision hors ligne. Ne remplace ni la pratique encadrée ni la certification. En urgence, alertez sans attendre le 15, le 18 ou le 112.",15);
             int read=0,errors=0;
             for(int i=0;i<SstTraining.LESSONS.length;i++)if(results.getBoolean("read."+i,false))read++;
             for(int i=0;i<SstTraining.QUESTIONS.length;i++)if(results.getBoolean("error."+i,false))errors++;
             text(read+" / "+SstTraining.LESSONS.length+" fiches lues · Dernière série "+results.getString("last","—"),15);
+            link("Simulateur · 20 interventions",this::scenarios);
+            link("Série express · 20 questions",()->start(false,20));
             link("QCM SST · "+SstTraining.QUESTIONS.length+" situations",()->start(false));
             if(errors>0)link("Revoir mes erreurs · "+errors,()->start(true));
             String group="";
@@ -3846,7 +3915,7 @@ public class NativeCalepinActivity extends Activity {
                 link((results.getBoolean("read."+i,false)?"✓ ":"")+number(i+1)+" · "+l.title,()->lesson(index,this::home));
             }
             text("Sources INRS · Document de référence SST V9 (12/2026), sections 4.1 et 5.1. Gestes résumés selon ED 4085, révision de mars 2026. Vérifiez les mises à jour avec votre formateur. Suivez les consignes des secours.",14);
-            text("Lectures, erreurs et dernier score conservés sur cet appareil uniquement, hors Backup Pro.",14);
+            text("Backup Pro conserve les lectures, les cas terminés, les erreurs et le dernier résultat.",14);
         }
         void lesson(int index,Runnable previous){
             SstTraining.Lesson l=SstTraining.LESSONS[index];
@@ -3863,11 +3932,14 @@ public class NativeCalepinActivity extends Activity {
                 lesson(index+1,previous);
             });
         }
-        void start(boolean errorsOnly){
+        void start(boolean errorsOnly){start(errorsOnly,SstTraining.QUESTIONS.length);}
+        void start(boolean errorsOnly,int limit){
+            scene=-1;
             deck.clear();
             for(int i=0;i<SstTraining.QUESTIONS.length;i++)
                 if(!errorsOnly||results.getBoolean("error."+i,false))deck.add(i);
             java.util.Collections.shuffle(deck);
+            if(deck.size()>limit)deck.subList(limit,deck.size()).clear();
             position=score=0;
             question();
         }
@@ -3876,6 +3948,11 @@ public class NativeCalepinActivity extends Activity {
                 String grade=score+" / "+deck.size();
                 results.edit().putString("last",grade).apply();
                 page("Bilan SST","Sommaire",this::home);
+                if(scene>=0){
+                    results.edit().putBoolean("done."+scene,true).apply();
+                    text(SstTraining.SCENES[scene],18);
+                    link("Autre intervention",this::scenarios);
+                }
                 text("Score · "+grade,22);
                 text("Note indicative · "+Math.round(20f*score/deck.size())+" / 20",18);
                 if(score<deck.size())link("Revoir mes erreurs",()->start(true));
@@ -3885,6 +3962,7 @@ public class NativeCalepinActivity extends Activity {
             int id=deck.get(position);
             SstTraining.Question q=SstTraining.QUESTIONS[id];
             page("SST · "+(position+1)+" / "+deck.size(),"Sommaire",this::home);
+            if(scene>=0)text(SstTraining.SCENES[scene]+" · Accès confirmé",16);
             text("Bonnes réponses · "+score,15);
             text(q.prompt,19);
             List<String> choices=new ArrayList<>(java.util.Arrays.asList(q.answers));
@@ -4325,7 +4403,7 @@ public class NativeCalepinActivity extends Activity {
         if(blocked||locked){toast("Carnet indisponible");return;}
         long last=getPreferences(0).getLong("lastPlainBackup",0);
         LinearLayout actions=vertical();actions.setPadding(dp(20),dp(6),dp(20),dp(10));
-        actions.addView(label("Backup Pro · JSON non chiffré\nNotes et pièces jointes, QCM, réglages des illustrations, mémos, APS, Terrain Academy, ateliers et favoris.\nExclus de l’export • verrouillage, clés de l’appareil, journal de sécurité, modèle IA et cache.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune"),14));
+        actions.addView(label("Backup Pro · JSON non chiffré\nNotes et pièces jointes, QCM, réglages des illustrations, mémos, APS, SST, Terrain Academy, ateliers et favoris.\nExclus de l’export • verrouillage, clés de l’appareil, journal de sécurité, modèle IA et cache.\n\nDernière écriture confirmée : "+(last>0?date(last):"Aucune"),14));
         ScrollView scroller=new ScrollView(this);scroller.addView(actions);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Backup Pro").setView(scroller).setNegativeButton("Fermer",null).create();
         actions.addView(button("Créer une sauvegarde",()->{dialog.dismiss();confirmPlainExport(false);}));
@@ -4397,6 +4475,7 @@ public class NativeCalepinActivity extends Activity {
         String details="Les notes existantes ne seront pas écrasées.";
         if(portable!=null){
             details+="\n\nSauvegarde Backup Pro · "+(portable.has("personalBank")?"banque QCM personnelle incluse":"banque intégrée")+"\nScores, favoris, progression et paramètres inclus.";
+            if(version<16)details+="\nAncienne sauvegarde sans SST Academy.";
             if(version<15)details+="\nAncien export sans les nouveaux modules de la RC31.";
             if(version<14)details+="\nAncienne sauvegarde : le réglage des sons QCM n’est pas inclus.";
             details+=fresh?"\nChoisissez les modules à transférer. Le chiffrement local et le verrouillage de cet appareil restent inchangés.":"\nCe carnet contient déjà des données : seules les notes inédites et les modules vides peuvent être importés ; la personnalisation peut être remplacée avec votre accord.";
@@ -4414,7 +4493,7 @@ public class NativeCalepinActivity extends Activity {
         names[0]="Notes inédites ("+incoming.size()+")";enabled[0]=!incoming.isEmpty();checked[0]=enabled[0];
         String[] labels={"Personnalisation (remplace les réglages sélectionnés)","Planning","Favoris encyclopédie et programmes SSIAP 1/2","QCM et banque personnelle","Réglementation Expert","Oral Academy — cours","Oral Academy — QCM","Simulateur PC","SSI Pro QCM et ancien historique SSI","Anciennes données de ronde (compatibilité)","Examen Expert",
             "Mémos techniques · favoris et résultats","Formation APS · cours, séries et bilan","Terrain Academy · cas et séries",
-            "Convention collective · favoris","Guide juridique · favoris","Atelier APS","Atelier PC","Atelier Terrain"};
+            "Convention collective · favoris","Guide juridique · favoris","Atelier APS","Atelier PC","Atelier Terrain","SST Academy · lectures, interventions et résultats"};
         for(int i=0;i<groups.length;i++){
             String group=groups[i];JSONObject data=state.optJSONObject(group);
             boolean present=data!=null&&data.length()>0||group.equals("qcm")&&state.has("personalBank");

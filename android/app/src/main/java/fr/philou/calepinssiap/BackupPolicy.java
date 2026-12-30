@@ -1,10 +1,10 @@
 package fr.philou.calepinssiap;
 final class BackupPolicy {
     static final int EXTRA_LIMIT=12*1024*1024;
-    static final int PORTABLE_SCHEMA=4, CSP_VERSION=15;
+    static final int PORTABLE_SCHEMA=5, CSP_VERSION=16;
     private BackupPolicy(){}
     static int portableSchema(int version){
-        switch(version){case 12:return 1;case 13:return 2;case 14:return 3;case CSP_VERSION:return PORTABLE_SCHEMA;default:return 0;}
+        switch(version){case 12:return 1;case 13:return 2;case 14:return 3;case 15:return 4;case CSP_VERSION:return PORTABLE_SCHEMA;default:return 0;}
     }
     static String type(String group,String key){
         if(group.equals("profile")){
