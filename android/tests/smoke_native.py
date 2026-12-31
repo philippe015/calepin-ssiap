@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc36"
+PKG="fr.philou.calepinssiap.rc37"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -830,8 +830,25 @@ try:
         tap("☐ Formation initiale SST (14 h) réalisée",scroll=True)
         find("✓ Formation initiale SST (14 h) réalisée",scroll=True)
         tap("Sommaire")
-        tap("QCM SST · 260 situations",scroll=True)
-        find("SST · 1 / 260")
+        tap("QCM visuel · 12 questions sur images",scroll="up")
+        find("SST · 1 / 12")
+        find("Agrandir l’image",scroll=True)
+        with open(DIAG/"sst-qcm-visual-1-pls-error.png","wb") as shot:
+            shot.write(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+        tap("La victime est laissée sans surveillance, tête sur des vêtements, sans contrôle respiratoire ni positionnement sûr",scroll=True)
+        find("Bonne réponse")
+        tap("Question suivante",scroll=True)
+        find("SST · 2 / 12")
+        with open(DIAG/"sst-qcm-visual-2-pls-left.png","wb") as shot:
+            shot.write(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+        tap("Agrandir l’image",scroll=True)
+        find("Fermer l’image")
+        with open(DIAG/"sst-qcm-visual-3-zoom.png","wb") as shot:
+            shot.write(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+        tap("Fermer l’image")
+        tap("Sommaire")
+        tap("QCM SST · 272 situations",scroll=True)
+        find("SST · 1 / 272")
         tap("Sommaire")
         tap("Fermer SST")
         check_technical_memos()

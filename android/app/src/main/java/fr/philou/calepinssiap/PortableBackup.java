@@ -101,7 +101,7 @@ final class PortableBackup {
         if(state==null||(state.optInt("schema")<1||state.optInt("schema")>BackupPolicy.PORTABLE_SCHEMA)||state.toString().getBytes(StandardCharsets.UTF_8).length>BackupPolicy.EXTRA_LIMIT)throw new IOException("Format ou taille Backup Pro");
         Iterator<String> groups=state.keys();while(groups.hasNext()){String k=groups.next();if(!Arrays.asList(groups(state)).contains(k)&&!k.equals("schema")&&!k.equals("personalBank"))throw new IOException("Groupe inconnu");}
         for(String group:groups(state)){
-            JSONObject values=state.getJSONObject(group);if(values.length()>(group.equals("sst")?400:group.equals("terrain")?320:250))throw new IOException("Trop de paramètres");
+            JSONObject values=state.getJSONObject(group);if(values.length()>(group.equals("sst")?450:group.equals("terrain")?320:250))throw new IOException("Trop de paramètres");
             Iterator<String> keys=values.keys();while(keys.hasNext()){
                 String key=keys.next(),type=TrainingBackup.type(group,key);Object value=values.get(key);
                 switch(type){

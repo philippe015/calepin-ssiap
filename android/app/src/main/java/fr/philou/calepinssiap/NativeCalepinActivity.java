@@ -3913,6 +3913,7 @@ public class NativeCalepinActivity extends Activity {
             link("Parcours initial (14 h) & suivi MAC (24 mois)",this::pathTracker);
             link("Simulateur · 20 interventions",this::scenarios);
             link("Formation PLS · Procédure INRS & situations",this::plsHub);
+            link("QCM visuel · "+SstQuestionImage.VISUAL_COUNT+" questions sur images",this::startVisualQuiz);
             link("Série express · 20 questions",()->start(false,20));
             link("QCM SST · "+SstTraining.QUESTIONS.length+" situations",()->start(false));
             if(errors>0)link("Revoir mes erreurs · "+errors,()->start(true));
@@ -4205,6 +4206,33 @@ public class NativeCalepinActivity extends Activity {
             position=score=0;
             question();
         }
+        void startVisualQuiz(){
+            scene=-1;plsScene=-1;
+            deck.clear();
+            for(int i=SstQuestionImage.VISUAL_FIRST_INDEX;i<SstQuestionImage.VISUAL_FIRST_INDEX+SstQuestionImage.VISUAL_COUNT;i++)deck.add(i);
+            position=score=0;
+            question();
+        }
+        void questionIllustration(int id,SstTraining.Question q){
+            SstQuestionImage img=SstQuestionImage.forQuestion(id,q);
+            if(img==null)return;
+            try(InputStream in=getAssets().open(img.asset)){
+                Bitmap picture=BitmapFactory.decodeStream(in);
+                if(picture!=null){
+                    ImageView preview=new ImageView(NativeCalepinActivity.this);
+                    preview.setAdjustViewBounds(true);
+                    preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    preview.setMaxHeight(dp(190));
+                    preview.setImageBitmap(picture);
+                    preview.setContentDescription(img.caption);
+                    Runnable enlarge=()->showIllustration(picture,img.caption,"SST · Question "+(position+1));
+                    preview.setOnClickListener(view->enlarge.run());
+                    content.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+                    text(img.caption,13);
+                    link("Agrandir l’image",enlarge);
+                }
+            }catch(IOException e){Log.w("CalepinNative","Image QCM SST "+id,e);}
+        }
         void start(boolean errorsOnly){start(errorsOnly,SstTraining.QUESTIONS.length);}
         void start(boolean errorsOnly,int limit){
             scene=-1;plsScene=-1;
@@ -4243,6 +4271,7 @@ public class NativeCalepinActivity extends Activity {
             if(scene>=0)text(SstTraining.SCENES[scene]+" · Accès confirmé",16);
             if(plsScene>=0)text(SstTraining.PLS_SCENES[plsScene]+" · Procédure INRS",16);
             text("Bonnes réponses · "+score,15);
+            questionIllustration(id,q);
             text(q.prompt,19);
             List<String> choices=new ArrayList<>(java.util.Arrays.asList(q.answers));
             java.util.Collections.shuffle(choices);

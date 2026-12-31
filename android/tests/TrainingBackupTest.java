@@ -24,8 +24,8 @@ public final class TrainingBackupTest {
             check(TrainingBackup.type("aps","miss."+item.key).equals("boolean"));
         }
         check(TrainingBackup.type("sst","error.199").equals("boolean"));
-        check(TrainingBackup.type("sst","error.259").equals("boolean"));
-        check(TrainingBackup.type("sst","error.260").isEmpty());
+        check(TrainingBackup.type("sst","error.271").equals("boolean"));
+        check(TrainingBackup.type("sst","error.272").isEmpty());
         check(TrainingBackup.type("sst","pls.step.read").equals("boolean"));
         check(TrainingBackup.type("sst","pls.sit.0").equals("boolean"));
         check(TrainingBackup.type("sst","pls.sit.9").equals("boolean"));
@@ -40,7 +40,7 @@ public final class TrainingBackupTest {
         check(TrainingBackup.type("sst","path.type").equals("string"));
         check(TrainingBackup.type("sst","path.date").equals("string"));
         TrainingBackup.validateSession("sst","last","199 / 200");
-        TrainingBackup.validateSession("sst","last","260 / 260");
+        TrainingBackup.validateSession("sst","last","272 / 272");
         TrainingBackup.validateSession("sst","path.type","");
         TrainingBackup.validateSession("sst","path.type","initial");
         TrainingBackup.validateSession("sst","path.type","mac");

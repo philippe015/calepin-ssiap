@@ -14,7 +14,7 @@ public final class SstTrainingTest {
         check(SstTraining.PLS_SITUATIONS.length==10);
         check(SstTraining.PLS_SCENES.length==8);
         check(SstTraining.PLS_QUESTION_COUNT==40);
-        check(SstTraining.QUESTIONS.length==260);
+        check(SstTraining.QUESTIONS.length==272);
         check(SstTraining.FIRST_CASE+SstTraining.SCENES.length*SstTraining.STEPS<=SstTraining.PLS_FIRST_CASE);
         check(SstTraining.PLS_FIRST_CASE+SstTraining.PLS_SCENES.length*SstTraining.PLS_STEPS_PER_SCENE<=SstTraining.PLS_FIRST_CASE+SstTraining.PLS_QUESTION_COUNT);
         check(SstTraining.PLS_FIRST_CASE+SstTraining.PLS_QUESTION_COUNT<=SstTraining.QUESTIONS.length);
@@ -78,6 +78,6 @@ public final class SstTrainingTest {
         SstTraining.MacStatus expired=SstTraining.evaluateMac("2024-06-01",today);
         check(expired.code.equals("EXPIRED")&&expired.dueDateIso.equals("2026-06-01")&&expired.daysRemaining<0);
 
-        System.out.println("PASS : SST Academy (16 fiches, 6 compétences INRS V9, 18 critères, suivi MAC 24 mois, 20 cas, PLS 14 étapes / 10 situations / 8 cas, 260 QCM)");
+        System.out.println("PASS : SST Academy (16 fiches, 6 compétences INRS V9, 18 critères, suivi MAC 24 mois, 20 cas, PLS 14 étapes / 10 situations / 8 cas, 272 QCM)");
     }
 }
