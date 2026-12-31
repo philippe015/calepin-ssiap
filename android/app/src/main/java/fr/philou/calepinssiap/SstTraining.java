@@ -1,5 +1,10 @@
 package fr.philou.calepinssiap;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+
 /** Synthèses originales. INRS, dispositif SST V9 §4.1 et §5.1, Guide des données techniques SST V5 (01/2024) et ED 4085. */
 final class SstTraining {
     static final class Lesson {
@@ -282,7 +287,174 @@ final class SstTraining {
             "En période d’épidémie respiratoire (type Covid-19), respecter les consignes sanitaires en vigueur (surveillance visuelle du ventre et de la poitrine sans se pencher au-dessus du visage et consignes des secours).",
             "INRS SST V5 (01/2024), SECOURIR 7 pp. 54–55 et EXAMINER p. 16.")
     };
-    static final int PLS_FIRST_CASE=200, PLS_STEPS_PER_SCENE=4;
+    static final String OFFICIAL_PROGRAM_SOURCE="INRS · Document de référence du dispositif SST V9 (12/2026), Guide des données techniques SST V5 (01/2024), aide-mémoire ED 4085 (03/2026) et grilles de certification SST.";
+    static final int INITIAL_HOURS=14, MAC_HOURS=7, MAC_VALIDITY_MONTHS=24, MAC_WARN_DAYS=90;
+
+    static final class Competence {
+        final String code, shortTitle, v8Mapping, domain, exam, title, objective;
+        final int[] lessonIndices, sceneIndices;
+        final boolean includesPls;
+        Competence(String code,String shortTitle,String v8Mapping,String domain,String exam,String title,String objective,int[] lessonIndices,int[] sceneIndices,boolean includesPls){
+            this.code=code;this.shortTitle=shortTitle;this.v8Mapping=v8Mapping;this.domain=domain;this.exam=exam;
+            this.title=title;this.objective=objective;this.lessonIndices=lessonIndices;this.sceneIndices=sceneIndices;this.includesPls=includesPls;
+        }
+    }
+
+    static final class Criterion {
+        final int competence;
+        final String label;
+        final boolean essential;
+        Criterion(int competence,String label,boolean essential){
+            this.competence=competence;this.label=label;this.essential=essential;
+        }
+    }
+
+    static final class MacStatus {
+        final String code, label, detail, dueDateIso, dueDateFr;
+        final long daysRemaining;
+        MacStatus(String code,String label,String detail,String dueDateIso,String dueDateFr,long daysRemaining){
+            this.code=code;this.label=label;this.detail=detail;this.dueDateIso=dueDateIso;this.dueDateFr=dueDateFr;this.daysRemaining=daysRemaining;
+        }
+    }
+
+    static final Competence[] COMPETENCES={
+        new Competence("C1","Repérer et signaler","Correspondance V8 : C6 + C8",
+            "Domaine Prévention des risques professionnels",
+            "Épreuve certificative n°2 · 5 min par candidat",
+            "Repérer des situations dangereuses en observant son environnement professionnel afin de les signaler aux personnes concernées",
+            "Observer le travail réel, décrire le mécanisme d’apparition du dommage, distinguer accident du travail et atteinte progressive à la santé, puis signaler selon le circuit du site (encadrement, référent prévention, CSE, DUERP).",
+            new int[]{0,1,2},new int[]{15,16},false),
+        new Competence("C2","Proposer des améliorations","Correspondance V8 : C7",
+            "Domaine Prévention des risques professionnels",
+            "Épreuve certificative n°2 · 5 min par candidat",
+            "Proposer des pistes d’amélioration en identifiant les éléments sur lesquels il est possible d’agir pour éviter les risques professionnels",
+            "Agir prioritairement pour supprimer le danger ou l’exposition, privilégier la protection collective avant les EPI, et suivre la mise en œuvre avec le responsable.",
+            new int[]{3,15},new int[]{5,16},false),
+        new Competence("C3","Protéger","Correspondance V8 : C1 + C2",
+            "Domaine Secours",
+            "Épreuve certificative n°1 · 7 min par candidat",
+            "Protéger toutes les personnes exposées à un ou plusieurs dangers persistants en tenant compte de l’analyse de la situation d’accident pour porter secours en toute sécurité",
+            "S’arrêter à distance, repérer les dangers persistants et les personnes exposées, supprimer le danger ou isoler la zone, et ne recourir au dégagement d’urgence qu’en dernier recours sans s’exposer.",
+            new int[]{0,4},new int[]{5,16},false),
+        new Competence("C4","Examiner","Correspondance V8 : C3",
+            "Domaine Secours",
+            "Épreuve certificative n°1 · 7 min par candidat",
+            "Examiner une victime en respectant un ordre déterminé afin de prioriser les actions à mettre en œuvre pour la secourir",
+            "Rechercher dans l’ordre : saignement abondant, étouffement, conscience, puis respiration sur 10 secondes maximum (en sachant reconnaître les gasps) afin de prioriser les gestes.",
+            new int[]{5},new int[]{0,6,7},false),
+        new Competence("C5","Faire alerter / Alerter","Correspondance V8 : C4",
+            "Domaine Secours",
+            "Épreuve certificative n°1 · 7 min par candidat",
+            "Alerter les secours en transmettant les informations nécessaires pour permettre la prise en charge d’une victime",
+            "Utiliser la procédure du site et les numéros adaptés (15, 18, 112, 114), désigner un témoin, transmettre un message complet, attendre l’autorisation de raccrocher et faire guider les secours.",
+            new int[]{6},new int[]{15},false),
+        new Competence("C6","Secourir","Correspondance V8 : C5",
+            "Domaine Secours",
+            "Épreuve certificative n°1 · 7 min par candidat",
+            "Secourir une victime en appliquant les conduites à tenir préconisées pour éviter une aggravation de son état",
+            "Appliquer les 8 conduites à tenir SECOURIR de l’INRS (saignement abondant, étouffement, PLS, RCP/DAE, malaise, brûlures, douleur au mouvement, plaie) et surveiller jusqu’au relais des secours.",
+            new int[]{7,8,9,10,11,12,13,14},new int[]{0,1,2,3,4,6,7,8,9,10,11,12,13,14,17,18,19},true)
+    };
+
+    static final Criterion[] CRITERIA={
+        new Criterion(0,"Repérer les situations dangereuses et expliciter le mécanisme d’apparition du dommage",true),
+        new Criterion(0,"Distinguer accident du travail, maladie professionnelle et atteintes à la santé",false),
+        new Criterion(0,"Identifier qui informer et transmettre un signalement factuel (encadrement, CSE, DUERP)",true),
+        new Criterion(1,"Proposer des pistes d’amélioration pour supprimer ou à défaut réduire le risque",true),
+        new Criterion(1,"Privilégier la suppression du danger et la protection collective avant les EPI",true),
+        new Criterion(1,"Vérifier l’applicabilité et le suivi de la mesure avec les acteurs du site",false),
+        new Criterion(2,"Analyser la situation, identifier les dangers persistants et les personnes exposées",true),
+        new Criterion(2,"Supprimer le danger, isoler la zone ou réaliser un dégagement d’urgence si indispensable",true),
+        new Criterion(2,"Connaître le cadre juridique et les limites de son intervention SST",false),
+        new Criterion(3,"Rechercher dans l’ordre les signes menaçant immédiatement la vie de la victime",true),
+        new Criterion(3,"Évaluer la respiration sur 10 secondes maximum et reconnaître les gasps",true),
+        new Criterion(3,"Recueillir les éléments utiles auprès de la victime consciente et des témoins",false),
+        new Criterion(4,"Choisir le numéro ou le circuit d’alerte adapté (15, 18, 112, 114, procédure site)",true),
+        new Criterion(4,"Transmettre un message complet et ne raccrocher qu’après autorisation",true),
+        new Criterion(4,"Faire guider les secours et rappeler immédiatement en cas d’aggravation",false),
+        new Criterion(5,"Choisir et appliquer la conduite à tenir adaptée parmi les 8 situations SECOURIR (dont PLS et RCP/DAE)",true),
+        new Criterion(5,"Vérifier l’atteinte du résultat et surveiller la victime jusqu’au relais des secours",true),
+        new Criterion(5,"Adapter sa conduite aux cas particuliers (nourrisson, enfant, femme enceinte, traumatisme)",false)
+    };
+
+    static boolean isCompetenceAcquired(int compIndex,boolean[] acquired){
+        if(compIndex<0||compIndex>=COMPETENCES.length||acquired==null||acquired.length<CRITERIA.length)return false;
+        int checked=0,total=0;
+        for(int i=0;i<CRITERIA.length;i++){
+            if(CRITERIA[i].competence!=compIndex)continue;
+            total++;
+            boolean ok=acquired[i];
+            if(CRITERIA[i].essential&&!ok)return false;
+            if(ok)checked++;
+        }
+        return total>0&&checked>=Math.min(2,total);
+    }
+
+    static int[] questionsForCompetence(int compIndex){
+        if(compIndex<0||compIndex>=COMPETENCES.length)return new int[0];
+        Competence c=COMPETENCES[compIndex];
+        List<Integer> list=new ArrayList<>();
+        for(int i=0;i<QUESTIONS.length;i++){
+            for(int l:c.lessonIndices){
+                if(QUESTIONS[i].lesson==l){list.add(i);break;}
+            }
+        }
+        int[] out=new int[list.size()];
+        for(int i=0;i<list.size();i++)out[i]=list.get(i);
+        return out;
+    }
+
+    static boolean isValidIsoDate(String iso){
+        if(iso==null||!iso.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))return false;
+        try{
+            LocalDate d=LocalDate.parse(iso);
+            return d.getYear()>=2000&&d.getYear()<=2099;
+        }catch(Exception e){return false;}
+    }
+
+    static String parseUserDate(String raw){
+        if(raw==null)return "";
+        String s=raw.trim();
+        if(s.isEmpty())return "";
+        if(isValidIsoDate(s))return s;
+        if(s.matches("[0-9]{2}[/\-][0-9]{2}[/\-][0-9]{4}")){
+            String iso=s.substring(6,10)+"-"+s.substring(3,5)+"-"+s.substring(0,2);
+            return isValidIsoDate(iso)?iso:"";
+        }
+        return "";
+    }
+
+    static String formatFrenchDate(LocalDate d){
+        return String.format(java.util.Locale.ROOT,"%02d/%02d/%04d",d.getDayOfMonth(),d.getMonthValue(),d.getYear());
+    }
+
+    static MacStatus evaluateMac(String isoDate,LocalDate today){
+        if(isoDate==null||isoDate.isEmpty()||!isValidIsoDate(isoDate)){
+            return new MacStatus("UNSET","Non renseigné",
+                "Saisissez la date de votre dernier certificat SST ou MAC pour calculer automatiquement l’échéance des 24 mois.",
+                "","",0);
+        }
+        LocalDate cert=LocalDate.parse(isoDate);
+        LocalDate due=cert.plusMonths(MAC_VALIDITY_MONTHS);
+        long days=ChronoUnit.DAYS.between(today,due);
+        String dueFr=formatFrenchDate(due);
+        if(days<0){
+            long overdue=-days;
+            return new MacStatus("EXPIRED","Certificat expiré",
+                "Échéance MAC dépassée depuis "+overdue+" jour"+(overdue>1?"s":"")+" (échéance : "+dueFr+"). Un SST dont le certificat est expiré ne peut plus exercer en tant que SST jusqu’au suivi d’un MAC (7 h). L’équivalence PSC reste acquise (INRS V9 §4.1.7).",
+                due.toString(),dueFr,days);
+        }
+        if(days<=MAC_WARN_DAYS){
+            return new MacStatus("SOON","MAC à anticiper",
+                "Échéance MAC dans "+days+" jour"+(days>1?"s":"")+" (le "+dueFr+"). Planifiez votre recyclage MAC SST (7 h minimum en présentiel) avant cette date pour éviter toute interruption.",
+                due.toString(),dueFr,days);
+        }
+        return new MacStatus("VALID","Certificat valide",
+            "Valide jusqu’au "+dueFr+" ("+days+" jours restants). Pensez à anticiper votre MAC SST (7 h) avant l’échéance des 24 mois.",
+            due.toString(),dueFr,days);
+    }
+
+    static final int PLS_FIRST_CASE=200, PLS_STEPS_PER_SCENE=4, PLS_QUESTION_COUNT=40;
     static final String[] PLS_SCENES={
         "PLS · Adulte après malaise",
         "PLS · Femme enceinte ou obèse",
@@ -1514,6 +1686,106 @@ final class SstTraining {
             "Observer le soulèvement du ventre et/ou de la poitrine sans basculer la tête ni se pencher au-dessus du visage, et suivre les consignes sanitaires",
             "Approcher l’oreille au plus près de la bouche sans masque",
             "Pratiquer la PLS standard sans aucune précaution particulière",
-            "INRS SST V5 (p. 55) : en période d’épidémie de type Covid-19, apprécier la respiration visuellement sans bascule de tête ni ouverture de bouche, laisser en position si respiration normale et respecter les consignes des secours.")
+            "INRS SST V5 (p. 55) : en période d’épidémie de type Covid-19, apprécier la respiration visuellement sans bascule de tête ni ouverture de bouche, laisser en position si respiration normale et respecter les consignes des secours."),
+        new Question(5,"Dans quel ordre officiel le SST examine-t-il une victime après avoir protégé la zone ?",
+            "Saignement abondant, étouffement, conscience (réponse), puis respiration",
+            "Respiration, prise du pouls radial, plaies mineures, puis conscience",
+            "Température corporelle, identité, antécédents médicaux, puis saignement",
+            "Selon le Plan d’intervention INRS (C4), on recherche les détresses vitales dans un ordre précis pour traiter d’abord ce qui tue le plus vite."),
+        new Question(5,"Comment vérifier la conscience d’une victime qui ne répond pas spontanément ?",
+            "Poser une question simple et donner un ordre simple (« Serrez ma main ») en lui secouant doucement les épaules",
+            "Lui verser de l’eau froide sur le visage",
+            "Lui pincer fortement les côtes sans lui parler",
+            "INRS Guide technique SST (EXAMINER) : questions simples, ordre simple (« Serrez ma main », « Ouvrez les yeux ») et stimulation douce des épaules."),
+        new Question(5,"Quelle est la durée maximale d’appréciation de la respiration d’une victime qui ne répond pas ?",
+            "10 secondes au maximum",
+            "30 secondes au minimum",
+            "1 minute complète",
+            "INRS Guide technique SST (EXAMINER) : apprécier la respiration pendant 10 secondes au plus en regardant le thorax, en écoutant et en sentant le souffle."),
+        new Question(5,"Une victime inconsciente est découverte allongée sur le ventre. Que faire pour examiner sa respiration ?",
+            "La retourner sur le dos selon la technique apprise puis libérer les voies aériennes",
+            "La laisser sur le ventre et compter les secondes",
+            "La mettre immédiatement assise contre un mur",
+            "INRS Guide technique SST (EXAMINER) : une victime sur le ventre doit être retournée sur le dos pour libérer les voies aériennes et apprécier correctement sa respiration."),
+        new Question(5,"Comment libérer les voies aériennes (LVA) d’un adulte inconscient allongé sur le dos (hors contexte épidémique particulier) ?",
+            "Bascule prudente de la tête en arrière en posant une main sur le front et deux doigts sous le menton",
+            "Flexion du menton vers le sternum avec un coussin épais",
+            "Introduction systématique des doigts au fond de la gorge",
+            "La bascule prudente de la tête en arrière et l’élévation du menton dégagent la langue de la paroi postérieure du pharynx (INRS SST V5)."),
+        new Question(5,"Pourquoi le SST doit-il rechercher les signes d’aggravation même après un premier examen rassurant ?",
+            "Parce que l’état d’une victime peut se dégrader à tout moment jusqu’à l’arrivée des secours",
+            "Pour remplir une fiche médicale complète",
+            "Uniquement si la victime le demande",
+            "La surveillance continue fait partie intégrante des compétences C4 et C6 jusqu’à la prise en charge par les secours spécialisés."),
+        new Question(6,"Quel numéro d’urgence est dédié en France aux personnes sourdes, malentendantes, aphasiques ou dysphasiques (SMS, visio, chat) ?",
+            "Le 114",
+            "Le 115",
+            "Le 119",
+            "Le 114 est le centre national de relais d’urgence accessible par SMS, application et site web pour les personnes ayant des difficultés à parler ou entendre."),
+        new Question(6,"Lors de l’alerte, quand le SST ou le témoin désigné peut-il raccrocher ?",
+            "Uniquement lorsque le correspondant des secours lui en donne l’autorisation",
+            "Dès que l’adresse du site a été prononcée",
+            "Après 30 secondes de communication",
+            "INRS (C5 · Alerter) : répondre aux questions de l’opérateur, suivre ses consignes et attendre son autorisation pour raccrocher."),
+        new Question(6,"Que doit vérifier le SST lorsqu’il confie l’alerte à un témoin ?",
+            "Que le témoin a bien compris le message, revient rendre compte et envoie quelqu’un guider les secours",
+            "Uniquement que le témoin possède un téléphone personnel",
+            "Que le témoin quitte immédiatement l’établissement après l’appel",
+            "Désigner nommément un témoin, vérifier la compréhension du message et demander un compte rendu de l’alerte garantit que les secours sont réellement engagés."),
+        new Question(6,"Quelles informations essentielles doivent figurer dans un message d’alerte SST ?",
+            "Numéro de rappel, localisation précise, nature de l’accident/dangers, nombre de victimes, état et gestes déjà réalisés",
+            "Nom de l’employeur, numéro de sécurité sociale et diagnostic médical",
+            "Uniquement le nom de la commune et le prénom du SST",
+            "INRS Guide technique SST (FAIRE ALERTER) : ces éléments permettent aux secours d’engager les moyens adaptés sans délai."),
+        new Question(10,"Chez l’adulte en arrêt cardiaque, quel est le rythme recommandé pour les compressions thoraciques ?",
+            "Entre 100 et 120 compressions par minute",
+            "Entre 40 et 60 compressions par minute",
+            "Plus de 160 compressions par minute",
+            "INRS Guide technique SST V5 (SECOURIR 8) : compressions régulières à une fréquence de 100 à 120 par minute."),
+        new Question(10,"Chez l’adulte en arrêt cardiaque, quelle est la profondeur recommandée des compressions thoraciques ?",
+            "De 5 à 6 cm en laissant le thorax reprendre sa forme entre chaque compression",
+            "De 1 à 2 cm sans relâcher la pression",
+            "De 10 à 12 cm sur le côté gauche des côtes",
+            "INRS Guide technique SST V5 (SECOURIR 8) : enfoncer le sternum de 5 à 6 cm avec relâchement complet sans décoller les mains."),
+        new Question(10,"Quelle est la séquence standard de réanimation cardio-pulmonaire (RCP) chez l’adulte lorsqu’on pratique les insufflations ?",
+            "30 compressions thoraciques suivies de 2 insufflations",
+            "15 compressions suivies de 5 insufflations",
+            "5 compressions suivies de 1 insufflation",
+            "INRS Guide technique SST V5 (SECOURIR 8) : alterner 30 compressions thoraciques et 2 insufflations (ou compressions seules en continu si impossibilité d’insuffler)."),
+        new Question(10,"Que faire immédiatement lorsque le défibrillateur automatisé externe (DAE) annonce l’analyse du rythme cardiaque ?",
+            "Arrêter les compressions et s’assurer que personne ne touche la victime",
+            "Continuer les compressions pendant l’analyse et le choc",
+            "Retirer les électrodes avant la délivrance du choc",
+            "Pendant l’analyse et le choc du DAE, personne ne doit toucher la victime pour éviter toute interférence ou électrisation."),
+        new Question(2,"À quel document d’entreprise les remontées de situations dangereuses du SST peuvent-elles contribuer ?",
+            "Au Document Unique d’Évaluation des Risques Professionnels (DUERP)",
+            "Au règlement intérieur de copropriété uniquement",
+            "Au bulletin de salaire mensuel",
+            "INRS Document de référence SST V9 (§1.2.2) : le SST peut faire remonter les informations nécessaires à l’actualisation du DUERP."),
+        new Question(2,"Quelle qualité caractérise un bon signalement de situation dangereuse par le SST (C1) ?",
+            "Factuel et précis : lieu, moment, tâche, personnes exposées, dommage potentiel et mesure immédiate prise",
+            "Vague et oral sans préciser le lieu ni la tâche",
+            "Différé de plusieurs semaines jusqu’à l’audit annuel",
+            "Un signalement factuel et rapide selon le circuit du site permet aux acteurs de prévention d’agir efficacement."),
+        new Question(2,"En prévention des risques professionnels, qui le SST peut-il alerter ou associer selon l’organisation du site ?",
+            "L’encadrement, le référent prévention, et si nécessaire le CSE ou le service de prévention et de santé au travail",
+            "Uniquement les pompiers via le 18 pour tout défaut matériel mineur",
+            "Personne : le SST doit garder ses observations confidentielles",
+            "INRS V9 (C1) : le signalement suit l’organisation interne de la prévention (encadrement, référent prévention, CSE, SPST)."),
+        new Question(15,"Quelle est la durée minimale officielle en présentiel de la formation initiale SST et du recyclage MAC (INRS V9) ?",
+            "14 heures pour la formation initiale et 7 heures pour le MAC tous les 24 mois",
+            "7 heures pour la formation initiale et 3 heures pour le MAC tous les 5 ans",
+            "21 heures pour la formation initiale sans aucun recyclage obligatoire",
+            "INRS Document de référence SST V9 (§4.1.4) : 14 h minimum en présentiel pour la formation initiale, 7 h minimum en présentiel pour le MAC, validité 2 ans (24 mois)."),
+        new Question(15,"Dans le Document de référence SST V9 (12/2026), comment sont organisées les épreuves certificatives de formation initiale ?",
+            "Épreuve 1 (7 min, secours C3 à C6 sur accident simulé) et Épreuve 2 (5 min, prévention C1 et C2 sur la situation avant l’accident)",
+            "Un seul QCM écrit de 20 minutes sans mise en situation pratique",
+            "Un oral de 30 minutes uniquement sur le Code pénal",
+            "INRS Document de référence SST V9 (§5.1.3) : Épreuve certificative n°1 (7 min, compétences 3–6) et Épreuve certificative n°2 (5 min, compétences 1–2)."),
+        new Question(15,"Que se passe-t-il si un SST laisse dépasser la date de validité de 24 mois de son certificat sans suivre de MAC ?",
+            "Il ne peut plus exercer en tant que SST jusqu’au suivi d’un MAC (7 h), mais conserve l’équivalence PSC",
+            "Il perd définitivement son certificat et doit obligatoirement refaire les 14 h de formation initiale",
+            "Son certificat est prolongé automatiquement de 12 mois supplémentaires",
+            "INRS Document de référence SST V9 (§4.1.3 et §4.1.7) : au-delà de 24 mois, le titulaire ne peut plus exercer comme SST tant qu’il n’a pas suivi un MAC, mais le certificat SST vaut PSC par équivalence même expiré.")
     };
 }

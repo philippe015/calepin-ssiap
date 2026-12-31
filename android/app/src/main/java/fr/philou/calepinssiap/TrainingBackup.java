@@ -32,6 +32,10 @@ final class TrainingBackup {
         allow("sst","pls.step.read","boolean");
         for(int i=0;i<SstTraining.PLS_SITUATIONS.length;i++)allow("sst","pls.sit."+i,"boolean");
         for(int i=0;i<SstTraining.PLS_SCENES.length;i++)allow("sst","pls.done."+i,"boolean");
+        for(int i=0;i<SstTraining.CRITERIA.length;i++)allow("sst","cert."+i,"boolean");
+        allow("sst","path.init.done","boolean");
+        allow("sst","path.type","string");
+        allow("sst","path.date","string");
         for(TerrainAcademy.Case item:TerrainAcademy.DATA)allow("terrain",item.title,"boolean");
         for(TerrainAcademy.Duo duo:TerrainAcademy.DUOS)terrainSeries(duo.title);
         for(String name:new String[]{"Révision ciblée","Erreurs SSIAP 1","Erreurs SSIAP 2","Transmissions",
@@ -48,10 +52,22 @@ final class TrainingBackup {
     }
     static void validateSession(String group,String key,String value)throws IOException{
         if(group.equals("sst")){
-            if(!key.equals("last")||!value.matches("[0-9]{1,3} / [1-9][0-9]{0,2}"))throw new IOException("Bilan SST invalide");
-            String[] parts=value.split(" / ");
-            int total=Integer.parseInt(parts[1]);
-            if(total>SstTraining.QUESTIONS.length||Integer.parseInt(parts[0])>total)throw new IOException("Score SST invalide");
+            if(key.equals("last")){
+                if(!value.matches("[0-9]{1,3} / [1-9][0-9]{0,2}"))throw new IOException("Bilan SST invalide");
+                String[] parts=value.split(" / ");
+                int total=Integer.parseInt(parts[1]);
+                if(total>SstTraining.QUESTIONS.length||Integer.parseInt(parts[0])>total)throw new IOException("Score SST invalide");
+                return;
+            }
+            if(key.equals("path.type")){
+                if(!value.isEmpty()&&!value.equals("initial")&&!value.equals("mac"))throw new IOException("Type de parcours SST invalide");
+                return;
+            }
+            if(key.equals("path.date")){
+                if(!value.isEmpty()&&!SstTraining.isValidIsoDate(value))throw new IOException("Date de parcours SST invalide");
+                return;
+            }
+            throw new IOException("Paramètre texte SST invalide");
         }
         if(group.equals("terrain")&&TerrainAcademy.Session.restore(value)==null)
             throw new IOException("Série Terrain Academy invalide");

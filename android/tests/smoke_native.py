@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc35"
+PKG="fr.philou.calepinssiap.rc36"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -817,8 +817,21 @@ try:
         tap("PLS · Adulte après malaise",scroll=True)
         find("SST · 1 / 4")
         tap("Sommaire")
-        tap("QCM SST · 240 situations",scroll=True)
-        find("SST · 1 / 240")
+        tap("Programme officiel INRS · Compétences & auto-évaluation",scroll="up")
+        find("Référentiel officiel INRS (V9 · 12/2026)")
+        tap("C4 · Examiner · À évaluer (0/1 fiches · 0/3 critères)",scroll=True)
+        find("Grille d’auto-évaluation (modèle certification INRS)",scroll=True)
+        tap("☐ Non acquis · Rechercher dans l’ordre les signes menaçant immédiatement la vie de la victime [Incontournable]",scroll=True)
+        find("✓ Acquis · Rechercher dans l’ordre les signes menaçant immédiatement la vie de la victime [Incontournable]",scroll=True)
+        tap("Programme")
+        tap("Sommaire")
+        tap("Parcours initial (14 h) & suivi MAC (24 mois)",scroll="up")
+        find("Formation initiale (14 h) & recyclage MAC (24 mois)")
+        tap("☐ Formation initiale SST (14 h) réalisée",scroll=True)
+        find("✓ Formation initiale SST (14 h) réalisée",scroll=True)
+        tap("Sommaire")
+        tap("QCM SST · 260 situations",scroll=True)
+        find("SST · 1 / 260")
         tap("Sommaire")
         tap("Fermer SST")
         check_technical_memos()

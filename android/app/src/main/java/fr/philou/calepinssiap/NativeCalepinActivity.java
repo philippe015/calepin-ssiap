@@ -3903,7 +3903,14 @@ public class NativeCalepinActivity extends Activity {
             int read=0,errors=0;
             for(int i=0;i<SstTraining.LESSONS.length;i++)if(results.getBoolean("read."+i,false))read++;
             for(int i=0;i<SstTraining.QUESTIONS.length;i++)if(results.getBoolean("error."+i,false))errors++;
+            boolean[] certState=criteriaState();
+            int acquiredComp=0;
+            for(int i=0;i<SstTraining.COMPETENCES.length;i++)if(SstTraining.isCompetenceAcquired(i,certState))acquiredComp++;
+            SstTraining.MacStatus mac=SstTraining.evaluateMac(results.getString("path.date",""),java.time.LocalDate.now());
             text(read+" / "+SstTraining.LESSONS.length+" fiches lues · Dernière série "+results.getString("last","—"),15);
+            text("Compétences auto-évaluées : "+acquiredComp+" / "+SstTraining.COMPETENCES.length+" · Suivi MAC : "+mac.label+(mac.dueDateFr.isEmpty()?"":" ("+mac.dueDateFr+")"),14);
+            link("Programme officiel INRS · Compétences & auto-évaluation",this::programHub);
+            link("Parcours initial (14 h) & suivi MAC (24 mois)",this::pathTracker);
             link("Simulateur · 20 interventions",this::scenarios);
             link("Formation PLS · Procédure INRS & situations",this::plsHub);
             link("Série express · 20 questions",()->start(false,20));
@@ -3917,7 +3924,7 @@ public class NativeCalepinActivity extends Activity {
                 link((results.getBoolean("read."+i,false)?"✓ ":"")+number(i+1)+" · "+l.title,()->lesson(index,this::home));
             }
             references();
-            text("Backup Pro conserve les lectures, la progression PLS, les cas terminés, les erreurs et le dernier résultat.",14);
+            text("Backup Pro conserve les lectures, la progression PLS, l’auto-évaluation des compétences, le suivi MAC, les cas terminés, les erreurs et le dernier résultat.",14);
         }
         void visual(int index,SstTraining.Lesson l){
             SstTraining.Visual v=SstTraining.VISUALS[index];
@@ -3983,7 +3990,7 @@ public class NativeCalepinActivity extends Activity {
             for(int i=0;i<SstTraining.PLS_SCENES.length;i++)if(results.getBoolean("pls.done."+i,false))done++;
             text(sitRead+" / "+SstTraining.PLS_SITUATIONS.length+" situations lues · "+done+" / "+SstTraining.PLS_SCENES.length+" mises en situation PLS",15);
             link((results.getBoolean("pls.step.read",false)?"✓ ":"")+"Fiche pas-à-pas · Mise en PLS (14 étapes INRS)",this::plsProcedure);
-            link("QCM ciblé PLS · "+(SstTraining.QUESTIONS.length-SstTraining.PLS_FIRST_CASE)+" questions",this::startPlsQuiz);
+            link("QCM ciblé PLS · "+SstTraining.PLS_QUESTION_COUNT+" questions",this::startPlsQuiz);
             text("Situations particulières INRS ("+SstTraining.PLS_SITUATIONS.length+")",19);
             for(int i=0;i<SstTraining.PLS_SITUATIONS.length;i++){
                 final int index=i;
@@ -4050,10 +4057,150 @@ public class NativeCalepinActivity extends Activity {
             position=score=0;
             question();
         }
+        boolean[] criteriaState(){
+            boolean[] state=new boolean[SstTraining.CRITERIA.length];
+            for(int i=0;i<SstTraining.CRITERIA.length;i++)state[i]=results.getBoolean("cert."+i,false);
+            return state;
+        }
+        void programHub(){
+            page("Programme officiel SST · INRS","Sommaire",this::home);
+            text("Référentiel officiel INRS (V9 · 12/2026)",21);
+            text("2 domaines (Prévention puis Secours), 6 compétences officielles V9 (avec correspondance V8 C1–C8), formation initiale 14 h minimum, MAC 7 h tous les 24 mois.",14);
+            boolean[] state=criteriaState();
+            int acquired=0,checked=0;
+            for(boolean b:state)if(b)checked++;
+            for(int i=0;i<SstTraining.COMPETENCES.length;i++)if(SstTraining.isCompetenceAcquired(i,state))acquired++;
+            text(acquired+" / "+SstTraining.COMPETENCES.length+" compétences auto-évaluées acquises · "+checked+" / "+SstTraining.CRITERIA.length+" indicateurs cochés",15);
+            String domain="";
+            for(int i=0;i<SstTraining.COMPETENCES.length;i++){
+                final int index=i;
+                SstTraining.Competence c=SstTraining.COMPETENCES[i];
+                if(!c.domain.equals(domain)){domain=c.domain;text(domain,19);}
+                int lRead=0;
+                for(int l:c.lessonIndices)if(results.getBoolean("read."+l,false))lRead++;
+                int cChecked=0,cTotal=0;
+                for(int k=0;k<SstTraining.CRITERIA.length;k++)if(SstTraining.CRITERIA[k].competence==i){cTotal++;if(state[k])cChecked++;}
+                boolean ok=SstTraining.isCompetenceAcquired(i,state);
+                String badge=ok?"✓ Acquis":(cChecked>0?"En cours":"À évaluer");
+                link(c.code+" · "+c.shortTitle+" · "+badge+" ("+lRead+"/"+c.lessonIndices.length+" fiches · "+cChecked+"/"+cTotal+" critères)",()->competenceDetail(index));
+            }
+            text("Épreuves certificatives (formation initiale) : Épreuve 1 (7 min · secours C3–C6 sur accident simulé) et Épreuve 2 (5 min · prévention C1–C2).",14);
+            text(SstTraining.OFFICIAL_PROGRAM_SOURCE,13);
+            link("Document de référence SST V9 sur inrs.fr ↗",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.inrs.fr/dam/jcr:19c32df0-7404-4608-8bb9-f5bb3557b6cb/document-reference-sst.pdf")));}
+                catch(Exception ex){toast("Navigateur indisponible");}
+            });
+        }
+        void competenceDetail(int index){
+            SstTraining.Competence c=SstTraining.COMPETENCES[index];
+            page("SST · "+c.code+" "+c.shortTitle,"Programme",this::programHub);
+            text(c.domain+" · "+c.v8Mapping,14);
+            text(c.code+" · "+c.title,20);
+            text(c.exam,14);
+            text("Objectifs opérationnels",17);
+            text(c.objective,15);
+            boolean[] state=criteriaState();
+            boolean ok=SstTraining.isCompetenceAcquired(index,state);
+            int lRead=0;
+            for(int l:c.lessonIndices)if(results.getBoolean("read."+l,false))lRead++;
+            int sDone=0;
+            for(int s:c.sceneIndices)if(results.getBoolean("done."+s,false))sDone++;
+            int[] qs=SstTraining.questionsForCompetence(index);
+            int qErr=0;
+            for(int q:qs)if(results.getBoolean("error."+q,false))qErr++;
+            text("Avancement : "+lRead+" / "+c.lessonIndices.length+" fiches · "+sDone+" / "+c.sceneIndices.length+" interventions · "+qs.length+" QCM ("+qErr+" à revoir)",15);
+            link("QCM ciblé "+c.code+" · "+qs.length+" questions",()->startCompetenceQuiz(index));
+            text("Grille d’auto-évaluation (modèle certification INRS)",18);
+            text("Auto-évaluation "+c.code+" : "+(ok?"Acquis (tous les incontournables validés)":"Non acquis (validez les indicateurs incontournables)"),15);
+            for(int k=0;k<SstTraining.CRITERIA.length;k++){
+                SstTraining.Criterion cr=SstTraining.CRITERIA[k];
+                if(cr.competence!=index)continue;
+                final int critIndex=k;
+                boolean checked=state[k];
+                String prefix=checked?"✓ Acquis · ":"☐ Non acquis · ";
+                String tag=cr.essential?" [Incontournable]":"";
+                link(prefix+cr.label+tag,()->{
+                    results.edit().putBoolean("cert."+critIndex,!checked).apply();
+                    competenceDetail(index);
+                });
+            }
+            text("Fiches associées ("+c.lessonIndices.length+")",18);
+            for(int l:c.lessonIndices){
+                final int lIdx=l;
+                SstTraining.Lesson lesson=SstTraining.LESSONS[lIdx];
+                link((results.getBoolean("read."+lIdx,false)?"✓ ":"")+number(lIdx+1)+" · "+lesson.title,()->lesson(lIdx,()->competenceDetail(index)));
+            }
+            if(c.includesPls)link("Ouvrir la formation PLS · 14 étapes et 10 situations INRS",this::plsHub);
+            text("Mises en situation associées ("+c.sceneIndices.length+")",18);
+            for(int s:c.sceneIndices){
+                final int sIdx=s;
+                link((results.getBoolean("done."+sIdx,false)?"✓ ":"")+SstTraining.SCENES[sIdx],()->plan(sIdx,false));
+            }
+        }
+        void startCompetenceQuiz(int index){
+            scene=-1;plsScene=-1;
+            deck.clear();
+            for(int q:SstTraining.questionsForCompetence(index))deck.add(q);
+            java.util.Collections.shuffle(deck);
+            position=score=0;
+            question();
+        }
+        void pathTracker(){
+            page("Parcours SST & MAC","Sommaire",this::home);
+            text("Formation initiale (14 h) & recyclage MAC (24 mois)",21);
+            text("Règles officielles INRS V9 (12/2026) : formation initiale de 14 heures minimum en présentiel (4 à 10 participants, entité habilitée niveau 1), puis recyclage MAC de 7 heures minimum tous les 24 mois.",15);
+            boolean initDone=results.getBoolean("path.init.done",false);
+            String type=results.getString("path.type","");
+            String iso=results.getString("path.date","");
+            SstTraining.MacStatus mac=SstTraining.evaluateMac(iso,java.time.LocalDate.now());
+            text("Statut MAC : "+mac.label,19);
+            text(mac.detail,15);
+            link((initDone?"✓ ":"☐ ")+"Formation initiale SST (14 h) réalisée",()->{
+                results.edit().putBoolean("path.init.done",!initDone).apply();
+                pathTracker();
+            });
+            text("Dernier événement enregistré : "+(type.equals("mac")?"Recyclage MAC (7 h)":type.equals("initial")?"Formation initiale (14 h)":"Non précisé"),15);
+            link((type.equals("initial")?"✓ ":"")+"Définir comme Formation initiale (14 h)",()->{
+                results.edit().putString("path.type","initial").putBoolean("path.init.done",true).apply();
+                pathTracker();
+            });
+            link((type.equals("mac")?"✓ ":"")+"Définir comme Recyclage MAC (7 h)",()->{
+                results.edit().putString("path.type","mac").putBoolean("path.init.done",true).apply();
+                pathTracker();
+            });
+            String displayDate=iso.isEmpty()?"":SstTraining.formatFrenchDate(java.time.LocalDate.parse(iso));
+            text("Date du dernier certificat SST ou MAC (JJ/MM/AAAA)",16);
+            EditText dateInput=field("Ex. 15/06/2025 ou 2025-06-15",displayDate,false);
+            dateInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10)});
+            content.addView(dateInput);
+            link("Enregistrer la date",()->{
+                hideKeyboard();
+                String parsed=SstTraining.parseUserDate(dateInput.getText().toString());
+                if(parsed.isEmpty()){
+                    toast("Date invalide · format JJ/MM/AAAA ou AAAA-MM-JJ");
+                    return;
+                }
+                android.content.SharedPreferences.Editor ed=results.edit().putString("path.date",parsed).putBoolean("path.init.done",true);
+                if(results.getString("path.type","").isEmpty())ed.putString("path.type","initial");
+                ed.apply();
+                toast("Date MAC enregistrée");
+                pathTracker();
+            });
+            if(!iso.isEmpty()){
+                link("Effacer la date enregistrée",()->{
+                    hideKeyboard();
+                    results.edit().remove("path.date").apply();
+                    toast("Date effacée");
+                    pathTracker();
+                });
+            }
+            text("Équivalence PSC : le certificat SST vaut Premiers Secours Citoyen (PSC) par équivalence, y compris après expiration de la validité SST (INRS V9 §4.1.7).",14);
+            text("Suivi local dans l’application (sans notification système), sauvegardé par Backup Pro.",13);
+        }
         void startPlsQuiz(){
             scene=-1;plsScene=-1;
             deck.clear();
-            for(int i=SstTraining.PLS_FIRST_CASE;i<SstTraining.QUESTIONS.length;i++)deck.add(i);
+            for(int i=SstTraining.PLS_FIRST_CASE;i<SstTraining.PLS_FIRST_CASE+SstTraining.PLS_QUESTION_COUNT;i++)deck.add(i);
             java.util.Collections.shuffle(deck);
             position=score=0;
             question();
