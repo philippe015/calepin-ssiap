@@ -417,7 +417,7 @@ final class SstTraining {
         String s=raw.trim();
         if(s.isEmpty())return "";
         if(isValidIsoDate(s))return s;
-        if(s.matches("[0-9]{2}[/\-][0-9]{2}[/\-][0-9]{4}")){
+        if(s.matches("[0-9]{2}[/-][0-9]{2}[/-][0-9]{4}")){
             String iso=s.substring(6,10)+"-"+s.substring(3,5)+"-"+s.substring(0,2);
             return isValidIsoDate(iso)?iso:"";
         }
