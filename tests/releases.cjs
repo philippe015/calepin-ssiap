@@ -85,7 +85,7 @@ test("Terrain Academy présente les nouveaux duos et les deux niveaux",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
  assert.ok(html.includes('id="terrain-academy"'));
  assert.ok(html.includes("80 CAS SSIAP 1 · 80 CAS SSIAP 2"));
- assert.match(html,/La RC32 s’installe séparément/);
+ assert.match(html,/La RC34 s’installe séparément/);
  assert.match(html,/PRÉSENTATION VIDÉO · ANDROID RC24/);
  assert.match(html,/Essayez 20 scènes sur le site. L’application RC25 en propose 30/);
  assert.match(html,/<strong>160<\/strong><span>Cas pratiques/);
@@ -428,7 +428,9 @@ test("Terrain Academy · reprise, score par niveau et révision des seules erreu
 test("La présentation SST indique le contenu et la limite de sauvegarde",()=>{
  const page=require("node:fs").readFileSync("presentation/index.html","utf8");
  assert.match(page,/id="sst"/);
- assert.match(page,/16 fiches et les 24 questions corrigées/);
- assert.match(page,/suivi SST reste local/);
+ assert.match(page,/16 fiches illustrées avec zoom/);
+ assert.match(page,/200 questions de SST Academy/);
+ assert.match(page,/suivi SST reste sur votre appareil/);
+ assert.match(page,/Depuis la RC33, Backup Pro v16/);
  assert.equal((page.match(/data-size>111,5 Mo/g)||[]).length,2);
 });
