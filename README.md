@@ -14,7 +14,7 @@ Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de com
 
 ## Formation SST sur Android
 
-Dans **Ressources et formation → Formation SST · Secourisme du travail**, retrouvez 16 fiches hors ligne et 24 questions corrigées. Le module couvre la prévention, l’intervention, les huit situations de secours et la préparation au MAC. Le bilan sur 20 permet de revoir ses erreurs. Les lectures et les résultats SST restent locaux, hors Backup Pro.
+Dans **Ressources et formation → Formation SST · Secourisme du travail**, retrouvez 16 fiches hors ligne et 24 questions corrigées. Le module couvre la prévention, l’intervention, les huit situations de secours et la préparation au MAC. Le bilan sur 20 permet de revoir ses erreurs. Les lectures et les résultats SST sont enregistrés sur votre appareil. Depuis la RC33, Backup Pro v16 permet d’exporter et de restaurer cette progression : fiches lues, interventions terminées, erreurs à revoir et résultat de la dernière série. Depuis la RC35, la sauvegarde inclut aussi la progression PLS : lecture de la fiche en 14 étapes, situations particulières lues et mises en situation réalisées. La RC35 restaure également les sauvegardes SST des RC33 et RC34, qui ne contiennent pas de progression PLS. Les sauvegardes créées avec la RC32 ou une version antérieure ne contiennent pas la progression SST.
 
 [Découvrir le module SST](https://philippe015.github.io/calepin-ssiap/presentation/#sst). Ce support de révision ne remplace pas la formation pratique certifiante.
 
