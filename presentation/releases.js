@@ -2,7 +2,7 @@
 // Include prereleases: /releases/latest excludes the Android debug previews.
 const API="https://api.github.com/repos/philippe015/calepin-ssiap/releases?per_page=30";
 const BASE="https://github.com/philippe015/calepin-ssiap";
-const FALLBACK=[1,0,0,34];
+const FALLBACK=[1,0,0,35];
 // A final version sorts after all RCs of the same major/minor/patch.
 function compareVersion(a,b){return a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3];}
 function selectRelease(list){
@@ -52,7 +52,7 @@ async function refresh(){
       (document.querySelectorAll("[data-tests]")||[]).forEach(el=>{el.href=release.release;el.textContent="Consulter la version publiée sur GitHub";});
     }
     status.textContent="Version vérifiée auprès de GitHub : v"+release.version+".";
-  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v1.0.0-rc34 reste disponible.";}
+  }catch(e){status.textContent="Vérification en direct indisponible. Le lien de référence v1.0.0-rc35 reste disponible.";}
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={selectRelease,compareVersion,FALLBACK};
 if(typeof document!=="undefined")refresh();

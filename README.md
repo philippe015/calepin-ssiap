@@ -6,11 +6,11 @@ Application Android indépendante avec un carnet de notes et des révisions pour
 
 ## Télécharger
 
-[**Calepin SSIAP — APK Android v1.0.0-rc34**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc34/Calepin-SSIAP-1.0.0-rc34-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc34) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc34/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**Calepin SSIAP — APK Android v1.0.0-rc35**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc35/Calepin-SSIAP-1.0.0-rc35-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc35) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc35/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/52725472139).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/52937585947).
 
-**Gardez votre ancienne installation.** Calepin SSIAP RC34 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Les sauvegardes compatibles incluent désormais les résultats APS et Terrain Academy. Vérifiez vos données après import.
+**Gardez votre ancienne installation.** Calepin SSIAP RC35 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Les sauvegardes compatibles incluent désormais les résultats APS et Terrain Academy. Vérifiez vos données après import.
 
 ## Formation SST sur Android
 
@@ -150,7 +150,7 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 
 La RC25 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc34 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc35 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 

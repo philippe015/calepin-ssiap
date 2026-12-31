@@ -11,16 +11,16 @@ test("RC numériques, versions finales et changement de version",()=>{
  assert.equal(selectRelease(["1.0.0","1.0.0-rc99"].map(v=>release(v))).version,"1.0.0");
  assert.equal(selectRelease(["1.0.0","1.0.1-rc1"].map(v=>release(v))).version,"1.0.1-rc1");
  assert.ok(compareVersion(selectRelease([release("1.0.0-rc4")]).parts,FALLBACK)<0);
- assert.equal(compareVersion(selectRelease([release("1.0.0-rc34")]).parts,FALLBACK),0);
+ assert.equal(compareVersion(selectRelease([release("1.0.0-rc35")]).parts,FALLBACK),0);
 });
 test("Ignore les brouillons, archives incomplètes et liens non conformes",()=>{
  const bad=release("1.0.0-rc32");bad.assets[0].browser_download_url="https://example.com/fake.apk";
  assert.equal(selectRelease([release("1.0.0-rc33",{draft:true}),bad,release("1.0.0-rc10",{assets:[]}),release("1.0.0-rc9")]).version,"1.0.0-rc9");
  assert.equal(selectRelease([release("1.0.0-beta1")]),null);
 });
-test("Référence RC34 cohérente sur les trois liens et la somme de contrôle",()=>{
+test("Référence RC35 cohérente sur les trois liens et la somme de contrôle",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- const expected=selectRelease([release("1.0.0-rc34")]);
+ const expected=selectRelease([release("1.0.0-rc35")]);
  assert.equal((html.match(/data-apk href="/g)||[]).length,3);
  for(const m of html.matchAll(/data-apk href="([^"]+)"/g))assert.equal(m[1],expected.apk);
  assert.ok(html.includes('data-release href="'+expected.release+'"'));
@@ -31,19 +31,19 @@ test("Référence RC34 cohérente sur les trois liens et la somme de contrôle",
  for(const link of [expected.apk,expected.release,expected.sha]) assert.ok(readme.includes(link));
 });
 
-test("Les liens gardent la RC34 hors ligne et changent ensemble pour une nouvelle version",async()=>{
+test("Les liens gardent la RC35 hors ligne et changent ensemble pour une nouvelle version",async()=>{
  const vm=require("node:vm");
  const script=fs.readFileSync(path.join(__dirname,"../presentation/releases.js"),"utf8");
- const ref=selectRelease([release("1.0.0-rc34")]);
- for(const version of [null,"1.0.0-rc10","1.0.0-rc33","1.0.0-rc35"]){
+ const ref=selectRelease([release("1.0.0-rc35")]);
+ for(const version of [null,"1.0.0-rc10","1.0.0-rc33","1.0.0-rc34","1.0.0-rc36"]){
    const links={
      "[data-apk]":Array.from({length:3},()=>({href:ref.apk})),
      "[data-release]":[{href:ref.release}],
      "[data-sha]":[{href:ref.sha}],
      "[data-version]":[{textContent:"v"+ref.version}],
      "[data-size]":[{}],
-     "[data-tested]":[{textContent:"RC34 testée sur émulateur Android 15"}],
-     "[data-tests]":[{href:"https://github.com/philippe015/calepin-ssiap/actions/runs/52725472139",textContent:"Résultats des tests"}]
+     "[data-tested]":[{textContent:"RC35 testée sur émulateur Android 15"}],
+     "[data-tests]":[{href:"https://github.com/philippe015/calepin-ssiap/actions/runs/52937585947",textContent:"Résultats des tests"}]
    };
    const status={};
    const document={getElementById:()=>status,querySelectorAll:selector=>links[selector]};
@@ -52,18 +52,18 @@ test("Les liens gardent la RC34 hors ligne et changent ensemble pour une nouvell
      return {ok:true,json:async()=>[release(version)]};
    };
    await vm.runInNewContext(script,{document,fetch,AbortController,setTimeout,clearTimeout});
-   const expected=version==="1.0.0-rc35"?selectRelease([release(version)]):ref;
+   const expected=version==="1.0.0-rc36"?selectRelease([release(version)]):ref;
    for(const link of links["[data-apk]"])assert.equal(link.href,expected.apk);
    assert.equal(links["[data-version]"][0].textContent,"v"+expected.version);
    assert.equal(links["[data-release]"][0].href,expected.release);
    assert.equal(links["[data-sha]"][0].href,expected.sha);
    assert.ok(status.textContent.includes(expected.version));
-   if(version==="1.0.0-rc35"){
-     assert.equal(links["[data-tested]"][0].textContent,"Détails de la v1.0.0-rc35");
+   if(version==="1.0.0-rc36"){
+     assert.equal(links["[data-tested]"][0].textContent,"Détails de la v1.0.0-rc36");
      assert.equal(links["[data-tests]"][0].href,expected.release);
    }else{
-     assert.equal(links["[data-tested]"][0].textContent,"RC34 testée sur émulateur Android 15");
-     assert.equal(links["[data-tests]"][0].href,"https://github.com/philippe015/calepin-ssiap/actions/runs/52725472139");
+     assert.equal(links["[data-tested]"][0].textContent,"RC35 testée sur émulateur Android 15");
+     assert.equal(links["[data-tests]"][0].href,"https://github.com/philippe015/calepin-ssiap/actions/runs/52937585947");
    }
  }
 });
@@ -94,7 +94,7 @@ test("Terrain Academy présente les nouveaux duos et les deux niveaux",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
  assert.ok(html.includes('id="terrain-academy"'));
  assert.ok(html.includes("80 CAS SSIAP 1 · 80 CAS SSIAP 2"));
- assert.match(html,/La RC34 s’installe séparément/);
+ assert.match(html,/La RC35 s’installe séparément/);
  assert.match(html,/PRÉSENTATION VIDÉO · ENREGISTRÉE SUR ANDROID RC24/);
  assert.match(html,/Essayez 20 scènes sur le site. L’application Android en propose 30, dont 10 sur les transmissions et la relève/);
  assert.match(html,/<strong>160<\/strong><span>Cas pratiques/);
@@ -444,16 +444,26 @@ test("La présentation SST indique le contenu et la limite de sauvegarde",()=>{
  assert.equal((page.match(/data-size>112,7 Mo/g)||[]).length,2);
 });
 
-test("Présentation RC34 : tests, vidéo, historique et tailles",()=>{
+test("Présentation RC35 : tests, vidéo, historique et tailles",()=>{
  const html=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
- assert.ok(html.includes("releases.js?v=rc34"));
- assert.ok(html.includes("La version de référence est la v1.0.0-rc34."));
- assert.ok(html.includes('<span data-tested>RC34 testée sur émulateur Android 15</span> · <a data-tests href="https://github.com/philippe015/calepin-ssiap/actions/runs/52725472139">Résultats des tests</a>'));
+ assert.ok(html.includes("releases.js?v=rc35"));
+ assert.ok(html.includes("La version de référence est la v1.0.0-rc35."));
+ assert.ok(html.includes('<span data-tested>RC35 testée sur émulateur Android 15</span> · <a data-tests href="https://github.com/philippe015/calepin-ssiap/actions/runs/52937585947">Résultats des tests</a>'));
  assert.ok(html.includes("Depuis la RC25, l’application en compte 160."));
  const start=html.indexOf('<details class="history"');
  const section=html.slice(start,html.indexOf("</details>",start));
- assert.ok(section.includes("Historique des versions Android jusqu’à la RC34"));
+ assert.ok(section.includes("Historique des versions Android jusqu’à la RC35"));
  const entries=Array.from(section.matchAll(/<span class="number">v1\.0\.0-rc(\d+)<\/span>/g),m=>Number(m[1]));
- assert.deepEqual(entries.slice(0,13),[34,33,32,31,30,29,28,27,26,25,24,23,22]);
+ assert.deepEqual(entries.slice(0,14),[35,34,33,32,31,30,29,28,27,26,25,24,23,22]);
  assert.ok(html.includes("V49.4 · APK de test · 18,3 Mo"));
+});
+
+test("La présentation RC35 décrit la formation PLS INRS et sa sauvegarde",()=>{
+ const page=fs.readFileSync(path.join(__dirname,"../presentation/index.html"),"utf8");
+ const start=page.indexOf('<article id="pls">');
+ assert.ok(start>=0);
+ const pls=page.slice(start,page.indexOf("</article>",start));
+ for(const text of ["Formation PLS","14 étapes","10 situations particulières","8 mises en situation guidées","40 questions de QCM","INRS","V5 (01/2024)","SECOURIR 7","ED 4085","femme enceinte ou personne obèse (PLS sur le côté gauche)","nourrisson","gasps"]) assert.ok(pls.includes(text),text);
+ assert.ok(page.includes("Depuis la RC35, il inclut aussi la progression PLS"));
+ assert.ok(page.includes("La RC35 restaure les sauvegardes RC33 et RC34"));
 });
