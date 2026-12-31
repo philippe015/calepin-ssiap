@@ -16,9 +16,9 @@ final class SstQuestionImage {
     }
 
     private static final SstQuestionImage[] VISUAL_QUESTIONS={
-        new SstQuestionImage("sst/qcm_pls_error.webp","Scène d’entrepôt : victime allongée sur des vêtements tandis qu’un collègue s’éloigne avec son téléphone.",true),
+        new SstQuestionImage("sst/qcm_pls_error.webp","Scène d’entrepôt : victime inconsciente la tête posée sur des vêtements, collègue derrière elle absorbée par son téléphone.",true),
         new SstQuestionImage("sst/qcm_pls_left.webp","Scène de bureau : femme enceinte inconsciente installée sur le côté, surveillée par une secouriste.",true),
-        new SstQuestionImage("sst/qcm_pls_prep.webp","Scène de bureau : secouriste agenouillée près d’une victime allongée sur le côté en accompagnant la tête.",true),
+        new SstQuestionImage("sst/qcm_pls_prep.webp","Scène de bureau vue de dessus : victime allongée sur le dos, une main contre la joue, secouriste accompagnant la tête.",true),
         new SstQuestionImage("sst/qcm_rcp_hands.webp","Scène de couloir : secouriste agenouillée effectuant des compressions sur la poitrine d’une victime allongée sur le dos.",true),
         new SstQuestionImage("sst/qcm_dae_pads.webp","Scène d’accueil : victime allongée avec électrodes de défibrillateur posées, secouriste mains levées à distance.",true),
         new SstQuestionImage("sst/qcm_choking_back.webp","Scène de réfectoire : salarié debout penché en avant mains à la gorge, secouriste intervenant dans le dos.",true),
@@ -27,7 +27,7 @@ final class SstQuestionImage {
         new SstQuestionImage("sst/qcm_burn_cool.webp","Scène de cuisine : avant-bras brûlé maintenu sous un filet d’eau au robinet avec l’aide d’une secouriste.",true),
         new SstQuestionImage("sst/qcm_avc_signs.webp","Scène de bureau : salarié assis paraissant désorienté avec un bras affaibli, collègue au téléphone et secouriste attentive.",true),
         new SstQuestionImage("sst/qcm_protect_elec.webp","Scène de local technique : victime au sol près d’une armoire électrique ouverte, secouriste agenouillée touchant la porte métallique.",true),
-        new SstQuestionImage("sst/qcm_examine_breath.webp","Scène de bureau : victime sur le dos, secouriste inclinée près du visage en observant le thorax.",true)
+        new SstQuestionImage("sst/qcm_examine_breath.webp","Scène de couloir : victime sur le dos, secouriste une main sur le front et l’autre sous le menton.",true)
     };
 
     private static final String[] LESSON_CAPTIONS={
@@ -58,8 +58,10 @@ final class SstQuestionImage {
             if(p.contains("enceinte")||p.contains("obèse"))
                 return new SstQuestionImage("sst/qcm_pls_left.webp","Situation particulière PLS : femme enceinte sur le côté sous surveillance.",false);
             if(p.contains("préparation")||p.contains("bras proche")||p.contains("jambe opposée")||p.contains("coude")||p.contains("bassin")||p.contains("bouche")||p.contains("se reculer"))
-                return new SstQuestionImage("sst/qcm_pls_prep.webp","Geste technique PLS : installation latérale et accompagnement de la tête.",false);
-            if(p.contains("respiration")||p.contains("gasps")||p.contains("convuls")||p.contains("ventre")||p.contains("épidémie"))
+                return new SstQuestionImage("sst/qcm_pls_prep.webp","Geste technique PLS : victime sur le dos, main contre la joue, préparation de la mise sur le côté.",false);
+            if(p.contains("épidémie"))
+                return new SstQuestionImage("sst/5.webp",LESSON_CAPTIONS[5],false);
+            if(p.contains("respiration")||p.contains("gasps")||p.contains("convuls")||p.contains("ventre"))
                 return new SstQuestionImage("sst/qcm_examine_breath.webp","Examen et surveillance de la respiration d’une victime inconsciente.",false);
             return new SstQuestionImage("sst/9.webp",LESSON_CAPTIONS[9],false);
         }
@@ -71,6 +73,8 @@ final class SstQuestionImage {
         if(q.lesson==8){
             if(p.contains("abdomin")||p.contains("heimlich")||p.contains("poing"))
                 return new SstQuestionImage("sst/qcm_choking_heimlich.webp","Prise en charge d’un étouffement grave : compressions abdominales.",false);
+            if(p.contains("nourrisson")||p.contains("enfant")||p.contains("enceinte")||p.contains("tousse fort"))
+                return new SstQuestionImage("sst/8.webp",LESSON_CAPTIONS[8],false);
             return new SstQuestionImage("sst/qcm_choking_back.webp","Prise en charge d’un étouffement grave : claques dans le dos.",false);
         }
         if(q.lesson==7){
@@ -92,7 +96,7 @@ final class SstQuestionImage {
             return new SstQuestionImage("sst/qcm_examine_breath.webp","Examen d’une victime : libération des voies aériennes et appréciation de la respiration.",false);
         }
         if(q.lesson==4&&(p.contains("électri")||p.contains("courant")||p.contains("armoire"))){
-            return new SstQuestionImage("sst/qcm_protect_elec.webp","Situation à risque électrique en local technique.",false);
+            return new SstQuestionImage("sst/4.webp","Scène de protection : accès à un local électrique interdit tant que le courant n’est pas coupé.",false);
         }
         int l=Math.max(0,Math.min(q.lesson,LESSON_CAPTIONS.length-1));
         return new SstQuestionImage("sst/"+l+".webp",LESSON_CAPTIONS[l],false);

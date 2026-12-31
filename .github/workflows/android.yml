@@ -1,8 +1,8 @@
 name: Android APK
-run-name: Calepin SSIAP v1.0.0-rc37 - ${{ github.event_name }}
+run-name: Calepin SSIAP v1.0.0-rc38 - ${{ github.event_name }}
 "on":
   push:
-    branches: [android-v1.0.0-rc37]
+    branches: [android-v1.0.0-rc38]
   pull_request:
     paths: ['android/**', 'simulateur-ssi/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch: {}
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc37' }}
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/android-v1.0.0-rc38' }}
       - name: Préparer interface hors connexion
         run: |
           node android/prepare-assets.cjs
@@ -249,12 +249,12 @@ jobs:
             unzip -p android/app/build/outputs/apk/debug/app-debug.apk "assets/sst/$n.webp" > /tmp/sst-check.webp
             test "$(head -c 4 /tmp/sst-check.webp)" = RIFF
           done
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc37-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc37-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Calepin-SSIAP-1.0.0-rc38-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Calepin-SSIAP-1.0.0-rc38-debug.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc37-APK
+          name: Calepin-SSIAP-1.0.0-rc38-APK
           path: dist/
           if-no-files-found: error
   android-smoke:
@@ -265,7 +265,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc37-APK
+          name: Calepin-SSIAP-1.0.0-rc38-APK
           path: dist
       - name: Activer KVM
         run: |
@@ -282,7 +282,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install dist/Calepin-SSIAP-1.0.0-rc37-debug.apk
+            adb install dist/Calepin-SSIAP-1.0.0-rc38-debug.apk
             adb shell svc wifi disable
             adb shell svc data disable
             CALEPIN_DISPOSABLE_EMULATOR=1 CALEPIN_RC9_FOCUSED=1 python3 -u android/tests/smoke_native.py
@@ -296,14 +296,14 @@ jobs:
 
   release:
     needs: [build, android-smoke]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc37'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android-v1.0.0-rc38'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calepin-SSIAP-1.0.0-rc37-APK
+          name: Calepin-SSIAP-1.0.0-rc38-APK
           path: dist
       - name: Publier préversion Android
         env:
@@ -311,8 +311,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if gh release view android-v1.0.0-rc37 >/dev/null 2>&1; then
+          if gh release view android-v1.0.0-rc38 >/dev/null 2>&1; then
             echo "Préversion existante conservée : consulter les artefacts pour ce build."
           else
-            gh release create android-v1.0.0-rc37 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc37" --notes "SST Academy · Questionnaire SST enrichi d’illustrations hors ligne : 12 nouvelles illustrations originales conformes au guide INRS V5 (01/2024) en plus des 16 scènes SST, soit 272 questions SST illustrées avec description accessible et zoom tactile, dont un mode « QCM visuel · 12 questions sur images » (observation et repérage d’erreurs : PLS, RCP, DAE, étouffement, garrot, brûlure, AVC, danger électrique, examen respiratoire). Compatibilité Backup Pro conservée avec les sauvegardes RC36. Support non certifiant. APK de test à installer séparément. Sauvegardez la RC36 avant transfert et gardez-la."
+            gh release create android-v1.0.0-rc38 dist/* --target "$RELEASE_SHA" --prerelease --title "Calepin SSIAP Android v1.0.0-rc38" --notes "SST Academy · Questionnaire SST enrichi d’illustrations hors ligne : 12 nouvelles illustrations originales conformes au guide INRS V5 (01/2024) en plus des 16 scènes SST, soit 272 questions SST illustrées avec description accessible et zoom tactile, dont un mode « QCM visuel · 12 questions sur images » (observation et repérage d’erreurs : PLS, RCP, DAE, étouffement, garrot, brûlure, AVC, danger électrique, examen respiratoire). RC38 corrige des illustrations SST de la RC37 (PLS de la femme enceinte sur le côté gauche, préparation PLS, compressions, claques dans le dos, refroidissement d’une brûlure, libération des voies aériennes) et réassocie certaines questions à une scène qui ne contredit pas la réponse. Compatibilité Backup Pro conservée avec les sauvegardes RC36 et RC37. Support non certifiant. APK de test à installer séparément. Sauvegardez la RC36 avant transfert et gardez-la."
           fi

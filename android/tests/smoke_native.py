@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc37"
+PKG="fr.philou.calepinssiap.rc38"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -846,6 +846,23 @@ try:
         with open(DIAG/"sst-qcm-visual-3-zoom.png","wb") as shot:
             shot.write(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
         tap("Fermer l’image")
+        def answer_and_next(answer, marker, shot_name):
+            tap(answer,scroll=True)
+            find("Bonne réponse")
+            tap("Question suivante",scroll=True)
+            find(marker)
+            with open(DIAG/shot_name,"wb") as shot:
+                shot.write(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+        answer_and_next("Sur le côté gauche, afin d’éviter la compression de certains vaisseaux sanguins de l’abdomen","SST · 3 / 12","sst-qcm-visual-3-pls-prep.png")
+        answer_and_next("Pour limiter les mouvements de la colonne cervicale et garder la bouche orientée vers le sol","SST · 4 / 12","sst-qcm-visual-4-rcp.png")
+        answer_and_next("Talon de la main au centre du thorax (moitié inférieure du sternum), bras tendus à la verticale et épaules à l’aplomb","SST · 5 / 12","sst-qcm-visual-5-dae.png")
+        answer_and_next("Parce que personne ne doit toucher la victime pendant l’analyse du rythme cardiaque ni lors d’un choc éventuel","SST · 6 / 12","sst-qcm-visual-6-back-blows.png")
+        answer_and_next("Donner 1 à 5 claques vigoureuses dans le dos, entre les deux omoplates, victime penchée en avant","SST · 7 / 12","sst-qcm-visual-7-heimlich.png")
+        answer_and_next("Au creux de l’estomac, au-dessus du nombril et en dessous du sternum, en tirant vers soi et vers le haut","SST · 8 / 12","sst-qcm-visual-8-tourniquet.png")
+        answer_and_next("Laisser le garrot bien visible, noter l’heure exacte de pose et ne jamais le desserrer","SST · 9 / 12","sst-qcm-visual-9-burn.png")
+        answer_and_next("Par un ruissellement doux d’eau tempérée sans pression directe sur la plaie, jusqu’à disparition de la douleur ou avis médical","SST · 10 / 12","sst-qcm-visual-10-avc.png")
+        answer_and_next("Mettre la victime au repos, observer les signes sans rien donner à boire et faire alerter immédiatement le 15","SST · 11 / 12","sst-qcm-visual-11-electric.png")
+        answer_and_next("Toucher l’armoire électrique et s’approcher de la victime avant la coupure sécurisée de l’alimentation","SST · 12 / 12","sst-qcm-visual-12-breath.png")
         tap("Sommaire")
         tap("QCM SST · 272 situations",scroll=True)
         find("SST · 1 / 272")

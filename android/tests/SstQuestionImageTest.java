@@ -41,6 +41,12 @@ public final class SstQuestionImageTest {
             check(hashes.add(hash),"Contenu d’image dupliqué : "+rel);
             totalBytes+=bytes.length;
         }
+        check(SstQuestionImage.forQuestion(261,SstTraining.QUESTIONS[261]).asset.equals("sst/qcm_pls_left.webp"),"Visuel PLS gauche");
+        check(SstQuestionImage.forQuestion(17,SstTraining.QUESTIONS[17]).asset.equals("sst/4.webp"),"Protection électrique hors question visuelle");
+        check(SstQuestionImage.forQuestion(270,SstTraining.QUESTIONS[270]).asset.equals("sst/qcm_protect_elec.webp"),"Erreur électrique visuelle conservée");
+        check(SstQuestionImage.forQuestion(8,SstTraining.QUESTIONS[8]).asset.equals("sst/8.webp"),"Obstruction partielle sans claques illustrées");
+        check(SstQuestionImage.forQuestion(57,SstTraining.QUESTIONS[57]).asset.equals("sst/8.webp"),"Nourrisson sans geste adulte illustré");
+        check(SstQuestionImage.forQuestion(239,SstTraining.QUESTIONS[239]).asset.equals("sst/5.webp"),"Épidémie sans bascule de tête illustrée");
         check(referenced.size()>=24,"Au moins 24 assets distincts attendus, trouvé "+referenced.size());
         System.out.println("PASS : "+illustrated+" / "+SstTraining.QUESTIONS.length+" QCM SST illustrés ("+visualCount+" visuels dédiés), "+referenced.size()+" fichiers WebP distincts, "+totalBytes+" octets.");
     }
