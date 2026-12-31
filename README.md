@@ -6,15 +6,15 @@ Application Android indépendante avec un carnet de notes et des révisions pour
 
 ## Télécharger
 
-[**Calepin SSIAP — APK Android v1.0.0-rc35**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc35/Calepin-SSIAP-1.0.0-rc35-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc35) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc35/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
+[**Calepin SSIAP — APK Android v1.0.0-rc36**](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc36/Calepin-SSIAP-1.0.0-rc36-debug.apk) · [Notes de version](https://github.com/philippe015/calepin-ssiap/releases/tag/android-v1.0.0-rc36) · [SHA-256](https://github.com/philippe015/calepin-ssiap/releases/download/android-v1.0.0-rc36/SHA256SUMS.txt) · [Toutes les versions](https://github.com/philippe015/calepin-ssiap/releases)
 
-Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/52937585947).
+Android 8 ou plus récent. APK de test signé debug. Consultez les [tests de compilation et de démarrage](https://github.com/philippe015/calepin-ssiap/actions/runs/52946267123).
 
-**Gardez votre ancienne installation.** Calepin SSIAP RC35 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Les sauvegardes compatibles incluent désormais les résultats APS et Terrain Academy. Vérifiez vos données après import.
+**Gardez votre ancienne installation.** Calepin SSIAP RC36 s’installe à côté des versions précédentes. Chaque version dispose de son propre carnet. Les données ne sont pas transférées automatiquement. Les sauvegardes compatibles incluent désormais les résultats APS et Terrain Academy. Vérifiez vos données après import.
 
 ## Formation SST sur Android
 
-Dans **Ressources et formation → Formation SST · Secourisme du travail**, retrouvez 16 fiches hors ligne et 24 questions corrigées. Le module couvre la prévention, l’intervention, les huit situations de secours et la préparation au MAC. Le bilan sur 20 permet de revoir ses erreurs. Les lectures et les résultats SST sont enregistrés sur votre appareil. Depuis la RC33, Backup Pro v16 permet d’exporter et de restaurer cette progression : fiches lues, interventions terminées, erreurs à revoir et résultat de la dernière série. Depuis la RC35, la sauvegarde inclut aussi la progression PLS : lecture de la fiche en 14 étapes, situations particulières lues et mises en situation réalisées. La RC35 restaure également les sauvegardes SST des RC33 et RC34, qui ne contiennent pas de progression PLS. Les sauvegardes créées avec la RC32 ou une version antérieure ne contiennent pas la progression SST.
+Dans **Ressources et formation → Formation SST · Secourisme du travail**, retrouvez 16 fiches hors ligne et 24 questions corrigées. Le module couvre la prévention, l’intervention, les huit situations de secours et la préparation au MAC. Le bilan sur 20 permet de revoir ses erreurs. Les lectures et les résultats SST sont enregistrés sur votre appareil. Depuis la RC33, Backup Pro v16 permet d’exporter et de restaurer cette progression : fiches lues, interventions terminées, erreurs à revoir et résultat de la dernière série. Depuis la RC35, la sauvegarde inclut aussi la progression PLS : lecture de la fiche en 14 étapes, situations particulières lues et mises en situation réalisées. Depuis la RC36, elle inclut aussi l’auto-évaluation des 6 compétences sur 18 indicateurs, le suivi du parcours initial (14 h) et le suivi MAC (type et date de formation). La RC35 et la RC36 restaurent également les sauvegardes SST des RC33 et RC34, qui ne contiennent pas de progression PLS. La RC36 restaure les sauvegardes RC35. Les sauvegardes créées avec la RC32 ou une version antérieure ne contiennent pas la progression SST.
 
 [Découvrir le module SST](https://philippe015.github.io/calepin-ssiap/presentation/#sst). Ce support de révision ne remplace pas la formation pratique certifiante.
 
@@ -150,7 +150,7 @@ Utilisez **Réviser cette note** ou **Réviser mes cartes** dans un dossier ou u
 
 La RC25 crée des sauvegardes JSON sans code, non chiffrées : toute personne qui accède au fichier peut le lire. Conservez-les dans un espace privé. Les anciens fichiers CSP chiffrés nécessitent une ancienne version compatible et leur code d'origine ; la RC24 ne les restaure pas directement. Google Drive dépend des applications et comptes présents sur le téléphone, et l'envoi doit être vérifié. Sauvegardez vos données avant toute mise à jour ou réinstallation. Vérifiez la compatibilité de signature avant de désinstaller une ancienne version. Ce projet ne remplace ni une formation agréée, ni les procédures réglementaires ou les outils officiels de l'employeur. Les situations sont fictives, les fiches pédagogiques non exhaustives. APK debug de test, pas de données sensibles ni usage en production.
 
-La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc35 reste accessible si l'API est indisponible.
+La page de présentation détecte la dernière préversion Android publiée avec APK valide via l'API publique GitHub. Le lien statique v1.0.0-rc36 reste accessible si l'API est indisponible.
 
 ## Contacter le développeur
 
