@@ -24,8 +24,17 @@ public final class TrainingBackupTest {
             check(TrainingBackup.type("aps","miss."+item.key).equals("boolean"));
         }
         check(TrainingBackup.type("sst","error.199").equals("boolean"));
-        check(TrainingBackup.type("sst","error.200").isEmpty());
+        check(TrainingBackup.type("sst","error.239").equals("boolean"));
+        check(TrainingBackup.type("sst","error.240").isEmpty());
+        check(TrainingBackup.type("sst","pls.step.read").equals("boolean"));
+        check(TrainingBackup.type("sst","pls.sit.0").equals("boolean"));
+        check(TrainingBackup.type("sst","pls.sit.9").equals("boolean"));
+        check(TrainingBackup.type("sst","pls.sit.10").isEmpty());
+        check(TrainingBackup.type("sst","pls.done.0").equals("boolean"));
+        check(TrainingBackup.type("sst","pls.done.7").equals("boolean"));
+        check(TrainingBackup.type("sst","pls.done.8").isEmpty());
         TrainingBackup.validateSession("sst","last","199 / 200");
+        TrainingBackup.validateSession("sst","last","240 / 240");
         try{TrainingBackup.validateSession("sst","last","5 / 4");throw new AssertionError();}
         catch(java.io.IOException expected){}
         TrainingBackup.validateSession("aps","last","8 / 10   ·   16,0 / 20");

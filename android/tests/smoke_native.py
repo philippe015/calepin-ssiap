@@ -1,7 +1,7 @@
 from ime_visibility import ime_visibility
 from backup_roundtrip import check_backup
 import os, re, subprocess, time, json, base64, zlib, struct, pathlib, unicodedata, xml.etree.ElementTree as ET
-PKG="fr.philou.calepinssiap.rc34"
+PKG="fr.philou.calepinssiap.rc35"
 COMPONENT=PKG+"/fr.philou.calepinssiap.NativeCalepinActivity"
 def adb(*args):
     try:
@@ -804,8 +804,20 @@ try:
         tap("Entrée A",scroll=True)
         find("SST · 1 / 4")
         tap("Sommaire")
-        tap("QCM SST · 200 situations",scroll=True)
-        find("SST · 1 / 200")
+        tap("Formation PLS · Procédure INRS & situations",scroll="up")
+        find("Position latérale de sécurité (PLS)")
+        tap("Fiche pas-à-pas · Mise en PLS (14 étapes INRS)",scroll=True)
+        find("Mise en PLS pas-à-pas (14 étapes)")
+        tap("Marquer la procédure comme lue",scroll=True)
+        find("✓ Fiche pas-à-pas · Mise en PLS (14 étapes INRS)",scroll=True)
+        tap("02 · Femme enceinte ou personne obèse",scroll=True)
+        find("Impérativement sur le côté gauche",scroll=True)
+        tap("Marquer comme lue et revenir",scroll=True)
+        tap("PLS · Adulte après malaise",scroll=True)
+        find("SST · 1 / 4")
+        tap("Sommaire")
+        tap("QCM SST · 240 situations",scroll=True)
+        find("SST · 1 / 240")
         tap("Sommaire")
         tap("Fermer SST")
         check_technical_memos()

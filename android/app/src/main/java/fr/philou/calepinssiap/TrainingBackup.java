@@ -29,6 +29,9 @@ final class TrainingBackup {
         for(int i=0;i<SstTraining.LESSONS.length;i++)allow("sst","read."+i,"boolean");
         for(int i=0;i<SstTraining.SCENES.length;i++)allow("sst","done."+i,"boolean");
         for(int i=0;i<SstTraining.QUESTIONS.length;i++)allow("sst","error."+i,"boolean");
+        allow("sst","pls.step.read","boolean");
+        for(int i=0;i<SstTraining.PLS_SITUATIONS.length;i++)allow("sst","pls.sit."+i,"boolean");
+        for(int i=0;i<SstTraining.PLS_SCENES.length;i++)allow("sst","pls.done."+i,"boolean");
         for(TerrainAcademy.Case item:TerrainAcademy.DATA)allow("terrain",item.title,"boolean");
         for(TerrainAcademy.Duo duo:TerrainAcademy.DUOS)terrainSeries(duo.title);
         for(String name:new String[]{"Révision ciblée","Erreurs SSIAP 1","Erreurs SSIAP 2","Transmissions",

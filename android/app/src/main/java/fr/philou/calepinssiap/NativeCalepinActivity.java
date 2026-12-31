@@ -3827,7 +3827,7 @@ public class NativeCalepinActivity extends Activity {
         final android.content.SharedPreferences results=getSharedPreferences("formation-sst-v1",MODE_PRIVATE);
         final List<Integer> deck=new ArrayList<>();
         int position,score;
-        int scene=-1;
+        int scene=-1,plsScene=-1;
         void scenarios(){
             page("SST Academy","Sommaire",this::home);
             text("20 interventions · 4 décisions par cas",20);
@@ -3885,7 +3885,7 @@ public class NativeCalepinActivity extends Activity {
                 final int choice=i;
                 link(i==0?"Entrée A":"Entrée B",()->{
                     if(choice==blocked){plan(index,true);return;}
-                    scene=index;
+                    scene=index;plsScene=-1;
                     deck.clear();
                     for(int step=0;step<SstTraining.STEPS;step++)
                         deck.add(SstTraining.FIRST_CASE+index*SstTraining.STEPS+step);
@@ -3905,6 +3905,7 @@ public class NativeCalepinActivity extends Activity {
             for(int i=0;i<SstTraining.QUESTIONS.length;i++)if(results.getBoolean("error."+i,false))errors++;
             text(read+" / "+SstTraining.LESSONS.length+" fiches lues · Dernière série "+results.getString("last","—"),15);
             link("Simulateur · 20 interventions",this::scenarios);
+            link("Formation PLS · Procédure INRS & situations",this::plsHub);
             link("Série express · 20 questions",()->start(false,20));
             link("QCM SST · "+SstTraining.QUESTIONS.length+" situations",()->start(false));
             if(errors>0)link("Revoir mes erreurs · "+errors,()->start(true));
@@ -3916,7 +3917,7 @@ public class NativeCalepinActivity extends Activity {
                 link((results.getBoolean("read."+i,false)?"✓ ":"")+number(i+1)+" · "+l.title,()->lesson(index,this::home));
             }
             references();
-            text("Backup Pro conserve les lectures, les cas terminés, les erreurs et le dernier résultat.",14);
+            text("Backup Pro conserve les lectures, la progression PLS, les cas terminés, les erreurs et le dernier résultat.",14);
         }
         void visual(int index,SstTraining.Lesson l){
             SstTraining.Visual v=SstTraining.VISUALS[index];
@@ -3973,9 +3974,93 @@ public class NativeCalepinActivity extends Activity {
                 lesson(index+1,previous);
             });
         }
+        void plsHub(){
+            page("Formation PLS · INRS","Sommaire",this::home);
+            text("Position latérale de sécurité (PLS)",21);
+            text("Procédure officielle INRS sur différentes situations. Support de révision hors ligne non certifiant : pratiquer les gestes avec un formateur SST. En urgence, alerter le 15, le 18 ou le 112.",14);
+            int sitRead=0,done=0;
+            for(int i=0;i<SstTraining.PLS_SITUATIONS.length;i++)if(results.getBoolean("pls.sit."+i,false))sitRead++;
+            for(int i=0;i<SstTraining.PLS_SCENES.length;i++)if(results.getBoolean("pls.done."+i,false))done++;
+            text(sitRead+" / "+SstTraining.PLS_SITUATIONS.length+" situations lues · "+done+" / "+SstTraining.PLS_SCENES.length+" mises en situation PLS",15);
+            link((results.getBoolean("pls.step.read",false)?"✓ ":"")+"Fiche pas-à-pas · Mise en PLS (14 étapes INRS)",this::plsProcedure);
+            link("QCM ciblé PLS · "+(SstTraining.QUESTIONS.length-SstTraining.PLS_FIRST_CASE)+" questions",this::startPlsQuiz);
+            text("Situations particulières INRS ("+SstTraining.PLS_SITUATIONS.length+")",19);
+            for(int i=0;i<SstTraining.PLS_SITUATIONS.length;i++){
+                final int index=i;
+                SstTraining.PlsSituation s=SstTraining.PLS_SITUATIONS[i];
+                link((results.getBoolean("pls.sit."+i,false)?"✓ ":"")+number(i+1)+" · "+s.title,()->plsSituation(index));
+            }
+            text("Mises en situation guidées PLS ("+SstTraining.PLS_SCENES.length+")",19);
+            for(int i=0;i<SstTraining.PLS_SCENES.length;i++){
+                final int index=i;
+                link((results.getBoolean("pls.done."+i,false)?"✓ ":"")+SstTraining.PLS_SCENES[i],()->startPlsScene(index));
+            }
+            text(SstTraining.PLS_SOURCE,13);
+            link("Consulter ED 4085 sur inrs.fr ↗",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.inrs.fr/media.html?refINRS=ED+4085")));}
+                catch(Exception ex){toast("Navigateur indisponible");}
+            });
+            link("Guide technique SST sur inrs.fr ↗",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.inrs.fr/dam/inrs/PDF/guide-technique-sst.pdf")));}
+                catch(Exception ex){toast("Navigateur indisponible");}
+            });
+        }
+        void plsProcedure(){
+            page("Procédure PLS · INRS","Formation PLS",this::plsHub);
+            text("Mise en PLS pas-à-pas (14 étapes)",21);
+            text("Victime qui ne répond pas, ne réagit pas et respire normalement à la suite d’un évènement non traumatique.",15);
+            String phase="";
+            for(SstTraining.PlsStep step:SstTraining.PLS_STEPS){
+                if(!step.phase.equals(phase)){phase=step.phase;text(phase,18);}
+                text(step.order+". "+step.action,16);
+                text("Pourquoi : "+step.rationale,14);
+            }
+            text(SstTraining.PLS_SOURCE,13);
+            link("Marquer la procédure comme lue",()->{
+                results.edit().putBoolean("pls.step.read",true).apply();
+                plsHub();
+            });
+            link("Tester mes acquis PLS · QCM ciblé",this::startPlsQuiz);
+        }
+        void plsSituation(int index){
+            SstTraining.PlsSituation s=SstTraining.PLS_SITUATIONS[index];
+            page("PLS · Situation "+number(index+1),"Formation PLS",this::plsHub);
+            text(s.title,21);
+            text("Contexte",17);
+            text(s.context,16);
+            text("Conduite à tenir INRS",17);
+            text(s.conduct,16);
+            text("Point de vigilance",17);
+            text(s.vigilance,15);
+            text("Référence · "+s.sourceRef,13);
+            link("Marquer comme lue et revenir",()->{
+                results.edit().putBoolean("pls.sit."+index,true).apply();
+                plsHub();
+            });
+            if(index+1<SstTraining.PLS_SITUATIONS.length)link("Situation suivante",()->{
+                results.edit().putBoolean("pls.sit."+index,true).apply();
+                plsSituation(index+1);
+            });
+        }
+        void startPlsScene(int index){
+            scene=-1;plsScene=index;
+            deck.clear();
+            for(int step=0;step<SstTraining.PLS_STEPS_PER_SCENE;step++)
+                deck.add(SstTraining.PLS_FIRST_CASE+index*SstTraining.PLS_STEPS_PER_SCENE+step);
+            position=score=0;
+            question();
+        }
+        void startPlsQuiz(){
+            scene=-1;plsScene=-1;
+            deck.clear();
+            for(int i=SstTraining.PLS_FIRST_CASE;i<SstTraining.QUESTIONS.length;i++)deck.add(i);
+            java.util.Collections.shuffle(deck);
+            position=score=0;
+            question();
+        }
         void start(boolean errorsOnly){start(errorsOnly,SstTraining.QUESTIONS.length);}
         void start(boolean errorsOnly,int limit){
-            scene=-1;
+            scene=-1;plsScene=-1;
             deck.clear();
             for(int i=0;i<SstTraining.QUESTIONS.length;i++)
                 if(!errorsOnly||results.getBoolean("error."+i,false))deck.add(i);
@@ -3994,6 +4079,11 @@ public class NativeCalepinActivity extends Activity {
                     text(SstTraining.SCENES[scene],18);
                     link("Autre intervention",this::scenarios);
                 }
+                if(plsScene>=0){
+                    results.edit().putBoolean("pls.done."+plsScene,true).apply();
+                    text(SstTraining.PLS_SCENES[plsScene],18);
+                    link("Autre situation PLS",this::plsHub);
+                }
                 text("Score · "+grade,22);
                 text("Note indicative · "+Math.round(20f*score/deck.size())+" / 20",18);
                 if(score<deck.size())link("Revoir mes erreurs",()->start(true));
@@ -4004,6 +4094,7 @@ public class NativeCalepinActivity extends Activity {
             SstTraining.Question q=SstTraining.QUESTIONS[id];
             page("SST · "+(position+1)+" / "+deck.size(),"Sommaire",this::home);
             if(scene>=0)text(SstTraining.SCENES[scene]+" · Accès confirmé",16);
+            if(plsScene>=0)text(SstTraining.PLS_SCENES[plsScene]+" · Procédure INRS",16);
             text("Bonnes réponses · "+score,15);
             text(q.prompt,19);
             List<String> choices=new ArrayList<>(java.util.Arrays.asList(q.answers));
